@@ -28,6 +28,7 @@
   #objective b { color: #e9b44c; font-weight: normal; }
   #inv { position: absolute; right: 2.5cqw; top: 3cqh; font-size: 1.9cqh; text-align: right; text-shadow: 2px 2px 0 #000; letter-spacing: 0.08em; }
   #prompt { position: absolute; left: 0; right: 0; top: 60%; text-align: center; font-size: 2.3cqh; font-style: italic; text-shadow: 2px 2px 0 #000; }
+  #lockHint { position: absolute; left: 0; right: 0; bottom: 12cqh; text-align: center; font-size: 1.9cqh; font-style: italic; color: #f1e3b8; text-shadow: 2px 2px 0 #000; }
   #hold { position: absolute; left: 42%; right: 42%; top: 65.5%; height: 1cqh; border: 2px solid rgba(232,220,192,0.6); border-radius: 4px; overflow: hidden; }
   #hold > i { display: block; height: 100%; width: 0; background: #e9b44c; }
   #msg { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-size: 3cqh; font-style: italic; color: #f1e3b8; text-shadow: 2px 2px 0 #000; transition: opacity 0.4s; }
@@ -66,6 +67,7 @@
     <div id="boss" class="hidden"><span class="rough">The Super</span><div class="bar"><i id="bossFill"></i></div></div>
     <div id="msg" class="rough"></div>
     <div id="prompt"></div>
+    <div id="lockHint" class="hidden">Click the game to capture the mouse. Without capture: drag to look, arrow keys turn, Space attacks.</div>
     <div id="hold" class="hidden"><i id="holdFill"></i></div>
     <div id="bars">
       <div class="lbl">Health</div><div class="bar" id="hp"><i id="hpFill"></i></div>
@@ -78,9 +80,9 @@
 
   <div id="title" class="screen">
     <h1 class="rough">Painterly <em>Dead</em></h1>
-    <p class="rough">The power is out on the ninth floor. Find three fuel cans, feed the generator, and get past whatever is waiting in the stairwell.</p>
+    <p class="rough">The power is out at Marrow Court Condominiums. Scavenge the block for three fuel cans, feed the generator inside, and get past whatever is waiting in the stairwell.</p>
     <button id="startBtn" class="rough">Begin</button>
-    <p class="keys">WASD move &middot; Mouse look &middot; Shift sprint &middot; Click attack &middot; R reload &middot; 1/2 weapons &middot; E interact (hold at a door to barricade) &middot; F flashlight &middot; Esc pause &middot; F2 plain render &middot; F3 benchmark</p>
+    <p class="keys">WASD move &middot; Mouse look (or drag / arrow keys) &middot; Shift sprint &middot; Click or Space attack &middot; R reload &middot; 1/2 weapons &middot; E interact (hold at a door to barricade) &middot; F flashlight &middot; Esc pause &middot; F2 plain render &middot; F3 benchmark</p>
   </div>
   <div id="pause" class="screen hidden">
     <h2 class="rough">Paused</h2>

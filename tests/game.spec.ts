@@ -356,3 +356,62 @@ test('player death shows the death screen', async ({ page }) => {
   expect(await page.evaluate(() => window.__game.getState().phase)).toBe('dead');
   await expect(page.locator('#death')).toBeVisible();
 });
+
+test('controls work without mouse capture: strafe, arrow-key turn, drag look, click and Space fire', async ({ page }) => {
+  await boot(page);
+  await sandbox(page);
+  const key = (type: string, code: string) => page.evaluate(([t, c]) => { window.dispatchEvent(new KeyboardEvent(t, { code: c })); }, [type, code]);
+  const st = () => page.evaluate(() => window.__game.getState().player);
+  await page.evaluate(() => { window.__game.teleportPlayer(-12, 0, 0); window.__game.lookAt(20, 0, 1.65); });
+  const a = await st();
+  await key('keydown', 'KeyD');
+  await page.evaluate(() => window.__game.advance(1));
+  await key('keyup', 'KeyD');
+  const b = await st();
+  expect(b.z - a.z).toBeGreaterThan(4.5);          // facing +x, "right" is +z: strafed ~5 m
+  expect(Math.abs(b.x - a.x)).toBeLessThan(0.2);
+  await key('keydown', 'ArrowLeft');
+  await page.evaluate(() => window.__game.advance(0.5));
+  await key('keyup', 'ArrowLeft');
+  const c = await st();
+  expect(c.yaw - b.yaw).toBeCloseTo(1.3, 1);
+  // drag on the game with the mouse (no pointer lock in this mode)
+  await page.mouse.move(500, 360);
+  await page.mouse.down();
+  await page.mouse.move(600, 360, { steps: 5 });
+  await page.mouse.up();
+  await page.evaluate(() => window.__game.advance(0.5));
+  const d = await st();
+  expect(d.yaw).toBeLessThan(c.yaw - 0.1);          // dragged right: turned right
+  expect(d.ammo).toBe(11);                          // the click also fired
+  await key('keydown', 'Space');
+  await page.evaluate(() => window.__game.advance(0.5));
+  expect((await st()).ammo).toBe(10);
+});
+
+test('open world: the condo has a street entrance and fuel is spread across the block', async ({ page }) => {
+  await boot(page);
+  const s = await page.evaluate(() => window.__game.getState());
+  expect(s.player.x).toBeLessThan(0);               // starts outside, on the street
+  const front = s.doors.find((d: G) => d.name === 'front');
+  expect(front).toBeTruthy();
+  const fuel = s.pickups.filter((p: G) => p.type === 'fuel');
+  const inCondo = (p: G) => p.x > 2 && p.x < 38 && p.z > 4 && p.z < 34;
+  expect(fuel.filter(inCondo).length).toBe(1);
+  expect(fuel.filter((p: G) => !inCondo(p)).length).toBe(2);
+  expect(s.zombies.filter((z: G) => !inCondo(z)).length).toBeGreaterThanOrEqual(4);
+  // the world is walkable well beyond the old 40 m floor: bot walks from the street to the park
+  const r = await page.evaluate(() => {
+    const g = window.__game;
+    g.start(); g.killAllZombies(); g.setGodMode(true);
+    let t = 0;
+    for (;;) {
+      const p = g.getState().player;
+      if (Math.hypot(p.x - 60, p.z - 20) < 0.8 || t > 60) break;
+      g.botWalkTo(60, 20); g.advance(0.5); t += 0.5;
+    }
+    return { t, p: g.getState().player };
+  });
+  expect(r.t).toBeLessThan(60);
+  expect(r.p.x).toBeGreaterThan(58);
+});

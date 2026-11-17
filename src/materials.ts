@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // Camera clip planes are shared with the G-buffer depth reconstruction.
 export const GB_NEAR = 0.05;
-export const GB_FAR = 80;
+export const GB_FAR = 320;
 
 export function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -59,7 +59,7 @@ function blotches(ctx: CanvasRenderingContext2D, s: number, r: () => number, n: 
   }
 }
 
-let _tex: { grunge: THREE.Texture; planks: THREE.Texture; tiles: THREE.Texture } | null = null;
+let _tex: { grunge: THREE.Texture; planks: THREE.Texture; tiles: THREE.Texture; facade: THREE.Texture; grass: THREE.Texture } | null = null;
 export function textures() {
   if (_tex) return _tex;
   const grunge = makeTex(11, (ctx, s, r) => {
@@ -112,11 +112,26 @@ export function textures() {
     for (let i = 0; i < 4; i++) { ctx.fillRect(i * 64, 0, 3, s); ctx.fillRect(0, i * 64, s, 3); }
     blotches(ctx, s, r, 40, 30, 220);
   });
-  _tex = { grunge, planks, tiles };
+  // one condo bay per 2 m tile: plaster, a dark window and a balcony ledge
+  const facade = makeTex(41, (ctx, s, r) => {
+    ctx.fillStyle = '#c9c9c9'; ctx.fillRect(0, 0, s, s);
+    blotches(ctx, s, r, 50, 110, 240);
+    ctx.fillStyle = '#2b3a55'; ctx.fillRect(56, 50, 144, 130);
+    ctx.fillStyle = '#3d5278'; ctx.fillRect(62, 56, 60, 118);
+    ctx.fillStyle = '#8d8d8d'; ctx.fillRect(124, 50, 8, 130); ctx.fillRect(56, 110, 144, 6);
+    ctx.fillStyle = '#6f6f6f'; ctx.fillRect(30, 196, 196, 16);
+    ctx.fillStyle = 'rgba(30,30,30,0.5)'; ctx.fillRect(0, 0, s, 5); ctx.fillRect(0, 0, 4, s);
+  });
+  const grass = makeTex(53, (ctx, s, r) => {
+    ctx.fillStyle = '#b9b9b9'; ctx.fillRect(0, 0, s, s);
+    blotches(ctx, s, r, 120, 60, 255);
+    for (let i = 0; i < 900; i++) { const v = 90 + Math.floor(r() * 160); ctx.fillStyle = `rgba(${v},${v},${v},0.5)`; ctx.fillRect(r() * s, r() * s, 2, 5 + r() * 6); }
+  });
+  _tex = { grunge, planks, tiles, facade, grass };
   return _tex;
 }
 
-export type TexName = 'grunge' | 'planks' | 'tiles' | 'none';
+export type TexName = 'grunge' | 'planks' | 'tiles' | 'facade' | 'grass' | 'none';
 const cache = new Map<string, THREE.MeshLambertMaterial>();
 
 /** Shared (cached) Lambert material. */
@@ -149,4 +164,38 @@ export function boxGeo(w: number, h: number, d: number): THREE.BoxGeometry {
     }
   }
   return g;
+}
+
+/** Painted sign: text drawn on a canvas, used as colour + glow. */
+export function signMaterial(text: string, glow = 0.55): THREE.MeshLambertMaterial {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#1b2530'; ctx.fillRect(0, 0, 1024, 128);
+  ctx.strokeStyle = '#c9b46a'; ctx.lineWidth = 6; ctx.strokeRect(8, 8, 1008, 112);
+  ctx.fillStyle = '#e8dcc0'; ctx.font = 'italic bold 70px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, 512, 68, 960);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return patch(new THREE.MeshLambertMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: glow }));
+}
+
+/** Night sky dome: gradient, moon and stars, unlit and unfogged. */
+export function skyMaterial(): THREE.MeshLambertMaterial {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 512;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0, '#05070f'); g.addColorStop(0.45, '#0d1526'); g.addColorStop(0.5, '#1b2740'); g.addColorStop(1, '#0a0d14');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 1024, 512);
+  const r = mulberry32(5);
+  for (let i = 0; i < 260; i++) { const v = 120 + Math.floor(r() * 135); ctx.fillStyle = `rgb(${v},${v},${Math.min(255, v + 30)})`; ctx.fillRect(r() * 1024, r() * 240, 2, 2); }
+  for (let i = 0; i < 14; i++) { ctx.fillStyle = 'rgba(60,75,105,0.16)'; ctx.beginPath(); ctx.ellipse(r() * 1024, 120 + r() * 120, 90 + r() * 120, 14 + r() * 16, 0, 0, 6.3); ctx.fill(); }
+  const mg = ctx.createRadialGradient(300, 110, 4, 300, 110, 70);
+  mg.addColorStop(0, 'rgba(230,236,255,1)'); mg.addColorStop(0.3, 'rgba(210,220,250,0.95)'); mg.addColorStop(0.36, 'rgba(120,140,190,0.35)'); mg.addColorStop(1, 'rgba(60,80,130,0)');
+  ctx.fillStyle = mg; ctx.fillRect(220, 30, 160, 160);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.MeshLambertMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.55, side: THREE.BackSide, fog: false });
+  return patch(m);
 }

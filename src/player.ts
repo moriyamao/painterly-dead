@@ -84,8 +84,11 @@ export class Player {
     } else if (!this.dead) {
       if (k.KeyW || k.ArrowUp) iz += 1;
       if (k.KeyS || k.ArrowDown) iz -= 1;
-      if (k.KeyD || k.ArrowRight) ix += 1;
-      if (k.KeyA || k.ArrowLeft) ix -= 1;
+      if (k.KeyD) ix += 1;
+      if (k.KeyA) ix -= 1;
+      // keyboard turning, for when the mouse is not captured
+      if (k.ArrowLeft) this.yaw += 2.6 * dt;
+      if (k.ArrowRight) this.yaw -= 2.6 * dt;
       wantSprint = !!(k.ShiftLeft || k.ShiftRight);
     }
     const len = Math.hypot(ix, iz);

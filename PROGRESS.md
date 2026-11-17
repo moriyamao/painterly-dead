@@ -10,7 +10,9 @@
 | 6. Audio, UI screens, settings | done |
 | 7. Polish, tests, README | done |
 
-Tests: 20 Playwright tests, all passing (`npm test`, about 2 minutes headless).
+| 8. Open world around a condo tower, capture-free controls | done |
+
+Tests: 22 Playwright tests, all passing (`npm test`, about 2.5 minutes headless).
 
 ## Self-review of the painterly look (Low and Medium)
 

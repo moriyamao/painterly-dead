@@ -2,11 +2,13 @@ export interface Box { minX: number; maxX: number; minY: number; maxY: number; m
 export interface NavDoor { id: number; box: Box }
 export interface Pt { x: number; z: number }
 
-const N = 80;
+const N = 240;
+const ORIGIN = -40;            // the grid covers world x,z in [-40, 80]
+export const WORLD_MIN = -38.5, WORLD_MAX = 78.5;
 const CS = 0.5;
 const INFLATE = 0.3;
 
-/** 0.5 m occupancy grid over the 40x40 m floor, with A* and door-aware costs. */
+/** 0.5 m occupancy grid over the 120x120 m world, with A* and door-aware costs. */
 export class NavGrid {
   readonly n = N;
   readonly cs = CS;
@@ -21,15 +23,15 @@ export class NavGrid {
   private gen = 0;
   private heap: number[] = [];
 
-  cell(v: number): number { return Math.max(0, Math.min(N - 1, Math.floor(v / CS))); }
+  cell(v: number): number { return Math.max(0, Math.min(N - 1, Math.floor((v - ORIGIN) / CS))); }
   idx(x: number, z: number): number { return this.cell(z) * N + this.cell(x); }
-  center(i: number): Pt { return { x: ((i % N) + 0.5) * CS, z: (Math.floor(i / N) + 0.5) * CS }; }
+  center(i: number): Pt { return { x: ((i % N) + 0.5) * CS + ORIGIN, z: (Math.floor(i / N) + 0.5) * CS + ORIGIN }; }
 
   build(colliders: Box[], doors: NavDoor[]) {
     this.blocked.fill(0);
     this.doorAt.fill(-1);
     for (let cz = 0; cz < N; cz++) for (let cx = 0; cx < N; cx++) {
-      const x = (cx + 0.5) * CS, z = (cz + 0.5) * CS;
+      const x = (cx + 0.5) * CS + ORIGIN, z = (cz + 0.5) * CS + ORIGIN;
       const i = cz * N + cx;
       for (const d of doors) {
         const b = d.box;
@@ -40,8 +42,8 @@ export class NavGrid {
         if (b.minY > 1.5 || b.maxY < 0.3) continue;
         if (x > b.minX - INFLATE && x < b.maxX + INFLATE && z > b.minZ - INFLATE && z < b.maxZ + INFLATE) { this.blocked[i] = 1; break; }
       }
-      // outside the building
-      if (x < 2 || x > 38 || z < 4 || z > 34) this.blocked[i] = 1;
+      // beyond the perimeter fence
+      if (x < WORLD_MIN || x > WORLD_MAX || z < WORLD_MIN || z > WORLD_MAX) this.blocked[i] = 1;
     }
   }
 
@@ -59,7 +61,7 @@ export class NavGrid {
         if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
         const i = nz * N + nx;
         if (this.blocked[i]) continue;
-        const px = (nx + 0.5) * CS - x, pz = (nz + 0.5) * CS - z;
+        const px = (nx + 0.5) * CS + ORIGIN - x, pz = (nz + 0.5) * CS + ORIGIN - z;
         const d = px * px + pz * pz;
         if (d < bd) { bd = d; best = i; }
       }
@@ -169,7 +171,7 @@ export class NavGrid {
   randomNear(x: number, z: number, r: number, rnd: () => number): Pt | null {
     for (let k = 0; k < 12; k++) {
       const px = x + (rnd() * 2 - 1) * r, pz = z + (rnd() * 2 - 1) * r;
-      if (px < 2.5 || px > 37.5 || pz < 4.5 || pz > 33.5) continue;
+      if (px < WORLD_MIN + 1 || px > WORLD_MAX - 1 || pz < WORLD_MIN + 1 || pz > WORLD_MAX - 1) continue;
       const i = this.idx(px, pz);
       if (!this.blocked[i] && this.doorAt[i] < 0) return { x: px, z: pz };
     }

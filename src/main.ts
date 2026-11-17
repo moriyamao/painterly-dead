@@ -12,6 +12,10 @@ const canvas = document.getElementById('c') as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(1);
 renderer.setSize(OUT_W, OUT_H, false);
+// one static shadow map for the moon: drawn on the first frame, never again
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
 
 const game = new Game();
 const painter = new Painter(renderer);
@@ -107,18 +111,30 @@ document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement === canvas) hadLock = true;
   else if (hadLock && game.phase === 'playing' && !benchRunning) { hadLock = false; game.pause(); }
 });
-document.addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas && game.phase === 'playing') game.player.look(e.movementX, e.movementY); });
-document.addEventListener('mousedown', (e) => { if (e.button === 0 && game.phase === 'playing' && document.pointerLockElement === canvas) game.wantFire = true; });
+// Mouse look works with the pointer captured; if capture is unavailable (embedded previews), dragging on the game looks around instead.
+document.addEventListener('mousemove', (e) => {
+  if (game.phase !== 'playing') return;
+  if (document.pointerLockElement === canvas || (dragging && e.buttons !== 0)) game.player.look(e.movementX, e.movementY);
+});
+let dragging = false;
+canvas.addEventListener('mousedown', (e) => {
+  if (game.phase !== 'playing') return;
+  dragging = true;
+  if (e.button === 0) game.wantFire = true;
+});
+addEventListener('mouseup', () => { dragging = false; });
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 addEventListener('keydown', (e) => {
   if (e.code === 'F2') { e.preventDefault(); painter.plain = !painter.plain; ($('setPlain') as HTMLInputElement).checked = painter.plain; return; }
   if (e.code === 'F3') { e.preventDefault(); void runBenchmark(5); return; }
-  if (e.code === 'Tab') e.preventDefault();
+  if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   if (e.repeat) return;
   game.player.keys[e.code] = true;
   if (e.code === 'KeyP' || e.code === 'Escape') { if (game.phase === 'playing') game.pause(); else if (game.phase === 'paused') { game.resume(); lock(); } return; }
   if (game.phase !== 'playing') { if (e.code === 'Enter' && game.phase === 'title') { game.start(); lock(); } return; }
   if (e.code === 'KeyE') game.interactPress();
+  else if (e.code === 'Space') game.wantFire = true;
   else if (e.code === 'KeyR') game.reload();
   else if (e.code === 'Digit1') game.switchWeapon('pipe');
   else if (e.code === 'Digit2') game.switchWeapon('pistol');
@@ -200,6 +216,7 @@ function frameDiff() {
 let last = performance.now(), fpsT = last, fpsN = 0, fps = 60;
 const titleYaw = game.player.yaw;
 let lastDraw = 0;
+let hintOn = false;
 function frame(now: number) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000);
@@ -214,12 +231,14 @@ function frame(now: number) {
   }
   if (!testMode && !reviewMode) game.update(dt);
   const p = game.player;
-  if (game.phase === 'title' && !reviewMode) { p.yaw = titleYaw + Math.sin(now * 0.0002) * 0.22; p.pitch = Math.sin(now * 0.00013) * 0.05; p.syncCamera(0); }
+  if (game.phase === 'title' && !reviewMode) { p.yaw = titleYaw + Math.sin(now * 0.0002) * 0.22; p.pitch = 0.2 + Math.sin(now * 0.00013) * 0.05; p.syncCamera(0); }
   // software GL in headless tests is slow: after the first frame, tests draw on demand with __perf.draw()
   if (testMode) { if (lastDraw) return; lastDraw = now; }
   const dmg = p.dead ? 1 : Math.max(p.damageFlash, p.health < 30 ? (1 - p.health / 30) * 0.35 : 0);
   painter.render(game.scene, p.camera, now / 1000, dmg);
   if (!reviewMode) ui.update(game, painter, fps);
+  const needHint = game.phase === 'playing' && document.pointerLockElement !== canvas && !testMode;
+  if (needHint !== hintOn) { hintOn = needHint; $('lockHint').classList.toggle('hidden', !needHint); }
 }
 requestAnimationFrame(frame);
 

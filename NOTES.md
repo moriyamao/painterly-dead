@@ -6,6 +6,15 @@
 - **The reference prompt for the "Oil Paint" game was not available** (only a link to a video on X, which was not opened). The renderer follows the design in the brief.
 - The mid-task clarification (Iris Xe first) replaced the original stroke targets; see below.
 
+## Open world + condo (requested after the first build)
+- The original brief said one 40 x 40 m apartment floor. That was replaced on request: the floor is now the ground floor of a
+  ten-storey condo tower in a fenced 120 x 120 m block with a street, parking lot, gas station and park. Upper storeys are facade only.
+- Two of the three fuel cans, and about half of the zombies and pickups, are outdoors. The player starts on the street.
+- Moonlight is one directional light with a shadow map that is rendered once (static geometry), so the interior stays dark at no per-frame shadow cost. Zombies and doors do not cast moon shadows.
+- The nav grid grew from 80 x 80 to 240 x 240 cells.
+- Controls no longer depend on mouse capture: dragging on the game looks around, arrow keys turn, Space attacks, and a click fires even when capture is refused (embedded previews often refuse it). Arrow left/right used to strafe; they now turn.
+- Outdoor performance on an integrated GPU is as unmeasured as the rest.
+
 ## Renderer
 - Stroke length/width are not the fixed 6-20 px / 2-6 px of the first brief. They are derived from an overdraw budget
   (about 2.6 layers of underpaint + 2.6-4.2 layers of detail per pixel), so stroke size grows as the count drops. At Low, detail strokes are roughly 9-17 x 2-4 px on the 720p canvas.

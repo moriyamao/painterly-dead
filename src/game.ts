@@ -41,8 +41,20 @@ export class Game {
   constructor() {
     const s = this.scene;
     s.background = new THREE.Color(0x05060a);
-    s.fog = new THREE.FogExp2(0x070a10, 0.035);
-    s.add(new THREE.HemisphereLight(0x33405a, 0x14100c, 0.9));
+    s.fog = new THREE.FogExp2(0x0a0f1a, 0.017);
+    s.add(new THREE.HemisphereLight(0x33405a, 0x14100c, 0.85));
+    // Moonlight over the open world. Its shadow map is rendered once (static level geometry),
+    // which keeps the condo interior dark without paying for shadows every frame.
+    const moon = new THREE.DirectionalLight(0x8fa6d8, 0.75);
+    moon.position.set(20 - 55, 90, 20 - 40);
+    moon.target.position.set(20, 0, 20);
+    moon.castShadow = true;
+    moon.shadow.mapSize.set(2048, 2048);
+    const sc = moon.shadow.camera;
+    sc.left = -92; sc.right = 92; sc.top = 92; sc.bottom = -92; sc.near = 10; sc.far = 220;
+    moon.shadow.bias = -0.0015; moon.shadow.normalBias = 0.12;
+    s.add(moon, moon.target);
+    this.player.camera.traverse((o) => { o.receiveShadow = true; });
     s.add(this.level.group, this.player.camera);
     for (const [x, z] of SPAWNS.fuel) this.addPickup('fuel', x, z);
     for (const [x, z] of SPAWNS.health) this.addPickup('health', x, z);
@@ -76,6 +88,7 @@ export class Game {
     else if (type === 'health') { add(0.32, 0.22, 0.24, 0xe6dfcf, 0, 0, 0, 0.4); add(0.2, 0.06, 0.25, 0xc0261c, 0, 0.02, 0, 0.5); add(0.06, 0.18, 0.25, 0xc0261c, 0, 0.02, 0, 0.5); }
     else if (type === 'ammo') { add(0.26, 0.14, 0.16, 0x5a6a3a, 0, 0, 0, 0.35); add(0.27, 0.04, 0.17, 0xd9b84a, 0, 0.03, 0, 0.5); }
     else { const b = add(0.95, 0.05, 0.18, 0xa87a44, 0, 0, 0, 0.3); b.rotation.z = 0.5; const c = add(0.95, 0.05, 0.18, 0x8f6636, 0.05, -0.02, 0.05, 0.3); c.rotation.z = 0.35; }
+    g.traverse((o) => { o.receiveShadow = true; });
     g.position.set(x, type === 'board' ? 0.45 : 0.5, z);
     this.scene.add(g);
     this.pickups.push({ type, x, z, mesh: g, taken: false, phase: x + z });
@@ -83,6 +96,7 @@ export class Game {
 
   spawnZombie(type: ZType, x: number, z: number): Zombie {
     const zb = new Zombie(type, x, z, this.rnd);
+    zb.group.traverse((o) => { o.receiveShadow = true; });
     this.zombies.push(zb);
     this.scene.add(zb.group);
     return zb;
@@ -352,6 +366,11 @@ export class Game {
       e.light.intensity = e.base * fl;
       e.mat.emissiveIntensity = 1.5 * fl + 0.1;
     }
+    for (const f of this.level.fires) {
+      const fl = 0.75 + 0.2 * Math.sin(t * 11 + f.phase) + 0.12 * Math.sin(t * 23.7 + f.phase * 2);
+      f.light.intensity = 14 * fl;
+      f.mat.emissiveIntensity = 2.2 * fl;
+    }
     if (this.powerOn && this.powerT < 2) {
       this.powerT += dt;
       const k = Math.min(1, this.powerT / 1.5);
@@ -414,10 +433,10 @@ export class Game {
 
   objectiveText(): string {
     if (this.bossDead) return 'The stairwell is clear.';
-    if (this.powerOn) return 'Kill <b>The Super</b> in the stairwell lobby (east end, red door).';
+    if (this.powerOn) return 'Kill <b>The Super</b> in the condo stairwell lobby (red door at the far end of the corridor).';
     const carried = this.player.fuel;
-    if (this.fuelDelivered + carried >= FUEL_NEEDED) return `Bring the fuel to the <b>generator</b> (north-east room). <b>${this.fuelDelivered}/${FUEL_NEEDED}</b>`;
-    return `Find fuel cans for the generator. <b>${this.fuelDelivered}/${FUEL_NEEDED}</b>` + (carried ? ` &middot; carrying ${carried}` : '');
+    if (this.fuelDelivered + carried >= FUEL_NEEDED) return `Bring the fuel to the <b>generator</b> in the condo (last door on the left of the corridor). <b>${this.fuelDelivered}/${FUEL_NEEDED}</b>`;
+    return `Find fuel cans: one in the condo, one at the gas station, one in the park shed. <b>${this.fuelDelivered}/${FUEL_NEEDED}</b>` + (carried ? ` &middot; carrying ${carried}` : '');
   }
 
   // ---- debug / test API ------------------------------------------------------------

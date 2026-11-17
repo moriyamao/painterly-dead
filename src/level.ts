@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mat, uniqueMat, boxGeo, type TexName } from './materials';
+import { mat, uniqueMat, boxGeo, signMaterial, skyMaterial } from './materials';
 import { NavGrid, type Box } from './nav';
 
 export const WALL_H = 3;
@@ -23,16 +23,18 @@ const C = {
   bone: 0xd9cfb4, cloth: 0x6e2f2c, clothBlue: 0x33485e, door: 0x5b4630, exitDoor: 0x7d2a22,
 };
 
+// The condo ground floor sits at x 2..38, z 4..34. The open world around it spans -40..80.
 export const SPAWNS = {
-  player: { x: 3.5, z: 20, yaw: -Math.PI / 2 },
-  walkers: [[7, 29], [14, 26], [17, 31], [24, 29], [5, 12], [13, 14], [21, 11], [34, 20]] as [number, number][],
-  runners: [[22, 25], [24, 14], [32, 27]] as [number, number][],
+  player: { x: -10, z: 20, yaw: -Math.PI / 2 },   // on the street, facing the condo entrance
+  walkers: [[7, 29], [17, 31], [24, 29], [13, 14], [21, 11], [12, -14], [60, 22], [-12, 64]] as [number, number][],
+  runners: [[32, 27], [-12, -24], [66, 6]] as [number, number][],
   boss: { x: 32, z: 9 },
-  fuel: [[3, 30], [16.8, 10.6], [21, 33]] as [number, number][],
-  health: [[19, 33], [8.8, 16.5], [37, 20]] as [number, number][],
-  ammo: [[6.5, 31], [6, 10], [25, 16.5], [30.5, 23.5]] as [number, number][],
-  board: [[12.5, 31], [28, 25.5], [11.5, 16.5], [22, 19]] as [number, number][],
+  fuel: [[21, 33], [-35.5, 20], [68, 32]] as [number, number][],          // condo unit, gas station kiosk, park shed
+  health: [[19, 33], [8.8, 16.5], [20, -20]] as [number, number][],
+  ammo: [[6.5, 31], [25, 16.5], [-27, 17.5], [52, 10]] as [number, number][],
+  board: [[12.5, 31], [28, 25.5], [-4.5, 14], [6, -4]] as [number, number][],
 };
+export interface FireLight { light: THREE.PointLight; mat: THREE.MeshLambertMaterial; phase: number }
 
 export class Level {
   group = new THREE.Group();
@@ -41,6 +43,7 @@ export class Level {
   emergency: EmergencyLight[] = [];
   ceiling: CeilingLight[] = [];
   moon: THREE.PointLight[] = [];
+  fires: FireLight[] = [];
   nav = new NavGrid();
   generator = { x: 35.6, z: 32.2 };
   genLamp!: THREE.MeshLambertMaterial;
@@ -56,6 +59,7 @@ export class Level {
     mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
+    mesh.castShadow = true; mesh.receiveShadow = true;   // static moon shadow map, rendered once
     this.group.add(mesh);
     if (collide) this.colliders.push({ minX: x0, maxX: x1, minY: y0, maxY: y1, minZ: z0, maxZ: z1 });
     return mesh;
@@ -123,7 +127,9 @@ export class Level {
     // Moonlit pane: an emissive panel on the inner wall face plus a cold fill light.
     const pane = mat(0x6f8fc8, 'none', 0x8fb4ff, 0.9);
     const bar = mat(C.woodDark);
-    const off = c + inward * 0.11;
+    const off = c + inward * 0.11, out = c - inward * 0.11;
+    if (axis === 'x') { this.box(a - 0.8, a + 0.8, 1.0, 2.3, out - 0.02, out + 0.02, pane, false); this.box(a - 0.9, a + 0.9, 0.88, 1.0, out - 0.1, out + 0.1, bar, false); }
+    else { this.box(out - 0.02, out + 0.02, 1.0, 2.3, a - 0.8, a + 0.8, pane, false); this.box(out - 0.1, out + 0.1, 0.88, 1.0, a - 0.9, a + 0.9, bar, false); }
     if (axis === 'x') {
       this.box(a - 0.8, a + 0.8, 1.0, 2.3, off - 0.02, off + 0.02, pane, false);
       this.box(a - 0.04, a + 0.04, 1.0, 2.3, off - 0.05, off + 0.05, bar, false);
@@ -216,11 +222,25 @@ export class Level {
   private build() {
     const wallN = mat(C.plaster, 'grunge'), wallS = mat(C.teal, 'grunge'), wallOuter = mat(C.plasterDark, 'grunge');
     // floors + ceiling
-    this.box(0, 40, -0.2, 0, 16, 24, mat(C.floorDark, 'tiles'), false);     // corridor strip
-    this.box(0, 40, -0.2, 0, 24, 40, mat(C.floor, 'planks'), false);
-    this.box(0, 26, -0.2, 0, 0, 16, mat(C.floor, 'planks'), false);
-    this.box(26, 40, -0.2, 0, 0, 16, mat(C.floorDark, 'tiles'), false);     // lobby
-    this.box(0, 40, WALL_H, WALL_H + 0.2, 0, 40, mat(C.ceiling, 'grunge'), false);
+    this.box(1.9, 38.1, -0.2, 0, 16, 24, mat(C.floorDark, 'tiles'), false);     // corridor strip
+    this.box(1.9, 38.1, -0.2, 0, 24, 34.1, mat(C.floor, 'planks'), false);
+    this.box(1.9, 26, -0.2, 0, 7.9, 16, mat(C.floor, 'planks'), false);
+    this.box(26, 38.1, -0.2, 0, 3.9, 16, mat(C.floorDark, 'tiles'), false);     // stairwell lobby
+    this.box(1.9, 38.1, WALL_H, WALL_H + 0.2, 7.9, 34.1, mat(C.ceiling, 'grunge'), false);
+    this.box(26, 38.1, WALL_H, WALL_H + 0.2, 3.9, 7.9, mat(C.ceiling, 'grunge'), false);
+    // the condo tower above the ground floor: nine more storeys of bays and balconies
+    const tower = mat(0x8f958c, 'facade');
+    this.box(1.9, 38.1, WALL_H + 0.2, 30, 7.9, 34.1, tower, false);
+    this.box(26, 38.1, WALL_H + 0.2, 30, 3.9, 7.9, tower, false);
+    this.box(1.4, 38.6, 30, 30.6, 3.4, 34.6, mat(C.plasterDark, 'grunge'), false);
+    this.box(16, 22, 30.6, 33, 18, 24, mat(C.metal, 'grunge'), false);            // roof plant
+    for (let f = 1; f < 9; f++) this.box(1.5, 1.9, f * 3 + 0.1, f * 3 + 0.25, 8, 34, mat(C.plasterDark), false);   // balcony slabs, street side
+    // entrance canopy + sign over the front door
+    this.box(-1.2, 2, 2.75, 2.95, 17.2, 22.8, mat(C.exitDoor, 'grunge'), false);
+    this.box(-1.1, -0.9, 0, 2.75, 17.3, 17.5, mat(C.metal)); this.box(-1.1, -0.9, 0, 2.75, 22.5, 22.7, mat(C.metal));
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.75), signMaterial('MARROW COURT CONDOMINIUMS', 0.8));
+    sign.position.set(1.8, 4.3, 20); sign.rotation.y = -Math.PI / 2;
+    this.group.add(sign);
 
     // walls along x
     this.wall('x', 22, 2, 38, [[6.5, 1.4], [15.5, 1.4], [24.5, 1.4], [33.5, 1.4]], wallN);
@@ -229,7 +249,7 @@ export class Level {
     this.wall('x', 8, 2, 26, [], wallOuter);
     this.wall('x', 4, 26, 38, [], wallOuter);
     // walls along z
-    this.wall('z', 2, 8, 34, [], wallOuter);
+    this.wall('z', 2, 8, 34, [[20, 2.0]], wallOuter);     // front entrance onto the street
     this.wall('z', 38, 4, 34, [], wallOuter);
     this.wall('z', 11, 22, 34, [[28, 1.4]], wallN);
     this.wall('z', 20, 22, 34, [[28, 1.4]], wallN);
@@ -251,12 +271,13 @@ export class Level {
     this.door('link23', 'z', 20, 28, 1.4, false);
     this.door('link45', 'z', 10, 13, 1.4, true);
     this.door('link56', 'z', 18, 13, 1.4, false);
+    this.door('front', 'z', 2, 20, 2.0, false);
 
     // windows + moonlight
     for (const a of [6.5, 15.5, 24.5, 33.5]) this.windowAt('x', 34, a, -1);
     for (const a of [6, 14, 22]) this.windowAt('x', 8, a, 1);
     this.windowAt('z', 38, 14, -1);
-    this.windowAt('z', 2, 20, 1);
+    this.windowAt('z', 2, 12, 1); this.windowAt('z', 2, 28, 1);
 
     // lights
     for (const [x, z] of [[9, 20], [20, 20], [31, 20], [32, 12], [33, 27]]) this.emergencyAt(x, z);
@@ -289,6 +310,123 @@ export class Level {
     this.crate(36.6, 11.8, 0.9, 0, C.rust); this.crate(37.3, 11.7, 0.7, 0.0);
     this.pillar(29.5, 12.5); this.pillar(33.5, 7.5);
     this.crate(27, 5); this.crate(27.1, 16.9, 0.8, 0, C.rust); this.crate(37.2, 16.8, 0.9);
+    this.buildOutside();
+  }
+
+  // ---- open world ----------------------------------------------------------
+  private car(x: number, z: number, alongX: boolean, color: number) {
+    const L = 4.2, W = 1.8;
+    const lx = alongX ? L : W, lz = alongX ? W : L;
+    const x0 = x - lx / 2, x1 = x + lx / 2, z0 = z - lz / 2, z1 = z + lz / 2;
+    this.box(x0, x1, 0.3, 1.0, z0, z1, mat(color, 'grunge'), false);
+    const ix = alongX ? 1.0 : 0.12, iz = alongX ? 0.12 : 1.0;
+    this.box(x0 + ix, x1 - ix, 1.0, 1.55, z0 + iz, z1 - iz, mat(0x1f2a3a), false);
+    const wheel = mat(0x15161a);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const wx = x + sx * (lx / 2 - (alongX ? 0.8 : 0.1)), wz = z + sz * (lz / 2 - (alongX ? 0.1 : 0.8));
+      this.box(wx - (alongX ? 0.35 : 0.14), wx + (alongX ? 0.35 : 0.14), 0, 0.7, wz - (alongX ? 0.14 : 0.35), wz + (alongX ? 0.14 : 0.35), wheel, false);
+    }
+    this.solid(x0, x1, 1.55, z0, z1);
+  }
+  private tree(x: number, z: number, h = 3.2) {
+    this.box(x - 0.22, x + 0.22, 0, h, z - 0.22, z + 0.22, mat(0x3a2a1c, 'planks'));
+    const leaf = mat(0x2f5a34, 'grass'), leaf2 = mat(0x24482c, 'grass');
+    this.box(x - 1.5, x + 1.5, h - 0.4, h + 1.6, z - 1.5, z + 1.5, leaf, false);
+    this.box(x - 1.0, x + 0.9, h + 1.4, h + 2.6, z - 0.9, z + 1.0, leaf2, false);
+    this.box(x - 1.9, x - 0.6, h + 0.1, h + 1.1, z - 0.7, z + 0.8, leaf2, false);
+  }
+  private shell(x0: number, x1: number, z0: number, z1: number, h: number, color: number) {
+    this.box(x0, x1, 0, h, z0, z1, mat(color, 'facade'));
+    this.box(x0 - 0.3, x1 + 0.3, h, h + 0.4, z0 - 0.3, z1 + 0.3, mat(C.plasterDark, 'grunge'), false);
+  }
+  private lamp(x: number, z: number, armX: number) {
+    this.box(x - 0.08, x + 0.08, 0, 5, z - 0.08, z + 0.08, mat(C.metal));
+    if (armX) this.box(Math.min(x, x + armX), Math.max(x, x + armX), 4.9, 5.0, z - 0.06, z + 0.06, mat(C.metal), false);
+    this.box(x + armX - 0.25, x + armX + 0.25, 4.75, 4.9, z - 0.15, z + 0.15, mat(0x50504a), false);
+  }
+  private fire(x: number, z: number) {
+    this.box(x - 0.3, x + 0.3, 0, 0.9, z - 0.3, z + 0.3, mat(C.rust, 'grunge'));
+    const m = uniqueMat(0x401800, 'none', 0xff7a20, 2.2);
+    this.box(x - 0.22, x + 0.22, 0.9, 1.15, z - 0.22, z + 0.22, m, false);
+    const light = new THREE.PointLight(0xff8a30, 14, 14, 1.5);
+    light.position.set(x, 1.5, z);
+    this.group.add(light);
+    this.fires.push({ light, mat: m, phase: x + z * 0.7 });
+  }
+  private bench(x: number, z: number) {
+    this.box(x - 0.9, x + 0.9, 0.4, 0.5, z - 0.25, z + 0.25, mat(C.wood, 'planks'), false);
+    this.box(x - 0.9, x + 0.9, 0.5, 0.95, z + 0.2, z + 0.28, mat(C.wood, 'planks'), false);
+    this.solid(x - 0.9, x + 0.9, 0.9, z - 0.25, z + 0.28);
+  }
+
+  private buildOutside() {
+    const grass = mat(0x3f5c36, 'grass'), asphalt = mat(0x3a3c41, 'grunge'), walk = mat(0x7b7c72, 'tiles'), line = mat(0xcfc9a8);
+    const fence = mat(0x2c3033, 'planks');
+    this.box(-40, 80, -0.6, -0.04, -40, 80, grass, false);
+    // main street (runs north-south past the entrance) and a cross street to the north
+    this.box(-18, -6, -0.6, -0.02, -40, 80, asphalt, false);
+    this.box(-40, 80, -0.6, -0.021, 44, 54, asphalt, false);
+    for (let z = -38; z < 78; z += 6) if (z < 42 || z > 54) this.box(-12.1, -11.9, -0.02, -0.005, z, z + 3, line, false);
+    for (let x = -4; x < 78; x += 6) this.box(x, x + 3, -0.02, -0.005, 48.9, 49.1, line, false);
+    // sidewalks and the forecourt up to the front door
+    this.box(-6, -3, -0.6, 0, -40, 44, walk, false);
+    this.box(-21, -18, -0.6, 0, -40, 44, walk, false);
+    this.box(-3, 1.9, -0.6, 0, 16.5, 23.5, walk, false);
+    this.box(-3, 80, -0.6, 0, 41, 44, walk, false);
+    // parking for residents, south of the tower
+    this.box(-3, 30, -0.6, -0.02, -24, 3.5, asphalt, false);
+    for (let x = 0; x <= 27; x += 3) { this.box(x - 0.06, x + 0.06, -0.02, -0.005, -23, -18, line, false); this.box(x - 0.06, x + 0.06, -0.02, -0.005, -3, 2, line, false); }
+    this.car(1.5, -20.5, false, 0x6b2a26); this.car(7.5, -20.3, false, 0x3b4a5c); this.car(16.5, -20.6, false, 0x7a7a70);
+    this.car(4.5, -0.6, false, 0x2f4a3a); this.car(13.5, -0.4, false, 0x8a6a2a); this.car(22.5, -0.8, false, 0x3b3f4a);
+    this.car(11, -11, true, 0x54585e);                    // abandoned mid-lane
+    this.box(27, 29.4, 0, 1.3, 1.2, 2.6, mat(0x2f4a3a, 'grunge'));   // dumpster
+    // wrecks on the street
+    this.car(-9, 6, false, 0x7a3a2a); this.car(-14.5, 31, false, 0x3b4a5c); this.car(-10.5, 58, true, 0x6a6a60); this.car(-15, -18, false, 0x8a8478);
+    this.car(30, 47, true, 0x2f3a4a); this.car(58, 51, true, 0x6b2a26);
+    for (const z of [-30, -6, 34, 70]) { this.lamp(-5.2, z, -1.6); this.lamp(-18.8, z + 12, 1.6); }
+    for (const x of [14, 40, 66]) this.lamp(x, 43.2, 0);
+    this.fire(-4.4, 25.5); this.fire(14, -9);
+
+    // gas station across the street: canopy, pumps, kiosk (a fuel can is inside)
+    this.box(-33, -23, -0.6, -0.02, 11, 29, asphalt, false);
+    this.box(-32, -24, 4.2, 4.6, 13, 27, mat(0x8a2a22, 'grunge'), false);
+    for (const [x, z] of [[-31.5, 13.5], [-24.5, 13.5], [-31.5, 26.5], [-24.5, 26.5]]) this.box(x - 0.2, x + 0.2, 0, 4.2, z - 0.2, z + 0.2, mat(C.bone, 'grunge'));
+    for (const z of [17.5, 22.5]) { this.box(-28.4, -27.6, 0, 1.7, z - 0.5, z + 0.5, mat(0xa83226, 'grunge')); this.box(-28.45, -27.55, 1.1, 1.45, z - 0.3, z + 0.3, mat(0x1f2a3a), false); }
+    const kiosk = mat(0x8f958c, 'grunge');
+    this.wall('z', -38, 16, 24, [], kiosk);
+    this.wall('x', 16, -38, -33, [], kiosk); this.wall('x', 24, -38, -33, [], kiosk);
+    this.wall('z', -33, 16, 24, [[20, 1.6]], kiosk);
+    this.box(-38.3, -32.7, WALL_H, WALL_H + 0.25, 15.7, 24.3, mat(C.plasterDark, 'grunge'), false);
+    this.box(-38, -33, -0.03, 0, 16, 24, mat(C.floorDark, 'tiles'), false);
+    this.box(-37.8, -37.2, 0, 1.0, 17, 23, mat(C.wood, 'planks'));     // counter
+    const gs = new THREE.Mesh(new THREE.PlaneGeometry(7, 0.9), signMaterial('GAS  &  GO', 0.35));
+    gs.position.set(-23.95, 4.4, 20); gs.rotation.y = Math.PI / 2;
+    this.group.add(gs);
+
+    // park east of the tower: paths, trees, a pond and a tool shed (a fuel can is inside)
+    this.box(42, 78, -0.6, 0, 19, 21, walk, false);
+    this.box(59, 61, -0.6, 0, -8, 41, walk, false);
+    this.box(48, 56, -0.6, -0.01, 26, 34, mat(0x23405a, 'none', 0x16304a, 0.5), false);
+    for (const [x, z] of [[46, 2], [53, -4], [66, -2], [74, 10], [70, 18], [47, 14], [45, 36], [56, 38], [74, 38], [65, 24], [52, 22]]) this.tree(x, z, 2.8 + ((x * 7 + z * 3) % 5) * 0.25);
+    this.bench(57.5, 17.5); this.bench(63, 23.5); this.bench(50, 24.5);
+    const shed = mat(C.woodDark, 'planks');
+    this.wall('z', 70, 30, 34, [], shed); this.wall('x', 30, 66, 70, [], shed); this.wall('x', 34, 66, 70, [], shed);
+    this.wall('z', 66, 30, 34, [[32, 1.4]], shed);
+    this.box(65.7, 70.3, WALL_H, WALL_H + 0.2, 29.7, 34.3, mat(C.rust, 'grunge'), false);
+    this.box(69.3, 69.8, 0, 1.2, 30.4, 31.6, mat(C.metal, 'grunge'));
+    // trees along the street and behind the tower
+    for (const [x, z] of [[-4.5, 9], [-4.5, 33], [-19.5, 2], [-19.5, 38], [8, 38], [22, 38], [34, 38], [41, 30], [41, 10], [34, -6]]) this.tree(x, z, 3.4);
+
+    // the rest of the block: neighbouring buildings (solid shells) and the perimeter fence
+    this.shell(-2, 30, 58, 76, 18, 0x7a6a5a); this.shell(36, 76, 58, 76, 12, 0x5e6b72);
+    this.shell(-38, -22, 58, 76, 15, 0x6b5a4a); this.shell(-38, -22, -36, -6, 15, 0x5a626b);
+    this.shell(-38, -22, 32, 42, 7, 0x77705e); this.shell(0, 30, -38, -29, 9, 0x6a5a52); this.shell(40, 76, -38, -14, 21, 0x70766e);
+    this.box(-39.4, -39, 0, 2.6, -39.4, 79.4, fence); this.box(79, 79.4, 0, 2.6, -39.4, 79.4, fence);
+    this.box(-39.4, 79.4, 0, 2.6, -39.4, -39, fence); this.box(-39.4, 79.4, 0, 2.6, 79, 79.4, fence);
+
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(280, 24, 12), skyMaterial());
+    sky.position.set(20, 0, 20);
+    this.group.add(sky);
   }
 
   private buildGenerator() {
