@@ -1,0 +1,152 @@
+import * as THREE from 'three';
+
+// Camera clip planes are shared with the G-buffer depth reconstruction.
+export const GB_NEAR = 0.05;
+export const GB_FAR = 80;
+
+export function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Every scene material is patched so its fragment shader also writes
+ * view-space normal + linear depth to colour attachment 1 (the G-buffer the
+ * stroke pass reads).
+ */
+function patch<T extends THREE.Material>(m: T): T {
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader =
+      'layout(location = 1) out highp vec4 gND;\n' +
+      s.fragmentShader.replace(
+        '#include <dithering_fragment>',
+        `#include <dithering_fragment>
+        {
+          float zn = gl_FragCoord.z * 2.0 - 1.0;
+          float lin = ${(2 * GB_NEAR * GB_FAR).toFixed(4)} / (${(GB_FAR + GB_NEAR).toFixed(4)} - zn * ${(GB_FAR - GB_NEAR).toFixed(4)});
+          gND = vec4(normalize(normal) * 0.5 + 0.5, lin);
+        }`,
+      );
+  };
+  return m;
+}
+
+function makeTex(seed: number, draw: (ctx: CanvasRenderingContext2D, s: number, r: () => number) => void): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ctx = c.getContext('2d')!;
+  draw(ctx, 256, mulberry32(seed));
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function blotches(ctx: CanvasRenderingContext2D, s: number, r: () => number, n: number, lo: number, hi: number) {
+  for (let i = 0; i < n; i++) {
+    const v = Math.floor(lo + r() * (hi - lo));
+    ctx.fillStyle = `rgba(${v},${v},${v},${0.05 + r() * 0.12})`;
+    const x = r() * s, y = r() * s, w = 8 + r() * 60, h = 8 + r() * 60;
+    ctx.beginPath();
+    ctx.ellipse(x, y, w, h, r() * 3, 0, 6.3);
+    ctx.fill();
+  }
+}
+
+let _tex: { grunge: THREE.Texture; planks: THREE.Texture; tiles: THREE.Texture } | null = null;
+export function textures() {
+  if (_tex) return _tex;
+  const grunge = makeTex(11, (ctx, s, r) => {
+    ctx.fillStyle = '#cfcfcf';
+    ctx.fillRect(0, 0, s, s);
+    blotches(ctx, s, r, 90, 90, 255);
+    ctx.strokeStyle = 'rgba(40,40,40,0.35)';
+    for (let i = 0; i < 7; i++) {
+      ctx.lineWidth = 0.6 + r() * 1.2;
+      ctx.beginPath();
+      let x = r() * s, y = r() * s;
+      ctx.moveTo(x, y);
+      for (let k = 0; k < 6; k++) { x += (r() - 0.5) * 50; y += r() * 30; ctx.lineTo(x, y); }
+      ctx.stroke();
+    }
+    // water stains running down
+    for (let i = 0; i < 10; i++) {
+      const x = r() * s, w = 4 + r() * 14, h = 40 + r() * 140;
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, 'rgba(60,50,40,0.28)');
+      g.addColorStop(1, 'rgba(60,50,40,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x, 0, w, h);
+    }
+  });
+  const planks = makeTex(23, (ctx, s, r) => {
+    for (let i = 0; i < 8; i++) {
+      const v = 150 + Math.floor(r() * 90);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(i * 32, 0, 32, s);
+      ctx.fillStyle = 'rgba(20,20,20,0.6)';
+      ctx.fillRect(i * 32, 0, 2, s);
+      const off = r() * s;
+      ctx.fillRect(i * 32, off, 32, 2);
+      ctx.strokeStyle = 'rgba(40,40,40,0.18)';
+      for (let k = 0; k < 5; k++) {
+        const x = i * 32 + 4 + r() * 24;
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + (r() - 0.5) * 6, s); ctx.stroke();
+      }
+    }
+    blotches(ctx, s, r, 30, 40, 200);
+  });
+  const tiles = makeTex(37, (ctx, s, r) => {
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+      const v = 150 + Math.floor(r() * 80);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(x * 64, y * 64, 64, 64);
+    }
+    ctx.fillStyle = 'rgba(25,25,25,0.7)';
+    for (let i = 0; i < 4; i++) { ctx.fillRect(i * 64, 0, 3, s); ctx.fillRect(0, i * 64, s, 3); }
+    blotches(ctx, s, r, 40, 30, 220);
+  });
+  _tex = { grunge, planks, tiles };
+  return _tex;
+}
+
+export type TexName = 'grunge' | 'planks' | 'tiles' | 'none';
+const cache = new Map<string, THREE.MeshLambertMaterial>();
+
+/** Shared (cached) Lambert material. */
+export function mat(color: number, tex: TexName = 'none', emissive = 0x000000, emissiveIntensity = 1): THREE.MeshLambertMaterial {
+  const key = `${color}|${tex}|${emissive}|${emissiveIntensity}`;
+  let m = cache.get(key);
+  if (!m) {
+    m = uniqueMat(color, tex, emissive, emissiveIntensity);
+    cache.set(key, m);
+  }
+  return m;
+}
+
+/** Un-cached material for things whose colour/emissive animates. */
+export function uniqueMat(color: number, tex: TexName = 'none', emissive = 0x000000, emissiveIntensity = 1): THREE.MeshLambertMaterial {
+  const m = new THREE.MeshLambertMaterial({ color, emissive, emissiveIntensity });
+  if (tex !== 'none') m.map = textures()[tex];
+  return patch(m);
+}
+
+/** Box geometry whose UVs tile once every 2 m regardless of box size. */
+export function boxGeo(w: number, h: number, d: number): THREE.BoxGeometry {
+  const g = new THREE.BoxGeometry(w, h, d);
+  const uv = g.attributes.uv as THREE.BufferAttribute;
+  const sc: [number, number][] = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) {
+    for (let i = 0; i < 4; i++) {
+      const k = f * 4 + i;
+      uv.setXY(k, uv.getX(k) * sc[f][0] * 0.5, uv.getY(k) * sc[f][1] * 0.5);
+    }
+  }
+  return g;
+}

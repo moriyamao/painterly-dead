@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Painterly Dead</title>
+<style>
+  :root { --bone: #e8dcc0; --blood: #b3261e; --ink: #0b0d10; --teal: #3f6b68; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: Georgia, 'Times New Roman', serif; color: var(--bone); user-select: none; }
+  #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #000; }
+  #frame { position: relative; width: min(100vw, 177.78vh); height: min(56.25vw, 100vh); container-type: size; }
+  canvas#c { width: 100%; height: 100%; display: block; }
+  .layer { position: absolute; inset: 0; pointer-events: none; }
+  .hidden { display: none !important; }
+  .rough { filter: url(#rough); }
+
+  #vignette { background: radial-gradient(ellipse at center, rgba(120,0,0,0) 45%, rgba(150,8,4,0.85) 100%); opacity: 0; }
+  #crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: var(--bone); opacity: 0.75; box-shadow: 0 0 0 2px rgba(0,0,0,0.45); }
+  #bars { position: absolute; left: 2.5cqw; bottom: 3.5cqh; width: 22cqw; }
+  .bar { height: 1.6cqh; background: rgba(8,8,10,0.6); border: 2px solid rgba(232,220,192,0.55); margin-top: 0.8cqh; border-radius: 3px 9px 4px 8px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 100%; }
+  #hp > i { background: linear-gradient(90deg, #7a1410, var(--blood)); }
+  #st > i { background: linear-gradient(90deg, #7d8f52, #c9c27a); }
+  .lbl { font-size: 1.5cqh; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.8; font-style: italic; }
+  #ammo { position: absolute; right: 2.5cqw; bottom: 3.5cqh; text-align: right; font-size: 4.2cqh; font-style: italic; text-shadow: 2px 2px 0 #000; }
+  #ammo small { display: block; font-size: 1.7cqh; letter-spacing: 0.2em; opacity: 0.8; text-transform: uppercase; }
+  #objective { position: absolute; left: 2.5cqw; top: 3cqh; font-size: 2.3cqh; font-style: italic; text-shadow: 2px 2px 0 #000; max-width: 45cqw; }
+  #objective b { color: #e9b44c; font-weight: normal; }
+  #inv { position: absolute; right: 2.5cqw; top: 3cqh; font-size: 1.9cqh; text-align: right; text-shadow: 2px 2px 0 #000; letter-spacing: 0.08em; }
+  #prompt { position: absolute; left: 0; right: 0; top: 60%; text-align: center; font-size: 2.3cqh; font-style: italic; text-shadow: 2px 2px 0 #000; }
+  #hold { position: absolute; left: 42%; right: 42%; top: 65.5%; height: 1cqh; border: 2px solid rgba(232,220,192,0.6); border-radius: 4px; overflow: hidden; }
+  #hold > i { display: block; height: 100%; width: 0; background: #e9b44c; }
+  #msg { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-size: 3cqh; font-style: italic; color: #f1e3b8; text-shadow: 2px 2px 0 #000; transition: opacity 0.4s; }
+  #boss { position: absolute; left: 25%; right: 25%; top: 5cqh; text-align: center; }
+  #boss .bar { height: 2cqh; }
+  #boss .bar > i { background: linear-gradient(90deg, #4a0b08, #d1361f); }
+  #boss span { font-size: 2.4cqh; letter-spacing: 0.3em; text-transform: uppercase; font-style: italic; text-shadow: 2px 2px 0 #000; }
+  #fps { position: absolute; left: 50%; bottom: 1cqh; transform: translateX(-50%); font: 1.5cqh monospace; opacity: 0.55; }
+
+  .screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: auto; background: radial-gradient(ellipse at center, rgba(6,8,10,0.35) 0%, rgba(4,5,7,0.9) 100%); }
+  .screen h1 { font-size: 13cqh; margin: 0; font-style: italic; font-weight: 900; letter-spacing: 0.02em; color: var(--bone); text-shadow: 0.5cqh 0.5cqh 0 var(--blood), 1cqh 1cqh 0 rgba(0,0,0,0.7); transform: rotate(-2deg); }
+  .screen h1 em { color: var(--blood); text-shadow: 0.5cqh 0.5cqh 0 #000; font-style: italic; }
+  .screen h2 { font-size: 8cqh; margin: 0 0 2cqh; font-style: italic; }
+  .screen p { font-size: 2.2cqh; max-width: 60cqw; line-height: 1.5; opacity: 0.9; margin: 1.2cqh 0; font-style: italic; }
+  .screen .keys { font-size: 1.7cqh; opacity: 0.7; letter-spacing: 0.06em; }
+  button, select { font-family: inherit; font-style: italic; font-size: 2.6cqh; color: var(--ink); background: var(--bone); border: 0; padding: 1.1cqh 3.4cqw; margin: 1cqh; cursor: pointer; border-radius: 4px 14px 6px 12px; box-shadow: 0.4cqh 0.4cqh 0 var(--blood); }
+  button:hover { background: #fff3d2; transform: translate(-1px, -1px); }
+  select { font-size: 1.9cqh; padding: 0.6cqh 1cqw; box-shadow: none; margin: 0; }
+  #settings { display: grid; grid-template-columns: auto 22cqw 6cqw; gap: 1.2cqh 1.5cqw; align-items: center; font-size: 1.9cqh; text-align: right; margin: 2cqh 0; font-style: italic; }
+  #settings input[type=range] { width: 100%; accent-color: var(--blood); }
+  #settings span { text-align: left; font-family: monospace; font-style: normal; opacity: 0.8; }
+  #bench { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font-size: 3cqh; font-style: italic; text-shadow: 2px 2px 0 #000; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <filter id="rough"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="7"/></filter>
+</svg>
+<div id="stage"><div id="frame">
+  <canvas id="c" width="1280" height="720"></canvas>
+  <div id="vignette" class="layer"></div>
+  <div id="hud" class="layer hidden">
+    <div id="crosshair"></div>
+    <div id="objective" class="rough"></div>
+    <div id="inv"></div>
+    <div id="boss" class="hidden"><span class="rough">The Super</span><div class="bar"><i id="bossFill"></i></div></div>
+    <div id="msg" class="rough"></div>
+    <div id="prompt"></div>
+    <div id="hold" class="hidden"><i id="holdFill"></i></div>
+    <div id="bars">
+      <div class="lbl">Health</div><div class="bar" id="hp"><i id="hpFill"></i></div>
+      <div class="lbl" style="margin-top:1cqh">Stamina</div><div class="bar" id="st"><i id="stFill"></i></div>
+    </div>
+    <div id="ammo"><span id="ammoMain">12 / 24</span><small id="ammoSub">Pistol</small></div>
+  </div>
+  <div id="bench" class="layer hidden"></div>
+  <div id="fps" class="layer"></div>
+
+  <div id="title" class="screen">
+    <h1 class="rough">Painterly <em>Dead</em></h1>
+    <p class="rough">The power is out on the ninth floor. Find three fuel cans, feed the generator, and get past whatever is waiting in the stairwell.</p>
+    <button id="startBtn" class="rough">Begin</button>
+    <p class="keys">WASD move &middot; Mouse look &middot; Shift sprint &middot; Click attack &middot; R reload &middot; 1/2 weapons &middot; E interact (hold at a door to barricade) &middot; F flashlight &middot; Esc pause &middot; F2 plain render &middot; F3 benchmark</p>
+  </div>
+  <div id="pause" class="screen hidden">
+    <h2 class="rough">Paused</h2>
+    <div id="settings">
+      <label for="setPreset">Paint quality</label>
+      <select id="setPreset"><option value="low">Low (~80k strokes)</option><option value="medium">Medium (~250k)</option><option value="high">High (~600k)</option><option value="ultra">Ultra (1M+, discrete GPU)</option></select><span id="valPreset"></span>
+      <label for="setDensity">Stroke density</label><input id="setDensity" type="range" min="25" max="100" value="100" /><span id="valDensity">100%</span>
+      <label for="setSens">Mouse sensitivity</label><input id="setSens" type="range" min="20" max="250" value="100" /><span id="valSens">1.0</span>
+      <label for="setVol">Volume</label><input id="setVol" type="range" min="0" max="100" value="70" /><span id="valVol">70</span>
+      <label for="setBoil">Paint boil</label><input id="setBoil" type="checkbox" checked style="justify-self:start" /><span></span>
+      <label for="setPlain">Plain renderer (F2)</label><input id="setPlain" type="checkbox" style="justify-self:start" /><span></span>
+    </div>
+    <div><button id="resumeBtn" class="rough">Resume</button><button id="restartBtn" class="rough">Restart</button></div>
+    <p class="keys">F3 runs a 20 second benchmark and picks the best paint quality for this machine.</p>
+  </div>
+  <div id="death" class="screen hidden">
+    <h2 class="rough" style="color:var(--blood)">You Died</h2>
+    <p class="rough">The floor keeps you.</p>
+    <button id="retryBtn" class="rough">Try again</button>
+  </div>
+  <div id="win" class="screen hidden">
+    <h2 class="rough">You Made It Out</h2>
+    <p class="rough" id="winStats">The Super is down and the stairwell is clear.</p>
+    <button id="againBtn" class="rough">Play again</button>
+  </div>
+</div></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
