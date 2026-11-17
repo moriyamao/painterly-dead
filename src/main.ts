@@ -1,35 +1,233 @@
 import * as THREE from 'three';
-import { Level } from './level';
-import { Player } from './player';
-import { collideCircle } from './physics';
-import { Painter } from './painter';
+import { Game } from './game';
+import { Painter, PRESETS, PRESET_ORDER, MIN_STROKES, OUT_W, OUT_H, adaptStep, strokeTotal, recommendPreset, type PresetName } from './painter';
+import { UI } from './ui';
 
-// Milestone 1 bootstrap: level blockout + first-person controller, plain render.
+const params = new URLSearchParams(location.search);
+const testMode = params.has('test');      // tests drive the simulation with __game.advance()
+const reviewMode = params.has('review');  // screenshot helper: no UI, no simulation
+
 const canvas = document.getElementById('c') as HTMLCanvasElement;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
+// Fixed 1280x720 backbuffer, DPR pinned to 1, CSS does the upscale. No MSAA.
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(1);
-renderer.setSize(1280, 720, false);
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x05060a);
-scene.fog = new THREE.FogExp2(0x070a10, 0.035);
-scene.add(new THREE.HemisphereLight(0x33405a, 0x14100c, 0.9));
-const level = new Level();
-const player = new Player();
-scene.add(level.group, player.camera);
-document.getElementById('title')!.classList.add('hidden');
-canvas.addEventListener('click', () => canvas.requestPointerLock());
-document.addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) player.look(e.movementX, e.movementY); });
-addEventListener('keydown', (e) => { player.keys[e.code] = true; });
-addEventListener('keyup', (e) => { player.keys[e.code] = false; });
+renderer.setSize(OUT_W, OUT_H, false);
+
+const game = new Game();
 const painter = new Painter(renderer);
-const qp = new URLSearchParams(location.search).get('preset'); if (qp) painter.setPreset(qp as any);
-(window as any).__m1 = { player, level, painter };
-(window as any).__review = (x: number, z: number, yaw: number, pitch: number, lit: boolean) => { player.x = x; player.z = z; player.yaw = yaw; player.pitch = pitch; for (const c of level.ceiling) { c.light.intensity = lit ? c.base : 0; c.mat.emissiveIntensity = lit ? 1.5 : 0; } };
-let last = performance.now();
+const ui = new UI();
+const $ = (id: string) => document.getElementById(id)!;
+
+// ---- paint quality preset ---------------------------------------------------------
+function storedPreset(): PresetName | null {
+  try { const v = localStorage.getItem('pd.preset'); return v && v in PRESETS ? (v as PresetName) : null; } catch { return null; }
+}
+function gpuName(): string {
+  const gl = renderer.getContext();
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  return ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : 'unknown';
+}
+const gpu = gpuName();
+// First load: Medium, or Low on software rasterisers. The F3 benchmark refines this.
+const firstLoad: PresetName = /swiftshader|llvmpipe|software/i.test(gpu) ? 'low' : 'medium';
+const qp = params.get('preset');
+
+// ---- window.__perf -------------------------------------------------------------------
+const perf = {
+  fps: 0, strokeCount: 0, preset: 'medium' as PresetName, quality: 1, gBuffer: [480, 270] as [number, number], gpu,
+  benchmark: null as null | { running: boolean; results: Partial<Record<PresetName, number>>; recommended: PresetName | null },
+  // pure helpers, exposed so tests can check the adaptation logic without trusting headless fps
+  adaptStep, strokeTotal, recommendPreset, presets: PRESETS, minStrokes: MIN_STROKES,
+  setPreset: (p: PresetName) => setPreset(p),
+  setAdaptive: (on: boolean) => { painter.adaptive = on; },
+  feedFps: (f: number) => { painter.adapt(f); syncPerf(); return { q: painter.q, gLevel: painter.gLevel, strokeCount: painter.strokeCount, gBuffer: painter.gBufferSize }; },
+  runBenchmark: (secondsPerPreset = 5) => runBenchmark(secondsPerPreset),
+  frameDiff: () => frameDiff(),
+  draw: () => { const p = game.player; painter.render(game.scene, p.camera, performance.now() / 1000, p.dead ? 1 : p.damageFlash); ui.update(game, painter, perf.fps); },
+};
+function syncPerf() { perf.strokeCount = painter.strokeCount; perf.preset = painter.preset; perf.quality = painter.q; perf.gBuffer = painter.gBufferSize; }
+function setPreset(p: PresetName) {
+  painter.setPreset(p);
+  ($('setPreset') as HTMLSelectElement).value = p;
+  syncPerf();
+}
+(window as any).__perf = perf;
+setPreset(qp && qp in PRESETS ? (qp as PresetName) : testMode ? 'low' : storedPreset() ?? firstLoad);
+if (testMode || reviewMode) painter.adaptive = false;
+
+// ---- debug API ------------------------------------------------------------------------
+(window as any).__game = {
+  getState: () => game.getState(),
+  teleportPlayer: (x: number, y: number, z: number) => game.teleportPlayer(x, y, z),
+  spawnZombie: (type: 'walker' | 'runner' | 'boss', x: number, z: number) => {
+    const zb = game.spawnZombie(type, x, z);
+    zb.yaw = Math.atan2(game.player.x - x, game.player.z - z); // spawned facing the player
+    return zb.id;
+  },
+  setGodMode: (on: boolean) => game.setGodMode(on),
+  giveItem: (name: string) => game.giveItem(name),
+  completeObjectiveStep: () => game.completeObjectiveStep(),
+  killAllZombies: () => game.killAllZombies(),
+  // extras used by the scripted tests
+  start: () => game.start(),
+  advance: (s: number) => game.advance(s),
+  lookAt: (x: number, z: number, y?: number) => game.lookAt(x, z, y),
+  attack: () => game.attack(),
+  switchWeapon: (w: 'pipe' | 'pistol') => game.switchWeapon(w),
+  reload: () => game.reload(),
+  interact: () => game.tap(),
+  holdInteract: (s: number) => game.holdInteract(s),
+  botWalkTo: (x: number, z: number) => game.botWalkTo(x, z),
+  botBusy: () => !!game.player.auto,
+  barricadeDoor: (name: string) => { const d = game.level.doors.find((k) => k.name === name); return d ? game.barricade(d) : false; },
+  setDoor: (name: string, open: boolean) => { const d = game.level.doors.find((k) => k.name === name); return d ? game.setDoor(d, open) : false; },
+  damagePlayer: (n: number) => game.damagePlayer(n),
+};
+
+// ---- UI wiring -------------------------------------------------------------------------
+let benchRunning = false;
+let benchFrames = 0;
+game.onPhase = (p) => {
+  ui.showPhase(p, game);
+  if (p !== 'playing' && document.pointerLockElement === canvas) document.exitPointerLock();
+};
+ui.showPhase(game.phase, game);
+if (reviewMode) { for (const id of ['title', 'hud', 'fps']) $(id).classList.add('hidden'); }
+
+function lock() {
+  if (testMode) return;
+  try { const r: any = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch { /* headless */ }
+}
+$('startBtn').addEventListener('click', () => { game.start(); lock(); });
+$('resumeBtn').addEventListener('click', () => { game.resume(); lock(); });
+for (const id of ['restartBtn', 'retryBtn', 'againBtn']) $(id).addEventListener('click', () => location.reload());
+canvas.addEventListener('click', () => { if (game.phase === 'playing' && document.pointerLockElement !== canvas) lock(); });
+let hadLock = false;
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement === canvas) hadLock = true;
+  else if (hadLock && game.phase === 'playing' && !benchRunning) { hadLock = false; game.pause(); }
+});
+document.addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas && game.phase === 'playing') game.player.look(e.movementX, e.movementY); });
+document.addEventListener('mousedown', (e) => { if (e.button === 0 && game.phase === 'playing' && document.pointerLockElement === canvas) game.wantFire = true; });
+
+addEventListener('keydown', (e) => {
+  if (e.code === 'F2') { e.preventDefault(); painter.plain = !painter.plain; ($('setPlain') as HTMLInputElement).checked = painter.plain; return; }
+  if (e.code === 'F3') { e.preventDefault(); void runBenchmark(5); return; }
+  if (e.code === 'Tab') e.preventDefault();
+  if (e.repeat) return;
+  game.player.keys[e.code] = true;
+  if (e.code === 'KeyP' || e.code === 'Escape') { if (game.phase === 'playing') game.pause(); else if (game.phase === 'paused') { game.resume(); lock(); } return; }
+  if (game.phase !== 'playing') { if (e.code === 'Enter' && game.phase === 'title') { game.start(); lock(); } return; }
+  if (e.code === 'KeyE') game.interactPress();
+  else if (e.code === 'KeyR') game.reload();
+  else if (e.code === 'Digit1') game.switchWeapon('pipe');
+  else if (e.code === 'Digit2') game.switchWeapon('pistol');
+  else if (e.code === 'KeyF') game.player.flashlightOn = !game.player.flashlightOn;
+});
+addEventListener('keyup', (e) => {
+  game.player.keys[e.code] = false;
+  if (e.code === 'KeyE') game.interactRelease();
+});
+addEventListener('blur', () => { for (const k in game.player.keys) game.player.keys[k] = false; });
+
+// settings
+const selPreset = $('setPreset') as HTMLSelectElement, sDensity = $('setDensity') as HTMLInputElement, sSens = $('setSens') as HTMLInputElement;
+const sVol = $('setVol') as HTMLInputElement, cBoil = $('setBoil') as HTMLInputElement, cPlain = $('setPlain') as HTMLInputElement;
+selPreset.addEventListener('change', () => { setPreset(selPreset.value as PresetName); try { localStorage.setItem('pd.preset', selPreset.value); } catch { /* ignore */ } });
+sDensity.addEventListener('input', () => { painter.setDensity(Number(sDensity.value) / 100); $('valDensity').textContent = sDensity.value + '%'; syncPerf(); });
+sSens.addEventListener('input', () => { game.player.sensitivity = Number(sSens.value) / 100; $('valSens').textContent = game.player.sensitivity.toFixed(1); });
+sVol.addEventListener('input', () => { game.audio.setVolume(Number(sVol.value) / 100); $('valVol').textContent = sVol.value; });
+cBoil.addEventListener('change', () => { painter.boil = cBoil.checked; });
+cPlain.addEventListener('change', () => { painter.plain = cPlain.checked; });
+
+// ---- F3 benchmark ------------------------------------------------------------------------
+const nextFrame = () => new Promise<number>((r) => requestAnimationFrame(r));
+async function runBenchmark(secondsPerPreset: number) {
+  if (benchRunning) return perf.benchmark;
+  benchRunning = true;
+  const wasAdaptive = painter.adaptive, wasPlain = painter.plain;
+  painter.adaptive = false; painter.plain = false;
+  const results: Partial<Record<PresetName, number>> = {};
+  perf.benchmark = { running: true, results, recommended: null };
+  for (const p of PRESET_ORDER) {
+    setPreset(p);
+    ui.bench(`Benchmark: ${PRESETS[p].label} (${Math.round(painter.strokeCount / 1000)}k strokes)...`);
+    const warm = performance.now() + Math.min(500, secondsPerPreset * 100);
+    while (performance.now() < warm) await nextFrame();
+    const t0 = performance.now();
+    benchFrames = 0;
+    let t = t0;
+    while (t - t0 < secondsPerPreset * 1000) t = await nextFrame();
+    results[p] = Math.round((benchFrames / ((t - t0) / 1000)) * 10) / 10;
+    console.log(`[benchmark] ${p}: ${results[p]} fps (${painter.strokeCount} strokes, G-buffer ${painter.gBufferSize.join('x')})`);
+  }
+  const rec = recommendPreset(results);
+  perf.benchmark = { running: false, results, recommended: rec };
+  console.log(`[benchmark] recommended preset: ${rec}`, JSON.stringify(results));
+  setPreset(rec);
+  try { localStorage.setItem('pd.preset', rec); } catch { /* ignore */ }
+  painter.adaptive = wasAdaptive; painter.plain = wasPlain;
+  ui.bench(`Benchmark done. Recommended: ${PRESETS[rec].label}  (` + PRESET_ORDER.map((p) => `${PRESETS[p].label} ${results[p]}`).join(', ') + ' fps)');
+  setTimeout(() => ui.bench(''), 6000);
+  benchRunning = false;
+  return perf.benchmark;
+}
+
+// ---- flicker probe (used by the self-review + tests) ---------------------------------------
+const px = [new Uint8Array(OUT_W * OUT_H * 4), new Uint8Array(OUT_W * OUT_H * 4)];
+function grab(time: number, into: Uint8Array) {
+  painter.render(game.scene, game.player.camera, time, 0);
+  const gl = renderer.getContext();
+  gl.readPixels(0, 0, OUT_W, OUT_H, gl.RGBA, gl.UNSIGNED_BYTE, into);
+}
+function meanDiff(a: Uint8Array, b: Uint8Array) {
+  let s = 0;
+  for (let i = 0; i < a.length; i += 4) s += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+  return s / ((a.length / 4) * 3);
+}
+/** Mean per-channel difference (0-255) between frames: within one boil step, and across a boil step. */
+function frameDiff() {
+  grab(10.0, px[0]); grab(10.0 + 1 / 120, px[1]);
+  const sameStep = meanDiff(px[0], px[1]);
+  grab(10.0 + 1 / 12, px[1]);
+  const boilStep = meanDiff(px[0], px[1]);
+  let mean = 0;
+  for (let i = 0; i < px[0].length; i += 4) mean += px[0][i] + px[0][i + 1] + px[0][i + 2];
+  return { sameStep, boilStep, meanLevel: mean / ((px[0].length / 4) * 3) };
+}
+
+// ---- main loop ---------------------------------------------------------------------------------
+let last = performance.now(), fpsT = last, fpsN = 0, fps = 60;
+const titleYaw = game.player.yaw;
+let lastDraw = 0;
 function frame(now: number) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  player.update(dt, (x, z, r, out) => collideCircle(x, z, r, level.colliders, level.doors, out));
-  painter.render(scene, player.camera, now / 1000, 0);
   requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  fpsN++; benchFrames++;
+  if (now - fpsT >= 500) {
+    fps = (fpsN * 1000) / (now - fpsT);
+    fpsN = 0; fpsT = now;
+    perf.fps = fps;
+    if (!benchRunning && !document.hidden && (game.phase === 'playing' || game.phase === 'title')) painter.adapt(fps);
+    syncPerf();
+  }
+  if (!testMode && !reviewMode) game.update(dt);
+  const p = game.player;
+  if (game.phase === 'title' && !reviewMode) { p.yaw = titleYaw + Math.sin(now * 0.0002) * 0.22; p.pitch = Math.sin(now * 0.00013) * 0.05; p.syncCamera(0); }
+  // software GL in headless tests is slow: after the first frame, tests draw on demand with __perf.draw()
+  if (testMode) { if (lastDraw) return; lastDraw = now; }
+  const dmg = p.dead ? 1 : Math.max(p.damageFlash, p.health < 30 ? (1 - p.health / 30) * 0.35 : 0);
+  painter.render(game.scene, p.camera, now / 1000, dmg);
+  if (!reviewMode) ui.update(game, painter, fps);
 }
 requestAnimationFrame(frame);
+
+if (reviewMode) {
+  (window as any).__review = (x: number, z: number, yaw: number, pitch: number, lit: boolean) => {
+    const p = game.player;
+    p.x = x; p.z = z; p.yaw = yaw; p.pitch = pitch; p.syncCamera(0);
+    for (const c of game.level.ceiling) { c.light.intensity = lit ? c.base : 0; c.mat.emissiveIntensity = lit ? 1.6 : 0; }
+  };
+  (window as any).__reviewDiff = frameDiff;
+}

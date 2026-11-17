@@ -3,3 +3,33 @@
 | Milestone | Status |
 |---|---|
 | 1. Scaffold, level blockout, first-person controller | done |
+| 2. Painterly renderer + self-review loop | done (retuned for Iris Xe after the clarification) |
+| 3. Zombies (walker), combat, health/stamina | done |
+| 4. Runner, barricades, pickups, doors | done |
+| 5. Objective flow, generator, boss | done |
+| 6. Audio, UI screens, settings | done |
+| 7. Polish, tests, README | done |
+
+Tests: 20 Playwright tests, all passing (`npm test`, about 2 minutes headless).
+
+## Self-review of the painterly look (Low and Medium)
+
+| Criterion | Result |
+|---|---|
+| Visible brush direction | pass: strokes run vertically on walls, across floors and ceilings, and follow value edges |
+| Readable silhouettes | pass: dark contour strokes on depth edges; strokes are clipped at silhouettes |
+| No noisy flicker | pass: consecutive frames inside a boil step are pixel-identical (diff 0); a boil step changes the image by 2.4-4.9 / 255 on average |
+| Dark scenes readable | pass: flashlight view of an unlit room has a mean level of about 39 / 255 with shapes and furniture legible |
+
+## Known issues / not verified
+
+- **Real-GPU performance is not measured.** This environment only has a software rasteriser (SwiftShader) and a headed browser
+  could not be launched, so no fps numbers exist for Iris Xe or any real GPU. The fill-rate budget is designed for it, but
+  the F3 benchmark on the target laptop is the actual check.
+- **Not hand-played.** Mouse look, pointer lock, audio and the feel of combat were only exercised through the debug API and
+  screenshots, never by a person with a mouse and speakers.
+- Strokes are anchored in screen space, so textures "swim" slightly when the camera turns (the usual shower-door effect).
+- Point lights have no shadows; a red emergency light can glow faintly through a thin wall.
+- Zombies and the player do not block each other hard: a crowd can push through a doorway together.
+- The boss can leave the lobby once the exit door is open.
+- Restart reloads the page.

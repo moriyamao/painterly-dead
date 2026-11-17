@@ -21,7 +21,7 @@ export class Player {
   auto: { path: Pt[]; i: number } | null = null;
 
   camera = new THREE.PerspectiveCamera(72, 16 / 9, GB_NEAR, GB_FAR);
-  flashlight = new THREE.SpotLight(0xfff0d0, 170, 32, 0.6, 0.6, 1.5);
+  flashlight = new THREE.SpotLight(0xfff0d0, 120, 32, 0.6, 0.6, 1.5);
   muzzle = new THREE.PointLight(0xffc070, 0, 12, 1.5);
   vmPistol = new THREE.Group();
   vmPipe = new THREE.Group();
@@ -117,7 +117,7 @@ export class Player {
     this.damageFlash = Math.max(0, this.damageFlash - dt * 1.6);
     this.muzzleT = Math.max(0, this.muzzleT - dt);
     this.muzzle.intensity = this.muzzleT > 0 ? 60 : 0;
-    this.flashlight.intensity = this.flashlightOn ? 170 : 0;
+    this.flashlight.intensity = this.flashlightOn ? 120 : 0;
     this.syncCamera(dt);
   }
 

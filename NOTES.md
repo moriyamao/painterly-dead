@@ -1,0 +1,38 @@
+# Notes: decisions where the spec was open or I deviated
+
+## Process
+- **Milestones 3-6 are one commit.** Combat, doors, pickups, objective, audio and UI share one game module; they were written
+  and tested together rather than as four separate commits. Milestones 1 and 2 have their own commits.
+- **The reference prompt for the "Oil Paint" game was not available** (only a link to a video on X, which was not opened). The renderer follows the design in the brief.
+- The mid-task clarification (Iris Xe first) replaced the original stroke targets; see below.
+
+## Renderer
+- Stroke length/width are not the fixed 6-20 px / 2-6 px of the first brief. They are derived from an overdraw budget
+  (about 2.6 layers of underpaint + 2.6-4.2 layers of detail per pixel), so stroke size grows as the count drops. At Low, detail strokes are roughly 9-17 x 2-4 px on the 720p canvas.
+- A plain blit of the G-buffer colour goes down first as a wash so there are never holes between strokes. It is the only full-screen pass.
+- Stroke anchors are an R2 low-discrepancy sequence: any prefix of the buffer is evenly spread, so adapting the count is
+  only a change of `instanceCount` (no buffer rebuilds, no per-frame allocation).
+- The brush footprint (bristle streaks, ragged dry ends, ridge slope) is a small generated texture array rather than per-fragment noise: one texture fetch per fragment is cheaper on an iGPU.
+- "Boil" re-jitters stroke positions/angles at 12 fps by a fraction of a stroke; seeds are otherwise fixed. It can be switched off in settings.
+- Adaptation: below 45 fps cut strokes (a large cut below 30), at the 60k floor shrink the G-buffer; above 56 fps restore the G-buffer first, then strokes. With vsync at 60 Hz, "above 56" is the only available sign of headroom, so the count probes upward slowly.
+- First load uses Medium (Low when a software rasteriser is detected). The chosen/benchmarked preset is kept in `localStorage`; nothing else is saved.
+- F2 "plain" shows the G-buffer colour without strokes (same tone curve).
+- The canvas is fixed 16:9 and letterboxed in other window shapes.
+
+## Game rules
+- Pickups (including fuel cans) are collected by walking over them; E is for doors and the generator.
+- Health kits are left on the floor when health is full.
+- Headshots with the pistol do double damage (body 40, head 80).
+- Walker/runner melee is applied in half-second ticks (5 / 4 damage), i.e. 10 / 8 per second. The boss does 15 per second up close (not specified) plus the 35-damage charge.
+- The boss charge: 1.2 s telegraph (hunches, eyes flare, roar), then a straight dash committed to the direction it had at the end of the telegraph. Sidestep it.
+- Zombies open ordinary closed doors after a short push. Barricades cost them 8 s; if another route is not much longer they go around instead.
+- Several zombies on one barricade do not break it faster.
+- The exit door cannot be barricaded. Holding E for 1.5 s on your own barricade removes it and returns the board.
+- Barricade break progress does not reset if the zombies wander off.
+- Noise: walking is heard at 3.5 m, sprinting at 9 m, a pipe hit at 8 m, gunshots at 25 m (ordinary sounds are capped by the 15 m hearing range).
+- The player starts with both the pipe and the pistol (12 + 24 rounds).
+
+## Tests
+- In `?test=1` the simulation only advances through `__game.advance(seconds)` at a fixed 60 Hz, so game tests are deterministic
+  and independent of headless frame rate. Drawing is on demand (`__perf.draw()`), because software GL takes seconds per frame.
+- Renderer tests check the adaptation rule, preset budgets, preset switching, a shortened benchmark run, frame-to-frame stability and screenshot sanity. They do not assert fps.
