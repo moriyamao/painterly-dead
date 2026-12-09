@@ -1,5 +1,7 @@
 # Painterly Dead
 
+By **Morish Macayan** — [portfolio](https://moriyamao.github.io/morish-portfolio/) · [play in the browser](https://moriyamao.github.io/painterly-dead/)
+
 A first-person zombie survival game that runs in a browser tab and is drawn entirely with brush strokes.
 Vite + TypeScript + Three.js (WebGL2). No image, audio or model assets: textures are generated on a canvas,
 sound is synthesised with WebAudio, and everything is built from boxes and cylinders.
@@ -7,6 +9,7 @@ sound is synthesised with WebAudio, and everything is built from boxes and cylin
 ![Corridor](docs/shot-2-corridor.png)
 ![Zombies in the flashlight](docs/shot-3-zombies.png)
 ![The Super in the stairwell lobby](docs/shot-5-boss-lobby.png)
+![Blood spray on a kill](docs/vfx-2-kill.png)
 
 ## Run
 
@@ -44,8 +47,28 @@ then kill **The Super** in the stairwell lobby behind the red door at the far en
 | Esc / P | pause and settings |
 | F2 | toggle the plain (un-painted) renderer |
 | F3 | benchmark: 5 s per paint preset, then picks the best one for this machine |
+| Enter | start; restart from the death or win screen |
 
-Health kits, ammo, boards and fuel cans are picked up by walking over them.
+**Touch (phones and tablets, landscape):** left thumb anywhere on the left side is a floating move stick (push it to the rim to sprint),
+right thumb drags to look, and on-screen buttons fire, use (hold at a door to barricade), reload, swap weapon, toggle the light and pause.
+
+Health kits, ammo, boards and fuel cans are picked up by walking over them. A waypoint strip under the boss bar points at the
+nearest fuel can, then the generator, then The Super, with the distance in metres. Your best escape time is kept in this browser
+(`localStorage`, key `pd.best`), as are sensitivity, volume and paint boil.
+
+## Effects
+
+All effects are scene geometry, so they go through the G-buffer and come out as brush strokes like everything else
+(`src/vfx.ts`, fixed-size instanced pools, no per-frame allocation):
+
+- **Blood**: streaked sprays thrown along the bullet or the pipe swing, a short mist, drops that land and leave small pools, a big
+  burst and a spreading pool when something dies, and drips off zombies below half health. Pools persist (ring buffer of 140).
+- **Gunfire**: a hot muzzle star at the barrel, a tracer to the hit point, and sparks plus grit where a round hits a wall.
+- **Camera shake** (trauma-style, squared): gunshots, pipe hits, taking damage, barricades crashing in, The Super's charge and death.
+- **World**: rain around the player outdoors (none under the condo roof), embers rising from the barrel fires, splinters off
+  barricades being pounded, dust when The Super slams into a wall, sparks when the generator catches, glints on pickups.
+- **Screen**: painted blood splats at the screen edges on each hit, on top of the existing red vignette; a hit marker on the
+  crosshair (red for headshots) and a pulse on kills.
 
 ## Paint quality and performance
 

@@ -2,8 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
 <title>Painterly Dead</title>
+<meta name="claude:search" content="Painterly Dead is a first-person zombie survival game in the browser, rendered entirely in animated oil-paint brush strokes. Scavenge a moonlit city block for fuel, restart a condo generator and fight a boss in the stairwell. A dark, painterly horror shooter with melee, pistol, barricades and synthesised audio, playable with mouse and keyboard or touch." />
+<meta name="description" content="A first-person zombie survival game drawn entirely with brush strokes. Three.js + WebGL2, no image or audio assets." />
+<meta name="theme-color" content="#0b0d10" />
+<meta property="og:title" content="Painterly Dead" />
+<meta property="og:description" content="A first-person zombie survival game drawn entirely with brush strokes." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0d10'/%3E%3Cpath d='M14 46c8-22 20-30 36-32-6 6-10 14-12 24-6 2-14 6-24 8z' fill='%23b3261e'/%3E%3Cpath d='M18 44c6-12 14-19 26-24' stroke='%23e8dcc0' stroke-width='4' stroke-linecap='round' fill='none'/%3E%3C/svg%3E" />
 <style>
   :root { --bone: #e8dcc0; --blood: #b3261e; --ink: #0b0d10; --teal: #3f6b68; }
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: Georgia, 'Times New Roman', serif; color: var(--bone); user-select: none; font-variant-numeric: lining-nums; }
@@ -14,6 +20,8 @@
   .hidden { display: none !important; }
   .rough { filter: url(#rough); }
 
+  #splat { opacity: 0; mix-blend-mode: multiply; }
+  #splat path, #splat circle { fill: #7a0c06; }
   #vignette { background: radial-gradient(ellipse at center, rgba(120,0,0,0) 45%, rgba(150,8,4,0.85) 100%); opacity: 0; }
   #crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: var(--bone); opacity: 0.75; box-shadow: 0 0 0 2px rgba(0,0,0,0.45); }
   #bars { position: absolute; left: 2.5cqw; bottom: 3.5cqh; width: 22cqw; }
@@ -50,18 +58,59 @@
   #settings { display: grid; grid-template-columns: auto 22cqw 6cqw; gap: 1.2cqh 1.5cqw; align-items: center; font-size: 1.9cqh; text-align: right; margin: 2cqh 0; font-style: italic; }
   #settings input[type=range] { width: 100%; accent-color: var(--blood); }
   #settings span { text-align: left; font-family: monospace; font-style: normal; opacity: 0.8; }
+  #way { position: absolute; left: 50%; top: 12cqh; transform: translateX(-50%); width: 46cqw; height: 3.2cqh; pointer-events: none; }
+  #way::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: linear-gradient(90deg, transparent, rgba(232,220,192,0.35) 20%, rgba(232,220,192,0.35) 80%, transparent); }
+  #wayMark { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; font-size: 1.9cqh; font-style: italic; text-shadow: 2px 2px 0 #000; color: #e9b44c; display: flex; align-items: center; gap: 0.6cqw; }
+  #wayMark i { display: inline-block; width: 1.3cqh; height: 1.3cqh; background: #e9b44c; transform: rotate(45deg); box-shadow: 0 0 0 2px rgba(0,0,0,0.5); }
+  #wayMark.edge i { background: transparent; box-shadow: none; transform: none; width: auto; height: auto; }
+  #wayMark.boss { color: #ff6a4a; } #wayMark.boss i { background: #d1361f; }
+  #crosshair::before, #crosshair::after { content: ''; position: absolute; left: 50%; top: 50%; width: 22px; height: 2px; margin: -1px -11px; background: #fff; opacity: 0; transform: rotate(45deg); transition: opacity 0.12s; }
+  #crosshair::after { transform: rotate(-45deg); }
+  #crosshair.hit::before, #crosshair.hit::after { opacity: 0.95; }
+  #crosshair.head::before, #crosshair.head::after { background: #ff4a30; }
+  #crosshair.kill { transform: scale(1.6); transition: transform 0.1s; }
+  .stats { display: grid; grid-template-columns: repeat(4, auto); gap: 0.6cqh 3cqw; margin: 1.6cqh 0 2.4cqh; font-style: italic; }
+  .stats div { display: flex; flex-direction: column; align-items: center; }
+  .stats b { font-size: 4.2cqh; font-weight: normal; color: var(--bone); text-shadow: 2px 2px 0 #000; }
+  .stats span { font-size: 1.6cqh; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.7; }
+  .record { font-size: 2cqh; color: #e9b44c; font-style: italic; min-height: 2.6cqh; margin: 0; }
+  #titleBest { font-size: 1.9cqh; opacity: 0.75; font-style: italic; min-height: 2.4cqh; }
+  #pauseObj { font-size: 2cqh; max-width: 60cqw; opacity: 0.85; font-style: italic; margin: 0 0 1cqh; }
+  #pauseObj b { color: #e9b44c; font-weight: normal; }
+  .touchOnly { display: none; }
+  body.touch .touchOnly { display: block; }
+  body.touch .deskOnly { display: none; }
+  body.touch #ammo { right: 50%; transform: translateX(50%); bottom: 4cqh; text-align: center; }
+  body.touch #prompt { top: 52%; }
+  #touch { position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
+  #stickBase { position: absolute; width: 18cqh; height: 18cqh; margin: -9cqh; border-radius: 50%; border: 2px solid rgba(232,220,192,0.45); background: rgba(10,10,12,0.25); pointer-events: none; }
+  #stickKnob { position: absolute; left: 50%; top: 50%; width: 8cqh; height: 8cqh; margin: -4cqh; border-radius: 50%; background: rgba(232,220,192,0.55); }
+  .tb { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(10,10,12,0.42); border: 2px solid rgba(232,220,192,0.5); color: var(--bone); font-style: italic; font-size: 2.2cqh; text-shadow: 1px 1px 0 #000; touch-action: none; }
+  .tb.on { background: rgba(179,38,30,0.6); }
+  #tFire { right: 4cqw; bottom: 8cqh; width: 17cqh; height: 17cqh; font-size: 2.8cqh; border-color: rgba(179,38,30,0.9); }
+  #tUse { right: 17cqw; bottom: 6cqh; width: 11cqh; height: 11cqh; }
+  #tReload { right: 4cqw; bottom: 30cqh; width: 10cqh; height: 10cqh; }
+  #tSwap { right: 13cqw; bottom: 24cqh; width: 10cqh; height: 10cqh; }
+  #tLight { right: 4cqw; bottom: 46cqh; width: 9cqh; height: 9cqh; font-size: 1.8cqh; }
+  #tPause { right: 2cqw; top: 9cqh; width: 8cqh; height: 8cqh; font-size: 1.8cqh; }
+  #rotate { display: none; position: fixed; inset: 0; z-index: 9; background: #0b0d10; color: var(--bone); align-items: center; justify-content: center; text-align: center; font-style: italic; font-size: 20px; padding: 24px; }
+  @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
   #bench { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font-size: 3cqh; font-style: italic; text-shadow: 2px 2px 0 #000; }
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute">
+  <filter id="splatRough"><feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5"/></filter>
   <filter id="rough"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="7"/></filter>
 </svg>
+<div id="rotate">Turn your phone sideways to play.</div>
 <div id="stage"><div id="frame">
   <canvas id="c" width="1280" height="720"></canvas>
   <div id="vignette" class="layer"></div>
+  <svg id="splat" class="layer" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice"><g id="splatG" filter="url(#splatRough)"></g></svg>
   <div id="hud" class="layer hidden">
     <div id="crosshair"></div>
+    <div id="way"><div id="wayMark"><i></i><span id="wayTxt"></span></div></div>
     <div id="objective" class="rough"></div>
     <div id="inv"></div>
     <div id="boss" class="hidden"><span class="rough">The Super</span><div class="bar"><i id="bossFill"></i></div></div>
@@ -75,6 +124,11 @@
     </div>
     <div id="ammo"><span id="ammoMain">12 / 24</span><small id="ammoSub">Pistol</small></div>
   </div>
+  <div id="touch" class="layer hidden">
+    <div id="stickBase" class="hidden"><div id="stickKnob"></div></div>
+    <div class="tb" id="tFire">Fire</div><div class="tb" id="tUse">Use</div><div class="tb" id="tReload">Reload</div>
+    <div class="tb" id="tSwap">Swap</div><div class="tb on" id="tLight">Light</div><div class="tb" id="tPause">II</div>
+  </div>
   <div id="bench" class="layer hidden"></div>
   <div id="fps"></div>
 
@@ -82,10 +136,13 @@
     <h1 class="rough">Painterly <em>Dead</em></h1>
     <p class="rough">The power is out at Marrow Court Condominiums. Scavenge the block for three fuel cans, feed the generator inside, and get past whatever is waiting in the stairwell.</p>
     <button id="startBtn" class="rough">Begin</button>
-    <p class="keys">WASD move &middot; Mouse look (or drag / arrow keys) &middot; Shift sprint &middot; Click or Space attack &middot; R reload &middot; 1/2 weapons &middot; E interact (hold at a door to barricade) &middot; F flashlight &middot; Esc pause &middot; F2 plain render &middot; F3 benchmark</p>
+    <div id="titleBest"></div>
+    <p class="keys touchOnly">Left thumb: move (push to the rim to sprint) &middot; Right thumb: drag to look &middot; Fire, Use (hold at a door to barricade), Reload, Swap weapon, Light</p>
+    <p class="keys deskOnly">WASD move &middot; Mouse look (or drag / arrow keys) &middot; Shift sprint &middot; Click or Space attack &middot; R reload &middot; 1/2 weapons &middot; E interact (hold at a door to barricade) &middot; F flashlight &middot; Esc pause &middot; F2 plain render &middot; F3 benchmark</p>
   </div>
   <div id="pause" class="screen hidden">
     <h2 class="rough">Paused</h2>
+    <p id="pauseObj"></p>
     <div id="settings">
       <label for="setPreset">Paint quality</label>
       <select id="setPreset"><option value="low">Low (~80k strokes)</option><option value="medium">Medium (~250k)</option><option value="high">High (~600k)</option><option value="ultra">Ultra (1M+, discrete GPU)</option></select><span id="valPreset"></span>
@@ -96,16 +153,20 @@
       <label for="setPlain">Plain renderer (F2)</label><input id="setPlain" type="checkbox" style="justify-self:start" /><span></span>
     </div>
     <div><button id="resumeBtn" class="rough">Resume</button><button id="restartBtn" class="rough">Restart</button></div>
-    <p class="keys">F3 runs a 20 second benchmark and picks the best paint quality for this machine.</p>
+    <p class="keys deskOnly">WASD move &middot; Mouse look &middot; Shift sprint &middot; Click/Space attack &middot; R reload &middot; 1/2 weapons &middot; E interact &middot; F flashlight</p>
+    <p class="keys deskOnly">F3 runs a 20 second benchmark and picks the best paint quality for this machine.</p>
   </div>
   <div id="death" class="screen hidden">
     <h2 class="rough" style="color:var(--blood)">You Died</h2>
-    <p class="rough">The floor keeps you.</p>
+    <p class="rough" id="deathLine">The floor keeps you.</p>
+    <div class="stats" id="deathStats"></div>
     <button id="retryBtn" class="rough">Try again</button>
   </div>
   <div id="win" class="screen hidden">
     <h2 class="rough">You Made It Out</h2>
-    <p class="rough" id="winStats">The Super is down and the stairwell is clear.</p>
+    <p class="rough">The Super is down, the lights are on, and the stairwell is clear.</p>
+    <div class="stats" id="winStats"></div>
+    <p class="record" id="winBest"></p>
     <button id="againBtn" class="rough">Play again</button>
   </div>
 </div></div>

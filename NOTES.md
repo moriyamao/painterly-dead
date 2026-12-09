@@ -45,3 +45,13 @@
 - In `?test=1` the simulation only advances through `__game.advance(seconds)` at a fixed 60 Hz, so game tests are deterministic
   and independent of headless frame rate. Drawing is on demand (`__perf.draw()`), because software GL takes seconds per frame.
 - Renderer tests check the adaptation rule, preset budgets, preset switching, a shortened benchmark run, frame-to-frame stability and screenshot sanity. They do not assert fps.
+
+## Finishing pass
+- **The Super is leashed to the stairwell lobby.** Its path targets are clamped to the lobby rectangle, so it waits at the
+  doorway instead of following you down the corridor. A charge can still carry it a step past the door; it walks back.
+- **Effects are ordinary geometry**, not post effects: the stroke pass paints them, which keeps the look consistent and costs
+  three instanced draw calls (lit particles, glowing particles, blood pools) plus rain. Unlit blood glowed in the dark scene, so
+  blood, grit, dust and splinters are lit Lambert; only sparks, embers, glints, tracers and the muzzle flash are unlit.
+- Blood is drawn as velocity-stretched slivers rather than cubes: small cubes turn into flat blotches at 480x270.
+- Touch controls appear on coarse-pointer devices or after the first touch. Portrait phones get a "turn sideways" card.
+- Restart still reloads the page.

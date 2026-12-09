@@ -132,7 +132,11 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   game.player.keys[e.code] = true;
   if (e.code === 'KeyP' || e.code === 'Escape') { if (game.phase === 'playing') game.pause(); else if (game.phase === 'paused') { game.resume(); lock(); } return; }
-  if (game.phase !== 'playing') { if (e.code === 'Enter' && game.phase === 'title') { game.start(); lock(); } return; }
+  if (game.phase !== 'playing') {
+    if (e.code === 'Enter' && game.phase === 'title') { game.start(); lock(); }
+    else if (e.code === 'Enter' && (game.phase === 'dead' || game.phase === 'won')) location.reload();
+    return;
+  }
   if (e.code === 'KeyE') game.interactPress();
   else if (e.code === 'Space') game.wantFire = true;
   else if (e.code === 'KeyR') game.reload();
@@ -155,6 +159,69 @@ sSens.addEventListener('input', () => { game.player.sensitivity = Number(sSens.v
 sVol.addEventListener('input', () => { game.audio.setVolume(Number(sVol.value) / 100); $('valVol').textContent = sVol.value; });
 cBoil.addEventListener('change', () => { painter.boil = cBoil.checked; });
 cPlain.addEventListener('change', () => { painter.plain = cPlain.checked; });
+
+// sensitivity, volume and boil are remembered in this browser
+const SET_KEY = 'pd.settings';
+try {
+  const s = JSON.parse(localStorage.getItem(SET_KEY) || 'null');
+  if (s) {
+    if (typeof s.sens === 'number') { sSens.value = String(s.sens); sSens.dispatchEvent(new Event('input')); }
+    if (typeof s.vol === 'number') { sVol.value = String(s.vol); sVol.dispatchEvent(new Event('input')); }
+    if (typeof s.boil === 'boolean') { cBoil.checked = s.boil; painter.boil = s.boil; }
+  }
+} catch { /* storage refused */ }
+const saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify({ sens: Number(sSens.value), vol: Number(sVol.value), boil: cBoil.checked })); } catch { /* ignore */ } };
+for (const el of [sSens, sVol, cBoil]) el.addEventListener('change', saveSettings);
+
+// ---- touch controls: left thumb moves, right thumb looks, buttons for the rest ------------
+const touchEl = $('touch'), stickBase = $('stickBase'), stickKnob = $('stickKnob');
+function enableTouch() {
+  if (document.body.classList.contains('touch')) return;
+  document.body.classList.add('touch');
+  ui.showPhase(game.phase, game);
+}
+if (!testMode && matchMedia('(pointer: coarse)').matches) enableTouch();
+addEventListener('touchstart', () => { if (!testMode) enableTouch(); }, { passive: true });
+let stickId = -1, sx = 0, sy = 0, lookId = -1, lx = 0, ly = 0;
+function resetStick() { stickId = -1; game.player.stick.x = 0; game.player.stick.y = 0; stickBase.classList.add('hidden'); }
+touchEl.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if ((e.target as HTMLElement).classList.contains('tb')) return;
+  const r = touchEl.getBoundingClientRect();
+  if ((e.clientX - r.left) / r.width < 0.45 && stickId < 0) {
+    stickId = e.pointerId; sx = e.clientX; sy = e.clientY;
+    stickBase.style.left = e.clientX - r.left + 'px'; stickBase.style.top = e.clientY - r.top + 'px';
+    stickKnob.style.transform = '';
+    stickBase.classList.remove('hidden');
+  } else if (lookId < 0) { lookId = e.pointerId; lx = e.clientX; ly = e.clientY; }
+});
+touchEl.addEventListener('pointermove', (e) => {
+  if (e.pointerId === stickId) {
+    const R = stickBase.offsetWidth / 2 || 60;
+    let dx = (e.clientX - sx) / R, dy = (e.clientY - sy) / R;
+    const m = Math.hypot(dx, dy);
+    if (m > 1) { dx /= m; dy /= m; }
+    game.player.stick.x = dx; game.player.stick.y = -dy;
+    stickKnob.style.transform = `translate(${dx * R}px, ${dy * R}px)`;
+  } else if (e.pointerId === lookId && game.phase === 'playing') {
+    game.player.look((e.clientX - lx) * 2.2, (e.clientY - ly) * 2.2);
+    lx = e.clientX; ly = e.clientY;
+  }
+});
+const endTouch = (e: PointerEvent) => { if (e.pointerId === stickId) resetStick(); if (e.pointerId === lookId) lookId = -1; };
+touchEl.addEventListener('pointerup', endTouch);
+touchEl.addEventListener('pointercancel', endTouch);
+const tbtn = (id: string, down: () => void, up?: () => void) => {
+  const b = $(id);
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (game.phase === 'playing') down(); });
+  if (up) { b.addEventListener('pointerup', () => up()); b.addEventListener('pointercancel', () => up()); }
+};
+tbtn('tFire', () => { game.wantFire = true; });
+tbtn('tUse', () => game.interactPress(), () => game.interactRelease());
+tbtn('tReload', () => { game.reload(); });
+tbtn('tSwap', () => game.switchWeapon(game.player.weapon === 'pistol' ? 'pipe' : 'pistol'));
+tbtn('tLight', () => { game.player.flashlightOn = !game.player.flashlightOn; $('tLight').classList.toggle('on', game.player.flashlightOn); });
+tbtn('tPause', () => { resetStick(); lookId = -1; game.pause(); });
 
 // ---- F3 benchmark ------------------------------------------------------------------------
 const nextFrame = () => new Promise<number>((r) => requestAnimationFrame(r));
@@ -231,13 +298,14 @@ function frame(now: number) {
   }
   if (!testMode && !reviewMode) game.update(dt);
   const p = game.player;
+  if (game.phase === 'title' && !reviewMode && !testMode) game.vfx.update(dt, game.player.x, game.player.z, false);
   if (game.phase === 'title' && !reviewMode) { p.yaw = titleYaw + Math.sin(now * 0.0002) * 0.22; p.pitch = 0.2 + Math.sin(now * 0.00013) * 0.05; p.syncCamera(0); }
   // software GL in headless tests is slow: after the first frame, tests draw on demand with __perf.draw()
   if (testMode) { if (lastDraw) return; lastDraw = now; }
   const dmg = p.dead ? 1 : Math.max(p.damageFlash, p.health < 30 ? (1 - p.health / 30) * 0.35 : 0);
   painter.render(game.scene, p.camera, now / 1000, dmg);
   if (!reviewMode) ui.update(game, painter, fps);
-  const needHint = game.phase === 'playing' && document.pointerLockElement !== canvas && !testMode;
+  const needHint = game.phase === 'playing' && document.pointerLockElement !== canvas && !testMode && !document.body.classList.contains('touch');
   if (needHint !== hintOn) { hintOn = needHint; $('lockHint').classList.toggle('hidden', !needHint); }
 }
 requestAnimationFrame(frame);

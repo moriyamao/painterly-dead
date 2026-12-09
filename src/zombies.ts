@@ -14,6 +14,8 @@ export const Z_STATS: Record<ZType, { hp: number; speed: number; dps: number; sc
   boss: { hp: 600, speed: 2.5, dps: 15, scale: 1.55, radius: 0.6 },
 };
 const CHARGE_TELEGRAPH = 1.2, CHARGE_DMG = 35, CHARGE_SPEED = 11;
+/** The Super never leaves the stairwell lobby: its path targets are clamped to this rectangle. */
+export const BOSS_LEASH = { minX: 26.7, maxX: 37.5, minZ: 4.4, maxZ: 15.5 };
 
 function lerpAngle(a: number, b: number, t: number): number {
   let d = (b - a) % (Math.PI * 2);
@@ -129,6 +131,10 @@ export class Zombie {
   }
 
   private setPath(tx: number, tz: number, g: Game) {
+    if (this.type === 'boss') {
+      const L = BOSS_LEASH;
+      tx = Math.max(L.minX, Math.min(L.maxX, tx)); tz = Math.max(L.minZ, Math.min(L.maxZ, tz));
+    }
     this.path = g.level.nav.findPath(this.x, this.z, tx, tz, g.doorCost);
     this.pathI = 0;
   }
@@ -263,8 +269,9 @@ export class Zombie {
         this.move(this.chargeDx * CHARGE_SPEED * dt, this.chargeDz * CHARGE_SPEED * dt, g);
         this.walkPhase += dt * 22;
         const moved = Math.hypot(this.x - ox, this.z - oz);
-        if (!this.chargeHit && Math.hypot(p.x - this.x, p.z - this.z) < this.radius + 0.85) { this.chargeHit = true; g.damagePlayer(CHARGE_DMG); }
-        if (this.stateT > 1.0 || moved < CHARGE_SPEED * dt * 0.3) { this.state = 'recover'; this.stateT = 0; this.chargeCd = 4.5; if (moved < CHARGE_SPEED * dt * 0.3) g.audio.thud(); }
+        if (!this.chargeHit && Math.hypot(p.x - this.x, p.z - this.z) < this.radius + 0.85) { this.chargeHit = true; g.damagePlayer(CHARGE_DMG); p.shake = 1.4; }
+        if (this.walkPhase % 3 < dt * 22) g.vfx.dust(this.x, 0, this.z, 2);
+        if (this.stateT > 1.0 || moved < CHARGE_SPEED * dt * 0.3) { this.state = 'recover'; this.stateT = 0; this.chargeCd = 4.5; if (moved < CHARGE_SPEED * dt * 0.3) { g.audio.thud(); g.vfx.dust(this.x + this.chargeDx * 0.8, 0.6, this.z + this.chargeDz * 0.8, 22); if (d < 14) p.shake = Math.max(p.shake, 0.9 - d * 0.05); } }
         break;
       }
       case 'recover':

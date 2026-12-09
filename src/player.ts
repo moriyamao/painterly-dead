@@ -14,10 +14,12 @@ export class Player {
   weapon: 'pipe' | 'pistol' = 'pistol';
   mag = MAG; reserve = 24; reloadT = 0; fireCd = 0; swingT = 0; swingHit = true;
   boards = 0; fuel = 0; god = false; dead = false;
-  damageFlash = 0; bob = 0; stepAcc = 0; recoil = 0; muzzleT = 0;
+  damageFlash = 0; shake = 0; bob = 0; stepAcc = 0; recoil = 0; muzzleT = 0;
   moving = false; sprinting = false; stepped = false;
   sensitivity = 1; flashlightOn = true;
   keys: Record<string, boolean> = {};
+  /** analog move from the touch stick: x strafe, y forward, each -1..1 */
+  stick = { x: 0, y: 0 };
   auto: { path: Pt[]; i: number } | null = null;
 
   camera = new THREE.PerspectiveCamera(72, 16 / 9, GB_NEAR, GB_FAR);
@@ -91,6 +93,13 @@ export class Player {
       if (k.ArrowRight) this.yaw -= 2.6 * dt;
       wantSprint = !!(k.ShiftLeft || k.ShiftRight);
     }
+    let amp = 1;
+    const sm = Math.hypot(this.stick.x, this.stick.y);
+    if (!this.auto && !this.dead && sm > 0.15) {
+      // touch stick: analog speed, pushed to the rim to sprint
+      ix = this.stick.x; iz = this.stick.y; amp = Math.min(1, sm);
+      if (sm > 0.92 && iz > 0.5) wantSprint = true;
+    }
     const len = Math.hypot(ix, iz);
     this.moving = len > 0;
     if (this.stamina <= 0) this.exhausted = true;
@@ -101,7 +110,7 @@ export class Player {
       const sp = this.sprinting ? SPRINT : WALK;
       const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
       const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
-      const vx = (fx * iz + rx * ix) / len * sp, vz = (fz * iz + rz * ix) / len * sp;
+      const vx = (fx * iz + rx * ix) / len * sp * amp, vz = (fz * iz + rz * ix) / len * sp * amp;
       const ox = this.x, oz = this.z;
       collide(this.x + vx * dt, this.z + vz * dt, PLAYER_R, this.tmp);
       this.x = this.tmp.x; this.z = this.tmp.z;
@@ -118,6 +127,7 @@ export class Player {
     this.fireCd = Math.max(0, this.fireCd - dt);
     this.recoil = Math.max(0, this.recoil - dt * 5);
     this.damageFlash = Math.max(0, this.damageFlash - dt * 1.6);
+    this.shake = Math.max(0, this.shake - dt * 2.8);
     this.muzzleT = Math.max(0, this.muzzleT - dt);
     this.muzzle.intensity = this.muzzleT > 0 ? 60 : 0;
     this.flashlight.intensity = this.flashlightOn ? 120 : 0;
@@ -131,6 +141,14 @@ export class Player {
     const bobY = Math.sin(this.bob) * 0.035, bobX = Math.cos(this.bob * 0.5) * 0.02;
     cam.position.set(this.x, (this.dead ? 0.5 : EYE) + bobY, this.z);
     cam.rotation.set(this.pitch + this.recoil * 0.05, this.yaw, this.dead ? 0.9 : 0);
+    if (this.shake > 0) {
+      // trauma-style shake: squared, so small knocks stay subtle and big ones really jolt
+      const k = Math.min(1, this.shake) ** 2;
+      cam.rotation.x += (Math.random() - 0.5) * 0.09 * k;
+      cam.rotation.y += (Math.random() - 0.5) * 0.09 * k;
+      cam.rotation.z += (Math.random() - 0.5) * 0.12 * k;
+      cam.position.y += (Math.random() - 0.5) * 0.08 * k;
+    }
 
     const pistol = this.weapon === 'pistol';
     this.vmPistol.visible = pistol; this.vmPipe.visible = !pistol;

@@ -1,0 +1,330 @@
+import * as THREE from 'three';
+import { GB_NEAR, GB_FAR, uniqueMat } from './materials';
+import type { FireLight } from './level';
+
+/**
+ * Particle effects. Everything here is ordinary scene geometry, so it goes through the
+ * G-buffer and comes out as brush strokes like the rest of the world: blood sprays become
+ * red flicks of paint, sparks become hot dabs. All pools are fixed-size InstancedMeshes
+ * (one draw call each, no per-frame allocation).
+ */
+
+/** Unlit material that also writes the normal/depth attachment the stroke pass reads. */
+export function glowMat(color = 0xffffff, params: THREE.MeshBasicMaterialParameters = {}): THREE.MeshBasicMaterial {
+  const m = new THREE.MeshBasicMaterial({ color, ...params });
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader =
+      'layout(location = 1) out highp vec4 gND;\n' +
+      s.fragmentShader.replace(
+        '#include <dithering_fragment>',
+        `#include <dithering_fragment>
+        {
+          float zn = gl_FragCoord.z * 2.0 - 1.0;
+          float lin = ${(2 * GB_NEAR * GB_FAR).toFixed(4)} / (${(GB_FAR + GB_NEAR).toFixed(4)} - zn * ${(GB_FAR - GB_NEAR).toFixed(4)});
+          gND = vec4(0.5, 0.5, 1.0, lin);
+        }`,
+      );
+  };
+  return m;
+}
+
+const MAX = 1400;
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+
+/** Inside the condo footprint there is a roof: no rain. */
+const indoors = (x: number, z: number) => x > 1.4 && x < 38.6 && z > 3.4 && z < 34.6;
+
+export class Vfx {
+  // ---- free particles -------------------------------------------------------------
+  private pm: THREE.InstancedMesh;   // glowing: sparks, embers, glints
+  private lm: THREE.InstancedMesh;   // lit by the scene: blood, grit, splinters, dust
+  private n = 0;
+  private P = new Float32Array(MAX * 3); private V = new Float32Array(MAX * 3);
+  private C = new Float32Array(MAX * 3);
+  private life = new Float32Array(MAX); private maxLife = new Float32Array(MAX);
+  private size = new Float32Array(MAX); private grav = new Float32Array(MAX); private drag = new Float32Array(MAX);
+  private stretch = new Float32Array(MAX); private glow = new Uint8Array(MAX); private stick = new Uint8Array(MAX);
+  private dummy = new THREE.Object3D();
+  private col = new THREE.Color();
+
+  // ---- blood pools (ring buffer of flat discs that grow, then stay) -------------------
+  private pools: THREE.InstancedMesh;
+  private poolData: { x: number; z: number; r: number; age: number; rot: number }[] = [];
+  private poolNext = 0;
+  private static POOLS = 140;
+
+  // ---- tracers, muzzle flash, rain ------------------------------------------------------
+  private tracers: { mesh: THREE.Mesh; t: number }[] = [];
+  private flash: THREE.Group;
+  private rain: THREE.InstancedMesh;
+  private rainP: Float32Array;
+  private static RAIN = 480;
+  private emberT = 0;
+  rainOn = true;
+
+  constructor(private scene: THREE.Scene, camera: THREE.Camera, private fires: FireLight[]) {
+    const g = new THREE.BoxGeometry(1, 1, 1);
+    this.pm = new THREE.InstancedMesh(g, glowMat(0xffffff), MAX);
+    this.pm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.pm.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
+    this.pm.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    this.pm.frustumCulled = false; this.pm.count = 0;
+    scene.add(this.pm);
+    const lmat = uniqueMat(0xffffff, 'none', 0x1a0806, 1);
+    this.lm = new THREE.InstancedMesh(g, lmat, MAX);
+    this.lm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.lm.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
+    this.lm.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    this.lm.frustumCulled = false; this.lm.count = 0;
+    scene.add(this.lm);
+
+    const disc = new THREE.CylinderGeometry(1, 1, 0.012, 9);
+    this.pools = new THREE.InstancedMesh(disc, uniqueMat(0x5c0905, 'none', 0x1a0000, 0.4), Vfx.POOLS);
+    this.pools.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.pools.frustumCulled = false; this.pools.count = 0;
+    this.pools.receiveShadow = true;
+    scene.add(this.pools);
+
+    const tg = new THREE.BoxGeometry(0.01, 0.01, 1); tg.translate(0, 0, 0.5);
+    for (let i = 0; i < 6; i++) {
+      const m = new THREE.Mesh(tg, glowMat(0xffd890));
+      (m.material as THREE.MeshBasicMaterial).color.setRGB(3, 1.9, 0.8);
+      m.visible = false; m.frustumCulled = false;
+      scene.add(m);
+      this.tracers.push({ mesh: m, t: 0 });
+    }
+
+    // muzzle flash: a hot core and two crossed petals, parented to the camera at the barrel
+    this.flash = new THREE.Group();
+    const fm = glowMat(0xffffff); fm.color.setRGB(3.2, 1.9, 0.6);
+    const fm2 = glowMat(0xffffff); fm2.color.setRGB(2.4, 0.8, 0.12);
+    const core = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.03), fm);
+    const pa = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.014, 0.01), fm2);
+    const pb = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.1, 0.01), fm2);
+    const pc = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.016, 0.12), fm2); pc.position.z = -0.06;
+    this.flash.add(core, pa, pb, pc);
+    this.flash.position.set(0.2, -0.16, -0.62);
+    this.flash.visible = false;
+    camera.add(this.flash);
+
+    // rain: thin streaks in a box that follows the player
+    const rg = new THREE.BoxGeometry(0.022, 0.6, 0.022);
+    const rm = glowMat(0xffffff); rm.color.setRGB(0.26, 0.3, 0.4);
+    this.rain = new THREE.InstancedMesh(rg, rm, Vfx.RAIN);
+    this.rain.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.rain.frustumCulled = false;
+    this.rainP = new Float32Array(Vfx.RAIN * 3);
+    for (let i = 0; i < Vfx.RAIN; i++) { this.rainP[i * 3] = rnd(-16, 16); this.rainP[i * 3 + 1] = rnd(0, 14); this.rainP[i * 3 + 2] = rnd(-16, 16); }
+    scene.add(this.rain);
+  }
+
+  // ---- low-level spawn ---------------------------------------------------------------------
+  private spawn(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, size: number,
+    r: number, g: number, b: number, opts: { grav?: number; drag?: number; stretch?: number; glow?: boolean; stick?: boolean } = {}) {
+    let i: number;
+    if (this.n < MAX) i = this.n++;
+    else i = Math.floor(Math.random() * MAX); // pool full: overwrite a random one
+    const k = i * 3;
+    this.P[k] = x; this.P[k + 1] = y; this.P[k + 2] = z;
+    this.V[k] = vx; this.V[k + 1] = vy; this.V[k + 2] = vz;
+    this.C[k] = r; this.C[k + 1] = g; this.C[k + 2] = b;
+    this.life[i] = this.maxLife[i] = life; this.size[i] = size;
+    this.grav[i] = opts.grav ?? 9.8; this.drag[i] = opts.drag ?? 0.6; this.stretch[i] = opts.stretch ?? 0;
+    this.glow[i] = opts.glow ? 1 : 0; this.stick[i] = opts.stick ? 1 : 0;
+  }
+
+  private kill(i: number) {
+    const j = --this.n;
+    if (i === j) return;
+    for (let a = 0; a < 3; a++) { this.P[i * 3 + a] = this.P[j * 3 + a]; this.V[i * 3 + a] = this.V[j * 3 + a]; this.C[i * 3 + a] = this.C[j * 3 + a]; }
+    this.life[i] = this.life[j]; this.maxLife[i] = this.maxLife[j]; this.size[i] = this.size[j];
+    this.grav[i] = this.grav[j]; this.drag[i] = this.drag[j]; this.stretch[i] = this.stretch[j];
+    this.glow[i] = this.glow[j]; this.stick[i] = this.stick[j];
+  }
+
+  // ---- effects -------------------------------------------------------------------------------
+  /** Blood spray at a hit point, thrown along (dx,dz) - the direction of the blow. */
+  blood(x: number, y: number, z: number, dx: number, dz: number, amount = 1) {
+    const n = Math.round(30 * amount);
+    for (let i = 0; i < n; i++) {
+      const sp = rnd(1.5, 5.5) * (0.6 + amount * 0.4);
+      const dark = rnd(0.25, 0.75);
+      this.spawn(x, y, z,
+        dx * sp + rnd(-1.6, 1.6), rnd(0.2, 3.2), dz * sp + rnd(-1.6, 1.6),
+        rnd(0.9, 1.8), rnd(0.028, 0.06), 0.5 * dark + 0.16, 0.012, 0.01,
+        { stretch: 0.09, stick: true, drag: 1.2 });
+    }
+    // a mist puff that hangs for a moment
+    for (let i = 0; i < 4 * amount; i++) this.spawn(x, y, z, dx * rnd(0.3, 1) + rnd(-0.3, 0.3), rnd(-0.1, 0.4), dz * rnd(0.3, 1) + rnd(-0.3, 0.3), rnd(0.18, 0.3), rnd(0.05, 0.09), 0.3, 0.015, 0.012, { grav: 0.5, drag: 3 });
+    if (Math.random() < 0.6 * amount) this.pool(x + dx * rnd(0.6, 1.6), z + dz * rnd(0.6, 1.6), rnd(0.12, 0.28) * Math.min(1.6, amount));
+  }
+
+  /** Bullet hitting a wall: hot sparks bouncing back towards the shooter, plus grey grit. */
+  impact(x: number, y: number, z: number, bx: number, by: number, bz: number) {
+    for (let i = 0; i < 12; i++) {
+      const sp = rnd(2, 7);
+      this.spawn(x, y, z, bx * sp + rnd(-2.5, 2.5), by * sp + rnd(-1, 3), bz * sp + rnd(-2.5, 2.5), rnd(0.25, 0.5), rnd(0.035, 0.055),
+        3.2, rnd(1.4, 2.2), 0.4, { glow: true, stretch: 0.07, drag: 0.4 });
+    }
+    for (let i = 0; i < 8; i++) {
+      const v = rnd(0.18, 0.3);
+      this.spawn(x, y, z, bx * rnd(0.5, 2) + rnd(-0.6, 0.6), rnd(0, 1.6), bz * rnd(0.5, 2) + rnd(-0.6, 0.6), rnd(0.5, 0.9), rnd(0.03, 0.07), v, v * 0.95, v * 0.88, { stick: true });
+    }
+    for (let i = 0; i < 3; i++) this.spawn(x, y, z, bx * 0.4 + rnd(-0.2, 0.2), rnd(0.2, 0.5), bz * 0.4 + rnd(-0.2, 0.2), rnd(0.5, 0.8), rnd(0.1, 0.16), 0.24, 0.22, 0.2, { grav: -0.3, drag: 2.5 });
+  }
+
+  /** A body going down: a big burst and a spreading pool. */
+  death(x: number, z: number, scale = 1) {
+    this.blood(x, 1.2 * scale, z, 0, 0, 1.6 * scale);
+    for (let i = 0; i < 18 * scale; i++) {
+      const a = Math.random() * Math.PI * 2, sp = rnd(1, 3.5);
+      this.spawn(x, 0.9 * scale, z, Math.cos(a) * sp, rnd(1, 4), Math.sin(a) * sp, rnd(1, 2), rnd(0.035, 0.07), rnd(0.28, 0.5), 0.012, 0.01, { stick: true, stretch: 0.08 });
+    }
+    this.pool(x, z, rnd(0.55, 0.8) * scale);
+    this.pool(x + rnd(-0.6, 0.6), z + rnd(-0.6, 0.6), rnd(0.25, 0.4) * scale);
+  }
+
+  /** A single drop off a wounded zombie. */
+  drip(x: number, y: number, z: number) {
+    this.spawn(x + rnd(-0.15, 0.15), y, z + rnd(-0.15, 0.15), 0, -0.5, 0, 1.2, rnd(0.03, 0.05), 0.45, 0.02, 0.015, { stick: true, stretch: 0.03 });
+  }
+
+  /** Wood splinters off a barricade or a door. */
+  splinters(x: number, y: number, z: number, n = 10) {
+    for (let i = 0; i < n; i++) {
+      const v = rnd(0.45, 0.75);
+      this.spawn(x + rnd(-0.4, 0.4), y + rnd(-0.6, 0.6), z + rnd(-0.4, 0.4), rnd(-3, 3), rnd(0.5, 3.5), rnd(-3, 3), rnd(0.8, 1.5), rnd(0.04, 0.1), v, v * 0.66, v * 0.38, { stick: true, stretch: 0.08 });
+    }
+  }
+
+  /** Dust shaken loose (boss slamming into a wall, a door crashing in). */
+  dust(x: number, y: number, z: number, n = 14) {
+    for (let i = 0; i < n; i++) {
+      const v = rnd(0.14, 0.24);
+      this.spawn(x + rnd(-0.6, 0.6), y + rnd(-0.3, 1), z + rnd(-0.6, 0.6), rnd(-0.8, 0.8), rnd(-0.2, 0.6), rnd(-0.8, 0.8), rnd(0.8, 1.6), rnd(0.08, 0.18), v, v * 0.9, v * 0.78, { grav: 0.4, drag: 2 });
+    }
+  }
+
+  /** Little golden glints when something is picked up. */
+  sparkle(x: number, y: number, z: number, r = 2.6, g = 2.0, b = 0.9) {
+    for (let i = 0; i < 16; i++) {
+      const a = Math.random() * Math.PI * 2, sp = rnd(0.6, 2);
+      this.spawn(x, y, z, Math.cos(a) * sp, rnd(0.8, 2.6), Math.sin(a) * sp, rnd(0.4, 0.8), rnd(0.025, 0.05), r, g, b, { glow: true, grav: 2, drag: 1.5 });
+    }
+  }
+
+  /** Generator spitting sparks as it catches. */
+  generatorSparks(x: number, z: number) {
+    for (let i = 0; i < 40; i++) this.spawn(x + rnd(-0.4, 0.4), rnd(0.6, 1.3), z + rnd(-0.4, 0.4), rnd(-4, 4), rnd(1, 5), rnd(-4, 4), rnd(0.3, 0.8), rnd(0.02, 0.04), 3.4, rnd(1.6, 2.6), 0.6, { glow: true, stretch: 0.05, drag: 0.3 });
+    this.dust(x, 0.4, z, 10);
+  }
+
+  /** Bullet tracer from the barrel to whatever it hit. */
+  tracer(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) {
+    const t = this.tracers.find((k) => k.t <= 0) ?? this.tracers[0];
+    const len = Math.hypot(x1 - x0, y1 - y0, z1 - z0);
+    t.mesh.position.set(x0, y0, z0);
+    t.mesh.lookAt(x1, y1, z1);
+    t.mesh.scale.set(1, 1, len);
+    t.mesh.visible = true; t.t = 0.05;
+  }
+
+  private pool(x: number, z: number, r: number) {
+    const i = this.poolNext; this.poolNext = (this.poolNext + 1) % Vfx.POOLS;
+    this.poolData[i] = { x, z, r, age: 0, rot: Math.random() * Math.PI };
+    this.pools.count = Math.max(this.pools.count, i + 1);
+  }
+
+  // ---- per frame -------------------------------------------------------------------------------
+  update(dt: number, px: number, pz: number, muzzle: boolean) {
+    const d = this.dummy, P = this.P, V = this.V;
+    for (let i = this.n - 1; i >= 0; i--) {
+      this.life[i] -= dt;
+      if (this.life[i] <= 0) { this.kill(i); continue; }
+      const k = i * 3;
+      if (this.stick[i] && P[k + 1] <= this.size[i] * 0.5 + 0.01 && V[k + 1] <= 0) {
+        // landed: lie flat on the floor, blood leaves a tiny pool
+        V[k] = V[k + 1] = V[k + 2] = 0;
+        P[k + 1] = this.size[i] * 0.3;
+        if (this.stick[i] === 1 && this.C[k] > this.C[k + 1] * 4 && Math.random() < 0.06) this.pool(P[k], P[k + 2], rnd(0.05, 0.1));
+        this.stick[i] = 2;
+        continue;
+      }
+      if (this.stick[i] === 2) continue;
+      const dr = Math.max(0, 1 - this.drag[i] * dt);
+      V[k] *= dr; V[k + 2] *= dr; V[k + 1] = V[k + 1] * dr - this.grav[i] * dt;
+      P[k] += V[k] * dt; P[k + 1] += V[k + 1] * dt; P[k + 2] += V[k + 2] * dt;
+    }
+    let ng = 0, nl = 0;
+    for (let i = 0; i < this.n; i++) {
+      const k = i * 3, f = this.life[i] / this.maxLife[i];
+      const s = this.size[i] * (this.glow[i] ? f : Math.min(1, f * 4));
+      d.position.set(P[k], P[k + 1], P[k + 2]);
+      const sp = Math.hypot(V[k], V[k + 1], V[k + 2]);
+      if (this.stretch[i] > 0 && sp > 0.5) {
+        d.lookAt(P[k] + V[k], P[k + 1] + V[k + 1], P[k + 2] + V[k + 2]);
+        d.scale.set(s, s, s + sp * this.stretch[i]);
+      } else if (this.stick[i] === 2) {
+        d.rotation.set(0, i, 0); d.scale.set(s * 1.6, s * 0.25, s * 1.6);
+      } else { d.rotation.set(i, i * 1.7, 0); d.scale.setScalar(s); }
+      d.updateMatrix();
+      const g = this.glow[i] ? 0.35 + f * 0.65 : 1;
+      this.col.setRGB(this.C[k] * g, this.C[k + 1] * g, this.C[k + 2] * g);
+      const m = this.glow[i] ? this.pm : this.lm, j = this.glow[i] ? ng++ : nl++;
+      m.setMatrixAt(j, d.matrix);
+      m.setColorAt(j, this.col);
+    }
+    for (const [m, c] of [[this.pm, ng], [this.lm, nl]] as [THREE.InstancedMesh, number][]) {
+      m.count = c;
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
+
+    // pools grow over half a second, then stay
+    for (let i = 0; i < this.pools.count; i++) {
+      const p = this.poolData[i];
+      if (!p) { this.pools.setMatrixAt(i, ZERO); continue; }
+      if (p.age < 1) p.age = Math.min(1, p.age + dt * 1.6);
+      const r = p.r * (1 - (1 - p.age) ** 3);
+      d.position.set(p.x, 0.012 + (i % 7) * 0.0015, p.z);
+      d.rotation.set(0, p.rot, 0); d.scale.set(r, 1, r * 0.78);
+      d.updateMatrix();
+      this.pools.setMatrixAt(i, d.matrix);
+    }
+    this.pools.instanceMatrix.needsUpdate = true;
+
+    for (const t of this.tracers) if (t.t > 0) { t.t -= dt; if (t.t <= 0) t.mesh.visible = false; }
+
+    this.flash.visible = muzzle;
+    if (muzzle) { this.flash.rotation.z = Math.random() * Math.PI; this.flash.scale.setScalar(rnd(0.7, 1.25)); }
+
+    // embers rising from the barrel fires
+    this.emberT += dt;
+    while (this.emberT > 0.06) {
+      this.emberT -= 0.06;
+      for (const f of this.fires) {
+        const q = f.light.position;
+        if (Math.hypot(q.x - px, q.z - pz) > 45) continue;
+        this.spawn(q.x + rnd(-0.3, 0.3), q.y - 0.3, q.z + rnd(-0.3, 0.3), rnd(-0.3, 0.3), rnd(0.8, 1.8), rnd(-0.3, 0.3), rnd(1.2, 2.4), rnd(0.03, 0.055),
+          3, rnd(1.0, 1.6), 0.25, { glow: true, grav: -0.25, drag: 0.5 });
+      }
+    }
+
+    // rain wraps around the player, hidden under the condo roof
+    const R = this.rainP;
+    for (let i = 0; i < Vfx.RAIN; i++) {
+      const k = i * 3;
+      R[k + 1] -= 15 * dt;
+      if (R[k + 1] < 0) { R[k + 1] += 14; R[k] = rnd(-16, 16); R[k + 2] = rnd(-16, 16); }
+      const wx = px + R[k] + R[k + 1] * 0.06, wz = pz + R[k + 2];
+      if (!this.rainOn || indoors(wx, wz) || (Math.abs(R[k]) < 3 && Math.abs(R[k + 2]) < 3) || (R[k + 1] > 4 && Math.hypot(R[k], R[k + 2]) < 7)) { this.rain.setMatrixAt(i, ZERO); continue; }
+      d.position.set(wx, R[k + 1], wz); d.rotation.set(0, 0, 0.06); d.scale.setScalar(1);
+      d.updateMatrix();
+      this.rain.setMatrixAt(i, d.matrix);
+    }
+    this.rain.instanceMatrix.needsUpdate = true;
+  }
+
+  get particleCount() { return this.n; }
+}

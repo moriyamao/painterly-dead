@@ -4,14 +4,49 @@ import { MAG } from './player';
 
 const $ = (id: string) => document.getElementById(id)!;
 
+/** Best run, kept in this browser only. */
+export interface Record_ { time: number; kills: number; accuracy: number }
+const REC_KEY = 'pd.best';
+export function loadRecord(): Record_ | null {
+  try { const r = JSON.parse(localStorage.getItem(REC_KEY) || 'null'); return r && typeof r.time === 'number' ? r : null; } catch { return null; }
+}
+function saveRecord(r: Record_) { try { localStorage.setItem(REC_KEY, JSON.stringify(r)); } catch { /* storage refused */ } }
+export const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+
+const DEATH_LINES = ['The floor keeps you.', 'Marrow Court claims another tenant.', 'The paint dries over you.', 'Lights out. For good.'];
+
 /** DOM HUD + screens. Values are cached so the DOM is only touched when something changes. */
 export class UI {
   private last: Record<string, string | number> = {};
+  private lastFlash = 0;
+
+  /** Paint fresh blood splats near the screen edges (called on each new hit). */
+  private splatter() {
+    const r = Math.random;
+    let out = '';
+    for (let c = 0; c < 2 + Math.floor(r() * 2); c++) {
+      const side = Math.floor(r() * 4);
+      const x = side === 0 ? r() * 30 : side === 1 ? 130 + r() * 30 : 10 + r() * 140;
+      const y = side === 2 ? r() * 18 : side === 3 ? 72 + r() * 18 : 10 + r() * 70;
+      const R = 5 + r() * 9;
+      out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${R.toFixed(1)}" opacity="0.85"/>`;
+      for (let i = 0; i < 12; i++) {
+        const a = r() * 6.283, d = R * (0.9 + r() * 1.6), s = 0.4 + r() * 1.8;
+        out += `<circle cx="${(x + Math.cos(a) * d).toFixed(1)}" cy="${(y + Math.sin(a) * d).toFixed(1)}" r="${s.toFixed(1)}" opacity="${(0.5 + r() * 0.5).toFixed(2)}"/>`;
+      }
+      // a drip running down
+      const dx = x + (r() - 0.5) * R, len = 6 + r() * 16;
+      out += `<path d="M${(dx - 0.8).toFixed(1)} ${y.toFixed(1)} L${(dx + 0.8).toFixed(1)} ${y.toFixed(1)} L${(dx + 0.5).toFixed(1)} ${(y + len).toFixed(1)} Q${dx.toFixed(1)} ${(y + len + 2).toFixed(1)} ${(dx - 0.5).toFixed(1)} ${(y + len).toFixed(1)} Z" opacity="0.8"/>`;
+    }
+    this.el.splatG.innerHTML = out;
+  }
   private el = {
     hud: $('hud'), title: $('title'), pause: $('pause'), death: $('death'), win: $('win'),
     hp: $('hpFill'), st: $('stFill'), ammoMain: $('ammoMain'), ammoSub: $('ammoSub'), objective: $('objective'), inv: $('inv'),
     prompt: $('prompt'), hold: $('hold'), holdFill: $('holdFill'), msg: $('msg'), boss: $('boss'), bossFill: $('bossFill'),
     vignette: $('vignette'), fps: $('fps'), winStats: $('winStats'), bench: $('bench'),
+    crosshair: $('crosshair'), way: $('way'), wayMark: $('wayMark'), wayTxt: $('wayTxt'), winBest: $('winBest'),
+    splat: $('splat'), splatG: $('splatG'), deathStats: $('deathStats'), deathLine: $('deathLine'), titleBest: $('titleBest'), pauseObj: $('pauseObj'), touch: $('touch'),
   };
 
   private set(key: string, v: string | number, apply: (v: any) => void) {
@@ -27,9 +62,25 @@ export class UI {
     e.death.classList.toggle('hidden', p !== 'dead');
     e.win.classList.toggle('hidden', p !== 'won');
     e.hud.classList.toggle('hidden', p === 'title' || p === 'won');
+    e.touch.classList.toggle('hidden', p !== 'playing' || !document.body.classList.contains('touch'));
+    const st = g.stats();
+    const cell = (v: string | number, l: string) => `<div><b>${v}</b><span>${l}</span></div>`;
+    if (p === 'title') {
+      const r = loadRecord();
+      e.titleBest.textContent = r ? `Best escape ${clock(r.time)}  ·  ${r.kills} put to rest` : '';
+    }
+    if (p === 'paused') e.pauseObj.innerHTML = g.objectiveText();
+    if (p === 'dead') {
+      e.deathLine.textContent = DEATH_LINES[Math.floor(g.time) % DEATH_LINES.length];
+      e.deathStats.innerHTML = cell(st.clock, 'Survived') + cell(st.kills, 'Put to rest') + cell(`${st.fuel}/3`, 'Fuel poured') + cell(st.accuracy + '%', 'Accuracy');
+    }
     if (p === 'won') {
-      const m = Math.floor(g.time / 60), s = Math.floor(g.time % 60);
-      e.winStats.textContent = `The Super is down and the stairwell is clear. Time ${m}:${String(s).padStart(2, '0')}, ${g.kills} put to rest, ${Math.round(g.player.health)} health left.`;
+      e.winStats.innerHTML = cell(st.clock, 'Time') + cell(st.kills, 'Put to rest') + cell(st.accuracy + '%', 'Accuracy') + cell(st.health, 'Health left');
+      const r = loadRecord();
+      if (!r || st.time < r.time) {
+        saveRecord({ time: st.time, kills: st.kills, accuracy: st.accuracy });
+        e.winBest.textContent = r ? `New best time. Previous ${clock(r.time)}.` : 'First escape recorded.';
+      } else e.winBest.textContent = `Best time ${clock(r.time)}.`;
     }
   }
 
@@ -50,9 +101,35 @@ export class UI {
     this.set('msg', g.messageT > 0 ? g.message : '', (v) => { e.msg.textContent = v; });
     const boss = g.boss && !g.bossDead ? Math.max(1, Math.round((g.boss.hp / g.boss.maxHp) * 100)) : 0;
     this.set('boss', boss, (v) => { e.boss.classList.toggle('hidden', v <= 0); e.bossFill.style.width = v + '%'; });
+    if (p.damageFlash > this.lastFlash + 0.4 && p.damageFlash > 0.9) this.splatter();
+    this.lastFlash = p.damageFlash;
+    const sp = Math.round(Math.min(1, p.damageFlash * 1.1 + (p.dead ? 0.6 : 0)) * 20) / 20;
+    this.set('splat', sp, (v) => { e.splat.style.opacity = String(v); });
     const low = p.health < 30 && !p.dead ? (1 - p.health / 30) * (0.35 + 0.15 * Math.sin(g.time * 6)) : 0;
     const vig = Math.round(Math.min(1, p.damageFlash * 0.9 + low + (p.dead ? 0.8 : 0)) * 20) / 20;
     this.set('vig', vig, (v) => { e.vignette.style.opacity = String(v); });
+    this.set('hit', g.hitT > 0 ? (g.hitHead ? 2 : 1) : 0, (v) => { e.crosshair.classList.toggle('hit', v > 0); e.crosshair.classList.toggle('head', v === 2); });
+    this.set('kill', g.killT > 0 ? 1 : 0, (v) => { e.crosshair.classList.toggle('kill', v > 0); });
+    // objective waypoint on a strip across the top: bearing relative to where you look
+    const t = g.objectiveTarget();
+    if (!t) this.set('way', '', () => { e.way.classList.add('hidden'); });
+    else {
+      const dx = t.x - p.x, dz = t.z - p.z;
+      const fwd = -Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz, right = Math.cos(p.yaw) * dx - Math.sin(p.yaw) * dz;
+      const rel = Math.atan2(right, fwd), half = 0.9;
+      const edge = Math.abs(rel) > half ? (rel > 0 ? 1 : -1) : 0;
+      const pos = Math.round(50 + Math.max(-1, Math.min(1, rel / half)) * 46);
+      const dist = Math.round(Math.hypot(dx, dz));
+      const key = `${t.label}|${pos}|${edge}|${dist}`;
+      this.set('way', key, () => {
+        e.way.classList.remove('hidden');
+        e.wayMark.style.left = pos + '%';
+        e.wayMark.classList.toggle('edge', edge !== 0);
+        e.wayMark.classList.toggle('boss', t.label === 'The Super');
+        (e.wayMark.firstElementChild as HTMLElement).textContent = edge < 0 ? '‹' : edge > 0 ? '›' : '';
+        e.wayTxt.textContent = `${t.label}  ${dist} m`;
+      });
+    }
     this.set('fps', `${Math.round(fps)} fps  ${Math.round(painter.strokeCount / 1000)}k strokes  ${painter.preset}${painter.plain ? '  plain' : ''}`, (v) => { e.fps.textContent = v; });
   }
 }

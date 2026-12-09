@@ -11,6 +11,7 @@
 | 7. Polish, tests, README | done |
 
 | 8. Open world around a condo tower, capture-free controls | done |
+| 9. Finishing pass: VFX, waypoint, touch controls, end-screen stats and best time, boss leash, saved settings | done |
 
 Tests: 22 Playwright tests, all passing (`npm test`, about 2.5 minutes headless).
 
@@ -33,5 +34,4 @@ Tests: 22 Playwright tests, all passing (`npm test`, about 2.5 minutes headless)
 - Strokes are anchored in screen space, so textures "swim" slightly when the camera turns (the usual shower-door effect).
 - Point lights have no shadows; a red emergency light can glow faintly through a thin wall.
 - Zombies and the player do not block each other hard: a crowd can push through a doorway together.
-- The boss can leave the lobby once the exit door is open.
 - Restart reloads the page.

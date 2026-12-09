@@ -3,6 +3,7 @@ import { Level, SPAWNS, type Door } from './level';
 import { Player, EYE, MAG, RELOAD_T, SWING_T, SWING_COST, PLAYER_R } from './player';
 import { Zombie, type ZType, BARRICADE_BREAK_T, HEAR_RANGE } from './zombies';
 import { AudioSys } from './audio';
+import { Vfx } from './vfx';
 import { collideCircle, rayBox, sightBlocked } from './physics';
 import { mat, boxGeo, mulberry32 } from './materials';
 import type { Pt, Box } from './nav';
@@ -14,6 +15,8 @@ type Target = { kind: 'door'; door: Door } | { kind: 'gen' } | null;
 
 export const PISTOL_DMG = 40, PIPE_DMG = 25, GUNSHOT_RADIUS = 25, BARRICADE_HOLD = 3, UNBARRICADE_HOLD = 1.5;
 export const FUEL_NEEDED = 3;
+/** sideways component of a pipe swing (right-to-left), so blood flies across the view */
+const rzSwing = (yaw: number) => ({ x: -Math.cos(yaw) * 0.6, z: Math.sin(yaw) * 0.6 });
 
 export class Game {
   phase: Phase = 'title';
@@ -25,10 +28,13 @@ export class Game {
   scene = new THREE.Scene();
   audio = new AudioSys();
   rnd = mulberry32(1234);
+  vfx: Vfx;
 
   fuelDelivered = 0; powerOn = false; powerT = 0;
   bossSpawned = false; bossDead = false; boss: Zombie | null = null;
-  kills = 0; winT = -1;
+  kills = 0; winT = -1; shots = 0; hits = 0; headshots = 0;
+  /** seconds left on the crosshair hit marker; headshot marks it red */
+  hitT = 0; hitHead = false; killT = 0;
   message = ''; messageT = 0; prompt = ''; holdFrac = 0;
   wantFire = false;
   onPhase: ((p: Phase) => void) | null = null;
@@ -56,6 +62,7 @@ export class Game {
     s.add(moon, moon.target);
     this.player.camera.traverse((o) => { o.receiveShadow = true; });
     s.add(this.level.group, this.player.camera);
+    this.vfx = new Vfx(s, this.player.camera, this.level.fires);
     for (const [x, z] of SPAWNS.fuel) this.addPickup('fuel', x, z);
     for (const [x, z] of SPAWNS.health) this.addPickup('health', x, z);
     for (const [x, z] of SPAWNS.ammo) this.addPickup('ammo', x, z);
@@ -139,6 +146,7 @@ export class Game {
     if (p.god || p.dead || this.phase !== 'playing') return;
     p.health = Math.max(0, p.health - n);
     p.damageFlash = 1;
+    p.shake = Math.min(1.2, p.shake + 0.35 + n / 40);
     this.audio.hurt();
     if (p.health <= 0) {
       p.dead = true; p.auto = null;
@@ -148,16 +156,21 @@ export class Game {
     }
   }
 
-  hurtZombie(zb: Zombie, dmg: number) {
+  hurtZombie(zb: Zombie, dmg: number, head = false) {
     const died = zb.hit(dmg, this);
+    this.hitT = 0.18; this.hitHead = head;
     if (!died) return;
-    this.kills++;
+    this.kills++; this.killT = 0.35;
+    this.vfx.death(zb.x, zb.z, zb.scale);
     this.audio.groan(zb.x, zb.z, zb.type, true);
     if (zb === this.boss) {
       this.bossDead = true;
       this.audio.setBoss(false);
       this.winT = 1.8;
       this.say('The Super is down.', 5);
+      this.player.shake = 1.3;
+      this.vfx.dust(zb.x, 0.2, zb.z, 30);
+      this.vfx.blood(zb.x, 1.9, zb.z, 0, 0, 2.6);
     }
   }
 
@@ -187,8 +200,9 @@ export class Game {
     }
     if (p.reloadT > 0 || p.fireCd > 0) return false;
     if (p.mag <= 0) { this.audio.click(); this.reload(); return false; }
-    p.mag--; p.fireCd = 0.22; p.recoil = 1; p.muzzleT = 0.06;
+    p.mag--; p.fireCd = 0.22; p.recoil = 1; p.muzzleT = 0.06; this.shots++;
     this.audio.gunshot();
+    p.shake = Math.min(1.2, p.shake + 0.22);
     this.emitNoise(p.x, p.z, GUNSHOT_RADIUS, true);
     this.hitscan();
     if (p.mag === 0) this.reload();
@@ -212,9 +226,17 @@ export class Game {
       const t = rayBox(p.x, EYE, p.z, d.x, d.y, d.z, zb);
       if (t < bt) { bt = t; best = z; }
     }
+    // tracer starts at the barrel (offset right/down from the eye) and ends where the round stops
+    const end = best ? bt : Math.min(tWall, 60);
+    const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
+    const hx = p.x + d.x * end, hy = EYE + d.y * end, hz = p.z + d.z * end;
+    if (end > 2.2) this.vfx.tracer(p.x + rx * 0.12 + d.x * 1.6, EYE - 0.08 + d.y * 1.6, p.z + rz * 0.12 + d.z * 1.6, hx, hy, hz);
+    if (!best && tWall < 60) this.vfx.impact(hx - d.x * 0.05, hy - d.y * 0.05, hz - d.z * 0.05, -d.x, -d.y, -d.z);
     if (best) {
       const head = EYE + d.y * bt > 1.5 * best.scale;
-      this.hurtZombie(best, head ? PISTOL_DMG * 2 : PISTOL_DMG);
+      this.vfx.blood(hx, hy, hz, d.x, d.z, head ? 1.5 : 0.9);
+      this.hits++; if (head) this.headshots++;
+      this.hurtZombie(best, head ? PISTOL_DMG * 2 : PISTOL_DMG, head);
     }
   }
 
@@ -230,7 +252,12 @@ export class Game {
       if (this.sightBlocked(p.x, p.z, z.x, z.z)) continue;
       best = z; bd = d;
     }
-    if (best) { this.hurtZombie(best, PIPE_DMG); this.audio.thud(); this.emitNoise(p.x, p.z, 8); }
+    if (best) {
+      const nx = (best.x - p.x) / (bd || 1), nz = (best.z - p.z) / (bd || 1);
+      this.vfx.blood(best.x - nx * 0.25, 1.35 * best.scale, best.z - nz * 0.25, nx * 0.7 + rzSwing(p.yaw).x, nz * 0.7 + rzSwing(p.yaw).z, 1.1);
+      p.shake = Math.min(1.2, p.shake + 0.3);
+      this.hurtZombie(best, PIPE_DMG); this.audio.thud(); this.emitNoise(p.x, p.z, 8);
+    }
   }
 
   // ---- interaction ------------------------------------------------------------
@@ -281,6 +308,8 @@ export class Game {
     exit.locked = false;
     this.level.genLamp.emissive.setHex(0x20ff50);
     this.audio.powerUp(); this.audio.setPower(true);
+    this.vfx.generatorSparks(this.level.generator.x, this.level.generator.z);
+    this.player.shake = Math.max(this.player.shake, 0.5);
     this.boss = this.spawnZombie('boss', SPAWNS.boss.x, SPAWNS.boss.z);
     this.bossSpawned = true;
     this.audio.setBoss(true);
@@ -331,12 +360,14 @@ export class Game {
       if (d.barricaded && d.attacked) {
         const before = Math.floor(d.breakTimer * 1.5);
         d.breakTimer += dt;
-        if (Math.floor(d.breakTimer * 1.5) !== before) this.audio.bang(d.x, d.z);
+        if (Math.floor(d.breakTimer * 1.5) !== before) { this.audio.bang(d.x, d.z); this.vfx.splinters(d.x, 1.2, d.z, 4); }
         d.planks.position.y = Math.sin(this.time * 45) * 0.012;
         if (d.breakTimer >= BARRICADE_BREAK_T) {
           d.barricaded = false; d.open = true; d.breakTimer = 0;
           this.level.setDoorVisual(d);
           this.audio.crash(d.x, d.z);
+          this.vfx.splinters(d.x, 1.1, d.z, 26); this.vfx.dust(d.x, 0.5, d.z, 10);
+          if (Math.hypot(d.x - this.player.x, d.z - this.player.z) < 12) this.player.shake += 0.4;
         }
       }
       d.attacked = false;
@@ -355,6 +386,9 @@ export class Game {
       else if (k.type === 'board') { p.boards++; this.say('Board. Hold E at a door to barricade it.'); }
       else { p.fuel++; this.say('Fuel can. Carry it to the generator.'); }
       k.taken = true; k.mesh.visible = false;
+      if (k.type === 'fuel') this.vfx.sparkle(k.x, 0.6, k.z, 3, 0.9, 0.5);
+      else if (k.type === 'health') this.vfx.sparkle(k.x, 0.6, k.z, 2.6, 2.6, 2.3);
+      else this.vfx.sparkle(k.x, 0.6, k.z);
       this.audio.pickup();
     }
   }
@@ -422,10 +456,14 @@ export class Game {
     this.separate();
     for (let i = zs.length - 1; i >= 0; i--) if (zs[i].removed) { this.scene.remove(zs[i].group); zs.splice(i, 1); }
 
+    for (const z of zs) if (z.state !== 'dead' && z.hp < z.maxHp * 0.5 && this.rnd() < dt * 3) this.vfx.drip(z.x, 1.1 * z.scale, z.z);
     this.updateDoors(dt);
     this.updatePickups();
+    this.vfx.update(dt, p.x, p.z, p.muzzleT > 0);
     this.updateLights(dt);
     if (this.messageT > 0) this.messageT -= dt;
+    if (this.hitT > 0) this.hitT -= dt;
+    if (this.killT > 0) this.killT -= dt;
     this.audio.setListener(p.x, p.z);
     this.audio.update(dt, p.health, !p.dead);
     if (this.winT >= 0) { this.winT -= dt; if (this.winT < 0) this.setPhase('won'); }
@@ -437,6 +475,35 @@ export class Game {
     const carried = this.player.fuel;
     if (this.fuelDelivered + carried >= FUEL_NEEDED) return `Bring the fuel to the <b>generator</b> in the condo (last door on the left of the corridor). <b>${this.fuelDelivered}/${FUEL_NEEDED}</b>`;
     return `Find fuel cans: one in the condo, one at the gas station, one in the park shed. <b>${this.fuelDelivered}/${FUEL_NEEDED}</b>` + (carried ? ` &middot; carrying ${carried}` : '');
+  }
+
+  /** Where the HUD waypoint points: the nearest fuel can, the generator, or The Super. */
+  objectiveTarget(): { x: number; z: number; label: string } | null {
+    if (this.bossDead) return null;
+    const p = this.player;
+    if (this.powerOn) {
+      if (this.boss && this.boss.state !== 'dead') return { x: this.boss.x, z: this.boss.z, label: 'The Super' };
+      return null;
+    }
+    if (this.fuelDelivered + p.fuel >= FUEL_NEEDED) return { ...this.level.generator, label: 'Generator' };
+    let best: Pickup | null = null, bd = Infinity;
+    for (const k of this.pickups) {
+      if (k.taken || k.type !== 'fuel') continue;
+      const d = Math.hypot(k.x - p.x, k.z - p.z);
+      if (d < bd) { bd = d; best = k; }
+    }
+    if (best) return { x: best.x, z: best.z, label: 'Fuel' };
+    return p.fuel > 0 ? { ...this.level.generator, label: 'Generator' } : null;
+  }
+
+  /** Run summary for the end screens. */
+  stats() {
+    const m = Math.floor(this.time / 60), s = Math.floor(this.time % 60);
+    return {
+      time: this.time, clock: `${m}:${String(s).padStart(2, '0')}`, kills: this.kills,
+      accuracy: this.shots ? Math.round((this.hits / this.shots) * 100) : 0, headshots: this.headshots,
+      health: Math.round(this.player.health), fuel: this.fuelDelivered,
+    };
   }
 
   // ---- debug / test API ------------------------------------------------------------
