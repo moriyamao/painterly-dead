@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { GB_NEAR, GB_FAR, uniqueMat } from './materials';
+import { uniqueMat } from './materials';
+import { quality } from './quality';
 import type { FireLight } from './level';
 
 /**
@@ -19,15 +20,26 @@ export function glowMat(color = 0xffffff, params: THREE.MeshBasicMaterialParamet
         '#include <dithering_fragment>',
         `#include <dithering_fragment>
         {
-          float zn = gl_FragCoord.z * 2.0 - 1.0;
-          float lin = ${(2 * GB_NEAR * GB_FAR).toFixed(4)} / (${(GB_FAR + GB_NEAR).toFixed(4)} - zn * ${(GB_FAR - GB_NEAR).toFixed(4)});
-          gND = vec4(0.5, 0.5, 1.0, lin);
+          gND = vec4(0.5, 0.5, 0.0, 1.0 / (1.0 + gl_FragCoord.w * 4.0));
         }`,
       );
   };
   return m;
 }
 
+const FX = {
+  blood: { stretch: 0.09, stick: true, drag: 1.2 },
+  mist: { grav: 0.5, drag: 3 },
+  spark: { glow: true, stretch: 0.07, drag: 0.4 },
+  grit: { stick: true },
+  smoke: { grav: -0.3, drag: 2.5 },
+  chunk: { stick: true, stretch: 0.08 },
+  drop: { stick: true, stretch: 0.03 },
+  dust: { grav: 0.4, drag: 2 },
+  glint: { glow: true, grav: 2, drag: 1.5 },
+  generator: { glow: true, stretch: 0.05, drag: 0.3 },
+  ember: { glow: true, grav: -0.25, drag: 0.5 },
+};
 const MAX = 1400;
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -82,6 +94,7 @@ export class Vfx {
     const disc = new THREE.CylinderGeometry(1, 1, 0.012, 9);
     this.pools = new THREE.InstancedMesh(disc, uniqueMat(0x5c0905, 'none', 0x1a0000, 0.4), Vfx.POOLS);
     this.pools.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (let i = 0; i < Vfx.POOLS; i++) this.poolData.push({ x: 0, z: 0, r: 0, age: 0, rot: 0 });
     this.pools.frustumCulled = false; this.pools.count = 0;
     this.pools.receiveShadow = true;
     scene.add(this.pools);
@@ -113,7 +126,7 @@ export class Vfx {
     const rm = glowMat(0xffffff); rm.color.setRGB(0.26, 0.3, 0.4);
     this.rain = new THREE.InstancedMesh(rg, rm, Vfx.RAIN);
     this.rain.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.rain.frustumCulled = false;
+    this.rain.frustumCulled = false; this.rain.count = 0;
     this.rainP = new Float32Array(Vfx.RAIN * 3);
     for (let i = 0; i < Vfx.RAIN; i++) { this.rainP[i * 3] = rnd(-16, 16); this.rainP[i * 3 + 1] = rnd(0, 14); this.rainP[i * 3 + 2] = rnd(-16, 16); }
     scene.add(this.rain);
@@ -123,8 +136,8 @@ export class Vfx {
   private spawn(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, size: number,
     r: number, g: number, b: number, opts: { grav?: number; drag?: number; stretch?: number; glow?: boolean; stick?: boolean } = {}) {
     let i: number;
-    if (this.n < MAX) i = this.n++;
-    else i = Math.floor(Math.random() * MAX); // pool full: overwrite a random one
+    if (this.n < quality.particles) i = this.n++;
+    else i = Math.floor(Math.random() * quality.particles); // pool full: overwrite a random one
     const k = i * 3;
     this.P[k] = x; this.P[k + 1] = y; this.P[k + 2] = z;
     this.V[k] = vx; this.V[k + 1] = vy; this.V[k + 2] = vz;
@@ -146,40 +159,40 @@ export class Vfx {
   // ---- effects -------------------------------------------------------------------------------
   /** Blood spray at a hit point, thrown along (dx,dz) - the direction of the blow. */
   blood(x: number, y: number, z: number, dx: number, dz: number, amount = 1) {
-    const n = Math.round(30 * amount);
+    const n = Math.round(30 * amount * quality.density);
     for (let i = 0; i < n; i++) {
       const sp = rnd(1.5, 5.5) * (0.6 + amount * 0.4);
       const dark = rnd(0.25, 0.75);
       this.spawn(x, y, z,
         dx * sp + rnd(-1.6, 1.6), rnd(0.2, 3.2), dz * sp + rnd(-1.6, 1.6),
         rnd(0.9, 1.8), rnd(0.028, 0.06), 0.5 * dark + 0.16, 0.012, 0.01,
-        { stretch: 0.09, stick: true, drag: 1.2 });
+        FX.blood);
     }
     // a mist puff that hangs for a moment
-    for (let i = 0; i < 4 * amount; i++) this.spawn(x, y, z, dx * rnd(0.3, 1) + rnd(-0.3, 0.3), rnd(-0.1, 0.4), dz * rnd(0.3, 1) + rnd(-0.3, 0.3), rnd(0.18, 0.3), rnd(0.05, 0.09), 0.3, 0.015, 0.012, { grav: 0.5, drag: 3 });
+    for (let i = 0; i < 4 * amount * quality.density; i++) this.spawn(x, y, z, dx * rnd(0.3, 1) + rnd(-0.3, 0.3), rnd(-0.1, 0.4), dz * rnd(0.3, 1) + rnd(-0.3, 0.3), rnd(0.18, 0.3), rnd(0.05, 0.09), 0.3, 0.015, 0.012, FX.mist);
     if (Math.random() < 0.6 * amount) this.pool(x + dx * rnd(0.6, 1.6), z + dz * rnd(0.6, 1.6), rnd(0.12, 0.28) * Math.min(1.6, amount));
   }
 
   /** Bullet hitting a wall: hot sparks bouncing back towards the shooter, plus grey grit. */
   impact(x: number, y: number, z: number, bx: number, by: number, bz: number) {
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 12 * quality.density; i++) {
       const sp = rnd(2, 7);
       this.spawn(x, y, z, bx * sp + rnd(-2.5, 2.5), by * sp + rnd(-1, 3), bz * sp + rnd(-2.5, 2.5), rnd(0.25, 0.5), rnd(0.035, 0.055),
-        3.2, rnd(1.4, 2.2), 0.4, { glow: true, stretch: 0.07, drag: 0.4 });
+        3.2, rnd(1.4, 2.2), 0.4, FX.spark);
     }
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 8 * quality.density; i++) {
       const v = rnd(0.18, 0.3);
-      this.spawn(x, y, z, bx * rnd(0.5, 2) + rnd(-0.6, 0.6), rnd(0, 1.6), bz * rnd(0.5, 2) + rnd(-0.6, 0.6), rnd(0.5, 0.9), rnd(0.03, 0.07), v, v * 0.95, v * 0.88, { stick: true });
+      this.spawn(x, y, z, bx * rnd(0.5, 2) + rnd(-0.6, 0.6), rnd(0, 1.6), bz * rnd(0.5, 2) + rnd(-0.6, 0.6), rnd(0.5, 0.9), rnd(0.03, 0.07), v, v * 0.95, v * 0.88, FX.grit);
     }
-    for (let i = 0; i < 3; i++) this.spawn(x, y, z, bx * 0.4 + rnd(-0.2, 0.2), rnd(0.2, 0.5), bz * 0.4 + rnd(-0.2, 0.2), rnd(0.5, 0.8), rnd(0.1, 0.16), 0.24, 0.22, 0.2, { grav: -0.3, drag: 2.5 });
+    for (let i = 0; i < 3 * quality.density; i++) this.spawn(x, y, z, bx * 0.4 + rnd(-0.2, 0.2), rnd(0.2, 0.5), bz * 0.4 + rnd(-0.2, 0.2), rnd(0.5, 0.8), rnd(0.1, 0.16), 0.24, 0.22, 0.2, FX.smoke);
   }
 
   /** A body going down: a big burst and a spreading pool. */
   death(x: number, z: number, scale = 1) {
     this.blood(x, 1.2 * scale, z, 0, 0, 1.6 * scale);
-    for (let i = 0; i < 18 * scale; i++) {
+    for (let i = 0; i < 18 * scale * quality.density; i++) {
       const a = Math.random() * Math.PI * 2, sp = rnd(1, 3.5);
-      this.spawn(x, 0.9 * scale, z, Math.cos(a) * sp, rnd(1, 4), Math.sin(a) * sp, rnd(1, 2), rnd(0.035, 0.07), rnd(0.28, 0.5), 0.012, 0.01, { stick: true, stretch: 0.08 });
+      this.spawn(x, 0.9 * scale, z, Math.cos(a) * sp, rnd(1, 4), Math.sin(a) * sp, rnd(1, 2), rnd(0.035, 0.07), rnd(0.28, 0.5), 0.012, 0.01, FX.chunk);
     }
     this.pool(x, z, rnd(0.55, 0.8) * scale);
     this.pool(x + rnd(-0.6, 0.6), z + rnd(-0.6, 0.6), rnd(0.25, 0.4) * scale);
@@ -187,14 +200,14 @@ export class Vfx {
 
   /** A single drop off a wounded zombie. */
   drip(x: number, y: number, z: number) {
-    this.spawn(x + rnd(-0.15, 0.15), y, z + rnd(-0.15, 0.15), 0, -0.5, 0, 1.2, rnd(0.03, 0.05), 0.45, 0.02, 0.015, { stick: true, stretch: 0.03 });
+    this.spawn(x + rnd(-0.15, 0.15), y, z + rnd(-0.15, 0.15), 0, -0.5, 0, 1.2, rnd(0.03, 0.05), 0.45, 0.02, 0.015, FX.drop);
   }
 
   /** Wood splinters off a barricade or a door. */
   splinters(x: number, y: number, z: number, n = 10) {
     for (let i = 0; i < n; i++) {
       const v = rnd(0.45, 0.75);
-      this.spawn(x + rnd(-0.4, 0.4), y + rnd(-0.6, 0.6), z + rnd(-0.4, 0.4), rnd(-3, 3), rnd(0.5, 3.5), rnd(-3, 3), rnd(0.8, 1.5), rnd(0.04, 0.1), v, v * 0.66, v * 0.38, { stick: true, stretch: 0.08 });
+      this.spawn(x + rnd(-0.4, 0.4), y + rnd(-0.6, 0.6), z + rnd(-0.4, 0.4), rnd(-3, 3), rnd(0.5, 3.5), rnd(-3, 3), rnd(0.8, 1.5), rnd(0.04, 0.1), v, v * 0.66, v * 0.38, FX.chunk);
     }
   }
 
@@ -202,27 +215,28 @@ export class Vfx {
   dust(x: number, y: number, z: number, n = 14) {
     for (let i = 0; i < n; i++) {
       const v = rnd(0.14, 0.24);
-      this.spawn(x + rnd(-0.6, 0.6), y + rnd(-0.3, 1), z + rnd(-0.6, 0.6), rnd(-0.8, 0.8), rnd(-0.2, 0.6), rnd(-0.8, 0.8), rnd(0.8, 1.6), rnd(0.08, 0.18), v, v * 0.9, v * 0.78, { grav: 0.4, drag: 2 });
+      this.spawn(x + rnd(-0.6, 0.6), y + rnd(-0.3, 1), z + rnd(-0.6, 0.6), rnd(-0.8, 0.8), rnd(-0.2, 0.6), rnd(-0.8, 0.8), rnd(0.8, 1.6), rnd(0.08, 0.18), v, v * 0.9, v * 0.78, FX.dust);
     }
   }
 
   /** Little golden glints when something is picked up. */
   sparkle(x: number, y: number, z: number, r = 2.6, g = 2.0, b = 0.9) {
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 16 * quality.density; i++) {
       const a = Math.random() * Math.PI * 2, sp = rnd(0.6, 2);
-      this.spawn(x, y, z, Math.cos(a) * sp, rnd(0.8, 2.6), Math.sin(a) * sp, rnd(0.4, 0.8), rnd(0.025, 0.05), r, g, b, { glow: true, grav: 2, drag: 1.5 });
+      this.spawn(x, y, z, Math.cos(a) * sp, rnd(0.8, 2.6), Math.sin(a) * sp, rnd(0.4, 0.8), rnd(0.025, 0.05), r, g, b, FX.glint);
     }
   }
 
   /** Generator spitting sparks as it catches. */
   generatorSparks(x: number, z: number) {
-    for (let i = 0; i < 40; i++) this.spawn(x + rnd(-0.4, 0.4), rnd(0.6, 1.3), z + rnd(-0.4, 0.4), rnd(-4, 4), rnd(1, 5), rnd(-4, 4), rnd(0.3, 0.8), rnd(0.02, 0.04), 3.4, rnd(1.6, 2.6), 0.6, { glow: true, stretch: 0.05, drag: 0.3 });
+    for (let i = 0; i < 40 * quality.density; i++) this.spawn(x + rnd(-0.4, 0.4), rnd(0.6, 1.3), z + rnd(-0.4, 0.4), rnd(-4, 4), rnd(1, 5), rnd(-4, 4), rnd(0.3, 0.8), rnd(0.02, 0.04), 3.4, rnd(1.6, 2.6), 0.6, FX.generator);
     this.dust(x, 0.4, z, 10);
   }
 
   /** Bullet tracer from the barrel to whatever it hit. */
   tracer(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) {
-    const t = this.tracers.find((k) => k.t <= 0) ?? this.tracers[0];
+    let t = this.tracers[0];
+    for (const candidate of this.tracers) if (candidate.t <= 0) { t = candidate; break; }
     const len = Math.hypot(x1 - x0, y1 - y0, z1 - z0);
     t.mesh.position.set(x0, y0, z0);
     t.mesh.lookAt(x1, y1, z1);
@@ -232,12 +246,14 @@ export class Vfx {
 
   private pool(x: number, z: number, r: number) {
     const i = this.poolNext; this.poolNext = (this.poolNext + 1) % Vfx.POOLS;
-    this.poolData[i] = { x, z, r, age: 0, rot: Math.random() * Math.PI };
+    const p = this.poolData[i];
+    p.x = x; p.z = z; p.r = r; p.age = 0; p.rot = Math.random() * Math.PI;
     this.pools.count = Math.max(this.pools.count, i + 1);
   }
 
   // ---- per frame -------------------------------------------------------------------------------
   update(dt: number, px: number, pz: number, muzzle: boolean) {
+    this.n = Math.min(this.n, quality.particles);
     const d = this.dummy, P = this.P, V = this.V;
     for (let i = this.n - 1; i >= 0; i--) {
       this.life[i] -= dt;
@@ -275,16 +291,20 @@ export class Vfx {
       m.setMatrixAt(j, d.matrix);
       m.setColorAt(j, this.col);
     }
-    for (const [m, c] of [[this.pm, ng], [this.lm, nl]] as [THREE.InstancedMesh, number][]) {
-      m.count = c;
+    for (let i = 0; i < 2; i++) {
+      const m = i ? this.lm : this.pm;
+      m.count = i ? nl : ng;
+      if (!m.count) continue;
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
 
     // pools grow over half a second, then stay
+    let growing = false;
     for (let i = 0; i < this.pools.count; i++) {
       const p = this.poolData[i];
-      if (!p) { this.pools.setMatrixAt(i, ZERO); continue; }
+      if (p.age === 1) continue;
+      growing = true;
       if (p.age < 1) p.age = Math.min(1, p.age + dt * 1.6);
       const r = p.r * (1 - (1 - p.age) ** 3);
       d.position.set(p.x, 0.012 + (i % 7) * 0.0015, p.z);
@@ -292,7 +312,7 @@ export class Vfx {
       d.updateMatrix();
       this.pools.setMatrixAt(i, d.matrix);
     }
-    this.pools.instanceMatrix.needsUpdate = true;
+    if (growing) this.pools.instanceMatrix.needsUpdate = true;
 
     for (const t of this.tracers) if (t.t > 0) { t.t -= dt; if (t.t <= 0) t.mesh.visible = false; }
 
@@ -301,24 +321,25 @@ export class Vfx {
 
     // embers rising from the barrel fires
     this.emberT += dt;
-    while (this.emberT > 0.06) {
-      this.emberT -= 0.06;
+    while (this.emberT > 0.06 / quality.density) {
+      this.emberT -= 0.06 / quality.density;
       for (const f of this.fires) {
         const q = f.light.position;
         if (Math.hypot(q.x - px, q.z - pz) > 45) continue;
         this.spawn(q.x + rnd(-0.3, 0.3), q.y - 0.3, q.z + rnd(-0.3, 0.3), rnd(-0.3, 0.3), rnd(0.8, 1.8), rnd(-0.3, 0.3), rnd(1.2, 2.4), rnd(0.03, 0.055),
-          3, rnd(1.0, 1.6), 0.25, { glow: true, grav: -0.25, drag: 0.5 });
+          3, rnd(1.0, 1.6), 0.25, FX.ember);
       }
     }
 
     // rain wraps around the player, hidden under the condo roof
+    this.rain.count = this.rainOn ? quality.rain : 0;
     const R = this.rainP;
-    for (let i = 0; i < Vfx.RAIN; i++) {
+    for (let i = 0; i < this.rain.count; i++) {
       const k = i * 3;
       R[k + 1] -= 15 * dt;
       if (R[k + 1] < 0) { R[k + 1] += 14; R[k] = rnd(-16, 16); R[k + 2] = rnd(-16, 16); }
       const wx = px + R[k] + R[k + 1] * 0.06, wz = pz + R[k + 2];
-      if (!this.rainOn || indoors(wx, wz) || (Math.abs(R[k]) < 3 && Math.abs(R[k + 2]) < 3) || (R[k + 1] > 4 && Math.hypot(R[k], R[k + 2]) < 7)) { this.rain.setMatrixAt(i, ZERO); continue; }
+      if (indoors(wx, wz) || (Math.abs(R[k]) < 3 && Math.abs(R[k + 2]) < 3) || (R[k + 1] > 4 && Math.hypot(R[k], R[k + 2]) < 7)) { this.rain.setMatrixAt(i, ZERO); continue; }
       d.position.set(wx, R[k + 1], wz); d.rotation.set(0, 0, 0.06); d.scale.setScalar(1);
       d.updateMatrix();
       this.rain.setMatrixAt(i, d.matrix);

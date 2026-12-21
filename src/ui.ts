@@ -1,16 +1,22 @@
 import type { Game, Phase } from './game';
 import type { Painter } from './painter';
-import { MAG } from './player';
+import { settings, binding } from './settings';
 
 const $ = (id: string) => document.getElementById(id)!;
 
 /** Best run, kept in this browser only. */
-export interface Record_ { time: number; kills: number; accuracy: number }
-const REC_KEY = 'pd.best';
-export function loadRecord(): Record_ | null {
-  try { const r = JSON.parse(localStorage.getItem(REC_KEY) || 'null'); return r && typeof r.time === 'number' ? r : null; } catch { return null; }
+export interface Record_ { time: number; kills: number; accuracy: number; waves?: number }
+const REC_KEY = 'pd.best', WAVE_KEY = 'pd.bestWaves';
+export function loadRecord(key = REC_KEY): Record_ | null {
+  try {
+    const r = JSON.parse(localStorage.getItem(key) || 'null');
+    if (!r || !Number.isFinite(r.time) || r.time < 0 || !Number.isSafeInteger(r.kills) || r.kills < 0 ||
+        !Number.isInteger(r.accuracy) || r.accuracy < 0 || r.accuracy > 100) return null;
+    if (key === WAVE_KEY && (!Number.isInteger(r.waves) || r.waves < 0 || r.waves > 10)) return null;
+    return r;
+  } catch { return null; }
 }
-function saveRecord(r: Record_) { try { localStorage.setItem(REC_KEY, JSON.stringify(r)); } catch { /* storage refused */ } }
+function saveRecord(r: Record_, key = REC_KEY) { try { localStorage.setItem(key, JSON.stringify(r)); } catch { /* storage refused */ } }
 export const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 const DEATH_LINES = ['The floor keeps you.', 'Marrow Court claims another tenant.', 'The paint dries over you.', 'Lights out. For good.'];
@@ -57,6 +63,11 @@ export class UI {
 
   showPhase(p: Phase, g: Game) {
     const e = this.el;
+    if (p === 'playing' || p === 'paused') g.audio.setPaused(p === 'paused');
+    if (p === 'dead' || p === 'won') {
+      g.audio.setBoss(false);
+      g.audio.update(0, 0, false);
+    }
     e.title.classList.toggle('hidden', p !== 'title');
     e.pause.classList.toggle('hidden', p !== 'paused');
     e.death.classList.toggle('hidden', p !== 'dead');
@@ -67,15 +78,27 @@ export class UI {
     const cell = (v: string | number, l: string) => `<div><b>${v}</b><span>${l}</span></div>`;
     if (p === 'title') {
       const r = loadRecord();
-      e.titleBest.textContent = r ? `Best escape ${clock(r.time)}  ·  ${r.kills} put to rest` : '';
+      const wave = loadRecord(WAVE_KEY);
+      e.titleBest.textContent = [r && `Best escape ${clock(r.time)}  ·  ${r.kills} put to rest`,
+        wave && `Best siege  ·  ${wave.waves} waves  ·  ${wave.kills} kills`].filter(Boolean).join('   /   ');
     }
     if (p === 'paused') e.pauseObj.innerHTML = g.objectiveText();
+    const waves = g.director.completed;
+    if (g.waveMode && (p === 'dead' || p === 'won')) {
+      const best = loadRecord(WAVE_KEY);
+      if (!best || waves > best.waves! || (waves === best.waves && st.kills > best.kills)) {
+        saveRecord({ time: st.time, kills: st.kills, accuracy: st.accuracy, waves }, WAVE_KEY);
+        e.winBest.textContent = 'New best siege.';
+      } else e.winBest.textContent = `Best siege  ·  ${best.waves} waves  ·  ${best.kills} kills`;
+    }
     if (p === 'dead') {
       e.deathLine.textContent = DEATH_LINES[Math.floor(g.time) % DEATH_LINES.length];
-      e.deathStats.innerHTML = cell(st.clock, 'Survived') + cell(st.kills, 'Put to rest') + cell(`${st.fuel}/3`, 'Fuel poured') + cell(st.accuracy + '%', 'Accuracy');
+      e.deathStats.innerHTML = cell(st.clock, 'Survived') + cell(st.kills, 'Put to rest') + (g.waveMode ? cell(waves, 'Waves survived') : cell(`${st.fuel}/3`, 'Fuel poured')) + cell(st.accuracy + '%', 'Accuracy');
     }
     if (p === 'won') {
-      e.winStats.innerHTML = cell(st.clock, 'Time') + cell(st.kills, 'Put to rest') + cell(st.accuracy + '%', 'Accuracy') + cell(st.health, 'Health left');
+      $('winText').textContent = g.waveMode ? 'The tenth wave has fallen. Marrow Court stands.' : 'The Super is down, the lights are on, and the stairwell is clear.';
+      e.winStats.innerHTML = cell(st.clock, 'Time') + cell(st.kills, 'Put to rest') + cell(st.accuracy + '%', 'Accuracy') + (g.waveMode ? cell(waves, 'Waves survived') : cell(st.health, 'Health left'));
+      if (g.waveMode) return;
       const r = loadRecord();
       if (!r || st.time < r.time) {
         saveRecord({ time: st.time, kills: st.kills, accuracy: st.accuracy });
@@ -86,27 +109,31 @@ export class UI {
 
   bench(text: string) { this.el.bench.textContent = text; this.el.bench.classList.toggle('hidden', !text); }
 
-  update(g: Game, painter: Painter, fps: number) {
+  update(g: Game, painter: Painter, _fps?: number) {
     const e = this.el, p = g.player;
-    this.set('hp', Math.round(p.health), (v) => { e.hp.style.width = v + '%'; });
+    this.set('hp', Math.round(100 * p.health / p.maxHealth), (v) => { e.hp.style.width = v + '%'; });
     this.set('st', Math.round(p.stamina), (v) => { e.st.style.width = v + '%'; });
     const pistol = p.weapon === 'pistol';
     this.set('ammo', pistol ? `${p.mag} / ${p.reserve}` : 'Pipe', (v) => { e.ammoMain.textContent = v; });
-    this.set('ammoSub', pistol ? (p.reloadT > 0 ? 'Reloading...' : p.mag === 0 ? 'Empty. R to reload' : `Pistol  ${MAG}-round`) : (p.stamina < 15 ? 'Too tired to swing' : 'Lead pipe'), (v) => { e.ammoSub.textContent = v; });
+    this.set('ammoSub', pistol ? (p.reloadT > 0 ? 'Reloading...' : p.mag === 0 ? `Empty. ${binding('KeyR')} to reload` : `Pistol  ${p.magSize}-round`) : (p.stamina < 15 ? 'Too tired to swing' : 'Lead pipe'), (v) => { e.ammoSub.textContent = v; });
     this.set('obj', g.objectiveText(), (v) => { e.objective.innerHTML = v; });
-    this.set('inv', `Boards ${p.boards}   Fuel ${p.fuel}`, (v) => { e.inv.textContent = v; });
-    this.set('prompt', g.prompt, (v) => { e.prompt.textContent = v; });
+    this.set('inv', g.waveMode ? `Wave ${g.director.wave}/10 · ${g.director.remaining} incoming · ${g.progress.credits} credits` : `Boards ${p.boards}   Fuel ${p.fuel}`, (v) => { e.inv.textContent = v; });
+    this.set('prompt', g.prompt, (v) => { e.prompt.textContent = v.replace(/\bE\b/g, binding('KeyE')); });
     const hold = Math.round(Math.min(1, g.holdFrac) * 50) * 2;
     this.set('hold', hold, (v) => { e.hold.classList.toggle('hidden', v <= 0); e.holdFill.style.width = v + '%'; });
-    this.set('msg', g.messageT > 0 ? g.message : '', (v) => { e.msg.textContent = v; });
+    this.set('msg', g.messageT > 0 ? g.message : '', (v) => { e.msg.textContent = v.replace(/\bE\b/g, binding('KeyE')); });
     const boss = g.boss && !g.bossDead ? Math.max(1, Math.round((g.boss.hp / g.boss.maxHp) * 100)) : 0;
     this.set('boss', boss, (v) => { e.boss.classList.toggle('hidden', v <= 0); e.bossFill.style.width = v + '%'; });
-    if (p.damageFlash > this.lastFlash + 0.4 && p.damageFlash > 0.9) this.splatter();
+    const strength = settings.feedback;
+    const arrow = $('damageDirection');
+    this.set('direction', p.damageFlash > 0 ? p.damageAngle : '', v => { if (v !== '') arrow.style.transform = `rotate(${v}rad)`; });
+    this.set('directionAlpha', Math.round(p.damageFlash * strength * 20), v => { arrow.style.opacity = String(v / 20); });
+    if (strength && painter.preset !== 'low' && p.damageFlash > this.lastFlash + 0.4 && p.damageFlash > 0.9) this.splatter();
     this.lastFlash = p.damageFlash;
-    const sp = Math.round(Math.min(1, p.damageFlash * 1.1 + (p.dead ? 0.6 : 0)) * 20) / 20;
+    const sp = painter.preset === 'low' ? 0 : strength * Math.round(Math.min(1, p.damageFlash * 1.1 + (p.dead ? 0.6 : 0)) * 20) / 20;
     this.set('splat', sp, (v) => { e.splat.style.opacity = String(v); });
-    const low = p.health < 30 && !p.dead ? (1 - p.health / 30) * (0.35 + 0.15 * Math.sin(g.time * 6)) : 0;
-    const vig = Math.round(Math.min(1, p.damageFlash * 0.9 + low + (p.dead ? 0.8 : 0)) * 20) / 20;
+    const low = p.health < 30 && !p.dead ? (1 - p.health / 30) * (0.35 + (settings.reducedMotion ? 0 : 0.15 * Math.sin(g.time * 6))) : 0;
+    const vig = strength * Math.round(Math.min(1, p.damageFlash * 0.9 + low + (p.dead ? 0.8 : 0)) * 20) / 20;
     this.set('vig', vig, (v) => { e.vignette.style.opacity = String(v); });
     this.set('hit', g.hitT > 0 ? (g.hitHead ? 2 : 1) : 0, (v) => { e.crosshair.classList.toggle('hit', v > 0); e.crosshair.classList.toggle('head', v === 2); });
     this.set('kill', g.killT > 0 ? 1 : 0, (v) => { e.crosshair.classList.toggle('kill', v > 0); });
@@ -130,6 +157,5 @@ export class UI {
         e.wayTxt.textContent = `${t.label}  ${dist} m`;
       });
     }
-    this.set('fps', `${Math.round(fps)} fps  ${Math.round(painter.strokeCount / 1000)}k strokes  ${painter.preset}${painter.plain ? '  plain' : ''}`, (v) => { e.fps.textContent = v; });
   }
 }

@@ -51,7 +51,33 @@ export class Level {
 
   constructor() {
     this.build();
+    this.batchProps();
     this.nav.build(this.colliders, this.doors);
+  }
+
+  // Batch only immutable boxes. Textured boxes must retain their world-scaled UVs.
+  private batchProps() {
+    const batches = new Map<THREE.MeshLambertMaterial, THREE.Mesh<THREE.BoxGeometry>[]>();
+    for (const obj of this.group.children) {
+      if (!(obj instanceof THREE.Mesh && obj.geometry instanceof THREE.BoxGeometry && !obj.matrixAutoUpdate)) continue;
+      if (!batches.has(obj.material)) batches.set(obj.material, []);
+      batches.get(obj.material)!.push(obj);
+    }
+    const transform = new THREE.Matrix4();
+    const unit = boxGeo(1, 1, 1);
+    for (const [material, boxes] of batches) {
+      if (boxes.length < 2) continue;
+      const batch = new THREE.InstancedMesh(unit, material, boxes.length);
+      batch.castShadow = batch.receiveShadow = true;
+      for (let i = 0; i < boxes.length; i++) {
+        const box = boxes[i];
+        const { width, height, depth } = box.geometry.parameters;
+        transform.makeScale(width, height, depth).setPosition(box.position);
+        batch.setMatrixAt(i, transform);
+        this.group.remove(box);
+      }
+      this.group.add(batch);
+    }
   }
 
   box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, m: THREE.Material, collide = true): THREE.Mesh {
@@ -425,7 +451,13 @@ export class Level {
     this.box(-39.4, 79.4, 0, 2.6, -39.4, -39, fence); this.box(-39.4, 79.4, 0, 2.6, 79, 79.4, fence);
 
     const sky = new THREE.Mesh(new THREE.SphereGeometry(280, 24, 12), skyMaterial());
-    sky.position.set(20, 0, 20);
+    // Follow the eye, keeping the dome behind the fog and inside the tier's far plane.
+    sky.frustumCulled = false;
+    sky.onBeforeRender = (_renderer, _scene, camera) => {
+      sky.position.copy(camera.position);
+      sky.scale.setScalar((camera as THREE.PerspectiveCamera).far * 0.98 / 280);
+      sky.updateMatrixWorld();
+    };
     this.group.add(sky);
   }
 

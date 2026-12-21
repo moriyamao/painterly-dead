@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// Camera clip planes are shared with the G-buffer depth reconstruction.
+// Camera defaults. Perspective reciprocal W gives depth independently of clip planes.
 export const GB_NEAR = 0.05;
 export const GB_FAR = 320;
 
@@ -20,17 +20,35 @@ export function mulberry32(seed: number): () => number {
  * view-space normal + linear depth to colour attachment 1 (the G-buffer the
  * stroke pass reads).
  */
+// The stroke shader only needs normal.xy. Reserve blue for enemy silhouettes.
+export function markEnemy(m: THREE.MeshLambertMaterial) {
+  m.defines = { ...m.defines, ENEMY: 1 };
+  m.needsUpdate = true;
+  return m;
+}
+
 function patch<T extends THREE.Material>(m: T): T {
   m.onBeforeCompile = (s) => {
+    // Preserve boxGeo's per-face UV scale on the level's axis-aligned instances.
+    s.vertexShader = s.vertexShader.replace('#include <uv_vertex>', `
+      #include <uv_vertex>
+      #if defined(USE_INSTANCING) && defined(USE_MAP) && !defined(ENEMY)
+        vec3 size = vec3(instanceMatrix[0].x, instanceMatrix[1].y, instanceMatrix[2].z);
+        vMapUv *= abs(normal.x) > 0.5 ? size.zy : abs(normal.y) > 0.5 ? size.xz : size.xy;
+      #endif
+    `);
     s.fragmentShader =
       'layout(location = 1) out highp vec4 gND;\n' +
       s.fragmentShader.replace(
         '#include <dithering_fragment>',
         `#include <dithering_fragment>
         {
-          float zn = gl_FragCoord.z * 2.0 - 1.0;
-          float lin = ${(2 * GB_NEAR * GB_FAR).toFixed(4)} / (${(GB_FAR + GB_NEAR).toFixed(4)} - zn * ${(GB_FAR - GB_NEAR).toFixed(4)});
-          gND = vec4(normalize(normal) * 0.5 + 0.5, lin);
+          #ifdef ENEMY
+            float enemy = 1.;
+          #else
+            float enemy = 0.;
+          #endif
+          gND = vec4(normalize(normal).xy * 0.5 + 0.5, enemy, 1.0 / (1.0 + gl_FragCoord.w * 4.0));
         }`,
       );
   };

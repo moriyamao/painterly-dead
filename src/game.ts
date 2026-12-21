@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import { Level, SPAWNS, type Door } from './level';
-import { Player, EYE, MAG, RELOAD_T, SWING_T, SWING_COST, PLAYER_R } from './player';
-import { Zombie, type ZType, BARRICADE_BREAK_T, HEAR_RANGE } from './zombies';
+import { Player, weapons, SWING_T, SWING_COST } from './player';
+import { Zombie, ZombieBatch, type ZType, BARRICADE_BREAK_T, HEAR_RANGE } from './zombies';
 import { AudioSys } from './audio';
 import { Vfx } from './vfx';
 import { collideCircle, rayBox, sightBlocked } from './physics';
 import { mat, boxGeo, mulberry32 } from './materials';
+import { separate, WaveDirector } from './director';
+import { quality } from './quality';
+import { newRun, upgrades, type difficulty } from './progression';
 import type { Pt, Box } from './nav';
 
 export type Phase = 'title' | 'playing' | 'paused' | 'dead' | 'won';
@@ -13,10 +16,8 @@ export type PickType = 'fuel' | 'health' | 'ammo' | 'board';
 interface Pickup { type: PickType; x: number; z: number; mesh: THREE.Group; taken: boolean; phase: number }
 type Target = { kind: 'door'; door: Door } | { kind: 'gen' } | null;
 
-export const PISTOL_DMG = 40, PIPE_DMG = 25, GUNSHOT_RADIUS = 25, BARRICADE_HOLD = 3, UNBARRICADE_HOLD = 1.5;
+export const PISTOL_DMG = weapons.pistol.damage, PIPE_DMG = weapons.pipe.damage, GUNSHOT_RADIUS = 25, BARRICADE_HOLD = 3, UNBARRICADE_HOLD = 1.5;
 export const FUEL_NEEDED = 3;
-/** sideways component of a pipe swing (right-to-left), so blood flies across the view */
-const rzSwing = (yaw: number) => ({ x: -Math.cos(yaw) * 0.6, z: Math.sin(yaw) * 0.6 });
 
 export class Game {
   phase: Phase = 'title';
@@ -26,7 +27,17 @@ export class Game {
   zombies: Zombie[] = [];
   pickups: Pickup[] = [];
   scene = new THREE.Scene();
-  audio = new AudioSys();
+  batch = new ZombieBatch(this.scene);
+  director = new WaveDirector();
+  progress: ReturnType<typeof newRun>;
+  upgradePending = false;
+  choices = [0, 1, 2];
+  chooseUpgrade(i: number) {
+    if (!this.upgradePending || !Number.isInteger(i) || i < 0 || i > 2) return;
+    upgrades[this.choices[i]].apply(this.player);
+    this.progress.picks++;
+    this.upgradePending = false;
+  }
   rnd = mulberry32(1234);
   vfx: Vfx;
 
@@ -40,11 +51,16 @@ export class Game {
   onPhase: ((p: Phase) => void) | null = null;
 
   private eHeld = false; private eT = 0; private eUsed = false;
+  private heldDoor: Door | null = null;
   private v = new THREE.Vector3();
+  private waypoint = { x: 0, z: 0, label: '' };
+  private generatorTarget: Target = { kind: 'gen' };
+  private doorTarget = { kind: 'door' as const, door: this.level.doors[0] };
   private zbox: Box = { minX: 0, maxX: 0, minY: 0, maxY: 0, minZ: 0, maxZ: 0 };
-  private tmp: Pt = { x: 0, z: 0 };
 
-  constructor() {
+
+  constructor(public waveMode = false, public mode: keyof typeof difficulty = 'normal', public audio = new AudioSys()) {
+    this.progress = newRun(mode);
     const s = this.scene;
     s.background = new THREE.Color(0x05060a);
     s.fog = new THREE.FogExp2(0x0a0f1a, 0.017);
@@ -63,10 +79,14 @@ export class Game {
     this.player.camera.traverse((o) => { o.receiveShadow = true; });
     s.add(this.level.group, this.player.camera);
     this.vfx = new Vfx(s, this.player.camera, this.level.fires);
-    for (const [x, z] of SPAWNS.fuel) this.addPickup('fuel', x, z);
+    if (!waveMode) for (const [x, z] of SPAWNS.fuel) this.addPickup('fuel', x, z);
     for (const [x, z] of SPAWNS.health) this.addPickup('health', x, z);
     for (const [x, z] of SPAWNS.ammo) this.addPickup('ammo', x, z);
     for (const [x, z] of SPAWNS.board) this.addPickup('board', x, z);
+    if (waveMode) {
+      this.level.genLamp.emissive.setHex(0xffcc55);
+      return;
+    }
     for (const [x, z] of SPAWNS.walkers) this.spawnZombie('walker', x, z);
     for (const [x, z] of SPAWNS.runners) this.spawnZombie('runner', x, z);
   }
@@ -92,8 +112,8 @@ export class Game {
       return m;
     };
     if (type === 'fuel') { add(0.3, 0.38, 0.17, 0xc0261c, 0, 0, 0, 0.45); add(0.08, 0.1, 0.08, 0xd9cfb4, 0.08, 0.23, 0); add(0.16, 0.04, 0.05, 0x30343a, -0.04, 0.24, 0); }
-    else if (type === 'health') { add(0.32, 0.22, 0.24, 0xe6dfcf, 0, 0, 0, 0.4); add(0.2, 0.06, 0.25, 0xc0261c, 0, 0.02, 0, 0.5); add(0.06, 0.18, 0.25, 0xc0261c, 0, 0.02, 0, 0.5); }
-    else if (type === 'ammo') { add(0.26, 0.14, 0.16, 0x5a6a3a, 0, 0, 0, 0.35); add(0.27, 0.04, 0.17, 0xd9b84a, 0, 0.03, 0, 0.5); }
+    else if (type === 'health') { add(0.32, 0.22, 0.24, 0xe6dfcf, 0, 0, 0, 0.4); add(0.2, 0.06, 0.25, 0xc0261c, 0, 0.02, 0, 1.6); add(0.06, 0.18, 0.25, 0xc0261c, 0, 0.02, 0, 1.6); }
+    else if (type === 'ammo') { add(0.26, 0.14, 0.16, 0x5a6a3a, 0, 0, 0, 0.6); add(0.27, 0.04, 0.17, 0xd9b84a, 0, 0.03, 0, 1.4); }
     else { const b = add(0.95, 0.05, 0.18, 0xa87a44, 0, 0, 0, 0.3); b.rotation.z = 0.5; const c = add(0.95, 0.05, 0.18, 0x8f6636, 0.05, -0.02, 0.05, 0.3); c.rotation.z = 0.35; }
     g.traverse((o) => { o.receiveShadow = true; });
     g.position.set(x, type === 'board' ? 0.45 : 0.5, z);
@@ -105,7 +125,7 @@ export class Game {
     const zb = new Zombie(type, x, z, this.rnd);
     zb.group.traverse((o) => { o.receiveShadow = true; });
     this.zombies.push(zb);
-    this.scene.add(zb.group);
+    zb.hp = zb.maxHp = Math.round(zb.maxHp * this.progress.health);
     return zb;
   }
 
@@ -141,9 +161,11 @@ export class Game {
     }
   }
 
-  damagePlayer(n: number) {
+  damagePlayer(n: number, x = this.player.x, z = this.player.z - 1) {
     const p = this.player;
     if (p.god || p.dead || this.phase !== 'playing') return;
+    p.damageAngle = Math.atan2(x - p.x, p.z - z) + p.yaw;
+    n *= this.progress.damage;
     p.health = Math.max(0, p.health - n);
     p.damageFlash = 1;
     p.shake = Math.min(1.2, p.shake + 0.35 + n / 40);
@@ -160,7 +182,7 @@ export class Game {
     const died = zb.hit(dmg, this);
     this.hitT = 0.18; this.hitHead = head;
     if (!died) return;
-    this.kills++; this.killT = 0.35;
+    this.kills++; this.progress.credits++; this.killT = 0.35;
     this.vfx.death(zb.x, zb.z, zb.scale);
     this.audio.groan(zb.x, zb.z, zb.type, true);
     if (zb === this.boss) {
@@ -177,8 +199,8 @@ export class Game {
   // ---- combat ---------------------------------------------------------------
   reload(): boolean {
     const p = this.player;
-    if (p.weapon !== 'pistol' || p.reloadT > 0 || p.mag >= MAG || p.reserve <= 0) return false;
-    p.reloadT = RELOAD_T;
+    if (p.weapon !== 'pistol' || p.reloadT > 0 || p.mag >= p.magSize || p.reserve <= 0) return false;
+    p.reloadT = p.reloadTime;
     this.audio.reload();
     return true;
   }
@@ -200,7 +222,7 @@ export class Game {
     }
     if (p.reloadT > 0 || p.fireCd > 0) return false;
     if (p.mag <= 0) { this.audio.click(); this.reload(); return false; }
-    p.mag--; p.fireCd = 0.22; p.recoil = 1; p.muzzleT = 0.06; this.shots++;
+    p.mag--; p.fireCd = weapons.pistol.cooldown; p.recoil = 1; p.muzzleT = 0.06; this.shots++;
     this.audio.gunshot();
     p.shake = Math.min(1.2, p.shake + 0.22);
     this.emitNoise(p.x, p.z, GUNSHOT_RADIUS, true);
@@ -211,11 +233,17 @@ export class Game {
 
   private hitscan() {
     const p = this.player, d = p.forward(this.v);
+    const spread = p.moving ? weapons.pistol.moving : weapons.pistol.still;
+    const lateral = (this.rnd() * 2 - 1) * spread;
+    d.x += lateral * Math.cos(p.yaw);
+    d.z -= lateral * Math.sin(p.yaw);
+    d.y += (this.rnd() * 2 - 1) * spread;
+    d.normalize();
     let tWall = 60;
-    for (const b of this.level.colliders) { const t = rayBox(p.x, EYE, p.z, d.x, d.y, d.z, b); if (t < tWall) tWall = t; }
+    for (const b of this.level.colliders) { const t = rayBox(p.x, p.eye, p.z, d.x, d.y, d.z, b); if (t < tWall) tWall = t; }
     for (const door of this.level.doors) {
-      if (door.open && !door.barricaded) continue;
-      const t = rayBox(p.x, EYE, p.z, d.x, d.y, d.z, door.box); if (t < tWall) tWall = t;
+      if (door.open && !door.barricaded && door.openAmt > 0.5) continue;
+      const t = rayBox(p.x, p.eye, p.z, d.x, d.y, d.z, door.box); if (t < tWall) tWall = t;
     }
     let best: Zombie | null = null, bt = tWall;
     const zb = this.zbox;
@@ -223,20 +251,20 @@ export class Game {
       if (z.state === 'dead') continue;
       const r = 0.33 * z.scale;
       zb.minX = z.x - r; zb.maxX = z.x + r; zb.minZ = z.z - r; zb.maxZ = z.z + r; zb.minY = 0; zb.maxY = 1.85 * z.scale;
-      const t = rayBox(p.x, EYE, p.z, d.x, d.y, d.z, zb);
+      const t = rayBox(p.x, p.eye, p.z, d.x, d.y, d.z, zb);
       if (t < bt) { bt = t; best = z; }
     }
     // tracer starts at the barrel (offset right/down from the eye) and ends where the round stops
     const end = best ? bt : Math.min(tWall, 60);
     const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
-    const hx = p.x + d.x * end, hy = EYE + d.y * end, hz = p.z + d.z * end;
-    if (end > 2.2) this.vfx.tracer(p.x + rx * 0.12 + d.x * 1.6, EYE - 0.08 + d.y * 1.6, p.z + rz * 0.12 + d.z * 1.6, hx, hy, hz);
+    const hx = p.x + d.x * end, hy = p.eye + d.y * end, hz = p.z + d.z * end;
+    if (end > 2.2) this.vfx.tracer(p.x + rx * 0.12 + d.x * 1.6, p.eye - 0.08 + d.y * 1.6, p.z + rz * 0.12 + d.z * 1.6, hx, hy, hz);
     if (!best && tWall < 60) this.vfx.impact(hx - d.x * 0.05, hy - d.y * 0.05, hz - d.z * 0.05, -d.x, -d.y, -d.z);
     if (best) {
-      const head = EYE + d.y * bt > 1.5 * best.scale;
+      const head = p.eye + d.y * bt > 1.5 * best.scale;
       this.vfx.blood(hx, hy, hz, d.x, d.z, head ? 1.5 : 0.9);
       this.hits++; if (head) this.headshots++;
-      this.hurtZombie(best, head ? PISTOL_DMG * 2 : PISTOL_DMG, head);
+      this.hurtZombie(best, PISTOL_DMG * p.damageScale * (head ? weapons.pistol.head : 1), head);
     }
   }
 
@@ -247,23 +275,23 @@ export class Game {
     for (const z of this.zombies) {
       if (z.state === 'dead') continue;
       const dx = z.x - p.x, dz = z.z - p.z, d = Math.hypot(dx, dz);
-      if (d > 2.0 + z.radius || d >= bd) continue;
+      if (d > weapons.pipe.reach + z.radius || d >= bd) continue;
       if (d > 0.6 && (dx * fx + dz * fz) / d < 0.55) continue;
       if (this.sightBlocked(p.x, p.z, z.x, z.z)) continue;
       best = z; bd = d;
     }
     if (best) {
       const nx = (best.x - p.x) / (bd || 1), nz = (best.z - p.z) / (bd || 1);
-      this.vfx.blood(best.x - nx * 0.25, 1.35 * best.scale, best.z - nz * 0.25, nx * 0.7 + rzSwing(p.yaw).x, nz * 0.7 + rzSwing(p.yaw).z, 1.1);
+      this.vfx.blood(best.x - nx * 0.25, 1.35 * best.scale, best.z - nz * 0.25, nx * 0.7 - Math.cos(p.yaw) * 0.6, nz * 0.7 + Math.sin(p.yaw) * 0.6, 1.1);
       p.shake = Math.min(1.2, p.shake + 0.3);
-      this.hurtZombie(best, PIPE_DMG); this.audio.thud(); this.emitNoise(p.x, p.z, 8);
+      this.hurtZombie(best, PIPE_DMG * p.damageScale); this.audio.thud(); this.emitNoise(p.x, p.z, 8);
     }
   }
 
   // ---- interaction ------------------------------------------------------------
   private findTarget(): Target {
     const p = this.player, g = this.level.generator;
-    if (Math.hypot(g.x - p.x, g.z - p.z) < 2.6) return { kind: 'gen' };
+    if (Math.hypot(g.x - p.x, g.z - p.z) < 2.6) return this.generatorTarget;
     const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
     let best: Door | null = null, bd = 2.3;
     for (const d of this.level.doors) {
@@ -272,7 +300,9 @@ export class Game {
       if (dist > 0.9 && (dx * fx + dz * fz) / dist < 0.3) continue;
       best = d; bd = dist;
     }
-    return best ? { kind: 'door', door: best } : null;
+    if (!best) return null;
+    this.doorTarget.door = best;
+    return this.doorTarget;
   }
 
   interactPress() { if (!this.eHeld) { this.eHeld = true; this.eT = 0; this.eUsed = false; } }
@@ -293,6 +323,14 @@ export class Game {
 
   private deposit() {
     const p = this.player;
+    if (this.waveMode) {
+      if (this.progress.credits < 3) return this.say('Need 3 credits');
+      this.progress.credits -= 3;
+      p.reserve += 12;
+      p.health = Math.min(p.maxHealth, p.health + 30);
+      this.audio.pickup();
+      return this.say('Supplies   +12 ammo   +30 health');
+    }
     if (this.powerOn) return;
     if (p.fuel <= 0) { this.say(`The generator is dry. Fuel ${this.fuelDelivered}/${FUEL_NEEDED}`); return; }
     this.fuelDelivered += p.fuel; p.fuel = 0;
@@ -320,9 +358,12 @@ export class Game {
     const p = this.player;
     this.prompt = ''; this.holdFrac = 0;
     const t = this.findTarget();
-    if (!t) { if (this.eHeld) this.eT += dt; return; }
+    const door = t?.kind === 'door' ? t.door : null;
+    if (door !== this.heldDoor) { this.heldDoor = door; this.eT = 0; }
+    if (!t) return;
     if (t.kind === 'gen') {
-      if (!this.powerOn) this.prompt = p.fuel > 0 ? 'E   Pour fuel into the generator' : `Generator needs fuel (${this.fuelDelivered}/${FUEL_NEEDED})`;
+      if (this.waveMode) this.prompt = 'E   Supplies • 3 credits for 12 rounds and 30 health';
+      else if (!this.powerOn) this.prompt = p.fuel > 0 ? 'E   Pour fuel into the generator' : `Generator needs fuel (${this.fuelDelivered}/${FUEL_NEEDED})`;
     } else {
       const d = t.door;
       if (d.barricaded) this.prompt = 'Hold E   Remove barricade';
@@ -381,7 +422,7 @@ export class Game {
       k.mesh.rotation.y = this.time * 1.2 + k.phase;
       k.mesh.position.y = (k.type === 'board' ? 0.45 : 0.5) + Math.sin(this.time * 2 + k.phase) * 0.06;
       if (Math.hypot(k.x - p.x, k.z - p.z) > 1.15) continue;
-      if (k.type === 'health') { if (p.health >= 100) continue; p.health = Math.min(100, p.health + 40); this.say('Health kit  +40'); }
+      if (k.type === 'health') { if (p.health >= p.maxHealth) continue; p.health = Math.min(p.maxHealth, p.health + 40); this.say('Health kit  +40'); }
       else if (k.type === 'ammo') { p.reserve += 6; this.say('Pistol ammo  +6'); }
       else if (k.type === 'board') { p.boards++; this.say('Board. Hold E at a door to barricade it.'); }
       else { p.fuel++; this.say('Fuel can. Carry it to the generator.'); }
@@ -413,47 +454,42 @@ export class Game {
     }
   }
 
-  private separate() {
-    const zs = this.zombies, p = this.player;
-    for (let i = 0; i < zs.length; i++) {
-      const a = zs[i];
-      if (a.state === 'dead') continue;
-      for (let j = i + 1; j < zs.length; j++) {
-        const b = zs[j];
-        if (b.state === 'dead') continue;
-        const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), min = a.radius + b.radius;
-        if (d >= min || d < 1e-4) continue;
-        const push = (min - d) * 0.5, nx = dx / d, nz = dz / d;
-        this.collide(a.x - nx * push, a.z - nz * push, a.radius, this.tmp); a.x = this.tmp.x; a.z = this.tmp.z;
-        this.collide(b.x + nx * push, b.z + nz * push, b.radius, this.tmp); b.x = this.tmp.x; b.z = this.tmp.z;
-      }
-      const dx = a.x - p.x, dz = a.z - p.z, d = Math.hypot(dx, dz), min = a.radius + PLAYER_R;
-      if (d < min && d > 1e-4) { this.collide(p.x + (dx / d) * min, p.z + (dz / d) * min, a.radius, this.tmp); a.x = this.tmp.x; a.z = this.tmp.z; }
-    }
-  }
-
   update(dt: number) {
     if (this.phase !== 'playing') return;
+    if (this.upgradePending) return;
+    if (this.waveMode) {
+      this.director.update(dt, this, quality.enemyCap, this.progress.spawnRate);
+      if (this.director.finished) return this.setPhase('won');
+      if (this.director.completed >= (this.progress.picks + 1) * 3) {
+        const start = Math.floor(this.rnd() * upgrades.length);
+        for (let i = 0; i < 3; i++) this.choices[i] = (start + i) % upgrades.length;
+        this.upgradePending = true;
+        return;
+      }
+    }
     this.time += dt;
     const p = this.player;
     if (p.auto) this.botDoors();
     p.update(dt, this.collide);
-    if (p.stepped) { this.audio.step(p.sprinting); this.emitNoise(p.x, p.z, p.sprinting ? 9 : 3.5); }
+    if (p.stepped) { this.audio.step(p.sprinting, p.x < 2 || p.x > 38 || p.z < 8 || p.z > 34); this.emitNoise(p.x, p.z, p.sprinting ? 9 : 3.5); }
 
     if (p.reloadT > 0) {
       p.reloadT -= dt;
-      if (p.reloadT <= 0) { const n = Math.min(MAG - p.mag, p.reserve); p.mag += n; p.reserve -= n; p.reloadT = 0; }
+      if (p.reloadT <= 0) { const n = Math.min(p.magSize - p.mag, p.reserve); p.mag += n; p.reserve -= n; p.reloadT = 0; }
     }
     if (p.swingT > 0) {
       p.swingT -= dt;
-      if (!p.swingHit && p.swingT <= SWING_T - 0.22) { p.swingHit = true; this.meleeHit(); }
+      if (!p.swingHit && p.swingT <= SWING_T - weapons.pipe.impact) { p.swingHit = true; this.meleeHit(); }
     }
     if (this.wantFire) { this.wantFire = false; this.attack(); }
     this.interaction(dt);
 
     const zs = this.zombies;
-    for (let i = 0; i < zs.length; i++) zs[i].update(dt, this);
-    this.separate();
+    for (let i = 0; i < zs.length; i++) {
+      zs[i].update(dt, this);
+      if (p.dead) return;
+    }
+    separate(this);
     for (let i = zs.length - 1; i >= 0; i--) if (zs[i].removed) { this.scene.remove(zs[i].group); zs.splice(i, 1); }
 
     for (const z of zs) if (z.state !== 'dead' && z.hp < z.maxHp * 0.5 && this.rnd() < dt * 3) this.vfx.drip(z.x, 1.1 * z.scale, z.z);
@@ -464,12 +500,19 @@ export class Game {
     if (this.messageT > 0) this.messageT -= dt;
     if (this.hitT > 0) this.hitT -= dt;
     if (this.killT > 0) this.killT -= dt;
-    this.audio.setListener(p.x, p.z);
-    this.audio.update(dt, p.health, !p.dead);
-    if (this.winT >= 0) { this.winT -= dt; if (this.winT < 0) this.setPhase('won'); }
+    let chasing = 0;
+    for (const z of zs) if (z.state === 'chase') chasing++;
+    this.audio.setListener(p.x, p.z, p.yaw);
+    this.audio.update(dt, p.health, !p.dead, p.stamina, chasing);
+    if (!p.dead && this.winT >= 0) { this.winT -= dt; if (this.winT < 0) this.setPhase('won'); }
   }
 
   objectiveText(): string {
+    if (this.waveMode) {
+      if (this.director.finished) return 'Marrow Court secured.';
+      if (this.director.countdown > 0) return 'Next wave in ' + Math.ceil(this.director.countdown) + ' s';
+      return 'Survive ten waves. Trade 3 credits for supplies at the generator.';
+    }
     if (this.bossDead) return 'The stairwell is clear.';
     if (this.powerOn) return 'Kill <b>The Super</b> in the condo stairwell lobby (red door at the far end of the corridor).';
     const carried = this.player.fuel;
@@ -477,23 +520,31 @@ export class Game {
     return `Find fuel cans: one in the condo, one at the gas station, one in the park shed. <b>${this.fuelDelivered}/${FUEL_NEEDED}</b>` + (carried ? ` &middot; carrying ${carried}` : '');
   }
 
-  /** Where the HUD waypoint points: the nearest fuel can, the generator, or The Super. */
+  private pointAt(target: Pt, label: string) {
+    this.waypoint.x = target.x;
+    this.waypoint.z = target.z;
+    this.waypoint.label = label;
+    return this.waypoint;
+  }
+
+  /** Reused HUD waypoint, valid until the next update. */
   objectiveTarget(): { x: number; z: number; label: string } | null {
+    if (this.waveMode) return this.pointAt(this.level.generator, 'Supplies');
     if (this.bossDead) return null;
     const p = this.player;
     if (this.powerOn) {
-      if (this.boss && this.boss.state !== 'dead') return { x: this.boss.x, z: this.boss.z, label: 'The Super' };
+      if (this.boss && this.boss.state !== 'dead') return this.pointAt(this.boss, 'The Super');
       return null;
     }
-    if (this.fuelDelivered + p.fuel >= FUEL_NEEDED) return { ...this.level.generator, label: 'Generator' };
+    if (this.fuelDelivered + p.fuel >= FUEL_NEEDED) return this.pointAt(this.level.generator, 'Generator');
     let best: Pickup | null = null, bd = Infinity;
     for (const k of this.pickups) {
       if (k.taken || k.type !== 'fuel') continue;
       const d = Math.hypot(k.x - p.x, k.z - p.z);
       if (d < bd) { bd = d; best = k; }
     }
-    if (best) return { x: best.x, z: best.z, label: 'Fuel' };
-    return p.fuel > 0 ? { ...this.level.generator, label: 'Generator' } : null;
+    if (best) return this.pointAt(best, 'Fuel');
+    return p.fuel > 0 ? this.pointAt(this.level.generator, 'Generator') : null;
   }
 
   /** Run summary for the end screens. */
@@ -511,7 +562,8 @@ export class Game {
     const p = this.player;
     return {
       phase: this.phase, time: this.time,
-      player: { x: p.x, y: EYE, z: p.z, yaw: p.yaw, pitch: p.pitch, health: p.health, stamina: p.stamina, weapon: p.weapon, ammo: p.mag, reserve: p.reserve, boards: p.boards, fuelCarried: p.fuel, god: p.god, dead: p.dead, reloading: p.reloadT > 0 },
+      wave: this.director.wave, completed: this.director.completed, credits: this.progress.credits,
+      player: { x: p.x, y: p.eye, z: p.z, yaw: p.yaw, pitch: p.pitch, health: p.health, stamina: p.stamina, weapon: p.weapon, ammo: p.mag, reserve: p.reserve, boards: p.boards, fuelCarried: p.fuel, god: p.god, dead: p.dead, reloading: p.reloadT > 0 },
       zombies: this.zombies.map((z) => ({ id: z.id, type: z.type, state: z.state, hp: z.hp, x: z.x, z: z.z })),
       objective: { fuelDelivered: this.fuelDelivered, fuelNeeded: FUEL_NEEDED, powerOn: this.powerOn, bossSpawned: this.bossSpawned, bossDead: this.bossDead, step: this.bossDead ? 'done' : this.powerOn ? 'boss' : 'fuel' },
       doors: this.level.doors.map((d) => ({ id: d.id, name: d.name, x: d.x, z: d.z, open: d.open, locked: d.locked, barricaded: d.barricaded, breakTimer: d.breakTimer })),
@@ -520,10 +572,10 @@ export class Game {
       kills: this.kills,
     };
   }
-  teleportPlayer(x: number, _y: number, z: number) { const p = this.player; p.x = x; p.z = z; p.auto = null; p.syncCamera(0); }
+  teleportPlayer(x: number, _y: number, z: number) { const p = this.player; p.vx = p.vz = 0; p.x = x; p.z = z; p.auto = null; p.syncCamera(0); }
   lookAt(x: number, z: number, y = 1.2) {
     const p = this.player, dx = x - p.x, dz = z - p.z;
-    p.yaw = Math.atan2(-dx, -dz); p.pitch = Math.atan2(y - EYE, Math.hypot(dx, dz));
+    p.yaw = Math.atan2(-dx, -dz); p.pitch = Math.atan2(y - p.eye, Math.hypot(dx, dz));
     p.syncCamera(0);
   }
   setGodMode(on: boolean) { this.player.god = !!on; }
@@ -531,7 +583,7 @@ export class Game {
     const p = this.player;
     switch (name) {
       case 'ammo': p.reserve += 6; return true;
-      case 'health': p.health = Math.min(100, p.health + 40); return true;
+      case 'health': p.health = Math.min(p.maxHealth, p.health + 40); return true;
       case 'board': p.boards++; return true;
       case 'fuel': p.fuel++; return true;
       case 'pipe': case 'pistol': p.weapon = name; return true;

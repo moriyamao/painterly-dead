@@ -18,7 +18,7 @@ npm install
 npm run dev
 ```
 
-Open the printed URL (Chrome or Edge recommended) and click **Begin**.
+Open the printed URL (Chrome or Edge recommended) and select Story or Waves, choose Easy, Normal or Hard, then click **Play**.
 
 ```bash
 npm run build      # typecheck + production build into dist/
@@ -26,6 +26,10 @@ npm test           # Playwright suite (first time: npx playwright install chromi
 ```
 
 ## Play
+
+**Waves** ends after ten waves. The waypoint leads to the generator, where E trades three kill credits for 12 rounds and 30 health. Choose a stackable upgrade after waves 3, 6 and 9. If the spawn area is blocked, turn away from the open street or move out of the corner.
+
+**Story** retains the original objective.
 
 ![The condo from the street](docs/world-condo-street.png)
 
@@ -39,22 +43,25 @@ then kill **The Super** in the stairwell lobby behind the red door at the far en
 | WASD / mouse | move / look. Click the game once to capture the mouse |
 | Arrow keys, or drag on the game | turn / look when the mouse is not captured |
 | Shift | sprint (drains stamina) |
+| C | hold to crouch and walk at half speed |
 | Left click or Space | attack: pipe swing or pistol shot |
 | 1 / 2 | pipe / pistol |
 | R | reload |
 | E | open or close a door, pour fuel. **Hold E for 3 s** at a door to barricade it (needs a board) |
 | F | flashlight |
 | Esc / P | pause and settings |
-| F2 | toggle the plain (un-painted) renderer |
+| Backtick | toggle fps, frame time, draw calls, triangles, textures, enemies and JS heap when available |\n| F2 | toggle the plain (un-painted) renderer |
 | F3 | benchmark: 5 s per paint preset, then picks the best one for this machine |
 | Enter | start; restart from the death or win screen |
+
+**Standard gamepad** uses the left stick to move (full forward sprints) and right stick to look. Use RT to attack, A to interact, X to reload, Y to swap, Start to pause. Settings include keyboard remapping, sensitivity, Y inversion, motion, shake, hit strength, outlines, volume buses and mute.
 
 **Touch (phones and tablets, landscape):** left thumb anywhere on the left side is a floating move stick (push it to the rim to sprint),
 right thumb drags to look, and on-screen buttons fire, use (hold at a door to barricade), reload, swap weapon, toggle the light and pause.
 
 Health kits, ammo, boards and fuel cans are picked up by walking over them. A waypoint strip under the boss bar points at the
 nearest fuel can, then the generator, then The Super, with the distance in metres. Your best escape time is kept in this browser
-(`localStorage`, key `pd.best`), as are sensitivity, volume and paint boil.
+(`localStorage`, key `pd.best`), with separate wave records in `pd.bestWaves`, settings in `pd.settings` and tier in `pd.preset`.
 
 ## Effects
 
@@ -74,19 +81,21 @@ All effects are scene geometry, so they go through the G-buffer and come out as 
 
 The renderer is designed for **Intel Iris Xe class integrated GPUs first**:
 
-- The canvas is always 1280x720 (devicePixelRatio pinned to 1) and scaled up with CSS. No MSAA, no post effects.
-- The 3D scene goes into a 480x270 G-buffer (colour + normal/depth, one MRT pass).
-- Strokes are instanced quads, one draw call per layer (underpaint, detail, edge/highlight). All per-stroke work is in the vertex shader.
+- The 1280×720 base uses capped DPR (1 Low/Medium, 1.25 High/Ultra). A one-second average above 20 ms drops scale by 10 percentage points down to 60%. Three consecutive seconds at 58 fps or better recover one step up to the selected limit.
+- The 3D scene goes into a tier-sized G-buffer (colour + normal/depth, one MRT pass).
+- Strokes are instanced quads, one draw call per layer (underpaint, detail, edge/highlight). Low skips the underpaint layer. Screen-space anchors keep the canvas grain fixed under rotation. Surface details still move through this grain.
 - Stroke size comes from a fixed overdraw budget, so fewer strokes means bigger strokes and the number of blended pixels per frame stays about the same on every preset.
 
 | Preset | Strokes | G-buffer |
 |---|---|---|
 | Low | ~80k | 480x270 |
-| Medium (default) | ~250k | 480x270 |
+| Medium | ~250k | 480x270 |
 | High | ~600k | 640x360 |
 | Ultra (discrete GPUs) | 1.1M | 960x540 |
 
-While you play, the stroke count adapts between 60k and the preset maximum to hold 45-60 fps. If it is still slow at 60k
+First launch samples the title scene unless you start immediately or select a preset. The Low/Medium/High live caps are 30/40/50 enemies. The corresponding moon maps are off/1024/2048, brush widths 32/48/64 and far planes 80/110/160. Ultra is retained for older preferences and benchmarking. WebGL 2 is required. Missing float attachments fall back to RGBA8.
+
+While you play, the stroke count adapts between 60k and the preset maximum. High and Ultra also trim density at 50–57 fps and require six healthy seconds to restore detail. If it is still slow at 60k
 strokes the G-buffer shrinks (down to 320x180). Press **F3** on your own machine to benchmark all four presets; the result
 is logged to the console, stored in `window.__perf.benchmark`, and the recommended preset becomes the default.
 
@@ -95,6 +104,16 @@ is logged to the console, stored in `window.__perf.benchmark`, and the recommend
 Review shots at the two default-range presets: [Low corridor](docs/review-low-corridor.png), [Low lit room](docs/review-low-lit-room.png),
 [Low dark room](docs/review-low-dark-room.png), [Medium corridor](docs/review-medium-corridor.png),
 [Medium lit room](docs/review-medium-lit-room.png), [Medium dark room](docs/review-medium-dark-room.png).
+
+## Tuning and QA
+
+[Iris Xe results, limitations and before/after screenshots](docs/qa/results.md)
+
+- Edit `weapons` in `src/player.ts`. Ideal time from input to a 100 HP walker kill is 0.44 s for pistol body hits or 2.02 s for pipe swings before frame rounding. Update the reference times when changing damage or cooldown.
+- Edit `Z_STATS` in `src/zombies.ts` for health, speed, windup, period and colors. Wave timing and type selection live in `src/director.ts`.
+- Edit `upgrades` and `difficulty` in `src/progression.ts`. Graphics budgets live in `src/quality.ts` and paint counts in `src/painter.ts`.
+- Audio is synthesized. Optional replacements are mono 48 kHz WAV, 0.1–2 s, named zombie-groan, zombie-step, zombie-attack, player-step-indoor, player-step-outdoor, fire, reload, breath and heartbeat. For wind and music use seamless stereo 20–40 s loops. Replacing synthesis requires wiring these files into AudioSys.
+- See [the baseline audit](docs/audit.md). The Playwright suite includes two-wave smoke and ten-wave simulation checks. `tools/profile.mjs` takes a screenshot prefix, local Vite port and seconds per tier. It requires Edge and captures the same static 30-enemy scene for comparisons. `tools/stress.mjs` uses port 5184 for moving crowds and effects.
 
 ## Debug API
 
