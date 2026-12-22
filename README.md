@@ -29,14 +29,16 @@ npm test           # Playwright suite (first time: npx playwright install chromi
 
 **Waves** ends after ten waves. The waypoint leads to the generator, where E trades three kill credits for 12 rounds and 30 health. Choose a stackable upgrade after waves 3, 6 and 9. If the spawn area is blocked, turn away from the open street or move out of the corner.
 
-**Story** retains the original objective.
+**Story** runs through the whole building in acts, with checkpoints.
 
 ![The condo from the street](docs/world-condo-street.png)
 
 The power is out at Marrow Court Condominiums. You start on the street in a small open block (120 x 120 m): the condo tower,
 its parking lot, a gas station across the road and a park behind. Find **3 fuel cans** (one in a condo unit, one in the gas
 station kiosk, one in the park shed; the kiosk is locked and the shed is chained, so look for what opens them), carry them to the **generator** inside the condo (last door on the left of the corridor),
-then kill **The Super** in the stairwell lobby behind the red door at the far end of the corridor.
+then face **The Super** in the stairwell lobby behind the red door at the far end of the corridor. Hurt him enough and he breaks
+through the blocked stairs. Follow him up through three more floors, find the **survivors in flat 3B** and talk to them, and get the
+radio on the fourth floor working.
 
 | Key | Action |
 |---|---|
@@ -47,7 +49,7 @@ then kill **The Super** in the stairwell lobby behind the red door at the far en
 | Left click or Space | attack: pipe swing, pistol or shotgun shot |
 | 1 / 2 / 3 | pipe / pistol / shotgun (once found) |
 | R | reload. Shotgun shells go in one at a time; firing breaks off loading |
-| E | open or close a door, pour fuel, read a note, use the kiosk key. Hold E to cut the shed chain. **Hold E for 3 s** at a door to barricade it (needs a board) |
+| E | talk to a survivor (then 1 to 4, or a click, to answer), open or close a door, pour fuel, read a note, use the kiosk key. Hold E to cut the shed chain. **Hold E for 3 s** at a door to barricade it (needs a board) |
 | F | flashlight |
 | Esc / P | pause and settings |
 | Backtick | toggle fps, frame time, draw calls, triangles, textures, enemies and JS heap when available |\n| F2 | toggle the plain (un-painted) renderer |
