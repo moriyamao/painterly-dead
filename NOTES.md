@@ -24,7 +24,7 @@
 - The brush footprint (bristle streaks, ragged dry ends, ridge slope) is a small generated texture array rather than per-fragment noise: one texture fetch per fragment is cheaper on an iGPU.
 - "Boil" re-jitters stroke positions/angles at 12 fps by a fraction of a stroke; seeds are otherwise fixed. It can be switched off in settings.
 - Adaptation: below 45 fps cut strokes (a large cut below 30), at the 60k floor shrink the G-buffer; above 56 fps restore the G-buffer first, then strokes. With vsync at 60 Hz, "above 56" is the only available sign of headroom, so the count probes upward slowly.
-- First load uses Medium (Low when a software rasteriser is detected). The chosen/benchmarked preset is kept in `localStorage`; nothing else is saved.
+- First load uses Medium (Low when a software rasteriser is detected). The chosen/benchmarked preset is kept in `localStorage`, as are settings, best runs and the story checkpoint (`pd.save`).
 - F2 "plain" shows the G-buffer colour without strokes (same tone curve).
 - The canvas is fixed 16:9 and letterboxed in other window shapes.
 
@@ -54,4 +54,4 @@
   blood, grit, dust and splinters are lit Lambert; only sparks, embers, glints, tracers and the muzzle flash are unlit.
 - Blood is drawn as velocity-stretched slivers rather than cubes: small cubes turn into flat blotches at 480x270.
 - Touch controls appear on coarse-pointer devices or after the first touch. Portrait phones get a "turn sideways" card.
-- Restart still reloads the page.
+- Restart builds a new run in the same page. Story steps and checkpoints: `src/story.ts`, `docs/design/story-acts.md`.

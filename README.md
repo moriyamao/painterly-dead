@@ -52,7 +52,7 @@ then kill **The Super** in the stairwell lobby behind the red door at the far en
 | Esc / P | pause and settings |
 | Backtick | toggle fps, frame time, draw calls, triangles, textures, enemies and JS heap when available |\n| F2 | toggle the plain (un-painted) renderer |
 | F3 | benchmark: 5 s per paint preset, then picks the best one for this machine |
-| Enter | start; restart from the death or win screen |
+| Enter | start; continue from the checkpoint (or restart) on the death screen; restart on the win screen |
 
 **Standard gamepad** uses the left stick to move (full forward sprints) and right stick to look. Use RT to attack, A to interact, X to reload, Y to swap, Start to pause. Settings include keyboard remapping, sensitivity, Y inversion, motion, shake, hit strength, outlines, volume buses and mute.
 
