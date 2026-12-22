@@ -5,7 +5,9 @@ import { OFFSET } from './floors';
 
 /** A place on an upper storey: 1 is the second floor. Coordinates are those of the plan. */
 export const up = (storey: number, x: number, z: number) => ({ x: x + OFFSET[storey].x, z: z + OFFSET[storey].z });
-export const PLACES = { refuge: up(2, 29, 25), theo: up(2, 29, 29.8), radio: up(3, 3.1, 24.8), hall: up(3, 20, 13), flatkey: up(1, 26, 25), battery: up(1, 34, 28.3) };
+export const PLACES = { refuge: up(2, 29, 25), theo: up(2, 29, 29.8), radio: up(3, 3.1, 24.8), hall: up(3, 20, 13), flatkey: up(1, 26, 25), battery: up(1, 34, 28.3), lobby: up(0, 30, 13), bus: up(0, 57.4, 55.3) };
+/** Seconds into the siege: when the first of them arrive, when each push starts, and when the bus is ready. */
+export const SIEGE = { ready: 15, pushes: [15, 38, 61], end: 88 };
 
 export interface Mark { x: number; z: number; label: string }
 export interface Step {
@@ -49,10 +51,35 @@ export const STEPS: Step[] = [
   },
   {
     id: 'hunt', act: 'The building wakes up', checkpoint: true,
-    text: () => 'The Super is on this floor. Finish it.',
+    text: () => 'The Super is on this floor. Drive him off.',
+    target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, 'The Super') : null, done: g => g.superStage > 4,
+  },
+  {
+    id: 'gather', act: 'The last bus', checkpoint: true,
+    text: () => 'There is a bus at the transit office. Fetch the others from <b>flat 3B</b>.',
+    target: g => g.pointAt(PLACES.refuge, 'Survivors'), done: g => g.escorting,
+  },
+  {
+    id: 'down', act: 'The last bus', checkpoint: true,
+    text: () => 'Lead them down to the <b>lobby</b>. They will keep up with you.',
+    target: g => g.pointAt(PLACES.lobby, 'Lobby'), done: g => g.inLobby,
+  },
+  {
+    id: 'siege', act: 'The last bus', checkpoint: true,
+    text: g => g.siegeT < SIEGE.ready ? `They heard you. Board up the lobby door: <b>${Math.ceil(SIEGE.ready - g.siegeT)} s</b>` : `Hold the lobby until the bus is running: <b>${Math.max(0, Math.ceil(SIEGE.end - g.siegeT))} s</b>`,
+    target: () => null, done: g => g.siegeT >= SIEGE.end,
+  },
+  {
+    id: 'final', act: 'The last bus', checkpoint: true,
+    text: () => 'He is between you and the street. Put <b>The Super</b> down for good.',
     target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, 'The Super') : null, done: g => g.bossDead,
   },
-  { id: 'done', act: 'The building wakes up', text: () => 'It is quiet.', target: () => null, done: () => false },
+  {
+    id: 'run', act: 'The last bus', checkpoint: true,
+    text: () => 'The street is full of them. Do not fight. <b>Run for the bus.</b>',
+    target: g => g.pointAt(PLACES.bus, 'Bus'), done: g => Math.hypot(g.player.x - PLACES.bus.x, g.player.z - PLACES.bus.z) < 3.2,
+  },
+  { id: 'done', act: 'The last bus', text: () => 'Get in. Get in!', target: () => null, done: () => false },
 ];
 
 /** Things carried for a lock. Never used up, so nothing can be wasted. */
@@ -142,7 +169,7 @@ export function loadSave(): Save | null {
       && typeof s.power === 'boolean' && s.power === (s.step !== 'fuel')
       && num(p.x, p.z, p.yaw, p.health) && p.health > 0 && count(p.mag, p.reserve, p.boards, p.fuel)
       && (p.weapon === 'pipe' || p.weapon === 'pistol') && typeof p.light === 'boolean'
-      && s.taken.every((k: unknown) => typeof k === 'string') && s.items.every((k: any) => ITEMS.includes(k)) && typeof s.asked === 'boolean' && count(s.stage) && s.stage <= 4
+      && s.taken.every((k: unknown) => typeof k === 'string') && s.items.every((k: any) => ITEMS.includes(k)) && typeof s.asked === 'boolean' && count(s.stage) && s.stage <= 6
       && s.read.every((k: unknown) => NOTES.some(n => n.id === k))
       && s.doors.every((d: any) => typeof d.name === 'string' && [d.open, d.barricaded, d.locked, d.tried].every(b => typeof b === 'boolean'))
       && s.zombies.length <= 60 && s.zombies.every((z: any) => TYPES.includes(z.type) && num(z.x, z.z, z.hp) && z.hp > 0);
