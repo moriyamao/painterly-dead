@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { quality, tiers } from './quality';
 import { mulberry32 } from './materials';
 
 /**
  * Painterly renderer, tuned for integrated GPUs (Intel Iris Xe first).
  *
  *  1. The 3D scene is rendered into a small MRT G-buffer: lit colour +
- *     view-space normal / linear depth.
+ *     view-space normal.xy, enemy mask and bounded perspective depth.
  *  2. A wash of the G-buffer colour is blitted to the 1280x720 canvas.
  *  3. Three instanced stroke layers (underpaint, detail, edge/highlight) are
  *     drawn over it. All per-stroke work happens in the vertex shader, which
@@ -33,14 +34,14 @@ const MAX_INSTANCES = Math.ceil(PRESETS.ultra.max * (1 - SHARE_UNDER - SHARE_HL)
 export interface AdaptState { q: number; gLevel: number }
 
 /**
- * Pure adaptation rule (unit-tested). Target band is 45-60 fps.
+ * Pure adaptation rule (unit-tested). Target band is 50-60 fps.
  * Falling behind: cut strokes first, and only when strokes are at the floor
  * shrink the G-buffer. Recovering: restore the G-buffer first, then strokes.
  * Below 30 fps the cut is drastic so we never sit there by choice.
  */
 export function adaptStep(s: AdaptState, fps: number, gMax: number): AdaptState {
   let { q, gLevel } = s;
-  if (fps < 45) {
+  if (fps < 50) {
     if (q > 0) q = Math.max(0, q - (fps < 30 ? 0.4 : 0.12));
     else if (gLevel > 0) gLevel--;
   } else if (fps > 56) {
@@ -85,8 +86,7 @@ uniform sampler2D tND;
 uniform vec2 uRes, uGRes, uOffset;
 uniform float uBoil, uJitter, uBoilRot;
 uniform vec2 uLen, uWid;
-uniform float uOpacity, uDamage;
-uniform int uLayer;
+uniform float uOpacity, uDamage, uContrast;
 ${COMMON}
 out vec2 vUv;
 flat out vec3 vCol;
@@ -94,18 +94,24 @@ flat out float vVar;
 flat out float vLight;
 flat out float vAlpha;
 
-float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+float unpackDepth(float a) { return max(0.05, 4.0 * a / max(1.0 - a, 0.0001)); }
 float tl(vec2 uv) { float l = lum(textureLod(tColor, uv, 0.0).rgb) * uExposure; return l / (1.0 + l); }
 
 void main() {
   vec2 seed = aData.zw;
-  vec2 bj = vec2(h1(seed + uBoil * 0.37), h1(seed.yx + uBoil * 0.71 + 3.1)) - 0.5;
-  vec2 uv = fract(aData.xy + uOffset) + bj * uJitter / uRes;
+  // Each uniform seed supplies three random bytes. Use lower bits for angle,
+  // value, warmth and footprint without re-hashing every corner of the quad.
+  vec2 variation = fract(seed * 256.0);
+  vec2 finish = fract(seed * 65536.0);
+  vec2 bj = fract(seed * 97.0 + seed.yx * uBoil) - 0.5;
+  // Screen-fixed anchors keep the grain stable through turns. Boil only
+  // perturbs the footprint, never which surface supplies the sample.
+  vec2 uv = fract(aData.xy + uOffset);
 
   vec3 raw = textureLod(tColor, uv, 0.0).rgb;
   vec4 nd = textureLod(tND, uv, 0.0);
   vec3 n = nd.xyz * 2.0 - 1.0;
-  float depth = max(nd.a, 0.05);
+  float depth = unpackDepth(nd.a);
   vec2 g = 1.5 / uGRes;
 
   // luminance gradient (tone-mapped so it behaves the same in light and dark)
@@ -122,24 +128,24 @@ void main() {
   vec2 iso = vec2(-grad.y, grad.x);
   if (dot(iso, dir) < 0.0) iso = -iso;
   dir = normalize(mix(dir, iso / max(gl, 1e-5), smoothstep(0.03, 0.25, gl) * 0.65) + vec2(1e-4, 0.0));
-  float ja = (h1(seed * 1.7 + 0.3) - 0.5) * 0.45 + bj.x * uBoilRot;
-  float ca = cos(ja), sa = sin(ja);
+  float ja = (variation.x - 0.5) * 0.45 + bj.x * uBoilRot;
+  // |ja| < 0.243 radians. These polynomials stay within 0.00015.
+  float ca = 1.0 - 0.5 * ja * ja, sa = ja * (1.0 - ja * ja / 6.0);
   dir = vec2(dir.x * ca - dir.y * sa, dir.x * sa + dir.y * ca);
 
-  float r1 = h1(seed + 7.0), r2 = h1(seed + 13.0), r3 = h1(seed + 21.0);
   // nearer surfaces get bolder strokes; contrasty areas get finer ones
   float dscale = clamp(2.6 / depth, 0.75, 1.45) * mix(1.15, 0.8, smoothstep(0.02, 0.2, gl));
-  float len = mix(uLen.x, uLen.y, r1) * dscale;
-  float wid = mix(uWid.x, uWid.y, r2) * dscale;
+  float len = mix(uLen.x, uLen.y, seed.x) * dscale;
+  float wid = mix(uWid.x, uWid.y, seed.y) * dscale;
 
   vec3 col = tone(raw);
   float alpha = uOpacity;
-  float lenA = 1.0, lenB = 1.0;
+  float along = position.x;
 
   if (uLayer == 2) {
     float dL = textureLod(tND, uv - vec2(g.x, 0.0), 0.0).a, dR = textureLod(tND, uv + vec2(g.x, 0.0), 0.0).a;
     float dD = textureLod(tND, uv - vec2(0.0, g.y), 0.0).a, dU = textureLod(tND, uv + vec2(0.0, g.y), 0.0).a;
-    vec2 dg = vec2(dR - dL, dU - dD);
+    vec2 dg = vec2(unpackDepth(dR) - unpackDepth(dL), unpackDepth(dU) - unpackDepth(dD));
     float e = length(dg) / depth;
     float hi = lum(col);
     if (e > 0.09) {
@@ -147,7 +153,11 @@ void main() {
       dir = normalize(vec2(-dg.y, dg.x) + vec2(1e-4, 0.0));
       dir = vec2(dir.x * ca - dir.y * sa * 0.4, dir.x * sa * 0.4 + dir.y * ca);
       col = col * 0.3 + vec3(0.0, 0.004, 0.012);
-      len *= 1.7; wid *= 0.6; alpha *= 0.9;
+      if (nd.b > 0.5) {
+        col = mix(vec3(0.85, 0.16, 0.08), vec3(1., 0.85, 0.49), uContrast);
+        wid *= 1.1 + uContrast * 0.6;
+      } else wid *= 0.6;
+      len *= 1.7; alpha *= 0.9;
     } else if (hi > 0.5 && gl > 0.015) {
       // impasto highlight
       col = col * 1.22 + 0.035;
@@ -160,11 +170,12 @@ void main() {
       return;
     }
   } else {
-    // clip at silhouettes: shorten whichever half would cross a depth edge
-    vec2 e = dir * len * 0.5 / uRes;
+    // Each vertex only needs the depth at its own end of the stroke.
+    vec2 e = dir * (along * len * 0.5) / uRes;
     float thr = 0.1 * depth + 0.06;
-    lenA = abs(textureLod(tND, uv + e, 0.0).a - depth) > thr ? 0.25 : 1.0;
-    lenB = abs(textureLod(tND, uv - e, 0.0).a - depth) > thr ? 0.25 : 1.0;
+    float delta = abs(unpackDepth(textureLod(tND, uv + e, 0.0).a) - depth);
+    along *= 1.0 - 0.75 * smoothstep(thr * 0.75, thr * 1.25, delta);
+    if (nd.b > 0.5) col += vec3(0.09, 0.025, 0.015) * (1. + uContrast);
     if (uLayer == 0) col = mix(vec3(lum(col)), col, 0.85) * 0.93;
   }
 
@@ -178,17 +189,16 @@ void main() {
   }
 
   // per-stroke colour variation: value plus a warm/cool shift
-  float v = r3 - 0.5;
+  float v = variation.y - 0.5;
   col *= 1.0 + v * (uLayer == 1 ? 0.34 : 0.2);
-  col += vec3(v, 0.0, -v) * 0.03 * (h1(seed + 31.0) - 0.5) * 4.0;
+  col += vec3(v, 0.0, -v) * 0.12 * (finish.x - 0.5);
 
   vec2 perp = vec2(-dir.y, dir.x);
-  float along = position.x > 0.0 ? lenA : -lenB;
-  vec2 p = uv * uRes + dir * (along * len * 0.5) + perp * (position.y * wid * 0.5);
+  vec2 p = uv * uRes + bj * uJitter + dir * (along * len * 0.5) + perp * (position.y * wid * 0.5);
   gl_Position = vec4(p / uRes * 2.0 - 1.0, 0.0, 1.0);
   vUv = position.xy * 0.5 + 0.5;
   vCol = col;
-  vVar = floor(h1(seed + 5.0) * 8.0);
+  vVar = floor(finish.y * 8.0);
   vLight = dot(perp, vec2(-0.53, 0.85));
   vAlpha = alpha;
 }
@@ -233,8 +243,8 @@ void main() { frag = vec4(tone(texture(tColor, vUv).rgb) * uWash, 1.0); }
 `;
 
 /** 8 procedural brush footprints: R = alpha (bristle streaks, ragged dry ends), B = height slope across the stroke. */
-function makeBrushTexture(): THREE.DataArrayTexture {
-  const W = 64, H = 16, D = 8;
+function makeBrushTexture(W: number): THREE.DataArrayTexture {
+  const H = W / 4, D = 8;
   const data = new Uint8Array(W * H * D * 4);
   const rnd = mulberry32(99);
   const height = new Float32Array(W * H);
@@ -294,6 +304,17 @@ export class Painter {
   adaptive = true;
   strokeCount = 0;
   exposure = 2.1;
+  highContrast = false;
+  scale = 1;
+  private ceiling = 1;
+  private headroom = 0;
+  private shadowSize = -1;
+  private lastScene?: THREE.Scene;
+  private brushes = new Map<number, THREE.DataArrayTexture>();
+  profile = false;
+  timings = { scene: -1, paint: -1 };
+  private timer?: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number };
+  private pending?: [WebGLQuery, WebGLQuery];
 
   private rt: THREE.WebGLRenderTarget;
   private scene = new THREE.Scene();
@@ -304,8 +325,30 @@ export class Painter {
   private clear = new THREE.Color(0x04060a);
 
   constructor(private renderer: THREE.WebGLRenderer) {
+    renderer.info.autoReset = false;
+    const gl = renderer.getContext();
+    this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+    renderer.domElement.addEventListener('webglcontextlost', () => {
+      // Detach Three's old-context disposal listeners before restoration creates
+      // a fresh cache. The CPU buffers stay available for the next draw.
+      this.rt.dispose();
+      for (const brush of this.brushes.values()) brush.dispose();
+      for (const child of this.scene.children) if (child instanceof THREE.Mesh) {
+        child.geometry.dispose();
+        child.material.dispose();
+      }
+      this.shadowSize = -1;
+      this.pending = undefined;
+      this.timer = undefined;
+      this.timings.scene = this.timings.paint = -1;
+    });
+    renderer.domElement.addEventListener('webglcontextrestored', () => {
+      this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+    });
+    // Bounded depth and mask fit RGBA8 when float attachments are unavailable.
+    const hdr = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
     this.rt = new THREE.WebGLRenderTarget(this.gSize.x, this.gSize.y, {
-      count: 2, type: THREE.HalfFloatType, depthBuffer: true, samples: 0,
+      count: 2, type: hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: true, samples: 0,
       minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false,
     });
     this.rt.textures[1].minFilter = this.rt.textures[1].magFilter = THREE.NearestFilter;
@@ -328,7 +371,8 @@ export class Painter {
     const quad = new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3);
     const index = new THREE.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1);
     const inst = new THREE.InstancedBufferAttribute(data, 4);
-    const brush = makeBrushTexture();
+    const brush = makeBrushTexture(quality.brush);
+    this.brushes.set(quality.brush, brush);
     const res = new THREE.Vector2(OUT_W, OUT_H);
     const offsets: [number, number][] = [[0, 0], [0.37, 0.61], [0.71, 0.23]];
     for (let i = 0; i < 3; i++) {
@@ -338,14 +382,15 @@ export class Painter {
       geo.setIndex(index);
       geo.instanceCount = 0;
       const m = new THREE.RawShaderMaterial({
+        defines: { uLayer: i },
         glslVersion: THREE.GLSL3, vertexShader: STROKE_VS, fragmentShader: STROKE_FS,
         transparent: true, depthTest: false, depthWrite: false,
         uniforms: {
           tColor: { value: this.rt.textures[0] }, tND: { value: this.rt.textures[1] }, tBrush: { value: brush },
           uRes: { value: res }, uGRes: { value: this.gSize }, uOffset: { value: new THREE.Vector2(...offsets[i]) },
-          uBoil: { value: 0 }, uJitter: { value: 1 }, uBoilRot: { value: 0.2 },
+          uBoil: { value: 0 }, uJitter: { value: 1 }, uBoilRot: { value: 0.035 }, uContrast: { value: 0 },
           uLen: { value: new THREE.Vector2(8, 16) }, uWid: { value: new THREE.Vector2(2, 4) },
-          uOpacity: { value: [1, 0.92, 0.95][i] }, uDamage: { value: 0 }, uLayer: { value: i },
+          uOpacity: { value: [1, 0.92, 0.95][i] }, uDamage: { value: 0 },
           uExposure: { value: this.exposure }, uRidge: { value: [0.25, 0.45, 0.6][i] },
         },
       });
@@ -370,7 +415,12 @@ export class Painter {
   get gBufferSize(): [number, number] { return G_LEVELS[this.gLevel]; }
 
   setPreset(p: PresetName) {
+    if (!PRESET_ORDER.includes(p)) return;
     this.preset = p;
+    Object.assign(quality, tiers[p]);
+    if (!this.brushes.has(quality.brush)) this.brushes.set(quality.brush, makeBrushTexture(quality.brush));
+    for (const l of this.layers) l.mat.uniforms.tBrush.value = this.brushes.get(quality.brush);
+    this.setScale(this.ceiling);
     this.q = 1;
     this.setGLevel(PRESETS[p].gLevel);
     this.applyCounts();
@@ -383,9 +433,42 @@ export class Painter {
     if (this.gSize.x !== w) { this.gSize.set(w, h); this.rt.setSize(w, h); }
   }
 
-  /** Feed a measured fps (call ~2x per second). */
+  setScale(scale: number) {
+    this.ceiling = Number.isFinite(scale) ? Math.min(1, Math.max(0.6, scale)) : 1;
+    this.headroom = 0;
+    this.resize(this.ceiling);
+  }
+
+  private resize(scale: number) {
+    this.scale = scale;
+    const ratio = Math.min(window.devicePixelRatio || 1, quality.dpr) * scale;
+    if (this.renderer.getPixelRatio() !== ratio) this.renderer.setPixelRatio(ratio);
+  }
+
+  /** Feed one second of measured frames. Recover only after three healthy windows. */
   adapt(fps: number) {
-    if (!this.adaptive) return;
+    if (!this.adaptive || !Number.isFinite(fps) || fps <= 0) return;
+    this.headroom = fps >= 58 ? this.headroom + 1 : 0;
+    if (fps < 50) this.resize(Math.max(0.6, Math.round((this.scale - 0.1) * 100) / 100));
+    else if (this.scale < this.ceiling && this.headroom >= 3) {
+      this.resize(Math.min(this.ceiling, Math.round((this.scale + 0.1) * 100) / 100));
+      this.headroom = 0;
+      return;
+    }
+    // With dense layers the GPU can hover at 50–57 fps for minutes.
+    // Ease the vertex load first and only restore detail after sustained headroom.
+    if ((this.preset === 'high' || this.preset === 'ultra') && fps >= 50) {
+      if (fps < 58) {
+        this.q = Math.max(0, this.q - 0.06);
+        this.applyCounts();
+        return;
+      }
+      if (this.headroom < 6) return;
+      this.headroom = 0;
+    }
+    // Restore the output size before adding strokes to avoid concurrent
+    // jumps in fragment and vertex costs on the same recovery window.
+    if (fps > 56 && this.scale < this.ceiling) return;
     const n = adaptStep({ q: this.q, gLevel: this.gLevel }, fps, this.gMax);
     if (n.gLevel !== this.gLevel) this.setGLevel(n.gLevel);
     if (n.q !== this.q) { this.q = n.q; this.applyCounts(); }
@@ -394,11 +477,11 @@ export class Painter {
   /** Split the total into layers and size strokes from the overdraw budget. */
   applyCounts() {
     const total = strokeTotal(this.preset, this.density, this.q);
-    const under = Math.round(total * SHARE_UNDER), hl = Math.round(total * SHARE_HL);
+    const under = this.preset === 'low' ? 0 : Math.round(total * SHARE_UNDER), hl = Math.round(total * SHARE_HL);
     const detail = Math.min(MAX_INSTANCES, total - under - hl);
     const px = OUT_W * OUT_H;
     // coverage budgets (average layers of paint per pixel)
-    const sU = Math.sqrt((2.6 * px) / under / (1.8 * 0.72));
+    const sU = Math.sqrt((2.6 * px) / Math.max(1, under) / (1.8 * 0.72));
     const covD = 2.6 + 1.6 * Math.min(1, Math.max(0, (detail - 180_000) / 600_000));
     const sD = Math.sqrt((covD * px) / detail / (2.3 * 0.56));
     const [u, d, h] = this.layers;
@@ -407,28 +490,78 @@ export class Painter {
     d.mat.uniforms.uLen.value.set(1.6 * sD, 3.0 * sD); d.mat.uniforms.uWid.value.set(0.42 * sD, 0.7 * sD);
     const sH = Math.max(sD, 3.2);
     h.mat.uniforms.uLen.value.set(1.3 * sH, 2.4 * sH); h.mat.uniforms.uWid.value.set(0.4 * sH, 0.6 * sH);
-    u.mat.uniforms.uJitter.value = sU * 0.5; d.mat.uniforms.uJitter.value = sD * 0.3; h.mat.uniforms.uJitter.value = sH * 0.25;
+    u.mat.uniforms.uJitter.value = sU * 0.08; d.mat.uniforms.uJitter.value = sD * 0.06; h.mat.uniforms.uJitter.value = sH * 0.04;
     this.strokeCount = total;
+  }
+
+  // Sample whole render passes asynchronously. Never stall on a GPU readback.
+  private beginSample(gl: WebGL2RenderingContext) {
+    const ext = this.timer;
+    if (!this.profile || !ext) return false;
+    if (this.pending) {
+      const [world, paint] = this.pending;
+      const disjoint = gl.getParameter(ext.GPU_DISJOINT_EXT);
+      if (!disjoint && !gl.getQueryParameter(paint, gl.QUERY_RESULT_AVAILABLE)) return false;
+      this.timings.scene = disjoint ? -1 : gl.getQueryParameter(world, gl.QUERY_RESULT) / 1e6;
+      this.timings.paint = disjoint ? -1 : gl.getQueryParameter(paint, gl.QUERY_RESULT) / 1e6;
+      gl.deleteQuery(world);
+      gl.deleteQuery(paint);
+      this.pending = undefined;
+    }
+    const world = gl.createQuery(), paint = gl.createQuery();
+    if (!world || !paint) {
+      gl.deleteQuery(world);
+      gl.deleteQuery(paint);
+      return false;
+    }
+    this.pending = [world, paint];
+    gl.beginQuery(ext.TIME_ELAPSED_EXT, world);
+    return true;
   }
 
   render(scene: THREE.Scene, camera: THREE.Camera, time: number, damage: number) {
     const r = this.renderer;
+    if (r.getContext().isContextLost()) return;
+    r.info.reset();
+    if (camera instanceof THREE.PerspectiveCamera && camera.far !== quality.far) {
+      camera.far = quality.far;
+      camera.updateProjectionMatrix();
+    }
+    if (this.shadowSize !== quality.shadow || this.lastScene !== scene) {
+      this.lastScene = scene;
+      this.shadowSize = quality.shadow;
+      r.shadowMap.enabled = this.shadowSize > 0;
+      r.shadowMap.needsUpdate = r.shadowMap.enabled;
+      for (const moon of scene.children) if (moon instanceof THREE.DirectionalLight) {
+        moon.castShadow = r.shadowMap.enabled;
+        moon.shadow.map?.dispose();
+        moon.shadow.map = null;
+        if (this.shadowSize) moon.shadow.mapSize.setScalar(this.shadowSize);
+      }
+    }
+    const gl = r.getContext() as WebGL2RenderingContext;
+    const sample = this.beginSample(gl);
     r.setRenderTarget(this.rt);
     r.setClearColor(this.clear, 1);
-    r.clear();
     r.render(scene, camera);
+    if (sample) {
+      gl.endQuery(this.timer!.TIME_ELAPSED_EXT);
+      gl.beginQuery(this.timer!.TIME_ELAPSED_EXT, this.pending![1]);
+    }
     r.setRenderTarget(null);
-    const boil = this.boil ? Math.floor(time * 12) : 0; // re-jitter at 12 fps: hand-made "boil", otherwise stable seeds
+    const boil = this.boil ? Math.floor(time * 12) % 4096 : 0; // keep jitter precision during long runs
     for (let i = 0; i < 3; i++) {
       const l = this.layers[i];
-      l.mesh.visible = !this.plain;
+      l.mesh.visible = !this.plain && l.geo.instanceCount > 0;
       const un = l.mat.uniforms;
       un.uBoil.value = boil;
+      un.uContrast.value = this.highContrast ? 1 : 0;
       un.uDamage.value = damage;
       un.uExposure.value = this.exposure;
     }
-    this.blit.uniforms.uWash.value = this.plain ? 1 : 0.85;
+    this.blit.uniforms.uWash.value = this.plain || this.preset === 'low' ? 1 : 0.85;
     this.blit.uniforms.uExposure.value = this.exposure;
     r.render(this.scene, this.cam);
+    if (sample) gl.endQuery(this.timer!.TIME_ELAPSED_EXT);
   }
 }

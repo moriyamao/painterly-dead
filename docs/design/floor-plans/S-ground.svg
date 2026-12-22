@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1544" height="1110" viewBox="0 0 1544 1110" font-family="Segoe UI,Arial,sans-serif">
+<title>Park tool shed</title>
+<defs>
+<pattern id="solid" width="10" height="10" patternUnits="userSpaceOnUse">
+<rect width="10" height="10" fill="#c1c9c2"/>
+<path d="M0 10L10 0" stroke="#9eadad"/>
+</pattern>
+<clipPath id="map">
+<rect x="68" y="150" width="994" height="852"/>
+</clipPath>
+</defs>
+<rect x="0" y="0" width="1544" height="1110" fill="#faf6ea" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="0" y="0" width="1544" height="103" fill="#193439" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<text x="50" y="31" fill="#c1d9ce" font-size="14" font-weight="700" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">PAINTERLY DEAD     /     DISTRICT SURVEY      +      DESIGN      •      04</text>
+<text x="48" y="80" fill="#faf6ea" font-size="37" font-weight="700" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Park tool shed</text>
+<text x="1500" y="42" fill="#faf6ea" font-size="16" font-weight="700" text-anchor="end" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">MARROW COURT   /   GROUND</text>
+<text x="1500" y="74" fill="#bed5cb" font-size="14" font-weight="500" text-anchor="end" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">LOCAL   b3ca3b4     •     METRES</text>
+<text x="68" y="137" fill="#536565" font-size="13" font-weight="500" text-anchor="middle" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">64</text>
+<text x="210" y="137" fill="#536565" font-size="13" font-weight="500" text-anchor="middle" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">65</text>
+<text x="352" y="137" fill="#536565" font-size="13" font-weight="500" text-anchor="middle" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">66</text>
+<text x="494" y="137" fill="#536565" font-size="13" font-weight="500" text-anchor="middle" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">67</text>
+<text x="636" y="137" fill="#536565" font-size="13" font-weight="500" text-anchor="middle" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">68</text>
+<text x="778" y="137" fill="#536565" font-size="13" font-weight="500" text-anchor="middle" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">69</text>
+<text x="920" y="137" fill="#536565" font-size="13" font-weight="500" text-anchor="middle" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">70</text>
+<text x="1062" y="137" fill="#536565" font-size="13" font-weight="500" text-anchor="middle" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">71</text>
+<text x="53" y="1007" fill="#536565" font-size="13" font-weight="500" text-anchor="end" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">29</text>
+<text x="53" y="865" fill="#536565" font-size="13" font-weight="500" text-anchor="end" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">30</text>
+<text x="53" y="723" fill="#536565" font-size="13" font-weight="500" text-anchor="end" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">31</text>
+<text x="53" y="581" fill="#536565" font-size="13" font-weight="500" text-anchor="end" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">32</text>
+<text x="53" y="439" fill="#536565" font-size="13" font-weight="500" text-anchor="end" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">33</text>
+<text x="53" y="297" fill="#536565" font-size="13" font-weight="500" text-anchor="end" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">34</text>
+<text x="53" y="155" fill="#536565" font-size="13" font-weight="500" text-anchor="end" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">35</text>
+<g clip-path="url(#map)">
+<rect x="68" y="150" width="994" height="852" fill="#e1e7df" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="-11576" y="-6240" width="1704" height="17040" fill="#a8b3b4" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="-14700" y="-2548" width="17040" height="1420" fill="#a8b3b4" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="-9872" y="-1128" width="426" height="11928" fill="#ece7d8" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="-12002" y="-1128" width="426" height="11928" fill="#ece7d8" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="-9446" y="-1128" width="11786" height="426" fill="#ece7d8" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="-9446" y="1783" width="695.8000000000001" height="994" fill="#ece7d8" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="-9446" y="4623" width="4686" height="3905" fill="#a8b3b4" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="-13706" y="1002" width="1420" height="2556" fill="#a8b3b4" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="-3056" y="2138" width="5112" height="284" fill="#ece7d8" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="-642" y="-702" width="284" height="6958" fill="#ece7d8" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="-2204" y="292" width="1136" height="1136" fill="#86bcc2" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="-8736" y="1996" width="5112" height="568" fill="#c3d7d5" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="-8736" y="292" width="1278" height="1704" fill="#fff9e9" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="-7458" y="292" width="1278" height="1704" fill="#fff9e9" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="-6180" y="292" width="1278" height="1704" fill="#fff9e9" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="-4902" y="292" width="1278" height="1704" fill="#f3dbaf" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="-8736" y="2564" width="1136" height="1420" fill="#fff9e9" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="-7600" y="2564" width="1136" height="1420" fill="#fff9e9" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="-6464" y="2564" width="1136" height="1420" fill="#fff9e9" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="-5328" y="2564" width="1704" height="1988" fill="#eed4c9" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="-14416" y="1712" width="710" height="1136" fill="#fff9e9" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<rect x="352" y="292" width="568" height="568" fill="#fff9e9" stroke="none" stroke-width="1" stroke-dasharray="none"/>
+<path d="M68 1002L68 150" stroke="#25464225" stroke-width="1" stroke-dasharray="none"/>
+<path d="M210 1002L210 150" stroke="#25464225" stroke-width="1" stroke-dasharray="none"/>
+<path d="M352 1002L352 150" stroke="#25464225" stroke-width="1" stroke-dasharray="none"/>
+<path d="M494 1002L494 150" stroke="#25464225" stroke-width="1" stroke-dasharray="none"/>
+<path d="M636 1002L636 150" stroke="#25464225" stroke-width="1" stroke-dasharray="none"/>
+<path d="M778 1002L778 150" stroke="#25464225" stroke-width="1" stroke-dasharray="none"/>
+<path d="M920 1002L920 150" stroke="#25464225" stroke-width="1" stroke-dasharray="none"/>
+<path d="M1062 1002L1062 150" stroke="#25464225" stroke-width="1" stroke-dasharray="none"/>
+<path d="M68 1002L1062 1002" stroke="#25464225" stroke-width="1" stroke-dasharray="none"/>
+<path d="M68 860L1062 860" stroke="#25464225" stroke-width="1" stroke-dasharray="none"/>
+<path d="M68 718L1062 718" stroke="#25464225" stroke-width="1" stroke-dasharray="none"/>
+<path d="M68 576L1062 576" stroke="#25464225" stroke-width="1" stroke-dasharray="none"/>
+<path d="M68 434L1062 434" stroke="#25464225" stroke-width="1" stroke-dasharray="none"/>
+<path d="M68 292L1062 292" stroke="#25464225" stroke-width="1" stroke-dasharray="none"/>
+<path d="M68 150L1062 150" stroke="#25464225" stroke-width="1" stroke-dasharray="none"/>
+<rect x="905.8000000000009" y="292" width="28.399999999998386" height="568" fill="#193439" stroke="#193439" stroke-width="1.5" stroke-dasharray="none"/>
+<rect x="352" y="845.7999999999998" width="568" height="28.400000000000404" fill="#193439" stroke="#193439" stroke-width="1.5" stroke-dasharray="none"/>
+<rect x="352" y="277.7999999999998" width="568" height="28.400000000000404" fill="#193439" stroke="#193439" stroke-width="1.5" stroke-dasharray="none"/>
+<rect x="337.8000000000008" y="675.3999999999999" width="28.399999999998386" height="184.6000000000001" fill="#193439" stroke="#193439" stroke-width="1.5" stroke-dasharray="none"/>
+<rect x="337.8000000000008" y="292" width="28.399999999998386" height="184.5999999999996" fill="#193439" stroke="#193439" stroke-width="1.5" stroke-dasharray="none"/>
+<rect x="820.5999999999996" y="632.7999999999997" width="71" height="170.4000000000004" fill="#b79b76" stroke="#193439" stroke-width="1.5" stroke-dasharray="none"/>
+<g transform="translate(856.0999999999996 718) rotate(0)">
+<text text-anchor="middle" font-size="14" y="4" font-weight="700" fill="#193439">CHEST</text>
+</g>
+<polyline points="-10440,2280 -14061,2280" fill="none" stroke="#faf6ea" stroke-width="9" stroke-dasharray="none" stroke-linejoin="round"/>
+<polyline points="-10440,2280 -14061,2280" fill="none" stroke="#c56a0b" stroke-width="4" stroke-dasharray="none" stroke-linejoin="round"/>
+<polyline points="-14061,2280 -10440,2280 -10440,-844 -500,-844 -500,576 636,576" fill="none" stroke="#faf6ea" stroke-width="9" stroke-dasharray="none" stroke-linejoin="round"/>
+<polyline points="-14061,2280 -10440,2280 -10440,-844 -500,-844 -500,576 636,576" fill="none" stroke="#c56a0b" stroke-width="4" stroke-dasharray="none" stroke-linejoin="round"/>
+<polyline points="636,576 -500,576 -500,-531.5999999999996 -10014,-531.5999999999996 -10014,2280 -8736,2280 -5541,2280 -5541,1144 -6038,1144 -6038,434" fill="none" stroke="#faf6ea" stroke-width="9" stroke-dasharray="none" stroke-linejoin="round"/>
+<polyline points="636,576 -500,576 -500,-531.5999999999996 -10014,-531.5999999999996 -10014,2280 -8736,2280 -5541,2280 -5541,1144 -6038,1144 -6038,434" fill="none" stroke="#c56a0b" stroke-width="4" stroke-dasharray="none" stroke-linejoin="round"/>
+<polyline points="-6038,434 -6038,1144 -5541,1144 -5541,2280 -4263,2280 -4263,860 -3964.7999999999997,789" fill="none" stroke="#faf6ea" stroke-width="9" stroke-dasharray="none" stroke-linejoin="round"/>
+<polyline points="-6038,434 -6038,1144 -5541,1144 -5541,2280 -4263,2280 -4263,860 -3964.7999999999997,789" fill="none" stroke="#c56a0b" stroke-width="4" stroke-dasharray="none" stroke-linejoin="round"/>
+<polyline points="-3964.7999999999997,789 -4263,860 -4263,2280 -4476,2280 -4476,3132 -4618,3558" fill="none" stroke="#faf6ea" stroke-width="9" stroke-dasharray="none" stroke-linejoin="round"/>
+<polyline points="-3964.7999999999997,789 -4263,860 -4263,2280 -4476,2280 -4476,3132 -4618,3558" fill="none" stroke="#ae392b" stroke-width="4" stroke-dasharray="none" stroke-linejoin="round"/>
+<polyline points="-4618,3558 -5015.599999999999,3558 -5015.599999999999,3132 -4476,3132 -4050,3132 -4050,3842 -4618,3842 -4618,3558" fill="none" stroke="#006d69" stroke-width="4" stroke-dasharray="8 5" stroke-linejoin="round"/>
+<polyline points="-6819,2280 -6819,1144 -5541,1144" fill="none" stroke="#006d69" stroke-width="4" stroke-dasharray="8 5" stroke-linejoin="round"/>
+<polyline points="-7032,2280 -7032,3274" fill="none" stroke="#006d69" stroke-width="4" stroke-dasharray="8 5" stroke-linejoin="round"/>
+<polyline points="-8097,2280 -8097,718 -8097,1144 -7245,1144 -7245,718 -7245,1144 -6322,1144 -6322,434" fill="none" stroke="#006d69" stroke-width="4" stroke-dasharray="8 5" stroke-linejoin="round"/>
+<polyline points="-8168,2280 -8168,2777 -7770.400000000001,2777 -7770.400000000001,3274 -6180,3274 -6180,2777 -5470,2777 -5612,2777 -5612,2706 -5896,2706 -5896,2280" fill="none" stroke="#006d69" stroke-width="4" stroke-dasharray="8 5" stroke-linejoin="round"/>
+<polyline points="-10440,2280 -9659,3132 -9872,3416 -9872,4552 -8168,4552 -8168,5688 -8168,6114 -6180,6114 -6180,7960 -6180,7250 -4476,7250 -4476,5120 -1636,5120 -1636,3700 -500,3700 -500,576" fill="none" stroke="#006d69" stroke-width="4" stroke-dasharray="8 5" stroke-linejoin="round"/>
+<polyline points="-12854,2280 -12854,2635" fill="none" stroke="#006d69" stroke-width="4" stroke-dasharray="8 5" stroke-linejoin="round"/>
+<polyline points="636,576 636,434 494,434 494,576" fill="none" stroke="#006d69" stroke-width="4" stroke-dasharray="8 5" stroke-linejoin="round"/>
+<polyline points="-14061,2280 -14061,1925 -14203,1925 -14203,2635 -14061,2635 -14061,2280" fill="none" stroke="#006d69" stroke-width="4" stroke-dasharray="8 5" stroke-linejoin="round"/>
+<path d="M904.3800000000001 590.1999999999997L904.3800000000001 363" stroke="#875490" stroke-width="5" stroke-dasharray="8 3"/>
+<text x="851.8399999999995" y="449.9799999999998" fill="#875490" font-size="14" font-weight="700" text-anchor="middle" stroke="#faf6ea" stroke-width="3" stroke-linejoin="round" paint-order="stroke">M11</text>
+<path d="M-8196.4 1996L-7997.599999999999 1996" stroke="#765332" stroke-width="5" stroke-dasharray="none"/>
+<path d="M-6918.400000000001 1996L-6719.599999999999 1996" stroke="#006d69" stroke-width="5" stroke-dasharray="5 3"/>
+<path d="M-5640.400000000001 1996L-5441.599999999999 1996" stroke="#765332" stroke-width="5" stroke-dasharray="none"/>
+<path d="M-4362.400000000001 1996L-4163.599999999999 1996" stroke="#765332" stroke-width="5" stroke-dasharray="none"/>
+<path d="M-8267.4 2564L-8068.599999999999 2564" stroke="#765332" stroke-width="5" stroke-dasharray="none"/>
+<path d="M-7131.400000000001 2564L-6932.599999999999 2564" stroke="#006d69" stroke-width="5" stroke-dasharray="5 3"/>
+<path d="M-5995.400000000001 2564L-5796.599999999999 2564" stroke="#765332" stroke-width="5" stroke-dasharray="none"/>
+<path d="M-4618 2564L-4334 2564" stroke="#ae392b" stroke-width="5" stroke-dasharray="none"/>
+<path d="M-7458 1243.3999999999999L-7458 1044.6000000000001" stroke="#006d69" stroke-width="5" stroke-dasharray="5 3"/>
+<path d="M-6180 1243.3999999999999L-6180 1044.6000000000001" stroke="#765332" stroke-width="5" stroke-dasharray="none"/>
+<path d="M-7600 3373.4L-7600 3174.6" stroke="#006d69" stroke-width="5" stroke-dasharray="5 3"/>
+<path d="M-6464 3373.4L-6464 3174.6" stroke="#765332" stroke-width="5" stroke-dasharray="none"/>
+<path d="M-8736 2422L-8736 2138" stroke="#765332" stroke-width="5" stroke-dasharray="none"/>
+<path d="M-13706 2393.6L-13706 2166.3999999999996" stroke="#006d69" stroke-width="5" stroke-dasharray="5 3"/>
+<path d="M352 675.3999999999999L352 476.59999999999957" stroke="#006d69" stroke-width="5" stroke-dasharray="5 3"/>
+<text x="407.3800000000001" y="444.2999999999999" fill="#006d69" font-size="14" font-weight="700" text-anchor="middle" stroke="#faf6ea" stroke-width="3" stroke-linejoin="round" paint-order="stroke">S-in</text>
+<text x="636" y="354.7399999999998" fill="#193439" font-size="18" font-weight="700" text-anchor="middle" stroke="#faf6ea" stroke-width="3" stroke-linejoin="round" paint-order="stroke">S1   /   TOOL SHED</text>
+<circle cx="636" cy="576" r="14" fill="#a34d09" stroke="#faf6ea" stroke-width="1.4"/>
+<text x="636" y="580" fill="white" font-size="12" font-weight="700" text-anchor="middle" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">F3</text>
+</g>
+<rect x="68" y="150" width="994" height="852" fill="none" stroke="#193439" stroke-width="1.5" stroke-dasharray="none"/>
+<rect x="68" y="1032" width="142" height="8" fill="#193439" stroke="#193439" stroke-width="1" stroke-dasharray="none"/>
+<rect x="210" y="1032" width="142" height="8" fill="#faf6ea" stroke="#193439" stroke-width="1" stroke-dasharray="none"/>
+<text x="362" y="1041" fill="#193439" font-size="15" font-weight="500" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">2 m</text>
+<text x="1062" y="1041" fill="#193439" font-size="14" font-weight="700" text-anchor="end" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">+X   EAST   →</text>
+<text x="1482" y="142" fill="#193439" font-size="14" font-weight="700" text-anchor="middle" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">N   +Z</text>
+<path fill="#193439" d="M1482 150 l-14 42 14 -9 14 9 Z"/>
+<text x="1120" y="156" fill="#006d69" font-size="16" font-weight="750" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">01    /    GROUND FLOOR</text>
+<text x="1120" y="186" fill="#193439" font-size="15" font-weight="500" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">S   ·   1 m grid    /    y = 0</text>
+<text x="1120" y="209" fill="#193439" font-size="15" font-weight="500" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Dimensions follow wall centre lines.</text>
+<text x="1120" y="232" fill="#193439" font-size="15" font-weight="500" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Dark walls 200 mm   ·   lintels 2.2 m</text>
+<path d="M1120 258L1496 258" stroke="#bbc5bb" stroke-width="1" stroke-dasharray="none"/>
+<text x="1120" y="287" fill="#006d69" font-size="16" font-weight="750" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">02    /    FIELD MARKS</text>
+<text x="1120" y="317" fill="#193439" font-size="15" font-weight="500" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Solid ink    Walls and fixed edges</text>
+<text x="1120" y="340" fill="#193439" font-size="15" font-weight="500" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Tan    Fixed furniture and obstacles</text>
+<text x="1120" y="363" fill="#006d69" font-size="15" font-weight="500" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Teal dash    Open gap or open door</text>
+<text x="1120" y="386" fill="#765332" font-size="15" font-weight="500" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Tan    Fitted counter or storage</text>
+<text x="1120" y="409" fill="#ae392b" font-size="15" font-weight="500" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Dashed path    Inspection loop</text>
+<text x="1120" y="432" fill="#a34d09" font-size="15" font-weight="500" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">F    Fuel     G    Generator     T    Super</text>
+<text x="1120" y="455" fill="#ae392b" font-size="15" font-weight="500" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">W    Walker     R    Runner</text>
+<text x="1120" y="478" fill="#006d69" font-size="15" font-weight="500" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">A    Ammo    H    Health    B    Board</text>
+<text x="1120" y="501" fill="#875490" font-size="15" font-weight="500" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">M##    Proposed surface work</text>
+<path d="M1120 527L1496 527" stroke="#bbc5bb" stroke-width="1" stroke-dasharray="none"/>
+<text x="1120" y="556" fill="#006d69" font-size="16" font-weight="750" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">03    /    WALKING LINES</text>
+<text x="1120" y="586" fill="#a34d09" font-size="15" font-weight="500" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Amber    Suggested supply route</text>
+<text x="1120" y="609" fill="#006d69" font-size="15" font-weight="500" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Teal dash    Optional investigation</text>
+<text x="1120" y="632" fill="#ae392b" font-size="15" font-weight="500" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Red    After power only</text>
+<path d="M1120 658L1496 658" stroke="#bbc5bb" stroke-width="1" stroke-dasharray="none"/>
+<text x="1120" y="687" fill="#006d69" font-size="16" font-weight="750" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">04    /    THRESHOLD</text>
+<text x="1120" y="717" fill="#193439" font-size="15" font-weight="500" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">S-in    1.4 m wide   /   west-facing</text>
+<text x="1120" y="740" fill="#193439" font-size="15" font-weight="500" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Approach from PZ on z = 32.</text>
+<text x="1120" y="763" fill="#193439" font-size="15" font-weight="500" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">F3    (68, 32)     Chest at SE</text>
+<text x="1120" y="786" fill="#193439" font-size="15" font-weight="500" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Check the path back before entering.</text>
+<text x="1120" y="809" fill="#193439" font-size="15" font-weight="500" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">M11    Painted tool shadows on east wall</text>
+<text x="1120" y="832" fill="#193439" font-size="15" font-weight="500" text-anchor="start" stroke="none" stroke-width="4" stroke-linejoin="round" paint-order="stroke">The doorway has no moving leaf.</text>
+</svg>

@@ -85,7 +85,7 @@ export function sightBlocked(x0: number, z0: number, x1: number, z1: number, col
   }
   for (let i = 0; i < doors.length; i++) {
     const d = doors[i];
-    if (d.open && !d.barricaded) continue;
+    if (d.open && !d.barricaded && d.openAmt > 0.5) continue;
     if (segBox(x0, z0, x1, z1, d.box)) return true;
   }
   return false;

@@ -1,0 +1,149 @@
+import type { Game } from './game';
+import type { Painter, PresetName } from './painter';
+
+const actions: Record<string, string> = {
+  KeyW: 'Forward', KeyS: 'Back', KeyA: 'Left', KeyD: 'Right', ShiftLeft: 'Sprint', KeyC: 'Crouch',
+  Space: 'Attack', KeyE: 'Use', KeyR: 'Reload', Digit1: 'Pipe', Digit2: 'Pistol', KeyF: 'Light',
+};
+const codes = Object.keys(actions);
+const validCode = /^(Key[A-OQ-Z]|Digit[0-9]|ShiftLeft|Space|ControlLeft|ControlRight)$/;
+const defaults = {
+  sens: 100, vol: 70, music: 75, sfx: 100, ambient: 80, density: 100, scale: 100, feedback: 1,
+  boil: true, mute: false, invertY: false, bob: true, fov: true, highContrast: false,
+  reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches, reducedShake: false,
+  waveMode: false, difficulty: 'normal' as 'easy' | 'normal' | 'hard', keys: codes.slice(),
+};
+const ranges = {
+  sens: [20, 250], vol: [0, 100], music: [0, 100], sfx: [0, 100], ambient: [0, 100],
+  density: [25, 100], scale: [60, 100], feedback: [0, 1],
+};
+const storageKey = 'pd.settings';
+function load(): typeof defaults {
+  try {
+    const raw = JSON.parse(localStorage.getItem(storageKey) || 'null');
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return defaults;
+    // Migrate the original three-field save.
+    const s = Object.keys(raw).length === 3 && 'sens' in raw && 'vol' in raw && 'boil' in raw ? { ...defaults, ...raw } : raw;
+    for (const [key, def] of Object.entries(defaults)) {
+      if (typeof s[key] !== typeof def) return defaults;
+    }
+    for (const [key, [min, max]] of Object.entries(ranges)) {
+      if (!Number.isFinite(s[key]) || s[key] < min || s[key] > max) return defaults;
+    }
+    if (!['easy','normal','hard'].includes(s.difficulty) || !Array.isArray(s.keys) || s.keys.length !== codes.length ||
+        new Set(s.keys).size !== codes.length || !s.keys.every((k: unknown) => typeof k === 'string' && validCode.test(k))) return defaults;
+    return s;
+  } catch { return defaults; }
+}
+export const settings = load();
+function save() {
+  try { localStorage.setItem(storageKey, JSON.stringify(settings)); } catch { /* storage disabled */ }
+}
+export function mapCode(code: string) {
+  const i = settings.keys.indexOf(code);
+  return i >= 0 ? codes[i] : codes.includes(code) ? '' : code;
+}
+const keyName = (k: string) => k.replace(/^(Key|Digit)/, '').replace('ShiftLeft', 'Shift');
+export const binding = (code: string) => keyName(settings.keys[codes.indexOf(code)] ?? code);
+
+let lastScale = -1;
+export function applySettings(g: Game, painter: Painter) {
+  const s = settings;
+  g.player.sensitivity = s.sens / 100;
+  g.audio.setMix(s.vol / 100, s.music / 100, s.sfx / 100, s.ambient / 100, s.mute);
+  painter.boil = s.boil && !s.reducedMotion;
+  painter.highContrast = s.highContrast;
+  if (lastScale !== s.scale) { painter.setScale(s.scale / 100); lastScale = s.scale; }
+  painter.setDensity(s.density / 100);
+}
+
+const $ = (id: string) => document.getElementById(id)!;
+export function bindSettings(game: () => Game, painter: Painter, setPreset: (p: PresetName) => void, syncPerf: () => void) {
+  const panel = $('options') as HTMLDialogElement, credits = $('credits') as HTMLDialogElement;
+  for (const id of ['titleSettings', 'pauseSettings']) $(id).onclick = () => panel.showModal();
+  $('showCredits').onclick = () => credits.showModal();
+  const preset = $('setPreset') as HTMLSelectElement;
+  preset.onchange = () => {
+    setPreset(preset.value as PresetName);
+    try { localStorage.setItem('pd.preset', preset.value); } catch { /* storage disabled */ }
+  };
+  const mode = $('mode') as HTMLSelectElement, difficulty = $('difficulty') as HTMLSelectElement;
+  const story = $('storyText').textContent;
+  const showMode = () => {
+    $('storyText').textContent = settings.waveMode
+      ? 'Survive ten waves at Marrow Court. Spend credits at the supply point and choose an upgrade every third wave.'
+      : story;
+  };
+  mode.value = settings.waveMode ? 'waves' : 'story';
+  difficulty.value = settings.difficulty;
+  mode.onchange = () => { settings.waveMode = mode.value === 'waves'; showMode(); save(); };
+  difficulty.onchange = () => { settings.difficulty = difficulty.value as typeof settings.difficulty; save(); };
+  showMode();
+
+  const labels = {
+    scale: 'Resolution limit', music: 'Music', sfx: 'Effects', ambient: 'Ambience', mute: 'Mute',
+    invertY: 'Invert Y', bob: 'Head bob', fov: 'Sprint FOV', feedback: 'Hit feedback',
+    reducedMotion: 'Reduced motion', reducedShake: 'Reduced shake', highContrast: 'High contrast outlines',
+  };
+  for (const [key, name] of Object.entries(labels)) {
+    const id = key[0].toUpperCase() + key.slice(1);
+    const range = ranges[key as keyof typeof ranges];
+    const control = range ? `type="range" min="${range[0]}" max="${range[1]}" step="${key === 'feedback' ? 0.1 : 1}"` : 'type="checkbox"';
+    $('settings').insertAdjacentHTML('beforeend', `<label for="set${id}">${name}</label><input id="set${id}" ${control}><span id="val${id}"></span>`);
+  }
+  for (const key of ['sens','vol','density','boil', ...Object.keys(labels)] as (keyof typeof settings)[]) {
+    const id = key[0].toUpperCase() + key.slice(1);
+    const el = $('set' + id) as HTMLInputElement;
+    const show = () => {
+      if (el.type === 'checkbox') el.checked = Boolean(settings[key]);
+      else {
+        el.value = String(settings[key]);
+        $('val' + id).textContent = key === 'sens' ? (settings.sens / 100).toFixed(2) :
+          key === 'feedback' ? Math.round(settings.feedback * 100) + '%' : el.value + '%';
+      }
+    };
+    show();
+    el.oninput = () => {
+      Object.assign(settings, { [key]: el.type === 'checkbox' ? el.checked : el.valueAsNumber });
+      show(); applySettings(game(), painter); syncPerf(); save();
+    };
+  }
+  const plain = $('setPlain') as HTMLInputElement;
+  plain.onchange = () => { painter.plain = plain.checked; };
+  applySettings(game(), painter);
+  syncPerf();
+
+  let editing = -1;
+  const buttons = codes.map((code, i) => {
+    const button = document.createElement('button');
+    button.onclick = () => { editing = i; refresh(); };
+    $('bindings').append(button);
+    return button;
+  });
+  const refresh = () => {
+    buttons.forEach((b,i) => b.textContent = actions[codes[i]] + ' · ' + (i === editing ? 'Press key…' : binding(codes[i])));
+    document.querySelectorAll<HTMLElement>('.keys.deskOnly.controls').forEach(line => {
+      line.textContent = codes.slice(0,4).map(binding).join('') + ' move · Mouse look · ' + binding('ShiftLeft') +
+        ' sprint · ' + binding('KeyC') + ' crouch · Click / ' + binding('Space') + ' attack · ' + binding('KeyR') + ' reload · ' +
+        binding('Digit1') + '/' + binding('Digit2') + ' weapons · ' + binding('KeyE') + ' use (hold to barricade) · ' + binding('KeyF') + ' light · Esc pause';
+    });
+    $('lockHint').textContent = 'Click to capture the mouse, or drag to look. ' + binding('Space') + ' attacks.';
+  };
+  $('resetKeys').onclick = () => { settings.keys = codes.slice(); editing = -1; refresh(); save(); };
+  panel.onclose = () => { editing = -1; refresh(); };
+  refresh();
+  window.addEventListener('keydown', e => {
+    if (!panel.open && !credits.open) return;
+    e.stopImmediatePropagation();
+    if (editing < 0) return;
+    e.preventDefault();
+    if (e.code !== 'Escape') {
+      if (!validCode.test(e.code)) { buttons[editing].textContent = 'Reserved · try another'; return; }
+      const other = settings.keys.indexOf(e.code);
+      if (other >= 0) settings.keys[other] = settings.keys[editing];
+      settings.keys[editing] = e.code;
+      save();
+    }
+    editing = -1; refresh();
+  }, true);
+}

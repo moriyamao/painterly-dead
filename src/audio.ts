@@ -1,8 +1,312 @@
-/** All sound is synthesised with WebAudio: no audio assets. */
+export type Creature = 'walker' | 'runner' | 'brute' | 'boss';
+export type Mood = 'idle' | 'chase' | 'alert' | 'attack' | 'charge' | 'hurt' | 'roar' | 'death';
+/** Anything that can make a noise with its throat. A Zombie fits. */
+export interface Speaker { id: number; type: Creature; x: number; z: number }
+type Render = Generator<void, Float32Array>;
+
+// ---- Synthesis: every variation is written once into a buffer, then only played back ----
+const RATE = 24000;
+const BLOCK = 512;
+/** Contours are evenly spaced key values over the length of a sound. */
+function along(keys: number[], u: number): number {
+  const p = Math.min(0.99999, Math.max(0, u)) * (keys.length - 1), i = Math.floor(p);
+  return keys.length < 2 ? keys[0] : keys[i] + (keys[i + 1] - keys[i]) * (p - i);
+}
+/** Audio-only seeded noise, so the sounds are the same every run and gameplay randomness is untouched. */
+function dice(seed: number) {
+  let s = Math.imul(seed + 1, 0x9e3779b1) | 0;
+  return () => (s = (Math.imul(s, 1664525) + 1013904223) | 0) / 4294967296 + 0.5;
+}
+
+interface Throat {
+  dur: number;
+  pitch: number[]; // Hz
+  amp: number[];
+  vowels: number[][]; // first three formants, Hz
+  breath: number[]; // throat noise
+  voiced?: number[];
+  rough: number; // cycle to cycle jitter and shimmer
+  fry: number[]; // how much of every second pulse is lost: the subharmonic growl
+  flutter?: [number, number]; // false-fold rattle: rate, depth
+  wet: number[]; // bubbles a second
+  drive: number;
+  body?: number; // chest resonance
+  dark?: number; // low-pass, Hz: how big the head around the voice is
+  sub?: number; // sine under the voice, for the big ones
+  tail?: number; // seconds of room after the mouth closes
+}
+
+/** Glottal pulses and throat noise through moving formants, then saturation and a short room. */
+function* throat(p: Throat, seed: number): Render {
+  const rnd = dice(seed), n = Math.floor(p.dur * RATE), tail = p.tail ?? 0.22;
+  const out = new Float32Array(n + Math.floor(tail * RATE));
+  const mix = [1, 0.75, 0.42, 0.2];
+  const b0 = [0, 0, 0, 0], a1 = [0, 0, 0, 0], a2 = [0, 0, 0, 0], y1 = [0, 0, 0, 0], y2 = [0, 0, 0, 0];
+  let x1 = 0, x2 = 0, phase = 0, stretch = 1, level = 1, odd = false, flow0 = 0;
+  let flut = 0, flutRate = 1, chest = 0, chest2 = 0, subPhase = 0, dcX = 0, dcY = 0;
+  let bub = 0, bubPhase = 0, bubStep = 0, drift = 0, driftTo = 0, waver = 1, waverTo = 1, dull = 0;
+  const dark = p.dark ? 1 - Math.exp(-2 * Math.PI * p.dark / RATE) : 1;
+  for (let start = 0; start < n; start += 32) {
+    const u = start / n, f0 = along(p.pitch, u) * (1 + drift), amp = along(p.amp, u) * waver, air = along(p.breath, u);
+    const voiced = p.voiced ? along(p.voiced, u) : 1, fry = along(p.fry, u), wet = along(p.wet, u) / RATE;
+    if (start % 1536 === 0) { driftTo = (rnd() - 0.5) * p.rough * 1.6; waverTo = 1 - rnd() * 0.55; }
+    drift += (driftTo - drift) * 0.05; waver += (waverTo - waver) * 0.06;
+    const v = u * (p.vowels.length - 1), k = Math.min(p.vowels.length - 2, Math.floor(v)), m = v - k;
+    for (let i = 0; i < 4; i++) {
+      const f = i === 3 ? p.vowels[k][2] * 1.45 : p.vowels[k][i] + (p.vowels[k + 1][i] - p.vowels[k][i]) * m;
+      const w = Math.min(3, 2 * Math.PI * f / RATE), al = Math.sin(w) / (2 * (4.5 + i * 1.5)), a0 = 1 + al;
+      b0[i] = al / a0; a1[i] = -2 * Math.cos(w) / a0; a2[i] = (1 - al) / a0;
+    }
+    const step = f0 / RATE, slope = RATE / (f0 * 10), body = (p.body ?? 0.5), chestK = Math.min(0.2, 2 * Math.PI * Math.max(110, f0 * 2.2) / RATE);
+    const pre = Math.sqrt(amp) * p.drive, post = Math.sqrt(amp);
+    for (let i = start, end = Math.min(n, start + 32); i < end; i++) {
+      phase += step * stretch;
+      if (phase >= 1) {
+        phase -= 1; odd = !odd;
+        stretch = 1 + (rnd() + rnd() - 1) * p.rough;
+        level = (1 - rnd() * Math.min(0.8, p.rough * 5)) * (odd ? 1 - fry : 1);
+      }
+      const flow = phase < 0.4 ? 0.5 - 0.5 * Math.cos(phase * 7.853982) : phase < 0.56 ? Math.cos((phase - 0.4) * 9.817477) : 0;
+      let x = (flow - flow0) * slope * level * voiced + (rnd() * 2 - 1) * air * (0.4 + flow * 0.6 * voiced);
+      flow0 = flow;
+      if (p.flutter) {
+        flut += p.flutter[0] * flutRate / RATE;
+        if (flut >= 1) { flut -= 1; flutRate = 0.75 + rnd() * 0.5; }
+        x *= 1 - p.flutter[1] * (0.5 + 0.5 * Math.cos(flut * 6.283185));
+      }
+      let y = 0;
+      for (let j = 0; j < 4; j++) {
+        const o = b0[j] * (x - x2) - a1[j] * y1[j] - a2[j] * y2[j];
+        y2[j] = y1[j]; y1[j] = o; y += o * mix[j];
+      }
+      x2 = x1; x1 = x;
+      chest += (x - chest) * chestK; chest2 += (chest - chest2) * chestK;
+      y = y * 1.6 + chest2 * body;
+      if (p.sub) { subPhase += step; y += Math.sin(subPhase * 6.283185) * p.sub * voiced; }
+      if (rnd() < wet) { bub = 0.25 + rnd() * 0.55; bubPhase = 0; bubStep = (260 + rnd() * 700) * 6.283185 / RATE; }
+      if (bub > 0.002) { bubPhase += bubStep; bubStep *= 1.00035; y += Math.sin(bubPhase) * bub * 0.45; bub *= 0.9965; }
+      dull += (Math.tanh(y * pre) - dull) * dark; y = dull * post;
+      dcY = y - dcX + 0.995 * dcY; dcX = y;
+      out[i] = dcY;
+    }
+    if (start % BLOCK === 0) yield;
+  }
+  yield;
+  return yield* finish(out, 0.004, 0.03, tail > 0.05 ? 0.13 : 0);
+}
+
+/** Room, level, soft ceiling and faded ends. */
+function* finish(out: Float32Array, fadeIn: number, fadeOut: number, room: number, level = 0.21): Render {
+  const n = out.length;
+  if (room) {
+    const d1 = Math.floor(RATE * 0.0231), d2 = Math.floor(RATE * 0.0379), d3 = Math.floor(RATE * 0.0617);
+    let lp = 0;
+    for (let i = d1; i < n; i++) {
+      const e = out[i - d1] + (i >= d2 ? out[i - d2] : 0) - (i >= d3 ? out[i - d3] : 0);
+      lp += (e - lp) * 0.35;
+      out[i] += lp * room * 1.7;
+    }
+  }
+  yield;
+  let peak = 0, low = 0, bass = 0, sum = 0, count = 1;
+  for (let i = 0; i < n; i++) { low += (out[i] - low) * 0.009; out[i] -= low; peak = Math.max(peak, Math.abs(out[i])); }
+  // Loudness counts what small speakers and ears pick up: bass below about 250 Hz barely registers.
+  for (let i = 0; i < n; i++) if (Math.abs(out[i]) > peak * 0.05) { bass += (out[i] - bass) * 0.065; sum += (out[i] - bass) ** 2 + bass * bass * 0.1; count++; }
+  yield;
+  const gain = level / Math.sqrt(sum / count || 1), a = Math.floor(fadeIn * RATE), b = Math.floor(fadeOut * RATE);
+  for (let i = 0; i < n; i++) {
+    const x = out[i] * gain, m = Math.abs(x);
+    out[i] = (m > 0.6 ? Math.sign(x) * (0.6 + 0.35 * Math.tanh((m - 0.6) / 0.35)) : x) * Math.min(1, i / a, (n - 1 - i) / b);
+  }
+  return out;
+}
+
+interface Layer {
+  at?: number; dur: number; gain: number;
+  tone?: [number, number]; // sine sweep, Hz
+  noise?: [number, number]; // bandpassed noise sweep, Hz
+  q?: number;
+  attack?: number; // fraction of dur spent rising
+  grit?: number; // how much the level stutters
+}
+/** Impacts, scrapes and swishes: layered sweeps with their own envelopes. */
+function* strike(layers: Layer[], seed: number, opts: { room?: number; level?: number; tail?: number; fadeIn?: number } = {}): Render {
+  const rnd = dice(seed);
+  const end = Math.max(...layers.map(l => (l.at ?? 0) + l.dur)) + (opts.tail ?? 0.02);
+  const out = new Float32Array(Math.floor(end * RATE));
+  for (const l of layers) {
+    yield;
+    const from = Math.floor((l.at ?? 0) * RATE), n = Math.floor(l.dur * RATE), rise = Math.max(12, (l.attack ?? 0) * n);
+    const [f0, f1] = l.tone ?? l.noise!;
+    let f = f0, ph = 0, y1 = 0, y2 = 0, x1 = 0, x2 = 0, b0 = 0, a1 = 0, a2 = 0, stutter = 1, to = 1;
+    const glide = Math.pow(f1 / f0, 1 / n), fall = Math.pow(0.002, 1 / (n - rise || 1));
+    let env = 1;
+    for (let i = 0; i < n; i++, f *= glide) {
+      if (i % 2048 === 2047) yield;
+      if (i >= rise) env *= fall;
+      if (l.grit && i % 180 === 0) to = 1 - l.grit * rnd();
+      stutter += (to - stutter) * 0.03;
+      const g = Math.min(1, i / rise) * env * Math.min(1, (n - i) / 60) * stutter * l.gain;
+      if (l.tone) { ph += f / RATE; out[from + i] += Math.sin(ph * 6.283185) * g; continue; }
+      if (i % 32 === 0) {
+        const w = 2 * Math.PI * Math.min(f, RATE * 0.45) / RATE, al = Math.sin(w) / (2 * (l.q ?? 0.8)), a0 = 1 + al;
+        b0 = al / a0; a1 = -2 * Math.cos(w) / a0; a2 = (1 - al) / a0;
+      }
+      const x = rnd() * 2 - 1, y = b0 * (x - x2) - a1 * y1 - a2 * y2;
+      x2 = x1; x1 = x; y2 = y1; y1 = y;
+      out[from + i] += y * 2.2 * g;
+    }
+  }
+  yield;
+  return yield* finish(out, opts.fadeIn ?? 0.0005, 0.012, opts.room ?? 0, opts.level);
+}
+
+// Mouth shapes, before scaling to the size of the throat.
+const MM = [360, 900, 2200], UH = [560, 1050, 2350], AH = [760, 1180, 2500], OH = [500, 830, 2350], EH = [610, 1720, 2550], AE = [820, 1650, 2700], EE = [420, 2100, 2950];
+const size = { walker: 0.94, runner: 1.2, brute: 0.74, boss: 0.6 };
+/** Several takes of one line: the same shape with the pitch, length and mouth nudged. */
+function takes(type: Creature, count: number, make: (r: (a: number, b: number) => number, i: number) => Throat): ((seed: number) => Render)[] {
+  return Array.from({ length: count }, (_, i) => (seed: number) => {
+    const rnd = dice(seed * 7 + 3);
+    rnd();
+    const p = make((a, b) => a + (b - a) * rnd(), i), k = 0.93 + rnd() * 0.14;
+    p.pitch = p.pitch.map(f => f * k);
+    p.vowels = p.vowels.map(v => v.map(f => f * size[type] * (0.95 + rnd() * 0.1)));
+    return throat(p, seed);
+  });
+}
+const hits = (count: number, make: (r: (a: number, b: number) => number) => Layer[], opts?: Parameters<typeof strike>[2]) =>
+  Array.from({ length: count }, () => (seed: number) => {
+    const rnd = dice(seed * 5 + 1);
+    rnd();
+    return strike(make((a, b) => a + (b - a) * rnd()), seed, opts);
+  });
+
+/** In build order: what the player meets first comes first. */
+const recipes: Record<string, ((seed: number) => Render)[]> = {
+  // Walker: low, wet and tired
+  'walker.chase': takes('walker', 5, r => ({ dur: r(1.15, 1.6), pitch: [84, 108, 112, 98, 76], amp: [0, 0.75, 1, 0.8, 0.45, 0], vowels: [MM, AH, r(0, 1) < 0.5 ? OH : AH, UH, MM], breath: [0.35, 0.25, 0.3, 0.5, 0.8], rough: 0.05, fry: [0.25, 0.45, 0.6, 0.7], flutter: [24, 0.35], wet: [6, 10, 22], drive: 3.2, body: 0.42 })),
+  'walker.idle': takes('walker', 5, (r, i) => i < 3
+    ? { dur: r(1.7, 2.3), pitch: [72, 84, 80, 66, 58], amp: [0, 0.6, 1, 0.7, 0.35, 0], vowels: [MM, UH, OH, MM], breath: [0.3, 0.2, 0.35, 0.7, 0.9], rough: 0.045, fry: [0.3, 0.4, 0.7], wet: [5, 9, 18], drive: 2.2, body: 0.8 }
+    : { dur: r(2.1, 2.7), pitch: [78, 70, 60, 52], amp: [0, 0.8, 1, 0.75, 0.5, 0.25, 0], vowels: [AH, UH, OH, OH], breath: [0.7, 1, 1.1, 1.1, 0.9], voiced: [0.5, 0.45, 0.2, 0.05, 0], rough: 0.09, fry: [0.6, 0.85], wet: [12, 20, 14], drive: 2, body: 0.5 }),
+  'walker.alert': takes('walker', 3, r => ({ dur: r(0.95, 1.15), pitch: [74, 106, 132, 124, 88], amp: [0, 0.7, 1, 0.9, 0.5, 0], vowels: [MM, AH, AH, UH], breath: [0.4, 0.35, 0.5, 0.8], rough: 0.075, fry: [0.4, 0.5, 0.7], flutter: [29, 0.55], wet: [8, 14], drive: 5, body: 0.42 })),
+  'walker.attack': takes('walker', 3, r => ({ dur: r(0.6, 0.7), pitch: [96, 142, 172, 158, 104], amp: [0.05, 0.6, 1, 1, 0.5, 0], vowels: [UH, AE, EH, UH], breath: [0.5, 0.7, 0.9], rough: 0.1, fry: [0.4, 0.6], flutter: [36, 0.6], wet: [10, 20], drive: 7, body: 0.30 })),
+  'walker.hurt': takes('walker', 3, r => ({ dur: r(0.32, 0.42), pitch: [165, 142, 104, 84], amp: [0.7, 1, 0.55, 0.2, 0], vowels: [AH, UH, MM], breath: [0.6, 0.4, 0.7], rough: 0.08, fry: [0.2, 0.6], wet: [15, 30], drive: 4.5, body: 0.48 })),
+  'walker.death': takes('walker', 2, r => ({ dur: r(2, 2.4), pitch: [152, 134, 98, 74, 56, 44, 36], amp: [0.75, 1, 0.75, 0.5, 0.42, 0.34, 0.2, 0], vowels: [AH, AH, UH, OH, OH], breath: [0.5, 0.5, 0.8, 1, 0.9], voiced: [1, 1, 0.8, 0.7, 0.7], rough: 0.12, fry: [0.3, 0.6, 0.9, 0.95], flutter: [17, 0.6], wet: [14, 45, 60], drive: 3.8, body: 0.42, tail: 0.3 })),
+  // Runner: high, ragged, out of breath
+  'runner.chase': takes('runner', 6, (r, i) => i < 4
+    ? { dur: r(0.95, 1.2), pitch: [230, 300, 240, 320, 250, 340, 230], amp: [0, 1, 0.12, 0.6, 0.08, 1, 0.1, 0.55, 0.06, 0.95, 0.12, 0], vowels: [EH, EE, AE, EE, EH, AE], breath: [1.1, 1.3, 1, 1.4, 1.1], voiced: [0.3, 0.55, 0.05, 0.6, 0.05, 0.7, 0.1], rough: 0.14, fry: [0.4, 0.6], flutter: [47, 0.4], wet: [6, 10], drive: 3.5, body: 0.15 }
+    : { dur: r(0.55, 0.75), pitch: [300, 430, 520, 410, 280], amp: [0, 0.8, 1, 0.7, 0], vowels: [EH, AE, EE, EE], breath: [0.5, 0.7, 1.5], voiced: [1, 1, 0.35], rough: 0.15, fry: [0.4, 0.6], flutter: [62, 0.5], wet: [4], drive: 5, body: 0.1 }),
+  'runner.alert': takes('runner', 3, r => ({ dur: r(0.6, 0.75), pitch: [280, 560, 690, 640, 420], amp: [0.1, 0.9, 1, 0.8, 0], vowels: [EH, AE, AE, EE], breath: [0.35, 0.4, 1.1], rough: 0.09, fry: [0.2, 0.3, 0.5], flutter: [68, 0.4], wet: [3], drive: 7, body: 0.1 })),
+  'runner.idle': takes('runner', 3, r => ({ dur: r(1.2, 1.5), pitch: [200, 240, 190, 230, 180], amp: [0, 0.8, 0.1, 0.5, 0.05, 1, 0.3, 0], vowels: [EH, EE, EH, UH], breath: [1, 1.2, 1], voiced: [0.25, 0.3, 0, 0.35, 0.1], rough: 0.13, fry: [0.5, 0.7], flutter: [38, 0.45], wet: [8, 14], drive: 2.4, body: 0.15 })),
+  'runner.attack': takes('runner', 3, r => ({ dur: r(0.38, 0.46), pitch: [240, 420, 470, 300], amp: [0.1, 0.8, 1, 0.7, 0], vowels: [EH, AE, AH], breath: [0.4, 0.5, 1], rough: 0.11, fry: [0.25, 0.5], flutter: [58, 0.45], wet: [6], drive: 7, body: 0.2 })),
+  'runner.hurt': takes('runner', 3, r => ({ dur: r(0.26, 0.34), pitch: [520, 660, 480, 300], amp: [0.7, 1, 0.6, 0], vowels: [AE, EH, EE], breath: [0.25, 0.35, 0.9], rough: 0.07, fry: [0.15, 0.5], wet: [6], drive: 4.5, body: 0.15 })),
+  'runner.death': takes('runner', 2, r => ({ dur: r(1.2, 1.5), pitch: [600, 560, 420, 290, 190, 130], amp: [0.7, 1, 0.8, 0.55, 0.35, 0.15, 0], vowels: [AE, AE, EH, UH], breath: [0.3, 0.45, 0.9, 1.2], voiced: [1, 1, 0.8, 0.4], rough: 0.14, fry: [0.3, 0.6, 0.85], flutter: [44, 0.55], wet: [6, 24], drive: 5, body: 0.2 })),
+  // Brute: a bull in a stairwell
+  'brute.chase': takes('brute', 4, r => ({ dur: r(1.2, 1.6), pitch: [50, 62, 66, 58, 48], amp: [0, 0.8, 1, 0.8, 0.4, 0], vowels: [OH, AH, UH, OH], breath: [0.4, 0.4, 0.7], rough: 0.06, fry: [0.4, 0.6], flutter: [21, 0.5], wet: [5, 10], drive: 6, dark: 750, body: 0.45 })),
+  'brute.idle': takes('brute', 3, r => ({ dur: r(1.4, 1.9), pitch: [46, 54, 50, 42], amp: [0, 0.7, 1, 0.6, 0], vowels: [MM, OH, MM], breath: [0.4, 0.6, 1], rough: 0.05, fry: [0.4, 0.7], flutter: [16, 0.5], wet: [4, 8], drive: 3.5, dark: 750, body: 0.45 })),
+  'brute.alert': takes('brute', 2, r => ({ dur: r(1.2, 1.4), pitch: [48, 74, 84, 76, 52], amp: [0, 0.8, 1, 0.9, 0.5, 0], vowels: [OH, AH, AH, OH], breath: [0.4, 0.6, 0.9], rough: 0.08, fry: [0.4, 0.65], flutter: [26, 0.6], wet: [6], drive: 9, dark: 750, body: 0.45, tail: 0.3 })),
+  'brute.attack': takes('brute', 3, r => ({ dur: r(0.75, 0.88), pitch: [54, 78, 98, 90, 60], amp: [0.05, 0.6, 1, 1, 0.4, 0], vowels: [OH, AH, AE, UH], breath: [0.5, 0.9], rough: 0.09, fry: [0.4, 0.6], flutter: [30, 0.6], wet: [6], drive: 10, dark: 750, body: 0.45 })),
+  'brute.hurt': takes('brute', 2, r => ({ dur: r(0.42, 0.5), pitch: [96, 86, 64, 52], amp: [0.7, 1, 0.5, 0], vowels: [AH, OH, MM], breath: [0.5, 0.8], rough: 0.07, fry: [0.3, 0.6], wet: [8], drive: 6, dark: 750, body: 0.45 })),
+  'brute.death': takes('brute', 2, r => ({ dur: r(2, 2.4), pitch: [92, 84, 66, 50, 38, 30], amp: [0.8, 1, 0.8, 0.55, 0.35, 0.15, 0], vowels: [AH, AH, OH, OH], breath: [0.5, 0.8, 1.1], rough: 0.1, fry: [0.4, 0.8, 0.95], flutter: [15, 0.6], wet: [8, 30], drive: 7, dark: 750, body: 0.45, tail: 0.35 })),
+  // The Super: sub-heavy, the whole stairwell answers
+  'boss.roar': takes('boss', 2, r => ({ dur: r(1.6, 1.8), pitch: [36, 58, 72, 70, 60, 40], amp: [0, 0.7, 1, 1, 0.8, 0.4, 0], vowels: [OH, AH, AH, AH, OH], breath: [0.5, 0.7, 1, 0.9], rough: 0.08, fry: [0.4, 0.55, 0.7], flutter: [23, 0.6], wet: [4, 8], drive: 11, dark: 520, body: 0.35, sub: 0.07, tail: 0.6 })),
+  'boss.charge': takes('boss', 2, () => ({ dur: 1.15, pitch: [44, 52, 62, 74, 80], amp: [0.1, 0.7, 0.9, 1, 1, 0], vowels: [OH, OH, AH, AE], breath: [0.6, 1], rough: 0.09, fry: [0.5, 0.6], flutter: [31, 0.7], wet: [5], drive: 10, dark: 520, body: 0.35, sub: 0.07 })),
+  'boss.chase': takes('boss', 3, r => ({ dur: r(1.3, 1.7), pitch: [36, 45, 48, 42, 34], amp: [0, 0.8, 1, 0.8, 0.4, 0], vowels: [OH, UH, AH, OH], breath: [0.5, 0.6, 1], rough: 0.06, fry: [0.4, 0.7], flutter: [17, 0.55], wet: [5, 9], drive: 7, dark: 520, body: 0.35, sub: 0.07, tail: 0.35 })),
+  'boss.idle': takes('boss', 2, r => ({ dur: r(1.7, 2.1), pitch: [34, 40, 37, 31], amp: [0, 0.7, 1, 0.6, 0], vowels: [MM, OH, MM], breath: [0.5, 0.9, 1.1], rough: 0.05, fry: [0.4, 0.7], flutter: [13, 0.5], wet: [4, 8], drive: 4, dark: 520, body: 0.35, sub: 0.07, tail: 0.35 })),
+  'boss.attack': takes('boss', 3, r => ({ dur: r(0.62, 0.72), pitch: [44, 66, 84, 76, 48], amp: [0.05, 0.7, 1, 0.9, 0.4, 0], vowels: [OH, AH, AE, OH], breath: [0.6, 1], rough: 0.09, fry: [0.4, 0.6], flutter: [28, 0.65], wet: [5], drive: 11, dark: 520, body: 0.35, sub: 0.07 })),
+  'boss.hurt': takes('boss', 3, r => ({ dur: r(0.42, 0.52), pitch: [82, 74, 54, 42], amp: [0.7, 1, 0.5, 0], vowels: [AH, OH, MM], breath: [0.6, 0.9], rough: 0.08, fry: [0.3, 0.6], wet: [8], drive: 7, dark: 520, body: 0.35, sub: 0.07 })),
+  'boss.death': takes('boss', 1, () => ({ dur: 3.3, pitch: [84, 90, 78, 62, 52, 42, 34, 28, 25], amp: [0.8, 1, 0.95, 0.8, 0.7, 0.55, 0.4, 0.25, 0.1, 0], vowels: [AH, AH, AH, OH, UH, OH, OH], breath: [0.6, 0.9, 1.1, 1.2], rough: 0.11, fry: [0.4, 0.7, 0.9, 0.95], flutter: [14, 0.65], wet: [6, 22, 44], drive: 9, dark: 520, body: 0.35, sub: 0.07, tail: 0.7 })),
+
+  // Feet
+  'step.walker': hits(4, r => [{ dur: 0.13, gain: 0.6, tone: [r(105, 120), 52] }, { dur: 0.1, gain: 1.1, noise: [r(420, 520), 220] }, { dur: 0.04, gain: 0.7, noise: [r(1300, 1700), 900] }]),
+  'step.drag': hits(4, r => [{ dur: r(0.52, 0.6), gain: 0.7, noise: [r(700, 900), r(1200, 1600)], q: 0.7, attack: 0.45, grit: 0.85 }, { dur: 0.5, gain: 0.5, noise: [260, 320], attack: 0.5, grit: 0.5 }, { at: 0.5, dur: 0.09, gain: 0.35, tone: [90, 55] }], { level: 0.16, fadeIn: 0.02 }),
+  'step.soleA': hits(3, r => [{ dur: 0.014, gain: 1, noise: [r(3200, 3900), 2500] }, { dur: 0.06, gain: 0.8, noise: [r(1150, 1350), 700], q: 1.4 }, { dur: 0.06, gain: 0.5, tone: [r(165, 185), 95] }]),
+  'step.soleB': hits(3, r => [{ dur: 0.02, gain: 0.45, noise: [r(1700, 2000), 1400] }, { at: 0.009, dur: 0.075, gain: 0.8, noise: [r(720, 860), 420], q: 1.4 }, { at: 0.009, dur: 0.075, gain: 0.6, tone: [r(120, 135), 70] }]),
+  'step.brute': hits(3, r => [{ dur: 0.24, gain: 0.8, tone: [r(92, 104), 38] }, { dur: 0.16, gain: 1.2, noise: [r(320, 400), 130] }, { dur: 0.06, gain: 0.7, noise: [r(900, 1200), 500] }], { room: 0.1, tail: 0.1 }),
+  'step.boss': hits(3, r => [{ dur: 0.34, gain: 0.9, tone: [r(78, 88), 30] }, { dur: 0.22, gain: 1.2, noise: [r(260, 320), 100] }, { dur: 0.03, gain: 0.9, noise: [r(1500, 1900), 1000] }, { at: 0.07, dur: 0.09, gain: 0.5, noise: [700, 400] }], { room: 0.14, tail: 0.18 }),
+
+  // Hits and swings
+  flesh: hits(4, r => [{ dur: 0.02, gain: 0.8, noise: [r(1800, 2400), 1200] }, { dur: 0.11, gain: 1, noise: [r(800, 1000), 260], q: 1.1 }, { dur: 0.09, gain: 0.8, tone: [r(150, 180), 58] }, { at: 0.035, dur: 0.1, gain: 0.5, noise: [r(1200, 1500), 500], q: 3, grit: 0.9 }]),
+  pipe: hits(3, r => [{ dur: 0.012, gain: 0.7, noise: [r(2600, 3200), 1800] }, { dur: 0.17, gain: 0.9, tone: [r(120, 140), 42] }, { dur: 0.14, gain: 1.3, noise: [r(620, 760), 200], q: 1 }, { at: 0.02, dur: 0.05, gain: 0.6, noise: [r(1900, 2400), 1300], q: 2.5, grit: 1 }, { at: 0.05, dur: 0.14, gain: 0.45, noise: [1100, 420], q: 3, grit: 0.95 }]),
+  head: hits(3, r => [{ dur: 0.01, gain: 1.8, noise: [r(4200, 5200), 3500] }, { at: r(0.008, 0.012), dur: 0.012, gain: 1.4, noise: [r(2800, 3400), 2400], q: 2 }, { at: r(0.022, 0.028), dur: 0.014, gain: 1.1, noise: [r(3600, 4300), 2600], q: 2 }, { dur: 0.045, gain: 0.9, tone: [r(980, 1150), 820] }, { dur: 0.09, gain: 0.9, tone: [r(170, 200), 60] }, { at: 0.03, dur: 0.2, gain: 0.7, noise: [r(1500, 1900), 380], q: 1.8, grit: 0.9 }], { level: 0.2 }),
+  swish: hits(3, r => [{ dur: r(0.2, 0.24), gain: 1, noise: [r(650, 800), r(2300, 2900)], q: 1.3, attack: 0.55 }, { at: 0.05, dur: 0.14, gain: 0.4, noise: [3200, 4200], attack: 0.5 }], { level: 0.16, fadeIn: 0.01 }),
+  claw: hits(3, r => [{ dur: 0.1, gain: 0.9, tone: [r(135, 160), 55] }, { dur: 0.05, gain: 0.8, noise: [r(900, 1100), 500] }, { at: 0.012, dur: 0.04, gain: 0.7, noise: [r(3000, 3600), 2200], q: 1.5 }, { at: 0.042, dur: 0.045, gain: 0.6, noise: [r(2600, 3100), 1900], q: 1.5 }, { at: 0.075, dur: 0.07, gain: 0.5, noise: [r(2100, 2600), 1300], q: 1.5, grit: 0.7 }]),
+  fall: hits(3, r => [{ dur: 0.2, gain: 0.8, tone: [r(100, 115), 42] }, { dur: 0.18, gain: 1.3, noise: [r(420, 520), 150] }, { at: r(0.1, 0.15), dur: 0.1, gain: 0.5, tone: [130, 70] }, { at: r(0.1, 0.15), dur: 0.08, gain: 0.5, noise: [900, 400] }, { at: 0.02, dur: 0.3, gain: 0.25, noise: [1600, 900], grit: 0.8 }], { room: 0.1, tail: 0.1 }),
+  crumple: hits(1, () => [{ dur: 0.5, gain: 1, tone: [84, 28] }, { dur: 0.32, gain: 1.4, noise: [340, 100] }, { at: 0.16, dur: 0.25, gain: 0.8, tone: [92, 42] }, { at: 0.16, dur: 0.12, gain: 0.5, noise: [700, 300] }, { at: 0.2, dur: 0.12, gain: 0.2, noise: [4200, 3600], q: 5, grit: 0.9 }], { room: 0.14, tail: 0.3 }),
+  pound: hits(3, r => [{ dur: 0.18, gain: 0.8, tone: [r(112, 128), 54] }, { dur: 0.09, gain: 0.9, tone: [r(205, 230), 190] }, { dur: 0.06, gain: 0.45, tone: [r(355, 400), 340] }, { dur: 0.06, gain: 0.8, noise: [r(620, 760), 380] }, { at: 0.045, dur: 0.07, gain: 0.18, noise: [2600, 2300], q: 4, grit: 0.8 }], { room: 0.12, tail: 0.12 }),
+  /** Three dull brass taps in 0.2 s, dry. */
+  keys: hits(1, () => [[0, 1, 1], [0.055, 0.8, 1.07], [0.115, 0.5, 0.94]].flatMap(([at, g, k]) => [
+    { at, dur: 0.008, gain: g * 0.6, noise: [4600, 3800] as [number, number], q: 1.5 },
+    ...[[1720, 1, 0.075], [2610, 0.75, 0.06], [3380, 0.55, 0.05], [4890, 0.3, 0.035]].map(([f, a, d]) => ({ at, dur: d, gain: g * a * 0.5, tone: [f * k, f * k * 0.998] as [number, number] })),
+  ]), { level: 0.2, tail: 0.01 }),
+};
+export const soundNames = Object.keys(recipes);
+
+const bank = new Map<string, AudioBuffer[]>(); // shared by every run in this page
+const jobs: { name: string; render: Render }[] = [];
+let queued = false;
+function store(name: string, data: Float32Array) {
+  const buffer = new AudioBuffer({ length: data.length, sampleRate: RATE, numberOfChannels: 1 });
+  buffer.copyToChannel(data as Float32Array<ArrayBuffer>, 0);
+  bank.set(name, [...(bank.get(name) ?? []), buffer]);
+}
+/** Longest single stretch spent rendering, in ms, and takes still to do. Read by the tests. */
+export const buildStats = { worst: 0, total: 0, seconds: 0, left: 0 };
+export const soundTakes = (name: string) => bank.get(name) ?? [];
+/** Render in slices of a few milliseconds between frames, so starting a run never hitches. */
+function buildSlice() {
+  const t = performance.now();
+  while (jobs.length && performance.now() - t < 2.5) {
+    const r = jobs[0].render.next();
+    if (r.done) { store(jobs.shift()!.name, r.value); buildStats.seconds += r.value.length / RATE; }
+  }
+  const spent = performance.now() - t;
+  buildStats.worst = Math.max(buildStats.worst, spent); buildStats.total += spent;
+  buildStats.left = jobs.length;
+  if (jobs.length) setTimeout(buildSlice, 12);
+}
+function buildBank() {
+  if (queued) return;
+  queued = true;
+  let seed = 11;
+  // First one take of everything, then the rest, so nothing is silent for long.
+  const all = soundNames.flatMap(name => recipes[name].map((make, i) => ({ name, i, render: make(seed++) })));
+  jobs.push(...all.filter(j => !j.i), ...all.filter(j => j.i));
+  buildStats.left = jobs.length;
+  setTimeout(buildSlice, 0);
+}
+/** Pull a missing sound to the front. Short ones are rendered on the spot (well under a millisecond), voices wait. */
+function hurry(name: string): AudioBuffer[] | undefined {
+  const i = jobs.findIndex(j => j.name === name);
+  if (i < 0) return;
+  const [job] = jobs.splice(i, 1);
+  if (/^(walker|runner|brute|boss)/.test(name)) { jobs.unshift(job); return; }
+  let r = job.render.next();
+  while (!r.done) r = job.render.next();
+  store(name, r.value);
+  return bank.get(name);
+}
+
+const RANK: Record<Mood, number> = { idle: 0, chase: 1, alert: 2, attack: 3, hurt: 4, roar: 5, charge: 6, death: 7 };
+const LOUD: Record<Mood, number> = { idle: 0.6, chase: 0.8, alert: 0.95, attack: 0.9, charge: 1.05, hurt: 0.8, roar: 1.3, death: 0.85 };
+interface Mouth { who: Speaker | null; rank: number; end: number; level: number; max: number; src: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode }
+/** Full at arm's length, about a third at 10 m, gone at max. */
+const falloff = (d: number, max: number) => (1 - (d / max) ** 4) / (1 + (d / 6.2) ** 1.6);
+
+/** One voice per transient sound source. Creature sounds play rendered buffers, the rest are live placeholders. */
 export class AudioSys {
   ctx: AudioContext | null = null;
   volume = 0.7;
   private master!: GainNode;
+  private music!: GainNode;
+  private sfx!: GainNode;
+  private ambient!: GainNode;
+  private threat!: GainNode;
+  private mix = { music: 0.75, sfx: 1, ambient: 0.8, mute: false };
+  private yaw = 0;
+  private breathT = 0;
+  private lastThreat = -1;
   private noiseBuf!: AudioBuffer;
   private bossGain!: GainNode;
   private genGain!: GainNode;
@@ -11,19 +315,59 @@ export class AudioSys {
   private bossNext = 0;
   private bossStep = 0;
   private lx = 0; private lz = 0;
-  private voices = 0;
+  readonly voiceCap = 24;
+  private transientCount = 0;
+  private shotUntil = 0;
+  private shotFilter!: BiquadFilterNode;
+  private shotBass!: OscillatorNode;
+  private shotNoise!: GainNode;
+  private shotBody!: GainNode;
+  get voiceCount() {
+    return this.transientCount + (this.ctx && this.ctx.currentTime < this.shotUntil ? 1 : 0);
+  }
+  peakVoices = 0;
+  private reserve(source: AudioScheduledSourceNode) {
+    this.transientCount++;
+    this.peakVoices = Math.max(this.voiceCount, this.peakVoices);
+    source.onended = () => { this.transientCount--; };
+  }
+
+  dispose() {
+    if (this.ctx) void this.ctx.close().catch(() => {});
+    this.ctx = null;
+  }
+
+  setPaused(paused: boolean) {
+    const c = this.ctx;
+    if (c) void (paused ? c.suspend() : c.resume()).catch(() => {});
+  }
 
   init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') void this.ctx.resume(); return; }
+    if (this.ctx) { this.setPaused(false); return; }
     try { this.ctx = new AudioContext(); } catch { return; }
     const c = this.ctx;
     this.master = c.createGain();
-    this.master.gain.value = this.volume;
+    this.music = c.createGain(); this.sfx = c.createGain(); this.ambient = c.createGain();
+    this.music.connect(this.master); this.sfx.connect(this.master); this.ambient.connect(this.master);
+    this.creatures = c.createGain(); this.creatures.connect(this.sfx);
+    buildBank();
+    this.applyMix();
     const comp = c.createDynamicsCompressor();
     this.master.connect(comp); comp.connect(c.destination);
     this.noiseBuf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const d = this.noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+
+    // One reusable placeholder voice. Retrigger its envelopes instead of building a graph per shot.
+    const noise = c.createBufferSource();
+    noise.buffer = this.noiseBuf; noise.loop = true;
+    this.shotFilter = c.createBiquadFilter();
+    this.shotBass = c.createOscillator();
+    this.shotNoise = c.createGain(); this.shotBody = c.createGain();
+    this.shotNoise.gain.value = this.shotBody.gain.value = 0;
+    noise.connect(this.shotFilter).connect(this.shotNoise).connect(this.sfx);
+    this.shotBass.connect(this.shotBody).connect(this.sfx);
+    noise.start(); this.shotBass.start();
 
     // ambient drone: two detuned low saws through a slowly breathing lowpass, plus wind
     const dg = c.createGain(); dg.gain.value = 0.11;
@@ -32,115 +376,240 @@ export class AudioSys {
     const lfoG = c.createGain(); lfoG.gain.value = 60;
     lfo.connect(lfoG); lfoG.connect(lp.frequency); lfo.start();
     for (const f of [55, 55.6, 82.1]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(lp); o.start(); }
-    lp.connect(dg); dg.connect(this.master);
+    lp.connect(dg); dg.connect(this.ambient);
+    this.threat = c.createGain(); this.threat.gain.value = 0;
+    this.threat.connect(this.music);
+    for (const f of [73.4, 74.1, 109.8]) {
+      const note = c.createOscillator(); note.type = 'triangle'; note.frequency.value = f;
+      note.connect(this.threat); note.start();
+    }
     const wind = c.createBufferSource(); wind.buffer = this.noiseBuf; wind.loop = true;
     const wf = c.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 420; wf.Q.value = 0.6;
     const wg = c.createGain(); wg.gain.value = 0.018;
     const wl = c.createOscillator(); wl.frequency.value = 0.11; const wlg = c.createGain(); wlg.gain.value = 0.012;
     wl.connect(wlg); wlg.connect(wg.gain); wl.start();
-    wind.connect(wf); wf.connect(wg); wg.connect(this.master); wind.start();
+    wind.connect(wf); wf.connect(wg); wg.connect(this.ambient); wind.start();
 
     // generator hum (silent until the power comes on)
     this.genGain = c.createGain(); this.genGain.gain.value = 0;
     const g1 = c.createOscillator(); g1.type = 'square'; g1.frequency.value = 48;
     const g2 = c.createOscillator(); g2.type = 'sawtooth'; g2.frequency.value = 96.5;
     const gf = c.createBiquadFilter(); gf.type = 'lowpass'; gf.frequency.value = 260;
-    g1.connect(gf); g2.connect(gf); gf.connect(this.genGain); this.genGain.connect(this.master);
+    g1.connect(gf); g2.connect(gf); gf.connect(this.genGain); this.genGain.connect(this.ambient);
     g1.start(); g2.start();
 
     this.bossGain = c.createGain(); this.bossGain.gain.value = 0;
-    this.bossGain.connect(this.master);
+    this.bossGain.connect(this.music);
   }
 
-  setVolume(v: number) { this.volume = v; if (this.ctx) this.master.gain.value = v; }
-  setListener(x: number, z: number) { this.lx = x; this.lz = z; }
+  setMix(volume: number, music: number, sfx: number, ambient: number, mute: boolean) {
+    this.volume = volume; this.mix = { music, sfx, ambient, mute };
+    this.applyMix();
+  }
+  private applyMix() {
+    if (!this.ctx) return;
+    this.master.gain.value = this.mix.mute ? 0 : this.volume;
+    this.music.gain.value = this.mix.music; this.ambient.gain.value = this.mix.ambient; this.sfx.gain.value = this.mix.sfx;
+  }
+  setListener(x: number, z: number, yaw = 0) {
+    this.lx = x; this.lz = z; this.yaw = yaw;
+    // Voices stay with their owners as they move and as the player turns.
+    const c = this.ctx; if (!c || !this.mouths.length || c.currentTime < this.follow) return;
+    this.follow = c.currentTime + 0.05;
+    for (const m of this.mouths) {
+      const w = m.who!, d = Math.hypot(w.x - x, w.z - z);
+      m.gain.gain.setTargetAtTime(m.level * falloff(Math.min(d, m.max), m.max), c.currentTime, 0.04);
+      m.pan.pan.setTargetAtTime(this.bearing(w.x, w.z, d), c.currentTime, 0.04);
+    }
+  }
 
   /** Distance falloff + crude stereo pan are computed by hand (cheap, no PannerNodes). */
   private spatial(x: number, z: number, gain: number, max = 28): GainNode | null {
-    const c = this.ctx; if (!c) return null;
+    const c = this.ctx; if (!c || this.voiceCount >= this.voiceCap) return null;
     const d = Math.hypot(x - this.lx, z - this.lz);
     if (d > max) return null;
     const g = c.createGain();
     g.gain.value = gain * Math.min(1, 2.2 / (1 + d * 0.6)) * (1 - d / max);
-    g.connect(this.master);
+    if (c.createStereoPanner) {
+      const pan = c.createStereoPanner();
+      pan.pan.value = ((x - this.lx) * Math.cos(this.yaw) - (z - this.lz) * Math.sin(this.yaw)) / Math.max(1, d);
+      g.connect(pan); pan.connect(this.sfx);
+    } else g.connect(this.sfx);
     return g;
   }
 
-  private burst(dur: number, freq: number, gain: number, type: BiquadFilterType = 'lowpass', q = 1, dest?: AudioNode, sweepTo?: number) {
-    const c = this.ctx; if (!c) return;
+  private placeholderBurst(dur: number, freq: number, gain: number, type: BiquadFilterType = 'lowpass', q = 1, dest?: AudioNode, sweepTo?: number) {
+    const c = this.ctx; if (!c || this.voiceCount >= this.voiceCap) return;
     const t = c.currentTime;
     const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true;
     const f = c.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
     if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + dur);
     const g = c.createGain(); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-    s.connect(f); f.connect(g); g.connect(dest ?? this.master);
+    s.connect(f); f.connect(g); g.connect(dest ?? this.sfx);
+    this.reserve(s);
     s.start(t, Math.random()); s.stop(t + dur + 0.02);
   }
-  private tone(f0: number, f1: number, dur: number, gain: number, type: OscillatorType = 'sine', dest?: AudioNode, at = 0) {
-    const c = this.ctx; if (!c) return;
+  private placeholderTone(f0: number, f1: number, dur: number, gain: number, type: OscillatorType = 'sine', dest?: AudioNode, at = 0) {
+    const c = this.ctx; if (!c || this.voiceCount >= this.voiceCap) return;
     const t = c.currentTime + at;
     const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
     const g = c.createGain(); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-    o.connect(g); g.connect(dest ?? this.master);
+    o.connect(g); g.connect(dest ?? this.sfx);
+    this.reserve(o);
     o.start(t); o.stop(t + dur + 0.02);
   }
 
-  gunshot() { this.burst(0.28, 3800, 0.9, 'lowpass', 0.7, undefined, 300); this.tone(160, 40, 0.18, 0.7); this.burst(0.9, 900, 0.12, 'bandpass', 0.5); }
-  click() { this.burst(0.04, 2500, 0.25, 'highpass'); }
-  reload() { this.burst(0.05, 1800, 0.2, 'bandpass', 3); this.tone(700, 500, 0.04, 0.08, 'square', undefined, 0.25); }
-  swing() { this.burst(0.22, 500, 0.25, 'bandpass', 1.2, undefined, 1800); }
-  thud() { this.tone(110, 45, 0.16, 0.6); this.burst(0.09, 700, 0.3); }
-  step(sprint: boolean) { this.burst(0.07, sprint ? 420 : 300, sprint ? 0.16 : 0.1); }
-  pickup() { this.tone(520, 780, 0.09, 0.14, 'triangle'); this.tone(780, 1040, 0.12, 0.12, 'triangle', undefined, 0.08); }
-  hurt() { this.tone(210, 90, 0.22, 0.35, 'sawtooth'); this.burst(0.12, 900, 0.2); }
-  door(x: number, z: number) { const g = this.spatial(x, z, 0.5); if (g) { this.tone(180, 320, 0.28, 0.12, 'sawtooth', g); this.burst(0.1, 400, 0.25, 'lowpass', 1, g); } }
-  crash(x: number, z: number) { const g = this.spatial(x, z, 1); if (g) { this.burst(0.5, 1600, 0.8, 'lowpass', 1, g, 200); this.tone(140, 50, 0.3, 0.6, 'square', g); } }
-  bang(x: number, z: number) { const g = this.spatial(x, z, 0.8); if (g) { this.tone(95, 50, 0.14, 0.7, 'sine', g); this.burst(0.06, 500, 0.3, 'lowpass', 1, g); } }
-  powerUp() { this.tone(40, 220, 1.6, 0.3, 'sawtooth'); this.burst(1.2, 200, 0.2, 'lowpass', 1, undefined, 2000); }
+  gunshot() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    if (t >= this.shotUntil && this.voiceCount >= this.voiceCap) return;
+    this.shotUntil = t + 0.4;
+    // The crowd dips under the shot and is back before the echo ends.
+    this.creatures.gain.cancelScheduledValues(t).setTargetAtTime(0.35, t, 0.004).setTargetAtTime(1, t + 0.09, 0.09);
+    this.peakVoices = Math.max(this.peakVoices, this.voiceCount);
+    this.shotFilter.frequency.cancelScheduledValues(t).setValueAtTime(3800, t).exponentialRampToValueAtTime(300, t + 0.28);
+    this.shotBass.frequency.cancelScheduledValues(t).setValueAtTime(160, t).exponentialRampToValueAtTime(40, t + 0.18);
+    this.shotNoise.gain.cancelScheduledValues(t).setValueAtTime(0.9, t).exponentialRampToValueAtTime(0.001, t + 0.38).linearRampToValueAtTime(0, this.shotUntil);
+    this.shotBody.gain.cancelScheduledValues(t).setValueAtTime(0.7, t).exponentialRampToValueAtTime(0.001, t + 0.18).linearRampToValueAtTime(0, t + 0.2);
+  }
+  click() { this.placeholderBurst(0.04, 2500, 0.25, 'highpass'); }
+  reload() { this.placeholderBurst(0.05, 1800, 0.2, 'bandpass', 3); this.placeholderTone(700, 500, 0.04, 0.08, 'square', undefined, 0.25); }
+  swing() { this.placeholderBurst(0.22, 500, 0.25, 'bandpass', 1.2, undefined, 1800); }
+  thud() { this.placeholderTone(110, 45, 0.16, 0.6); this.placeholderBurst(0.09, 700, 0.3); }
+  step(sprint: boolean, outdoors = false) {
+    this.placeholderBurst(outdoors ? 0.13 : 0.07, (sprint ? 420 : 300) * (outdoors ? 2 : 1), sprint ? 0.16 : 0.1);
+  }
+  pickup() { this.placeholderTone(520, 780, 0.09, 0.14, 'triangle'); this.placeholderTone(780, 1040, 0.12, 0.12, 'triangle', undefined, 0.08); }
+  hurt() { this.placeholderTone(210, 90, 0.22, 0.35, 'sawtooth'); this.placeholderBurst(0.12, 900, 0.2); }
+  door(x: number, z: number) { const g = this.spatial(x, z, 0.5); if (g) { this.placeholderTone(180, 320, 0.28, 0.12, 'sawtooth', g); this.placeholderBurst(0.1, 400, 0.25, 'lowpass', 1, g); } }
+  crash(x: number, z: number) { const g = this.spatial(x, z, 1); if (g) { this.placeholderBurst(0.5, 1600, 0.8, 'lowpass', 1, g, 200); this.placeholderTone(140, 50, 0.3, 0.6, 'square', g); } }
+  bang(x: number, z: number) { const g = this.spatial(x, z, 0.8); if (g) { this.placeholderTone(95, 50, 0.14, 0.7, 'sine', g); this.placeholderBurst(0.06, 500, 0.3, 'lowpass', 1, g); } }
+  powerUp() { this.placeholderTone(40, 220, 1.6, 0.3, 'sawtooth'); this.placeholderBurst(1.2, 200, 0.2, 'lowpass', 1, undefined, 2000); }
 
-  /** Formant-synth groan: a drifting saw pushed through three vowel bandpasses. */
-  groan(x: number, z: number, type: 'walker' | 'runner' | 'boss', alert: boolean) {
-    const c = this.ctx; if (!c || this.voices > 5) return;
-    const out = this.spatial(x, z, type === 'boss' ? 1.4 : alert ? 0.9 : 0.6, type === 'boss' ? 40 : 26);
-    if (!out) return;
-    const t = c.currentTime;
-    const dur = type === 'runner' ? 0.5 + Math.random() * 0.3 : 0.9 + Math.random() * 0.9;
-    const base = type === 'runner' ? 170 + Math.random() * 70 : type === 'boss' ? 48 + Math.random() * 14 : 78 + Math.random() * 40;
-    const o = c.createOscillator(); o.type = 'sawtooth';
-    o.frequency.setValueAtTime(base * (alert ? 1.25 : 1), t);
-    o.frequency.linearRampToValueAtTime(base * (0.7 + Math.random() * 0.2), t + dur);
-    const vib = c.createOscillator(); vib.frequency.value = 5 + Math.random() * 9;
-    const vg = c.createGain(); vg.gain.value = base * 0.06;
-    vib.connect(vg); vg.connect(o.frequency);
-    const breath = c.createBufferSource(); breath.buffer = this.noiseBuf; breath.loop = true;
-    const bg = c.createGain(); bg.gain.value = 0.25;
-    breath.connect(bg);
-    const env = c.createGain();
-    env.gain.setValueAtTime(0.0001, t);
-    env.gain.linearRampToValueAtTime(1, t + dur * 0.25);
-    env.gain.setValueAtTime(1, t + dur * 0.6);
-    env.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-    // vowel glides from "uh" towards "ah"/"oh"
-    const vowels = [[520, 1190, 2390], [730, 1090, 2440], [300, 870, 2240], [570, 840, 2410]];
-    const v0 = vowels[Math.floor(Math.random() * 4)], v1 = vowels[Math.floor(Math.random() * 4)];
-    const sh = type === 'boss' ? 0.75 : type === 'runner' ? 1.15 : 1;
-    for (let i = 0; i < 3; i++) {
-      const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 7 + i * 3;
-      f.frequency.setValueAtTime(v0[i] * sh, t); f.frequency.linearRampToValueAtTime(v1[i] * sh, t + dur);
-      const fg = c.createGain(); fg.gain.value = [1, 0.6, 0.25][i];
-      o.connect(f); bg.connect(f); f.connect(fg); fg.connect(env);
-    }
-    env.connect(out);
-    o.start(t); vib.start(t); breath.start(t, Math.random());
-    o.stop(t + dur + 0.05); vib.stop(t + dur + 0.05); breath.stop(t + dur + 0.05);
-    this.voices++;
-    o.onended = () => { this.voices--; };
+  // ---- creatures ------------------------------------------------------------
+  /** Is there a wall or closed door between this spot and the player? Set by the game, asked once per sound. */
+  occluded: (x: number, z: number) => boolean = () => false;
+  private creatures!: GainNode;
+  private mouths: Mouth[] = [];
+  private quiet = new Map<number, number>(); // when each creature may murmur again
+  private lastTake = new Map<string | number, number>();
+  private feet = 0;
+  private nextGroan = 0;
+  private swings = 0;
+  private roused = new Set<number>(); // creatures that have already growled at the player
+  private follow = 0;
+  /** Set by tests and the sound board to see what fires. */
+  onSound: ((name: string, distance: number, muffled: boolean, take: number) => void) | null = null;
+
+  /**
+   * Play one take of a rendered sound at a spot in the world: source, gain, pan and, behind a wall, a low-pass.
+   * `spare` voices are left free for more important sounds.
+   */
+  play(name: string, x: number, z: number, o: { gain?: number; max?: number; rate?: number; at?: number; spare?: number; who?: number; clear?: boolean; done?: () => void } = {}): Mouth | null {
+    const c = this.ctx; if (!c || this.voiceCount >= this.voiceCap - (o.spare ?? 0)) return null;
+    const d = Math.hypot(x - this.lx, z - this.lz), max = o.max ?? 28;
+    if (d >= max) return null;
+    const takes = bank.get(name) ?? hurry(name);
+    if (!takes) return null;
+    // Never the take this sound used last, nor the one this creature used last.
+    const last = this.lastTake.get(name) ?? -1, own = o.who === undefined ? -1 : this.lastTake.get(o.who) ?? -1;
+    let i = Math.floor(Math.random() * takes.length);
+    for (let n = 0; n < takes.length && (i === last || (i === own && takes.length > 2)); n++) i = (i + 1) % takes.length;
+    this.lastTake.set(name, i);
+    if (o.who !== undefined) this.lastTake.set(o.who, i);
+
+    const muffled = !o.clear && d > 0.5 && this.occluded(x, z), t = c.currentTime + (o.at ?? 0);
+    const src = c.createBufferSource(), gain = c.createGain(), pan = c.createStereoPanner();
+    src.buffer = takes[i]; src.playbackRate.value = (o.rate ?? 1) * (0.96 + Math.random() * 0.08);
+    const level = (o.gain ?? 1) * (0.9 + Math.random() * 0.2) * (muffled ? 0.5 : 1);
+    gain.gain.value = level * falloff(d, max); pan.pan.value = this.bearing(x, z, d);
+    if (muffled || d > 16) {
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.5; lp.frequency.value = muffled ? 620 : 2600;
+      src.connect(lp).connect(gain);
+    } else src.connect(gain);
+    gain.connect(pan).connect(this.creatures);
+    this.reserve(src);
+    if (o.done) src.onended = () => { this.transientCount--; o.done!(); };
+    src.start(t);
+    this.onSound?.(name, d, muffled, i);
+    return { who: null, rank: 0, end: t + takes[i].duration / src.playbackRate.value, level, max, src, gain, pan };
   }
-  roar(x: number, z: number) {
-    this.groan(x, z, 'boss', true);
-    const g = this.spatial(x, z, 1.2, 45);
-    if (g) { this.tone(70, 190, 1.1, 0.35, 'sawtooth', g); this.burst(1.1, 300, 0.3, 'bandpass', 2, g, 1400); }
+  private bearing(x: number, z: number, d: number) {
+    return 0.88 * ((x - this.lx) * Math.cos(this.yaw) - (z - this.lz) * Math.sin(this.yaw)) / Math.max(1, d);
   }
+  private hush(m: Mouth) {
+    const t = this.ctx!.currentTime;
+    m.gain.gain.cancelScheduledValues(t); m.gain.gain.setTargetAtTime(0, t, 0.018);
+    m.src.stop(t + 0.12);
+    this.mouths.splice(this.mouths.indexOf(m), 1);
+  }
+  /** One creature, one mouth. A stronger feeling interrupts a weaker one; a crowd shares a few slots, nearest first. */
+  speak(z: Speaker, mood: Mood, at = 0): boolean {
+    const c = this.ctx; if (!c) return false;
+    const now = c.currentTime, rank = RANK[mood], small = rank < 2;
+    if (small && (now < this.nextGroan || now < (this.quiet.get(z.id) ?? 0))) return false;
+    const big = z.type === 'boss' ? 1.4 : z.type === 'brute' ? 1.1 : z.type === 'runner' ? 0.85 : 1, max = (small ? 26 : 32) * Math.max(1, big);
+    const near = (s: { x: number; z: number }) => Math.hypot(s.x - this.lx, s.z - this.lz);
+    const d = near(z); if (d >= max) return false;
+    for (let i = this.mouths.length; i--;) if (this.mouths[i].end <= now) this.mouths.splice(i, 1);
+    const mine = this.mouths.find(m => m.who!.id === z.id);
+    if (mine && (rank < mine.rank || (rank === mine.rank && mine.end - now > 0.12))) return false;
+    // Two voices of a kind, four in all. The farthest of the weakest gives way.
+    const others = this.mouths.filter(m => m !== mine), kind = others.filter(m => small ? m.rank < 2 : m.rank === rank);
+    const crowd = kind.length >= 2 ? kind : others.length >= 4 ? others : null;
+    const least = crowd?.reduce((a, b) => b.rank < a.rank || (b.rank === a.rank && near(b.who!) > near(a.who!)) ? b : a);
+    if (least && !(rank > least.rank || (rank === least.rank && d < near(least.who!) * 0.7))) return false;
+    // Everyone has their own size of throat.
+    const m = this.play(`${z.type}.${mood}`, z.x, z.z, { gain: LOUD[mood] * big, max, at, who: z.id, spare: small ? 9 : rank < 4 ? 4 : 1, rate: 0.93 + ((z.id * 37) % 15) / 100 });
+    if (!m) return false;
+    if (mine) this.hush(mine);
+    if (least) this.hush(least);
+    m.who = z; m.rank = rank;
+    this.mouths.push(m);
+    this.quiet.set(z.id, m.end + 0.25);
+    if (small) this.nextGroan = now + 0.35 + Math.random() * 0.4;
+    else this.roused.add(z.id);
+    return true;
+  }
+  /** The everyday noises. Returns how long until this creature may try again. */
+  murmur(z: Speaker, mood: 'idle' | 'chase' | 'attack'): number {
+    // Whatever arrives already hunting still announces itself once.
+    const said = this.speak(z, mood === 'chase' && !this.roused.has(z.id) ? 'alert' : mood), angry = mood !== 'idle', r = Math.random();
+    if (!said) return 0.4 + r * 0.8;
+    return z.type === 'runner' ? (angry ? 1.2 + r * 0.7 : 3 + r * 3) : angry ? 2.4 + r * 2 : 5 + r * 5;
+  }
+  /** A foot lands. `drag` is the length in seconds of the Walker's scrape, 0 for a plain step. */
+  footfall(z: Speaker, left: boolean, drag = 0) {
+    const d = Math.hypot(z.x - this.lx, z.z - this.lz), big = z.type === 'boss' || z.type === 'brute';
+    // In a crowd only the closest feet are worth a voice.
+    if (this.feet >= (big ? 6 : d < 4 ? 5 : d < 8 ? 3 : 2)) return;
+    const name = z.type === 'walker' ? (drag ? 'step.drag' : 'step.walker') : z.type === 'runner' ? (left ? 'step.soleA' : 'step.soleB') : `step.${z.type}`;
+    const m = this.play(name, z.x, z.z, {
+      gain: z.type === 'boss' ? 1 : z.type === 'brute' ? 0.8 : drag ? 0.32 : z.type === 'runner' ? 0.72 : 0.62,
+      max: big ? 26 : 15, spare: 11, rate: drag ? Math.min(1.25, Math.max(0.6, 0.56 / drag)) : 1, done: () => { this.feet--; },
+    });
+    if (m) this.feet++;
+  }
+  /** Claws through the air. */
+  swipe(x: number, z: number, at: number) {
+    if (this.swings < 3 && this.play('swish', x, z, { gain: 0.6, max: 12, spare: 6, at, done: () => { this.swings--; } })) this.swings++;
+  }
+  /** Claws that found the player. */
+  clawed(x: number, z: number) { this.play('claw', x, z, { gain: 0.8, spare: 0, clear: true }); }
+  /** A bullet or the pipe lands. Head shots crack; the dead rattle and drop. */
+  wound(z: Speaker, weapon: 'pipe' | 'pistol', head: boolean, died: boolean) {
+    const boss = z.type === 'boss', late = weapon === 'pistol' ? 0.03 : 0;
+    this.play(head ? 'head' : weapon === 'pipe' ? 'pipe' : 'flesh', z.x, z.z, { gain: head ? 1.1 : 0.85, max: 60, at: late, clear: true });
+    this.speak(z, died ? 'death' : 'hurt', late + (head ? 0.07 : 0.02));
+    // The body meets the floor as the falling pose does.
+    if (died) this.play(boss ? 'crumple' : 'fall', z.x, z.z, { gain: boss ? 1.1 : z.type === 'brute' ? 0.95 : 0.7, max: 30, at: 0.5, spare: 5, rate: z.type === 'brute' ? 0.82 : 1 });
+  }
+  /** The Super winds up a charge: his keys jump once over the roar. */
+  windUp(z: Speaker) {
+    this.speak(z, 'roar');
+    this.play('keys', z.x, z.z, { gain: 0.85, max: 34, at: 0.06, clear: true });
+  }
+  pound(x: number, z: number) { this.play('pound', x, z, { gain: 0.95, clear: true }); }
 
   setPower(on: boolean) {
     const c = this.ctx; if (!c) return;
@@ -154,30 +623,41 @@ export class AudioSys {
   }
 
   /** Per-frame: heartbeat (speeds up below 30 hp) and the boss theme sequencer. */
-  update(dt: number, hp: number, alive: boolean) {
+  update(dt: number, hp: number, alive: boolean, stamina = 100, chasing = 0) {
     const c = this.ctx; if (!c) return;
+    const tension = alive ? Math.min(1, chasing * 0.18 + Math.max(0, 35 - hp) / 60) : 0;
+    if (tension !== this.lastThreat) {
+      this.threat.gain.setTargetAtTime(tension * 0.09, c.currentTime, tension > this.lastThreat ? 0.35 : 1.4);
+      this.lastThreat = tension;
+    }
+    this.breathT -= dt;
+    if (alive && stamina < 25 && this.breathT <= 0) {
+      this.breathT = 0.7 + stamina / 50;
+      this.placeholderBurst(0.52, 900, 0.14, 'bandpass', 1, undefined, 350);
+    }
     if (alive && hp < 30) {
       this.hbT -= dt;
       if (this.hbT <= 0) {
         this.hbT = 0.42 + (hp / 30) * 0.55;
-        this.tone(62, 38, 0.13, 0.75);
-        this.tone(55, 34, 0.12, 0.55, 'sine', undefined, 0.14);
+        this.placeholderTone(62, 38, 0.13, 0.75);
+        this.placeholderTone(55, 34, 0.12, 0.55, 'sine', undefined, 0.14);
       }
     }
     if (this.bossOn) {
       // 16th-note ostinato in D minor with a thump on the beat and a sour high drone
       const stepLen = 60 / 104 / 4;
       const seq = [38, 0, 38, 38, 41, 0, 38, 0, 36, 0, 38, 38, 44, 43, 41, 0];
+      this.bossNext = Math.max(this.bossNext, c.currentTime);
       while (this.bossNext < c.currentTime + 0.15) {
         const at = this.bossNext - c.currentTime;
         const n = seq[this.bossStep % 16];
         if (n) {
           const f = 440 * Math.pow(2, (n - 69) / 12);
-          this.tone(f, f * 0.98, stepLen * 1.6, 0.4, 'sawtooth', this.bossGain, Math.max(0, at));
-          this.tone(f * 2.01, f * 2, stepLen, 0.12, 'square', this.bossGain, Math.max(0, at));
+          this.placeholderTone(f, f * 0.98, stepLen * 1.6, 0.4, 'sawtooth', this.bossGain, Math.max(0, at));
+          this.placeholderTone(f * 2.01, f * 2, stepLen, 0.12, 'square', this.bossGain, Math.max(0, at));
         }
-        if (this.bossStep % 4 === 0) this.tone(120, 40, 0.14, 0.8, 'sine', this.bossGain, Math.max(0, at));
-        if (this.bossStep % 32 === 0) this.tone(587.3, 622.3, stepLen * 30, 0.06, 'sawtooth', this.bossGain, Math.max(0, at));
+        if (this.bossStep % 4 === 0) this.placeholderTone(120, 40, 0.14, 0.8, 'sine', this.bossGain, Math.max(0, at));
+        if (this.bossStep % 32 === 0) this.placeholderTone(587.3, 622.3, stepLen * 30, 0.06, 'sawtooth', this.bossGain, Math.max(0, at));
         this.bossStep++;
         this.bossNext += stepLen;
       }

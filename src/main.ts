@@ -1,3 +1,6 @@
+import { upgrades } from './progression';
+import { settings, mapCode, bindSettings, applySettings } from './settings';
+import { pollPad } from './pad';
 import * as THREE from 'three';
 import { Game } from './game';
 import { Painter, PRESETS, PRESET_ORDER, MIN_STROKES, OUT_W, OUT_H, adaptStep, strokeTotal, recommendPreset, type PresetName } from './painter';
@@ -8,7 +11,12 @@ const testMode = params.has('test');      // tests drive the simulation with __g
 const reviewMode = params.has('review');  // screenshot helper: no UI, no simulation
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
-// Fixed 1280x720 backbuffer, DPR pinned to 1, CSS does the upscale. No MSAA.
+if (!canvas.getContext('webgl2', { antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance' })) {
+  document.getElementById('storyText')!.textContent = 'This game needs WebGL 2. Enable graphics acceleration and reload.';
+  (document.getElementById('startBtn') as HTMLButtonElement).disabled = true;
+  throw new Error('WebGL 2 unavailable');
+}
+// Base resolution. Painter applies the tier and adaptive pixel ratio.
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(1);
 renderer.setSize(OUT_W, OUT_H, false);
@@ -17,14 +25,14 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 
-const game = new Game();
+let game = new Game(settings.waveMode, settings.difficulty);
 const painter = new Painter(renderer);
 const ui = new UI();
 const $ = (id: string) => document.getElementById(id)!;
 
 // ---- paint quality preset ---------------------------------------------------------
 function storedPreset(): PresetName | null {
-  try { const v = localStorage.getItem('pd.preset'); return v && v in PRESETS ? (v as PresetName) : null; } catch { return null; }
+  try { const v = localStorage.getItem('pd.preset'); return v && Object.hasOwn(PRESETS, v) ? (v as PresetName) : null; } catch { return null; }
 }
 function gpuName(): string {
   const gl = renderer.getContext();
@@ -47,7 +55,7 @@ const perf = {
   feedFps: (f: number) => { painter.adapt(f); syncPerf(); return { q: painter.q, gLevel: painter.gLevel, strokeCount: painter.strokeCount, gBuffer: painter.gBufferSize }; },
   runBenchmark: (secondsPerPreset = 5) => runBenchmark(secondsPerPreset),
   frameDiff: () => frameDiff(),
-  draw: () => { const p = game.player; painter.render(game.scene, p.camera, performance.now() / 1000, p.dead ? 1 : p.damageFlash); ui.update(game, painter, perf.fps); },
+  draw: () => { const p = game.player; game.batch.sync(game.zombies); painter.render(game.scene, p.camera, performance.now() / 1000, p.dead ? 1 : p.damageFlash); ui.update(game, painter, perf.fps); },
 };
 function syncPerf() { perf.strokeCount = painter.strokeCount; perf.preset = painter.preset; perf.quality = painter.q; perf.gBuffer = painter.gBufferSize; }
 function setPreset(p: PresetName) {
@@ -56,14 +64,14 @@ function setPreset(p: PresetName) {
   syncPerf();
 }
 (window as any).__perf = perf;
-setPreset(qp && qp in PRESETS ? (qp as PresetName) : testMode ? 'low' : storedPreset() ?? firstLoad);
+setPreset(qp && Object.hasOwn(PRESETS, qp) ? (qp as PresetName) : testMode ? 'low' : storedPreset() ?? firstLoad);
 if (testMode || reviewMode) painter.adaptive = false;
 
 // ---- debug API ------------------------------------------------------------------------
 (window as any).__game = {
   getState: () => game.getState(),
   teleportPlayer: (x: number, y: number, z: number) => game.teleportPlayer(x, y, z),
-  spawnZombie: (type: 'walker' | 'runner' | 'boss', x: number, z: number) => {
+  spawnZombie: (type: 'walker' | 'runner' | 'brute' | 'boss', x: number, z: number) => {
     const zb = game.spawnZombie(type, x, z);
     zb.yaw = Math.atan2(game.player.x - x, game.player.z - z); // spawned facing the player
     return zb.id;
@@ -92,6 +100,11 @@ if (testMode || reviewMode) painter.adaptive = false;
 let benchRunning = false;
 let benchFrames = 0;
 game.onPhase = (p) => {
+  if (p !== 'playing') {
+    dragging = false;
+    game.player.keys = {}; game.wantFire = false; game.interactRelease();
+    game.player.stick.x = game.player.stick.y = 0;
+  }
   ui.showPhase(p, game);
   if (p !== 'playing' && document.pointerLockElement === canvas) document.exitPointerLock();
 };
@@ -99,17 +112,66 @@ ui.showPhase(game.phase, game);
 if (reviewMode) { for (const id of ['title', 'hud', 'fps']) $(id).classList.add('hidden'); }
 
 function lock() {
-  if (testMode) return;
+  if (testMode || lost) return;
   try { const r: any = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch { /* headless */ }
 }
-$('startBtn').addEventListener('click', () => { game.start(); lock(); });
+// Drop Three.js disposal listeners while their original GL context still owns the resources.
+function releaseScene(scene: THREE.Scene) {
+  const resources = new Set<{ dispose(): void }>();
+  scene.traverse(o => {
+    if (o instanceof THREE.DirectionalLight) resources.add(o.shadow);
+    if (o instanceof THREE.InstancedMesh) resources.add(o);
+    if (o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line) {
+      resources.add(o.geometry);
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        resources.add(m);
+        if (m.map) resources.add(m.map);
+        if (m.emissiveMap) resources.add(m.emissiveMap);
+      }
+    }
+  });
+  for (const resource of resources) resource.dispose();
+}
+function resetRun(play: boolean) {
+  const old = game;
+  const onPhase = old.onPhase;
+  old.audio.dispose();
+  old.batch.dispose();
+  releaseScene(old.scene);
+  game = new Game(settings.waveMode, settings.difficulty);
+  game.onPhase = onPhase;
+  applySettings(game, painter);
+  if (play) { game.start(); lock(); }
+  else game.setPhase('title');
+}
+function startRun() {
+  if (game.waveMode !== settings.waveMode || game.mode !== settings.difficulty) resetRun(true);
+  else { game.start(); lock(); }
+}
+$('startBtn').addEventListener('click', startRun);
 $('resumeBtn').addEventListener('click', () => { game.resume(); lock(); });
-for (const id of ['restartBtn', 'retryBtn', 'againBtn']) $(id).addEventListener('click', () => location.reload());
+$('quitBtn').onclick = () => resetRun(false);
+for (const id of ['restartBtn', 'retryBtn', 'againBtn']) $(id).onclick = () => resetRun(true);
+
+const pick = document.createElement('dialog');
+pick.innerHTML = '<h2>Choose an upgrade</h2>';
+document.body.append(pick);
+pick.oncancel = e => e.preventDefault();
+for (let i = 0; i < 3; i++) {
+  const b = document.createElement('button');
+  b.onclick = () => { game.chooseUpgrade(i); pick.close(); game.resume(); lock(); };
+  pick.append(b);
+}
+function showPick() {
+  game.pause();
+  for (let i = 0; i < 3; i++) pick.children[i+1].textContent = upgrades[game.choices[i]].label;
+  pick.showModal();
+}
 canvas.addEventListener('click', () => { if (game.phase === 'playing' && document.pointerLockElement !== canvas) lock(); });
 let hadLock = false;
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement === canvas) hadLock = true;
-  else if (hadLock && game.phase === 'playing' && !benchRunning) { hadLock = false; game.pause(); }
+  else if (hadLock) { hadLock = false; if (!benchRunning) game.pause(); }
 });
 // Mouse look works with the pointer captured; if capture is unavailable (embedded previews), dragging on the game looks around instead.
 document.addEventListener('mousemove', (e) => {
@@ -126,52 +188,38 @@ addEventListener('mouseup', () => { dragging = false; });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 addEventListener('keydown', (e) => {
-  if (e.code === 'F2') { e.preventDefault(); painter.plain = !painter.plain; ($('setPlain') as HTMLInputElement).checked = painter.plain; return; }
-  if (e.code === 'F3') { e.preventDefault(); void runBenchmark(5); return; }
-  if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+  if (document.querySelector('dialog[open]')) return;
+  const code = mapCode(e.code);
+  if (code === 'Backquote') { e.preventDefault(); if (!e.repeat) { overlay.classList.toggle('hidden'); stats(); } return; }
+  if (lost) return;
+  if (game.phase !== 'playing' && e.target instanceof HTMLElement && e.target.matches('button, select, input') && (code === 'Space' || code === 'Enter')) return;
+  if (code === 'F2') { e.preventDefault(); painter.plain = !painter.plain; ($('setPlain') as HTMLInputElement).checked = painter.plain; return; }
+  if (code === 'F3') { e.preventDefault(); void runBenchmark(5); return; }
+  if (game.phase === 'playing' && (code === 'Tab' || code === 'Space' || code.startsWith('Arrow'))) e.preventDefault();
   if (e.repeat) return;
-  game.player.keys[e.code] = true;
-  if (e.code === 'KeyP' || e.code === 'Escape') { if (game.phase === 'playing') game.pause(); else if (game.phase === 'paused') { game.resume(); lock(); } return; }
+  if (code === 'KeyP' || code === 'Escape') { if (game.phase === 'playing') game.pause(); else if (game.phase === 'paused') { game.resume(); lock(); } return; }
   if (game.phase !== 'playing') {
-    if (e.code === 'Enter' && game.phase === 'title') { game.start(); lock(); }
-    else if (e.code === 'Enter' && (game.phase === 'dead' || game.phase === 'won')) location.reload();
+    if (code === 'Enter' && game.phase === 'title') startRun();
+    else if (code === 'Enter' && (game.phase === 'dead' || game.phase === 'won')) resetRun(true);
     return;
   }
-  if (e.code === 'KeyE') game.interactPress();
-  else if (e.code === 'Space') game.wantFire = true;
-  else if (e.code === 'KeyR') game.reload();
-  else if (e.code === 'Digit1') game.switchWeapon('pipe');
-  else if (e.code === 'Digit2') game.switchWeapon('pistol');
-  else if (e.code === 'KeyF') game.player.flashlightOn = !game.player.flashlightOn;
+  game.player.keys[code] = true;
+  if (code === 'KeyE') game.interactPress();
+  else if (code === 'Space') game.wantFire = true;
+  else if (code === 'KeyR') game.reload();
+  else if (code === 'Digit1') game.switchWeapon('pipe');
+  else if (code === 'Digit2') game.switchWeapon('pistol');
+  else if (code === 'KeyF') game.player.flashlightOn = !game.player.flashlightOn;
 });
 addEventListener('keyup', (e) => {
-  game.player.keys[e.code] = false;
-  if (e.code === 'KeyE') game.interactRelease();
+  const code = mapCode(e.code);
+  game.player.keys[code] = false;
+  if (code === 'KeyE') game.interactRelease();
 });
-addEventListener('blur', () => { for (const k in game.player.keys) game.player.keys[k] = false; });
+addEventListener('blur', () => game.pause());
+document.addEventListener('visibilitychange', () => { if (document.hidden) game.pause(); });
 
-// settings
-const selPreset = $('setPreset') as HTMLSelectElement, sDensity = $('setDensity') as HTMLInputElement, sSens = $('setSens') as HTMLInputElement;
-const sVol = $('setVol') as HTMLInputElement, cBoil = $('setBoil') as HTMLInputElement, cPlain = $('setPlain') as HTMLInputElement;
-selPreset.addEventListener('change', () => { setPreset(selPreset.value as PresetName); try { localStorage.setItem('pd.preset', selPreset.value); } catch { /* ignore */ } });
-sDensity.addEventListener('input', () => { painter.setDensity(Number(sDensity.value) / 100); $('valDensity').textContent = sDensity.value + '%'; syncPerf(); });
-sSens.addEventListener('input', () => { game.player.sensitivity = Number(sSens.value) / 100; $('valSens').textContent = game.player.sensitivity.toFixed(1); });
-sVol.addEventListener('input', () => { game.audio.setVolume(Number(sVol.value) / 100); $('valVol').textContent = sVol.value; });
-cBoil.addEventListener('change', () => { painter.boil = cBoil.checked; });
-cPlain.addEventListener('change', () => { painter.plain = cPlain.checked; });
-
-// sensitivity, volume and boil are remembered in this browser
-const SET_KEY = 'pd.settings';
-try {
-  const s = JSON.parse(localStorage.getItem(SET_KEY) || 'null');
-  if (s) {
-    if (typeof s.sens === 'number') { sSens.value = String(s.sens); sSens.dispatchEvent(new Event('input')); }
-    if (typeof s.vol === 'number') { sVol.value = String(s.vol); sVol.dispatchEvent(new Event('input')); }
-    if (typeof s.boil === 'boolean') { cBoil.checked = s.boil; painter.boil = s.boil; }
-  }
-} catch { /* storage refused */ }
-const saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify({ sens: Number(sSens.value), vol: Number(sVol.value), boil: cBoil.checked })); } catch { /* ignore */ } };
-for (const el of [sSens, sVol, cBoil]) el.addEventListener('change', saveSettings);
+bindSettings(() => game, painter, setPreset, syncPerf);
 
 // ---- touch controls: left thumb moves, right thumb looks, buttons for the rest ------------
 const touchEl = $('touch'), stickBase = $('stickBase'), stickKnob = $('stickKnob');
@@ -257,11 +305,10 @@ async function runBenchmark(secondsPerPreset: number) {
 }
 
 // ---- flicker probe (used by the self-review + tests) ---------------------------------------
-const px = [new Uint8Array(OUT_W * OUT_H * 4), new Uint8Array(OUT_W * OUT_H * 4)];
 function grab(time: number, into: Uint8Array) {
-  painter.render(game.scene, game.player.camera, time, 0);
+  game.batch.sync(game.zombies); painter.render(game.scene, game.player.camera, time, 0);
   const gl = renderer.getContext();
-  gl.readPixels(0, 0, OUT_W, OUT_H, gl.RGBA, gl.UNSIGNED_BYTE, into);
+  gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, into);
 }
 function meanDiff(a: Uint8Array, b: Uint8Array) {
   let s = 0;
@@ -270,6 +317,8 @@ function meanDiff(a: Uint8Array, b: Uint8Array) {
 }
 /** Mean per-channel difference (0-255) between frames: within one boil step, and across a boil step. */
 function frameDiff() {
+  const bytes = canvas.width * canvas.height * 4;
+  const px = [new Uint8Array(bytes), new Uint8Array(bytes)];
   grab(10.0, px[0]); grab(10.0 + 1 / 120, px[1]);
   const sameStep = meanDiff(px[0], px[1]);
   grab(10.0 + 1 / 12, px[1]);
@@ -280,35 +329,90 @@ function frameDiff() {
 }
 
 // ---- main loop ---------------------------------------------------------------------------------
+let accumulator = 0, lost = false;
+const overlay = $('fps');
+overlay.classList.add('hidden');
+function stats() {
+  if (overlay.classList.contains('hidden')) return;
+  const heap = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
+  let count = 0;
+  for (const z of game.zombies) if (z.state !== 'dead') count++;
+  const info = renderer.info;
+  overlay.textContent = [
+    fps.toFixed(1)+' fps   '+(1000/fps).toFixed(2)+' ms   '+painter.preset+' '+Math.round(painter.scale*100)+'%',
+    info.render.calls+' calls   '+info.render.triangles+' triangles',
+    info.memory.textures+' textures   '+count+' enemies',
+    'JS heap '+(heap ? (heap.usedJSHeapSize/1048576).toFixed(1)+' MiB' : 'unavailable')
+  ].join('\n');
+}
+canvas.addEventListener('webglcontextlost', e => {
+  e.preventDefault(); lost = true; game.pause(); releaseScene(game.scene); ui.bench('Graphics interrupted. Waiting for recovery…');
+});
+canvas.addEventListener('webglcontextrestored', () => {
+  lost = false; renderer.shadowMap.needsUpdate = true; setPreset(painter.preset); ui.bench('');
+});
 let last = performance.now(), fpsT = last, fpsN = 0, fps = 60;
 const titleYaw = game.player.yaw;
 let lastDraw = 0;
 let hintOn = false;
 function frame(now: number) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
   last = now;
   fpsN++; benchFrames++;
-  if (now - fpsT >= 500) {
+  if (now - fpsT >= 1000) {
     fps = (fpsN * 1000) / (now - fpsT);
     fpsN = 0; fpsT = now;
-    perf.fps = fps;
+    perf.fps = fps; stats();
     if (!benchRunning && !document.hidden && (game.phase === 'playing' || game.phase === 'title')) painter.adapt(fps);
     syncPerf();
   }
-  if (!testMode && !reviewMode) game.update(dt);
+  if (lost) return;
+  const player = game.player;
+  player.invertY = settings.invertY;
+  player.bobEnabled = settings.bob && !settings.reducedMotion;
+  player.kickEnabled = settings.fov && !settings.reducedMotion;
+  player.shakeScale = settings.reducedMotion ? 0 : settings.feedback * (settings.reducedShake ? 0.2 : 1);
+  if (!testMode && !reviewMode) {
+    pollPad(game, dt);
+    accumulator += dt;
+    while (accumulator >= 1 / 60) {
+      game.update(1 / 60);
+      accumulator -= 1 / 60;
+    }
+  }
+  if (game.upgradePending && !pick.open) showPick();
+
   const p = game.player;
   if (game.phase === 'title' && !reviewMode && !testMode) game.vfx.update(dt, game.player.x, game.player.z, false);
-  if (game.phase === 'title' && !reviewMode) { p.yaw = titleYaw + Math.sin(now * 0.0002) * 0.22; p.pitch = 0.2 + Math.sin(now * 0.00013) * 0.05; p.syncCamera(0); }
+  if (game.phase === 'title' && !reviewMode && !settings.reducedMotion) { p.yaw = titleYaw + Math.sin(now * 0.0002) * 0.22; p.pitch = 0.2 + Math.sin(now * 0.00013) * 0.05; p.syncCamera(0); }
   // software GL in headless tests is slow: after the first frame, tests draw on demand with __perf.draw()
   if (testMode) { if (lastDraw) return; lastDraw = now; }
   const dmg = p.dead ? 1 : Math.max(p.damageFlash, p.health < 30 ? (1 - p.health / 30) * 0.35 : 0);
-  painter.render(game.scene, p.camera, now / 1000, dmg);
+  game.batch.sync(game.zombies); painter.render(game.scene, p.camera, now / 1000, dmg * settings.feedback);
   if (!reviewMode) ui.update(game, painter, fps);
   const needHint = game.phase === 'playing' && document.pointerLockElement !== canvas && !testMode && !document.body.classList.contains('touch');
   if (needHint !== hintOn) { hintOn = needHint; $('lockHint').classList.toggle('hidden', !needHint); }
 }
 requestAnimationFrame(frame);
+
+// One short title-screen sample. A manual choice or starting play cancels it.
+if (!testMode && !reviewMode && !qp && !storedPreset()) {
+  let warm = 8, samples = 0, start = 0;
+  function detect(now: number) {
+    if (game.phase !== 'title' || benchRunning || storedPreset()) return;
+    if (warm-- > 0 || document.hidden) start = now;
+    else if (++samples >= 45 || now - start >= 1250) {
+      const rate = samples * 1000 / (now - start);
+      const tier = rate >= 70 ? 'high' : rate >= 55 ? 'medium' : 'low';
+      setPreset(tier);
+      try { localStorage.setItem('pd.preset', tier); } catch { /* private browsing */ }
+      return;
+    }
+    requestAnimationFrame(detect);
+  }
+  requestAnimationFrame(detect);
+}
 
 if (reviewMode) {
   (window as any).__review = (x: number, z: number, yaw: number, pitch: number, lit: boolean) => {

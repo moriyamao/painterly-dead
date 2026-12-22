@@ -92,6 +92,30 @@ test('live adaptation walks the stroke count between 60k and the preset max', as
   expect(r.perfStrokes).toBe(250_000);
 });
 
+test('High sheds detail at 55 fps without lowering resolution, and recovers slowly', async ({ page }) => {
+  await boot(page);
+  const result = await page.evaluate(() => {
+    const perf = window.__perf;
+    perf.setPreset('high');
+    perf.setAdaptive(true);
+    const canvas = document.querySelector('canvas#c') as HTMLCanvasElement;
+    const width = canvas.width;
+    const before = perf.strokeCount;
+    const down = perf.feedFps(55).strokeCount;
+    const sameWidth = width === canvas.width;
+    for (let i = 0; i < 5; i++) perf.feedFps(60);
+    const held = perf.strokeCount;
+    const up = perf.feedFps(60).strokeCount;
+    perf.feedFps(49);
+    return { before, down, sameWidth, held, up, ratio: canvas.width / width };
+  });
+  expect(result.down).toBeLessThan(result.before);
+  expect(result.sameWidth).toBe(true);
+  expect(result.held).toBe(result.down);
+  expect(result.up).toBeGreaterThan(result.held);
+  expect(result.ratio).toBeCloseTo(0.9);
+});
+
 test('preset switching and the benchmark set __perf.preset / __perf.benchmark', async ({ page }) => {
   const errors = await boot(page);
   const sw = await page.evaluate(() => {

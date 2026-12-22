@@ -4,12 +4,21 @@ import { SPAWNS } from './level';
 import type { Pt } from './nav';
 
 export const WALK = 5, SPRINT = 8, EYE = 1.65, PLAYER_R = 0.35;
-export const MAG = 12, RELOAD_T = 2.2, SWING_T = 0.6, SWING_COST = 15;
+// Ideal body-hit TTK vs a 100 HP walker, seconds from first input.
+export const weapons = {
+  pistol: { damage: 40, head: 2, cooldown: 0.22, magazine: 12, reload: 2.2, still: 0.001, moving: 0.023, ttk: 0.44 },
+  pipe: { damage: 25, duration: 0.6, impact: 0.22, cost: 15, reach: 2, ttk: 2.02 },
+};
+export const MAG = weapons.pistol.magazine, RELOAD_T = weapons.pistol.reload, SWING_T = weapons.pipe.duration, SWING_COST = weapons.pipe.cost;
 
 export type Collide = (x: number, z: number, r: number, out: Pt) => void;
 
 export class Player {
   x = SPAWNS.player.x; z = SPAWNS.player.z; yaw = SPAWNS.player.yaw; pitch = 0;
+  vx = 0; vz = 0; maxHealth = 100; magSize = MAG; reloadTime = RELOAD_T;
+  damageScale = 1; speedScale = 1; regen = 15; damageAngle = 0;
+  invertY = false; bobEnabled = true; kickEnabled = true; shakeScale = 1;
+  eye = EYE;
   health = 100; stamina = 100; staminaDelay = 0; exhausted = false;
   weapon: 'pipe' | 'pistol' = 'pistol';
   mag = MAG; reserve = 24; reloadT = 0; fireCd = 0; swingT = 0; swingHit = true;
@@ -64,7 +73,7 @@ export class Player {
   look(dx: number, dy: number) {
     const s = 0.0022 * this.sensitivity;
     this.yaw -= dx * s;
-    this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - dy * s));
+    this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - dy * s * (this.invertY ? -1 : 1)));
   }
 
   forward(out: THREE.Vector3): THREE.Vector3 {
@@ -104,15 +113,21 @@ export class Player {
     this.moving = len > 0;
     if (this.stamina <= 0) this.exhausted = true;
     if (this.stamina > 20) this.exhausted = false;
-    this.sprinting = wantSprint && this.moving && iz > 0 && !this.exhausted;
+    const crouching = !!k.KeyC && !this.auto;
+    this.eye += ((crouching ? 1.1 : EYE) - this.eye) * (1 - Math.exp(-18 * dt));
+    this.sprinting = !crouching && wantSprint && this.moving && iz > 0 && !this.exhausted;
     this.stepped = false;
-    if (this.moving) {
-      const sp = this.sprinting ? SPRINT : WALK;
+    if (this.moving || this.vx || this.vz) {
+      const sp = (this.sprinting ? SPRINT : crouching ? WALK * 0.5 : WALK) * this.speedScale;
       const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
       const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
-      const vx = (fx * iz + rx * ix) / len * sp * amp, vz = (fz * iz + rz * ix) / len * sp * amp;
+      const vx = (fx * iz + rx * ix) / (len || 1) * sp * amp, vz = (fz * iz + rz * ix) / (len || 1) * sp * amp;
+      const blend = this.auto ? 1 : 1 - Math.exp(-dt * (this.moving ? 15 : 22));
+      this.vx += (vx - this.vx) * blend;
+      this.vz += (vz - this.vz) * blend;
+      if (!this.moving && Math.hypot(this.vx, this.vz) < 0.01) this.vx = this.vz = 0;
       const ox = this.x, oz = this.z;
-      collide(this.x + vx * dt, this.z + vz * dt, PLAYER_R, this.tmp);
+      collide(this.x + this.vx * dt, this.z + this.vz * dt, PLAYER_R, this.tmp);
       this.x = this.tmp.x; this.z = this.tmp.z;
       const moved = Math.hypot(this.x - ox, this.z - oz);
       this.bob += moved * 1.9;
@@ -122,7 +137,7 @@ export class Player {
     }
     if (this.sprinting) { this.stamina = Math.max(0, this.stamina - 20 * dt); this.staminaDelay = 1; }
     else if (this.staminaDelay > 0) this.staminaDelay -= dt;
-    else this.stamina = Math.min(100, this.stamina + 15 * dt);
+    else this.stamina = Math.min(100, this.stamina + this.regen * dt);
 
     this.fireCd = Math.max(0, this.fireCd - dt);
     this.recoil = Math.max(0, this.recoil - dt * 5);
@@ -138,12 +153,19 @@ export class Player {
 
   syncCamera(_dt: number) {
     const cam = this.camera;
-    const bobY = Math.sin(this.bob) * 0.035, bobX = Math.cos(this.bob * 0.5) * 0.02;
-    cam.position.set(this.x, (this.dead ? 0.5 : EYE) + bobY, this.z);
+    const fov = 72 + (this.sprinting && this.kickEnabled ? 4 : 0);
+    if (cam.fov !== fov) {
+      cam.fov += (fov - cam.fov) * (1 - Math.exp(-10 * _dt));
+      if (Math.abs(fov - cam.fov) < 0.01) cam.fov = fov;
+      cam.updateProjectionMatrix();
+    }
+    const bobY = this.bobEnabled ? Math.sin(this.bob) * 0.035 : 0;
+    const bobX = this.bobEnabled ? Math.cos(this.bob * 0.5) * 0.02 : 0;
+    cam.position.set(this.x, (this.dead ? 0.5 : this.eye) + bobY, this.z);
     cam.rotation.set(this.pitch + this.recoil * 0.05, this.yaw, this.dead ? 0.9 : 0);
     if (this.shake > 0) {
       // trauma-style shake: squared, so small knocks stay subtle and big ones really jolt
-      const k = Math.min(1, this.shake) ** 2;
+      const k = Math.min(1, this.shake) ** 2 * this.shakeScale;
       cam.rotation.x += (Math.random() - 0.5) * 0.09 * k;
       cam.rotation.y += (Math.random() - 0.5) * 0.09 * k;
       cam.rotation.z += (Math.random() - 0.5) * 0.12 * k;
@@ -153,7 +175,7 @@ export class Player {
     const pistol = this.weapon === 'pistol';
     this.vmPistol.visible = pistol; this.vmPipe.visible = !pistol;
     if (pistol) {
-      const rl = this.reloadT > 0 ? Math.sin(Math.min(1, (RELOAD_T - this.reloadT) / RELOAD_T) * Math.PI) : 0;
+      const rl = this.reloadT > 0 ? Math.sin(Math.min(1, (this.reloadTime - this.reloadT) / this.reloadTime) * Math.PI) : 0;
       this.vmPistol.position.set(0.2 + bobX, -0.19 + bobY * 0.6 - rl * 0.25, -0.45 + this.recoil * 0.06);
       this.vmPistol.rotation.set(this.recoil * 0.35 - rl * 0.9, 0.04, rl * 0.5);
     } else {

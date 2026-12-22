@@ -103,7 +103,7 @@ export class NavGrid {
    * a door cell: 0 for open doors, a small value for closed ones, a large one
    * for barricades (so agents detour when they can) and Infinity for locked.
    */
-  findPath(sx: number, sz: number, tx: number, tz: number, doorCost: (id: number) => number): Pt[] | null {
+  findPath(sx: number, sz: number, tx: number, tz: number, doorCost: (id: number) => number, out: Pt[] = [], pool: Pt[] = []): Pt[] | null {
     const start = this.nearestFree(sx, sz), goal = this.nearestFree(tx, tz);
     if (start < 0 || goal < 0) return null;
     const gen = ++this.gen;
@@ -145,11 +145,19 @@ export class NavGrid {
       }
     }
     if (!found) return null;
-    const out: Pt[] = [];
-    for (let i = goal; i !== start && i >= 0; i = came[i]) out.push(this.center(i));
+    out.length = 0;
+    for (let i = goal; i !== start && i >= 0; i = came[i]) {
+      const pt = pool[out.length] ??= { x: 0, z: 0 };
+      pt.x = ((i % N) + 0.5) * CS + ORIGIN;
+      pt.z = (Math.floor(i / N) + 0.5) * CS + ORIGIN;
+      out.push(pt);
+    }
     out.reverse();
-    if (out.length && !this.isBlocked(tx, tz)) out[out.length - 1] = { x: tx, z: tz };
-    else if (!out.length) out.push({ x: tx, z: tz });
+    if (!out.length) out.push(pool[0] ??= this.center(goal));
+    const end = out[out.length - 1];
+    end.x = (gx + 0.5) * CS + ORIGIN;
+    end.z = (gz + 0.5) * CS + ORIGIN;
+    if (!this.isBlocked(tx, tz)) { end.x = tx; end.z = tz; }
     return out;
   }
 

@@ -44,7 +44,7 @@
   #boss .bar { height: 2cqh; }
   #boss .bar > i { background: linear-gradient(90deg, #4a0b08, #d1361f); }
   #boss span { font-size: 2.4cqh; letter-spacing: 0.3em; text-transform: uppercase; font-style: italic; text-shadow: 2px 2px 0 #000; }
-  #fps { pointer-events: none; position: absolute; left: 50%; bottom: 1cqh; transform: translateX(-50%); font: 1.5cqh monospace; opacity: 0.55; }
+  #fps { pointer-events: none; position: absolute; right: 8px; top: 16%; }
 
   .screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: auto; background: radial-gradient(ellipse at center, rgba(6,8,10,0.35) 0%, rgba(4,5,7,0.9) 100%); }
   .screen h1 { font-size: 13cqh; margin: 0; font-style: italic; font-weight: 900; letter-spacing: 0.02em; color: var(--bone); text-shadow: 0.5cqh 0.5cqh 0 var(--blood), 1cqh 1cqh 0 rgba(0,0,0,0.7); transform: rotate(-2deg); }
@@ -96,6 +96,27 @@
   #rotate { display: none; position: fixed; inset: 0; z-index: 9; background: #0b0d10; color: var(--bone); align-items: center; justify-content: center; text-align: center; font-style: italic; font-size: 20px; padding: 24px; }
   @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
   #bench { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font-size: 3cqh; font-style: italic; text-shadow: 2px 2px 0 #000; }
+
+  #fps { white-space: pre; z-index: 5; color: #fff; background: #090b0ce6; font: 13px/1.45 monospace; opacity: 1; padding: 5px 10px; }
+  #fps:empty { display: none; }
+  #bench { z-index: 4; pointer-events: none; }
+  #hud .rough, button.rough, .screen p.rough { filter: none; }
+  .bar > i { clip-path: polygon(0 5%,90% 1%,98% 8%,95% 22%,100% 37%,97% 62%,99% 82%,93% 86%,95% 100%,1% 94%); }
+  dialog, #bars, #ammo { background-color: #0b0d10df; background-image: repeating-linear-gradient(92deg,#eee2bd06 0 1px,transparent 1px 4px),repeating-linear-gradient(2deg,#eee2bd05 0 1px,transparent 1px 3px); }
+  #bars, #ammo { border-radius: 2px 12px 3px 9px; padding: 1.2cqh 1.1cqw; }
+  #damageDirection { position: absolute; top:50%; left:50%; width: 24cqh; height:24cqh; margin:-12cqh; opacity:0; }
+  #damageDirection::before { content:""; display:block; margin:auto; width:32%; height:11%; background:#ef4939; clip-path:polygon(0 94%,50% 0,100% 86%,50% 65%); }
+  dialog { color:var(--bone); border:1px solid #70614c; max-height:84vh; padding: 2vh 3vw; text-align:center; }
+  dialog::backdrop { background:#050507dd; }
+  dialog h2 { margin:0; font-size: 4cqh; font-style:italic; }
+  #settings { font-size:max(14px,2.1cqh); gap:1.35cqh 1.5cqw; }
+  #settings input[type=checkbox] { justify-self:start; accent-color:var(--blood); }
+  #bindings { display:grid; grid-template-columns:repeat(3,1fr); }
+  #bindings button, dialog button { margin:0.5em; padding:0.45em 0.8em; font-size:max(14px,2cqh); }
+  #bindings button { font-family:inherit; }
+  #options form { position:sticky; bottom:-2vh; background:var(--ink); padding:0.6vh; }
+  #credits { max-width:32rem; }
+  #title label { font-size:2.2cqh; margin:0 1cqw; }
 </style>
 </head>
 <body>
@@ -109,6 +130,7 @@
   <div id="vignette" class="layer"></div>
   <svg id="splat" class="layer" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice"><g id="splatG" filter="url(#splatRough)"></g></svg>
   <div id="hud" class="layer hidden">
+    <div id="damageDirection"></div>
     <div id="crosshair"></div>
     <div id="way"><div id="wayMark"><i></i><span id="wayTxt"></span></div></div>
     <div id="objective" class="rough"></div>
@@ -134,28 +156,46 @@
 
   <div id="title" class="screen">
     <h1 class="rough">Painterly <em>Dead</em></h1>
-    <p class="rough">The power is out at Marrow Court Condominiums. Scavenge the block for three fuel cans, feed the generator inside, and get past whatever is waiting in the stairwell.</p>
-    <button id="startBtn" class="rough">Begin</button>
+    <p id="storyText" class="rough">The power is out at Marrow Court Condominiums. Scavenge the block for three fuel cans, feed the generator inside, and get past whatever is waiting in the stairwell.</p>
+    <div>
+      <label>Run <select id="mode"><option value="story">Story</option><option value="waves">10 waves</option></select></label>
+      <label>Difficulty <select id="difficulty"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></label>
+    </div>
+    <div><button id="startBtn">Play</button><button id="titleSettings">Settings</button><button id="showCredits">Credits</button></div>
     <div id="titleBest"></div>
     <p class="keys touchOnly">Left thumb: move (push to the rim to sprint) &middot; Right thumb: drag to look &middot; Fire, Use (hold at a door to barricade), Reload, Swap weapon, Light</p>
-    <p class="keys deskOnly">WASD move &middot; Mouse look (or drag / arrow keys) &middot; Shift sprint &middot; Click or Space attack &middot; R reload &middot; 1/2 weapons &middot; E interact (hold at a door to barricade) &middot; F flashlight &middot; Esc pause &middot; F2 plain render &middot; F3 benchmark</p>
+    <p class="keys deskOnly controls">WASD move &middot; Mouse look (or drag / arrow keys) &middot; Shift sprint &middot; Click or Space attack &middot; R reload &middot; 1/2 weapons &middot; E interact (hold at a door to barricade) &middot; F flashlight &middot; Esc pause &middot; F2 plain render &middot; F3 benchmark</p>
   </div>
   <div id="pause" class="screen hidden">
     <h2 class="rough">Paused</h2>
     <p id="pauseObj"></p>
+    <div><button id="resumeBtn" class="rough">Resume</button><button id="pauseSettings">Settings</button><button id="quitBtn">Quit to title</button><button id="restartBtn" class="rough">Restart</button></div>
+    <p class="keys deskOnly controls">WASD move &middot; Mouse look &middot; Shift sprint &middot; Click/Space attack &middot; R reload &middot; 1/2 weapons &middot; E interact &middot; F flashlight</p>
+    <p class="keys deskOnly">F3 runs a benchmark and picks the best paint quality for this machine.</p>
+  </div>
+  <dialog id="credits" aria-labelledby="creditsHeading">
+    <h2 id="creditsHeading">Painterly Dead</h2>
+    <p>Marrow Court and its residents are built from procedural geometry and rendered with Three.js. Brush marks are painted in real time. The score, wind and creature voices are synthesised with Web Audio.</p>
+    <form method="dialog"><button>Back</button></form>
+  </dialog>
+  <dialog id="options" aria-labelledby="optionsHeading">
+    <h2 id="optionsHeading">Settings</h2>
     <div id="settings">
       <label for="setPreset">Paint quality</label>
       <select id="setPreset"><option value="low">Low (~80k strokes)</option><option value="medium">Medium (~250k)</option><option value="high">High (~600k)</option><option value="ultra">Ultra (1M+, discrete GPU)</option></select><span id="valPreset"></span>
       <label for="setDensity">Stroke density</label><input id="setDensity" type="range" min="25" max="100" value="100" /><span id="valDensity">100%</span>
       <label for="setSens">Mouse sensitivity</label><input id="setSens" type="range" min="20" max="250" value="100" /><span id="valSens">1.0</span>
-      <label for="setVol">Volume</label><input id="setVol" type="range" min="0" max="100" value="70" /><span id="valVol">70</span>
-      <label for="setBoil">Paint boil</label><input id="setBoil" type="checkbox" checked style="justify-self:start" /><span></span>
+      <label for="setVol">Master</label><input id="setVol" type="range" min="0" max="100" value="70" /><span id="valVol">70</span>
+      <label for="setBoil">Paint boil</label><input id="setBoil" type="checkbox" style="justify-self:start" /><span></span>
       <label for="setPlain">Plain renderer (F2)</label><input id="setPlain" type="checkbox" style="justify-self:start" /><span></span>
     </div>
-    <div><button id="resumeBtn" class="rough">Resume</button><button id="restartBtn" class="rough">Restart</button></div>
-    <p class="keys deskOnly">WASD move &middot; Mouse look &middot; Shift sprint &middot; Click/Space attack &middot; R reload &middot; 1/2 weapons &middot; E interact &middot; F flashlight</p>
-    <p class="keys deskOnly">F3 runs a 20 second benchmark and picks the best paint quality for this machine.</p>
-  </div>
+    <details><summary>Keyboard controls</summary>
+      <p>Select an action and press a key. Assigned keys swap. Esc cancels.</p>
+      <div id="bindings"></div>
+      <button id="resetKeys">Restore keys</button>
+    </details>
+    <form method="dialog"><button id="closeSettings">Back</button></form>
+  </dialog>
   <div id="death" class="screen hidden">
     <h2 class="rough" style="color:var(--blood)">You Died</h2>
     <p class="rough" id="deathLine">The floor keeps you.</p>
@@ -164,7 +204,7 @@
   </div>
   <div id="win" class="screen hidden">
     <h2 class="rough">You Made It Out</h2>
-    <p class="rough">The Super is down, the lights are on, and the stairwell is clear.</p>
+    <p id="winText" class="rough">The Super is down, the lights are on, and the stairwell is clear.</p>
     <div class="stats" id="winStats"></div>
     <p class="record" id="winBest"></p>
     <button id="againBtn" class="rough">Play again</button>

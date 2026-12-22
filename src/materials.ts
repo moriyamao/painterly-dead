@@ -1,6 +1,12 @@
 import * as THREE from 'three';
+import { quality } from './quality';
 
-// Camera clip planes are shared with the G-buffer depth reconstruction.
+// Static-camera captures and paused games use simulation time.
+export const waterTime = { value: 0 };
+const weather = { value: 0.65 };
+
+
+// Camera defaults. Perspective reciprocal W gives depth independently of clip planes.
 export const GB_NEAR = 0.05;
 export const GB_FAR = 320;
 
@@ -20,17 +26,97 @@ export function mulberry32(seed: number): () => number {
  * view-space normal + linear depth to colour attachment 1 (the G-buffer the
  * stroke pass reads).
  */
+// The stroke shader only needs normal.xy. Reserve blue for enemy silhouettes.
+export function markEnemy(m: THREE.MeshLambertMaterial) {
+  m.defines = { ...m.defines, ENEMY: 1 };
+  m.needsUpdate = true;
+  return m;
+}
+
 function patch<T extends THREE.Material>(m: T): T {
   m.onBeforeCompile = (s) => {
+    s.uniforms.uTime = waterTime;
+    s.uniforms.uMist = weather;
+    s.uniforms.uDetail = { get value() { return quality.shadow / 1024; } };
+    s.vertexShader = 'varying vec3 vWorld;\n' + s.vertexShader.replace('#include <project_vertex>', `
+      #include <project_vertex>
+      vWorld = cameraPosition + mvPosition.xyz * mat3(viewMatrix);
+    `);
+    // Preserve boxGeo's per-face UV scale on the level's axis-aligned instances.
+    s.vertexShader = s.vertexShader.replace('#include <uv_vertex>', `
+      #include <uv_vertex>
+      #if defined(USE_INSTANCING) && defined(USE_MAP) && !defined(ENEMY)
+        vec3 size = vec3(instanceMatrix[0].x, instanceMatrix[1].y, instanceMatrix[2].z);
+        vMapUv *= abs(normal.x) > 0.5 ? size.zy : abs(normal.y) > 0.5 ? size.xz : size.xy;
+      #endif
+    `);
     s.fragmentShader =
-      'layout(location = 1) out highp vec4 gND;\n' +
-      s.fragmentShader.replace(
+      'varying vec3 vWorld; uniform float uTime, uMist, uDetail;\nlayout(location = 1) out highp vec4 gND;\n' +
+      s.fragmentShader.replace('#include <opaque_fragment>', `
+        // Diffuse window fill and floor bounce, with soft furniture footprints.
+        if (vWorld.x > 11. && vWorld.x < 20. && vWorld.z > 22. && vWorld.z < 34. && vWorld.y < 3.) {
+          float fill = 1.-smoothstep(.4,5.,length((vWorld.xz-vec2(15.5,34.))*vec2(1.25,.8)));
+          outgoingLight += diffuseColor.rgb * (vec3(.045,.086,.14)*fill + vec3(.025,.016,.009)*(1.-vWorld.y/3.));
+          if (vWorld.y < .03) {
+            vec2 seat = abs(vWorld.xz-vec2(14.,33.3))-vec2(1.,.5);
+            vec2 chair = abs(vWorld.xz-vec2(12.,23.2))-.4;
+            outgoingLight *= .38+.62*smoothstep(-.1,.25,min(max(seat.x,seat.y),max(chair.x,chair.y)));
+          }
+        }
+        #ifdef FABRIC
+          float edge = 1.-abs(dot(normal,normalize(vViewPosition)));
+          outgoingLight += diffuseColor.rgb * edge*edge*.37;
+        #endif
+        #ifdef BANK
+          vec2 foot = abs(vWorld.xz-vec2(52.,34.18));
+          float dist = length(vec2(foot.x-3.,foot.y));
+          outgoingLight += vec3(.05,.11,.16)*(1.-smoothstep(.1,1.55,dist));
+          outgoingLight *= .3+.7*smoothstep(.11,.47,dist);
+          float rim = max(abs(vWorld.x-52.),abs(vWorld.z-30.));
+          if (rim < 4.55 && uDetail > 0.) {
+            float wash = sin(dot(vWorld.xz,vec2(2.,3.))+uTime+sin(vWorld.z*5.));
+            outgoingLight += vec3(.009,.021,.028)*(1.-smoothstep(4.,4.55,rim))*(.68+.32*wash);
+          }
+        #endif
+        #ifdef POND
+          vec2 p = vWorld.xz - vec2(52.,30.);
+          float t = uDetail > 0. ? uTime : 0.;
+          float ripple = sin(p.y*19.+t*2.+sin(p.x*5.+t));
+          float lace = ripple + sin(p.x*3.-p.y*4.-t + 2.*sin(p.y*2.+p.x)) + .7*sin(p.x*5.+p.y+t);
+          outgoingLight += vec3(.029,.066,.105)*smoothstep(1.05,2.5,lace);
+          // Project the mirrored bank lights onto the water, breaking up their trails.
+          vec2 image = vWorld.xz + (vWorld.xz-cameraPosition.xz)*(.86/max(.2,cameraPosition.y));
+          vec2 d = abs(image-vec2(52.,34.18));
+          d.x = abs(d.x-3.+ripple*.17);
+          outgoingLight += vec3(.42,.66,.8)*(1.-smoothstep(.08,.57,length(d*vec2(1.,.55))));
+        #endif
+        #include <opaque_fragment>
+      `).replace('#include <fog_fragment>', `
+        #include <fog_fragment>
+        #ifdef USE_FOG
+          float veil = uMist * smoothstep(5.,65.,vFogDepth) * (1.-smoothstep(.2,12.,vWorld.y));
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(.048,.077,.125),veil);
+          // Soft shafts around the two bank lamps, clipped by the nearest opaque surface.
+          if (uDetail > 0. && distance(cameraPosition.xz,vec2(52.,34.)) < 24.) {
+            vec3 ray = vWorld-cameraPosition;
+            for(int i=0;i<2;i++){
+              vec3 lamp = vec3(49.+6.*float(i),.85,34.18)-cameraPosition;
+              vec3 delta = ray*clamp(dot(lamp,ray)/max(.001,dot(ray,ray)),0.,1.)-lamp;
+              float plume = 1.-smoothstep(.03,.95,length(delta*vec3(1.,.61,1.)));
+              gl_FragColor.rgb += vec3(.07,.15,.21)*plume*plume;
+            }
+          }
+        #endif
+      `).replace(
         '#include <dithering_fragment>',
         `#include <dithering_fragment>
         {
-          float zn = gl_FragCoord.z * 2.0 - 1.0;
-          float lin = ${(2 * GB_NEAR * GB_FAR).toFixed(4)} / (${(GB_FAR + GB_NEAR).toFixed(4)} - zn * ${(GB_FAR - GB_NEAR).toFixed(4)});
-          gND = vec4(normalize(normal) * 0.5 + 0.5, lin);
+          #ifdef ENEMY
+            float enemy = 1.;
+          #else
+            float enemy = 0.;
+          #endif
+          gND = vec4(normalize(normal).xy * 0.5 + 0.5, enemy, 1.0 / (1.0 + gl_FragCoord.w * 4.0));
         }`,
       );
   };
@@ -59,7 +145,7 @@ function blotches(ctx: CanvasRenderingContext2D, s: number, r: () => number, n: 
   }
 }
 
-let _tex: { grunge: THREE.Texture; planks: THREE.Texture; tiles: THREE.Texture; facade: THREE.Texture; grass: THREE.Texture } | null = null;
+let _tex: Record<Exclude<TexName, 'none'>, THREE.Texture> | null = null;
 export function textures() {
   if (_tex) return _tex;
   const grunge = makeTex(11, (ctx, s, r) => {
@@ -100,7 +186,35 @@ export function textures() {
         ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + (r() - 0.5) * 6, s); ctx.stroke();
       }
     }
+    for (let i = 0; i < 8; i++) {
+      const x = i * 32 + 16, y = 50 + r() * 156;
+      ctx.strokeStyle = '#40261599'; ctx.lineWidth = 2;
+      for (const radius of [3, 7, 11]) {
+        ctx.beginPath(); ctx.ellipse(x, y, radius, radius * 2.7, 0.08, 0, 6.29); ctx.stroke();
+      }
+    }
     blotches(ctx, s, r, 30, 40, 200);
+  });
+  const peeling = makeTex(24, (ctx, s, r) => {
+    ctx.drawImage(planks.image as HTMLCanvasElement, 0, 0);
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = '#ae7040'; ctx.fillRect(0, 0, s, s);
+    ctx.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < 8; i++) {
+      ctx.fillStyle = i % 2 ? '#72918a' : '#587977';
+      for (let j = 0; j < 12; j++) {
+        const top = r() * 65 - 45, bottom = 170 + r() * 110;
+        ctx.fillRect(i * 32 + 2 + j * 2.5, top, 2.6, bottom - top);
+      }
+    }
+    blotches(ctx, s, r, 22, 20, 150);
+  });
+  const shingles = makeTex(25, (ctx, s, r) => {
+    ctx.fillStyle = '#322933'; ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 6; i++) for (let j = -1; j < 4; j++) {
+      ctx.fillStyle = 'hsl(14,32%,' + (31 + r() * 27) + '%)';
+      ctx.fillRect(j * 64 + i % 2 * 32, i * s / 6, 61, 38);
+    }
   });
   const tiles = makeTex(37, (ctx, s, r) => {
     for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
@@ -115,6 +229,11 @@ export function textures() {
   // one condo bay per 2 m tile: plaster, a dark window and a balcony ledge
   const facade = makeTex(41, (ctx, s, r) => {
     ctx.fillStyle = '#c9c9c9'; ctx.fillRect(0, 0, s, s);
+    // Pale limestone courses, broken joints and ochre mineral wash.
+    for (let row = 0; row < 4; row++) for (let col = -1; col < 2; col++) {
+      ctx.fillStyle = 'hsl(39, 18%, ' + (70 + r() * 23) + '%)';
+      ctx.fillRect(col * 128 + row % 2 * 64, row * 64, 125, 60);
+    }
     blotches(ctx, s, r, 50, 110, 240);
     ctx.fillStyle = '#2b3a55'; ctx.fillRect(56, 50, 144, 130);
     ctx.fillStyle = '#3d5278'; ctx.fillRect(62, 56, 60, 118);
@@ -122,16 +241,97 @@ export function textures() {
     ctx.fillStyle = '#6f6f6f'; ctx.fillRect(30, 196, 196, 16);
     ctx.fillStyle = 'rgba(30,30,30,0.5)'; ctx.fillRect(0, 0, s, 5); ctx.fillRect(0, 0, 4, s);
   });
+  // Worn loops and travertine bands are deliberately larger than the brush footprint.
+  const boucle = makeTex(61, (ctx, s, r) => {
+    ctx.fillStyle = '#ccb69a'; ctx.fillRect(0, 0, s, s);
+    ctx.lineWidth = 4;
+    for (let i = 0; i < 550; i++) {
+      ctx.strokeStyle = r() < 0.5 ? '#fff0ca' : '#876b55';
+      ctx.beginPath(); ctx.ellipse(r() * s, r() * s, 6, 9, r() * 3, 0, 5.6); ctx.stroke();
+    }
+  });
+  const stone = makeTex(62, (ctx, s, r) => {
+    ctx.fillStyle = '#dcc39e'; ctx.fillRect(0, 0, s, s);
+    for (let y = 0; y < s; y += 4) {
+      ctx.strokeStyle = r() < 0.5 ? '#8e624555' : '#fff3cb88';
+      ctx.lineWidth = 1 + r() * 6;
+      ctx.beginPath();
+      for (let x = 0; x <= s; x += 8) ctx.lineTo(x, y + 4 * Math.sin(0.0491 * x + y * 0.01) + r() * 2);
+      ctx.stroke();
+    }
+    blotches(ctx, s, r, 22, 50, 220);
+  });
+  // One opaque rug with a second woven border and soft baked occlusion under the table.
+  const kilim = makeTex(63, (ctx, s, r) => {
+    ctx.fillStyle = '#73382e'; ctx.fillRect(0, 0, s, s);
+    for (const inset of [4, 12, 25]) {
+      ctx.lineWidth = inset === 12 ? 8 : 3;
+      ctx.strokeStyle = inset === 12 ? '#233b3a' : '#d29b61';
+      ctx.strokeRect(inset, inset, s - inset * 2, s - inset * 2);
+    }
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+      ctx.save(); ctx.translate(64 + i * 64, 64 + j * 64); ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = '#264140'; ctx.fillRect(-21, -21, 42, 42);
+      ctx.strokeRect(-14, -14, 28, 28); ctx.restore();
+    }
+    blotches(ctx, s, r, 45, 60, 135);
+    ctx.translate(128, 128); ctx.scale(1, 0.72);
+    const shade = ctx.createRadialGradient(0, 0, 22, 0, 0, 74);
+    shade.addColorStop(0, '#120d13cf'); shade.addColorStop(1, '#120d1300');
+    ctx.fillStyle = shade; ctx.fillRect(-76, -76, 152, 152);
+  });
+
+  // Paint the recess, ceiling and furnishings into opaque glass. No extra scene pass.
+  const bay = makeTex(145, (ctx, s) => {
+    ctx.fillStyle = '#182736'; ctx.fillRect(0, 0, s, s);
+    const tint = ctx.createLinearGradient(0, 0, 0, s);
+    tint.addColorStop(0, '#93b7c4'); tint.addColorStop(1, '#2d4055');
+    ctx.fillStyle = tint; ctx.fillRect(6, 7, 244, 225);
+    ctx.fillStyle = '#314051'; ctx.fillRect(36, 39, 184, 152);
+    ctx.fillStyle = '#b19777'; ctx.fillRect(151, 55, 43, 115);
+    ctx.fillStyle = '#182737'; ctx.fillRect(54, 118, 92, 60); ctx.fillRect(128, 155, 58, 23);
+    ctx.fillStyle = '#adcde850';
+    ctx.beginPath(); ctx.moveTo(60, 7); ctx.lineTo(142, 7); ctx.lineTo(85, 232); ctx.lineTo(6, 232); ctx.fill();
+    ctx.fillStyle = '#14202a'; ctx.fillRect(119, 0, 15, s); ctx.fillRect(0, 188, s, 9);
+    ctx.fillStyle = '#739598'; ctx.fillRect(0, 235, s, 7);
+  });
+  const curtainWall = makeTex(146, (ctx, s, r) => {
+    const w = s / 4;
+    for (let i = 0; i < 16; i++) {
+      ctx.save();
+      ctx.translate(i % 4 * w, Math.floor(i / 4) * w);
+      if (r() < .5) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+      ctx.drawImage(bay.image as HTMLCanvasElement, 0, 0, w, w);
+      ctx.fillStyle = '#182537';
+      ctx.globalAlpha = .1 + .75 * r(); ctx.fillRect(0, 0, w, w);
+      ctx.fillStyle = r() < .3 ? '#af976f' : '#354458';
+      ctx.fillRect(2, 2, w - 4, r() * 38);
+      ctx.restore();
+    }
+  });
+  curtainWall.repeat.set(.25, .25);
+  // Broad overlapping leaf sprays. Empty texels are discarded before either MRT write.
+  const canopy = makeTex(133, (ctx, s, r) => {
+    for (let i = 0; i < 24; i++) {
+      const x = r() * s, y = r() * s, bend = r() * 2 - 1;
+      for (let j = -2; j <= 2; j++) {
+        ctx.fillStyle = ['#8b9861', '#597363', '#b6be71', '#748955'][Math.floor(r() * 4)];
+        ctx.beginPath();
+        ctx.ellipse(x + j * 14, y + Math.abs(j) * 9, 13, 28, bend + j * 0.43, 0, 6.29);
+        ctx.fill();
+      }
+    }
+  });
   const grass = makeTex(53, (ctx, s, r) => {
     ctx.fillStyle = '#b9b9b9'; ctx.fillRect(0, 0, s, s);
     blotches(ctx, s, r, 120, 60, 255);
     for (let i = 0; i < 900; i++) { const v = 90 + Math.floor(r() * 160); ctx.fillStyle = `rgba(${v},${v},${v},0.5)`; ctx.fillRect(r() * s, r() * s, 2, 5 + r() * 6); }
   });
-  _tex = { grunge, planks, tiles, facade, grass };
+  _tex = { canopy, curtainWall, grunge, boucle, stone, kilim, planks, peeling, shingles, tiles, facade, grass };
   return _tex;
 }
 
-export type TexName = 'grunge' | 'planks' | 'tiles' | 'facade' | 'grass' | 'none';
+export type TexName = 'canopy' | 'curtainWall' | 'boucle' | 'stone' | 'kilim' | 'peeling' | 'shingles' | 'grunge' | 'planks' | 'tiles' | 'facade' | 'grass' | 'none';
 const cache = new Map<string, THREE.MeshLambertMaterial>();
 
 /** Shared (cached) Lambert material. */
@@ -149,7 +349,45 @@ export function mat(color: number, tex: TexName = 'none', emissive = 0x000000, e
 export function uniqueMat(color: number, tex: TexName = 'none', emissive = 0x000000, emissiveIntensity = 1): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ color, emissive, emissiveIntensity });
   if (tex !== 'none') m.map = textures()[tex];
+  if (tex === 'canopy') m.alphaTest = 0.42;
   return patch(m);
+}
+
+/** Cutout paint, with alpha reserved for detail tiers. No blending into the depth attachment. */
+export function stationPaint(kind: 'queue' | 'ledger') {
+  const m = uniqueMat(0xffffff);
+  m.map = makeTex(213, (ctx, size, rand) => {
+    if (kind === 'queue') {
+      // Plane local left points west, through the pumps to the kiosk. Tyres have eaten the middle.
+      ctx.strokeStyle = '#8b8168';
+      ctx.lineWidth = 34;
+      ctx.beginPath();
+      ctx.moveTo(150, 24); ctx.lineTo(70, 128); ctx.lineTo(150, 232);
+      ctx.stroke();
+    } else {
+      // Shift card caught under three broad strips of curling paper.
+      ctx.fillStyle = '#c56332'; ctx.fillRect(124, 44, 108, 135);
+      for (const [x, y, angle] of [[23, 40, -.07], [79, 19, .08], [143, 91, -.05]]) {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+        ctx.fillStyle = '#e5d7b7'; ctx.fillRect(0, 0, 36, 141);
+        ctx.fillStyle = '#675e4c'; ctx.fillRect(4, 16, 25, 12);
+        for (let k = 46; k < 113; k += 19) ctx.fillRect(5, k, 11 + rand() * 18, 5);
+        ctx.fillStyle = '#a59474'; ctx.fillRect(0, 128, 36, 13);
+        ctx.restore();
+      }
+    }
+    ctx.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < (kind === 'queue' ? 320 : 60); i++) {
+      ctx.fillRect(rand() * size, rand() * size, 2 + rand() * 24, 1 + rand() * 3);
+    }
+  });
+  m.alphaTest = .4;
+  const queue = kind === 'queue';
+  if (queue) m.map.repeat.x = 4;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(queue ? 7 : 1.8, queue ? .95 : .55), m);
+  mesh.receiveShadow = true;
+  mesh.onBeforeRender = () => { m.alphaTest = quality.shadow ? .35 : .54; };
+  return mesh;
 }
 
 /** Box geometry whose UVs tile once every 2 m regardless of box size. */
