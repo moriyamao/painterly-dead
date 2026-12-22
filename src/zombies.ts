@@ -307,7 +307,7 @@ export class Zombie {
   pink = false;
   paintPink() {
     this.pink = true;
-    for (const t of this.tones) { const light = 0.42 + 1.5 * Math.sqrt(0.3 * t.r + 0.59 * t.g + 0.11 * t.b); t.setHex(0xe0528f).multiplyScalar(light); }
+    for (const t of this.tones) { const light = 0.05 + 2.9 * Math.sqrt(0.3 * t.r + 0.59 * t.g + 0.11 * t.b); t.setHex(0xe0528f).multiplyScalar(light); }
     return this;
   }
 
