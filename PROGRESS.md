@@ -43,3 +43,7 @@ Removed uncommitted PBR trial. Reusable tools/room2-bench.mjs runs Edge at 720p 
 ### Soften moon shadows and add bank light, mist and rippling reflections
 
 Medium pond before/after 60/60 fps (16.67 ms mean), build and Edge 30/30. Tunable low mist, soft PCF, bank contact shade, simulated scattering and halos. Reflections limited to two fixtures. First net-like pattern replaced. Low freezes water and omits shafts. Next living room.
+
+### Furnish room2 within the original furniture footprints
+
+Build and Edge 30/30. Lit Medium 60 fps both, 16.7 ms median, scene 2.08 to 2.22 ms. Shared powered trim, baked and analytic fill, displaced cushions, painted chrome and cloth. Fine loops subtle. Chair outside capture. Next skyline.

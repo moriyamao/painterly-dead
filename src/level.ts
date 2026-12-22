@@ -245,6 +245,98 @@ export class Level {
     this.box(x - 0.3, x + 0.3, 0, WALL_H, z - 0.3, z + 0.3, mat(C.plasterDark, 'grunge'));
   }
 
+  private livingRoom() {
+    // Preserve the table, shelving, crate and bed hit boxes in original order.
+    this.solid(14.8, 16.2, 0.8, 29.6, 30.4);
+    this.solid(17, 18.6, 2, 33.45, 33.45 + 0.4);
+    this.solid(11.6, 12.4, 0.8, 23.2 - 0.4, 23.2 + 0.4);
+    this.solid(13, 15, 0.6, 32.8, 33.8);
+
+    const oak = mat(C.woodDark, 'planks'), velvet = uniqueMat(0x37716c, 'grunge');
+    velvet.defines = { FABRIC: 1 };
+    const linen = mat(0xfff5de, 'boucle'), hide = uniqueMat(0xb96236, 'grunge');
+    hide.defines = { FABRIC: 1 };
+    const trim = mat(C.bone), steel = mat(C.metal), green = mat(0x2f5a34, 'grass');
+    const power = this.ceiling.find(c => c.light.position.x === 15.5 && c.light.position.z === 28)!.mat;
+    const block = (x: number, y: number, z: number, w: number, h: number, d: number, m: THREE.Material) =>
+      this.box(x - w / 2, x + w / 2, y, y + h, z - d / 2, z + d / 2, m, false);
+
+    // Fluted walnut backing, inset shelves and ceramic vessels.
+    for (let i = 0; i < 18; i++) block(11.24 + i * 0.18, 0, 33.855, 0.11, 2.9, 0.07, oak);
+    for (const x of [17.04, 18.56]) block(x, 0, 33.65, 0.08, 2.8, 0.4, oak);
+    for (const y of [0, 0.55, 1.1, 1.65, 2.2, 2.74]) block(y === 0 || y > 2.7 ? 17.8 : 18.1, y, 33.65, y === 0 || y > 2.7 ? 1.6 : 1, 0.06, 0.4, oak);
+    const pots = new THREE.InstancedMesh(new THREE.LatheGeometry([
+      new THREE.Vector2(0.09, 0), new THREE.Vector2(0.15, 0.14), new THREE.Vector2(0.06, 0.28), new THREE.Vector2(0.07, 0.36),
+    ], 10), mat(0xffffff), 8);
+    for (let i = 0; i < 8; i++) {
+      const x = 17.87 + i % 2 * 0.42, y = 0.61 + Math.floor(i / 2) * 0.55;
+      pots.setMatrixAt(i, new THREE.Matrix4().makeScale(1, 0.75 + i % 3 * 0.22, 1).setPosition(x, y, 33.65));
+      pots.setColorAt(i, new THREE.Color([C.bone, C.teal, C.rust][i % 3]));
+    }
+    this.group.add(pots);
+
+    // Layered textiles. Plane UVs span the complete hand-drawn rug once.
+    block(15.1, 0.003, 30.3, 4.8, 0.012, 4.5, linen);
+    const rug = new THREE.Mesh(new THREE.PlaneGeometry(4, 3.45), mat(0xffffff, 'kilim'));
+    rug.rotation.x = -Math.PI / 2; rug.position.set(15.5, 0.02, 30);
+    this.group.add(rug);
+    block(15.5, 0.66, 30, 1.4, 0.14, 0.8, mat(0xffffff, 'stone'));
+    for (const x of [15, 16]) {
+      block(x, 0.02, 30, 0.12, 0.64, 0.62, steel);
+      block(x - 0.035, 0.02, 29.68, 0.035, 0.64, 0.025, trim); // painted chrome glint
+    }
+
+    // Low sectional with a return on the left; creases are displaced once at build time.
+    block(14, 0, 33.3, 2, 0.25, 1, oak);
+    block(14, 0.25, 33.69, 2, 0.7, 0.22, velvet);
+    block(13.1, 0.25, 33.3, 0.2, 0.61, 1, velvet);
+    const seat = new THREE.BoxGeometry(0.58, 0.24, 0.76, 12, 2, 10);
+    const pos = seat.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      if (pos.getY(i) < 0.1) continue;
+      const x = pos.getX(i), z = pos.getZ(i);
+      const fold = x - z * 0.24;
+      pos.setY(i, 0.17 - 0.4 * x * x - 0.28 * z * z - 0.062 * Math.exp(-300 * fold * fold));
+    }
+    seat.computeVertexNormals();
+    const cushions = new THREE.InstancedMesh(seat, velvet, 3);
+    for (let i = 0; i < 3; i++) cushions.setMatrixAt(i, new THREE.Matrix4().makeTranslation(13.5 + 0.6 * i, 0.37, 33.19));
+    this.group.add(cushions);
+    block(13.45, 0.5, 33.43, 0.42, 0.44, 0.2, linen);
+    block(14.58, 0.5, 33.43, 0.55, 0.36, 0.2, hide);
+    block(14, 0.9, 33.58, 1.96, 0.045, 0.04, mat(C.teal)); // woven highlight
+
+    // Leather lounge chair in the former crate footprint, facing into the room.
+    for (const x of [11.7, 12.3]) {
+      for (const z of [22.92, 23.48]) block(x, 0, z, 0.07, 0.45, 0.07, oak);
+      block(x, 0.5, 23.2, 0.09, 0.07, 0.72, oak);
+    }
+    block(12, 0.3, 23.22, 0.8, 0.16, 0.76, hide);
+    block(12, 0.45, 22.89, 0.74, 0.44, 0.17, hide);
+    block(12, 0.84, 22.98, 0.66, 0.04, 0.02, mat(C.wood, 'planks'));
+
+    // Moonlight shows between opaque folds, preserving MRT depth without blending.
+    block(15.5, 2.52, 33.69, 2.5, 0.045, 0.05, steel);
+    for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
+      block(15.5 + side * (0.64 + i * 0.13), 0.12, 33.7 - i % 2 * 0.07, 0.1, 2.4, 0.06, linen);
+    }
+    // A slender indoor tree in the open bay of the shelving.
+    block(17.34, 0.06, 33.65, 0.36, 0.44, 0.36, hide);
+    block(17.34, 0.5, 33.65, 0.09, 1.52, 0.09, oak);
+    for (let i = 0; i < 7; i++) block(17.34 + 0.1 * Math.cos(i * 2.5), 1.1 + i * 0.17,
+      33.65 + 0.04 * Math.sin(i * 2.5), 0.33, 0.3, 0.31, green);
+
+    // Share the powered fixture's material, including its startup flicker.
+    for (const x of [11.22, 19.78]) block(x, 2.89, 28, 0.07, 0.055, 11.62, power);
+    for (const z of [22.23, 33.77]) block(15.5, 2.89, z, 8.48, 0.055, 0.07, power);
+    for (const [x, y, z] of [[13.3, 2.08, 33.2], [13.72, 2.3, 33], [14.1, 2.15, 33.3]]) {
+      block(x, y + 0.22, z, 0.025, 2.78 - y, 0.025, steel);
+      block(x, y, z, 0.26, 0.23, 0.26, power);
+      block(x, y + 0.23, z, 0.28, 0.065, 0.28, oak);
+    }
+  }
+
+
   private build() {
     const wallN = mat(C.plaster, 'grunge'), wallS = mat(C.teal, 'grunge'), wallOuter = mat(C.plasterDark, 'grunge');
     // floors + ceiling
@@ -314,7 +406,7 @@ export class Level {
     // room 1 - bedroom
     this.bed(3.2, 32.7, true); this.shelf(2.15, 24, false); this.crate(9.6, 32.6);
     // room 2 - living room
-    this.table(15.5, 30); this.shelf(17, 33.45, true); this.crate(12, 23.2); this.bed(13, 32.8, true, C.clothBlue);
+    this.livingRoom();
     // room 3
     this.bed(26.6, 22.5, true, C.clothBlue); this.table(22.5, 31.5); this.crate(28, 30.5); this.crate(28, 30.5, 0.5, 0.8, C.rust);
     // generator room

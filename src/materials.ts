@@ -53,6 +53,20 @@ function patch<T extends THREE.Material>(m: T): T {
     s.fragmentShader =
       'varying vec3 vWorld; uniform float uTime, uMist, uDetail;\nlayout(location = 1) out highp vec4 gND;\n' +
       s.fragmentShader.replace('#include <opaque_fragment>', `
+        // Diffuse window fill and floor bounce, with soft furniture footprints.
+        if (vWorld.x > 11. && vWorld.x < 20. && vWorld.z > 22. && vWorld.z < 34. && vWorld.y < 3.) {
+          float fill = 1.-smoothstep(.4,5.,length((vWorld.xz-vec2(15.5,34.))*vec2(1.25,.8)));
+          outgoingLight += diffuseColor.rgb * (vec3(.045,.086,.14)*fill + vec3(.025,.016,.009)*(1.-vWorld.y/3.));
+          if (vWorld.y < .03) {
+            vec2 seat = abs(vWorld.xz-vec2(14.,33.3))-vec2(1.,.5);
+            vec2 chair = abs(vWorld.xz-vec2(12.,23.2))-.4;
+            outgoingLight *= .38+.62*smoothstep(-.1,.25,min(max(seat.x,seat.y),max(chair.x,chair.y)));
+          }
+        }
+        #ifdef FABRIC
+          float edge = 1.-abs(dot(normal,normalize(vViewPosition)));
+          outgoingLight += diffuseColor.rgb * edge*edge*.37;
+        #endif
         #ifdef BANK
           vec2 foot = abs(vWorld.xz-vec2(52.,34.18));
           float dist = length(vec2(foot.x-3.,foot.y));
@@ -222,16 +236,56 @@ export function textures() {
     ctx.fillStyle = '#6f6f6f'; ctx.fillRect(30, 196, 196, 16);
     ctx.fillStyle = 'rgba(30,30,30,0.5)'; ctx.fillRect(0, 0, s, 5); ctx.fillRect(0, 0, 4, s);
   });
+  // Worn loops and travertine bands are deliberately larger than the brush footprint.
+  const boucle = makeTex(61, (ctx, s, r) => {
+    ctx.fillStyle = '#ccb69a'; ctx.fillRect(0, 0, s, s);
+    ctx.lineWidth = 4;
+    for (let i = 0; i < 550; i++) {
+      ctx.strokeStyle = r() < 0.5 ? '#fff0ca' : '#876b55';
+      ctx.beginPath(); ctx.ellipse(r() * s, r() * s, 6, 9, r() * 3, 0, 5.6); ctx.stroke();
+    }
+  });
+  const stone = makeTex(62, (ctx, s, r) => {
+    ctx.fillStyle = '#dcc39e'; ctx.fillRect(0, 0, s, s);
+    for (let y = 0; y < s; y += 4) {
+      ctx.strokeStyle = r() < 0.5 ? '#8e624555' : '#fff3cb88';
+      ctx.lineWidth = 1 + r() * 6;
+      ctx.beginPath();
+      for (let x = 0; x <= s; x += 8) ctx.lineTo(x, y + 4 * Math.sin(0.0491 * x + y * 0.01) + r() * 2);
+      ctx.stroke();
+    }
+    blotches(ctx, s, r, 22, 50, 220);
+  });
+  // One opaque rug with a second woven border and soft baked occlusion under the table.
+  const kilim = makeTex(63, (ctx, s, r) => {
+    ctx.fillStyle = '#73382e'; ctx.fillRect(0, 0, s, s);
+    for (const inset of [4, 12, 25]) {
+      ctx.lineWidth = inset === 12 ? 8 : 3;
+      ctx.strokeStyle = inset === 12 ? '#233b3a' : '#d29b61';
+      ctx.strokeRect(inset, inset, s - inset * 2, s - inset * 2);
+    }
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+      ctx.save(); ctx.translate(64 + i * 64, 64 + j * 64); ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = '#264140'; ctx.fillRect(-21, -21, 42, 42);
+      ctx.strokeRect(-14, -14, 28, 28); ctx.restore();
+    }
+    blotches(ctx, s, r, 45, 60, 135);
+    ctx.translate(128, 128); ctx.scale(1, 0.72);
+    const shade = ctx.createRadialGradient(0, 0, 22, 0, 0, 74);
+    shade.addColorStop(0, '#120d13cf'); shade.addColorStop(1, '#120d1300');
+    ctx.fillStyle = shade; ctx.fillRect(-76, -76, 152, 152);
+  });
+
   const grass = makeTex(53, (ctx, s, r) => {
     ctx.fillStyle = '#b9b9b9'; ctx.fillRect(0, 0, s, s);
     blotches(ctx, s, r, 120, 60, 255);
     for (let i = 0; i < 900; i++) { const v = 90 + Math.floor(r() * 160); ctx.fillStyle = `rgba(${v},${v},${v},0.5)`; ctx.fillRect(r() * s, r() * s, 2, 5 + r() * 6); }
   });
-  _tex = { grunge, planks, peeling, shingles, tiles, facade, grass };
+  _tex = { grunge, boucle, stone, kilim, planks, peeling, shingles, tiles, facade, grass };
   return _tex;
 }
 
-export type TexName = 'peeling' | 'shingles' | 'grunge' | 'planks' | 'tiles' | 'facade' | 'grass' | 'none';
+export type TexName = 'boucle' | 'stone' | 'kilim' | 'peeling' | 'shingles' | 'grunge' | 'planks' | 'tiles' | 'facade' | 'grass' | 'none';
 const cache = new Map<string, THREE.MeshLambertMaterial>();
 
 /** Shared (cached) Lambert material. */
