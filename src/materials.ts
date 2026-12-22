@@ -353,6 +353,43 @@ export function uniqueMat(color: number, tex: TexName = 'none', emissive = 0x000
   return patch(m);
 }
 
+/** Cutout paint, with alpha reserved for detail tiers. No blending into the depth attachment. */
+export function stationPaint(kind: 'queue' | 'ledger') {
+  const m = uniqueMat(0xffffff);
+  m.map = makeTex(213, (ctx, size, rand) => {
+    if (kind === 'queue') {
+      // Plane local left points west, through the pumps to the kiosk. Tyres have eaten the middle.
+      ctx.strokeStyle = '#8b8168';
+      ctx.lineWidth = 34;
+      ctx.beginPath();
+      ctx.moveTo(150, 24); ctx.lineTo(70, 128); ctx.lineTo(150, 232);
+      ctx.stroke();
+    } else {
+      // Shift card caught under three broad strips of curling paper.
+      ctx.fillStyle = '#c56332'; ctx.fillRect(124, 44, 108, 135);
+      for (const [x, y, angle] of [[23, 40, -.07], [79, 19, .08], [143, 91, -.05]]) {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+        ctx.fillStyle = '#e5d7b7'; ctx.fillRect(0, 0, 36, 141);
+        ctx.fillStyle = '#675e4c'; ctx.fillRect(4, 16, 25, 12);
+        for (let k = 46; k < 113; k += 19) ctx.fillRect(5, k, 11 + rand() * 18, 5);
+        ctx.fillStyle = '#a59474'; ctx.fillRect(0, 128, 36, 13);
+        ctx.restore();
+      }
+    }
+    ctx.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < (kind === 'queue' ? 320 : 60); i++) {
+      ctx.fillRect(rand() * size, rand() * size, 2 + rand() * 24, 1 + rand() * 3);
+    }
+  });
+  m.alphaTest = .4;
+  const queue = kind === 'queue';
+  if (queue) m.map.repeat.x = 4;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(queue ? 7 : 1.8, queue ? .95 : .55), m);
+  mesh.receiveShadow = true;
+  mesh.onBeforeRender = () => { m.alphaTest = quality.shadow ? .35 : .54; };
+  return mesh;
+}
+
 /** Box geometry whose UVs tile once every 2 m regardless of box size. */
 export function boxGeo(w: number, h: number, d: number): THREE.BoxGeometry {
   const g = new THREE.BoxGeometry(w, h, d);

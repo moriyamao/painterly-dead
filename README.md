@@ -128,6 +128,7 @@ URL flags: `?preset=low|medium|high|ultra`, `?test=1` (simulation only advances 
 ```
 src/painter.ts    painterly renderer, presets, adaptation rule
 src/level.ts      floor plan, doors, props, lights
+src/interiors/    furniture kit, one module per interior, and streets.ts for the outdoors
 src/nav.ts        0.5 m grid + A* with door/barricade costs
 src/zombies.ts    walker / runner / boss AI
 src/game.ts       rules, combat, objective, debug API

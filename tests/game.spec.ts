@@ -207,26 +207,23 @@ test('a barricaded door blocks a zombie for 8 seconds', async ({ page }) => {
 
 test('zombies route around a barricade when another way exists', async ({ page }) => {
   await boot(page);
-  await sandbox(page);
-  const r = await page.evaluate(() => {
+  const r = await page.evaluate(async () => {
+    // Every condo room now has a single door, so the loop is built here: one wall with two doors.
+    const { NavGrid } = await import('/src/nav.ts' as string);
+    const box = (minX: number, maxX: number, minZ: number, maxZ: number) => ({ minX, maxX, minY: 0, maxY: 3, minZ, maxZ });
+    const nav = new NavGrid();
+    nav.build([box(0, 2, 9.9, 10.1), box(4, 12, 9.9, 10.1), box(14, 16, 9.9, 10.1), box(-0.1, 0.1, 0, 20), box(15.9, 16.1, 0, 20), box(0, 16, -0.1, 0.1), box(0, 16, 19.9, 20.1)],
+      [{ id: 0, box: box(2, 4, 9.9, 10.1) }, { id: 1, box: box(12, 14, 9.9, 10.1) }]);
+    const doors = (cost: number) => {
+      const path = nav.findPath(3, 14, 3, 6, (id: number) => id === 0 ? cost : 2);
+      return [...new Set(path.map((p: G) => nav.doorAtPos(p.x, p.z)).filter((id: number) => id >= 0))];
+    };
     const g = window.__game;
-    g.barricadeDoor('room1');
-    g.teleportPlayer(6.5, 0, 20);
-    g.lookAt(0, 20, 1.6);
-    const id = g.spawnZombie('walker', 7, 29);      // room 1 also links to room 2
-    g.attack();
-    let t = 0, d = 99;
-    while (t < 40 && d > 2) {
-      g.advance(0.25); t += 0.25;
-      const z = g.getState().zombies.find((k: G) => k.id === id);
-      d = Math.hypot(z.x - 6.5, z.z - 20);
-    }
-    const door = g.getState().doors.find((k: G) => k.name === 'room1');
-    return { t, d, barricaded: door.barricaded, breakTimer: door.breakTimer };
+    return { near: doors(2), barricaded: doors(25), links: g.getState().doors.filter((d: G) => /link/.test(d.name)).length };
   });
-  expect(r.d).toBeLessThanOrEqual(2);
-  expect(r.barricaded).toBe(true);
-  expect(r.breakTimer).toBe(0);
+  expect(r.near).toEqual([0]);           // the straight way through the near door
+  expect(r.barricaded).toEqual([1]);     // the long way once that door is boarded up
+  expect(r.links).toBe(0);               // rooms do not lead into each other
 });
 
 test('holding E for 3 s barricades a door and uses a board', async ({ page }) => {

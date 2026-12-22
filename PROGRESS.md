@@ -67,3 +67,11 @@ Exterior complete. Medium city 60 fps and 16.7 ms median before and after, 49 to
 ### Distinguish the Runner with a forward lean and wider stride
 
 Used existing thin Runner design as no separate plan was found. Two-enemy comparison 60 fps both, 16.7 ms median, 79 draws and 514044 triangles. Build and Edge 30/30 including 10 waves. All visual steps complete. Next check headshot alignment and motion by hand and profile sustained cap gameplay. All numbers here are static 240-frame samples, not stress tests.
+
+### Redesign the enterable interiors inside their original footprints
+
+Rooms 1, 3 to 6, corridor, generator room, lobby, kiosk and shed. Room 2 unchanged. Shared furniture kit merges each finish into one mesh. Colliders, doors, spawns, lights and nav identical. Autopilot route identical over 36 stops. Medium 60 fps before and after in a gameplay walk and 11 fixed views, 16.7 ms median, about 21k more triangles. Build and Edge 30/30. See docs/interiors/RESULTS.md. Next play by hand and combine with the zombie branches.
+
+### Realign and furnish the whole map, finish streets and park
+
+Room-to-room doors removed. All eleven interiors refurnished and aligned, placement check 29 problems to 0. Shop fronts, pond bank, condo front and street alignment follow docs/design. Tested together with feat/zombie-sfx and the Runner headshot fix: 40/40, both routes win, seeded matches identical, build passes. Medium 60 fps before and after, also with 40 enemies. About 76k more triangles per view. See docs/interiors/RESULTS.md. Next play by hand, judge the sounds by ear, then commit and merge the branches.
