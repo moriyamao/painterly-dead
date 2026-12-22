@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mat, uniqueMat, boxGeo, markEnemy } from './materials';
 import type { Game } from './game';
 import type { Pt } from './nav';
+import { rayBox } from './physics';
 
 export type ZType = 'walker' | 'runner' | 'brute' | 'boss';
 export type ZState = 'wander' | 'investigate' | 'chase' | 'attack' | 'stagger' | 'dead' | 'telegraph' | 'charge' | 'recover';
@@ -118,6 +119,15 @@ function lerpAngle(a: number, b: number, t: number): number {
 
 let nextId = 1;
 const cube = boxGeo(1, 1, 1);
+const UNIT_BOX = { minX: -0.5, maxX: 0.5, minY: -0.5, maxY: 0.5, minZ: -0.5, maxZ: 0.5 };
+const toLocal = new THREE.Matrix4(), rayO = new THREE.Vector3(), rayD = new THREE.Vector3();
+/** Ray vs the drawn, rotated box of a part. The unnormalised local ray keeps distances in world units. */
+function rayPart(mesh: THREE.Mesh, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number {
+  toLocal.copy(mesh.matrixWorld).invert();
+  rayO.set(ox, oy, oz).applyMatrix4(toLocal);
+  rayD.set(ox + dx, oy + dy, oz + dz).applyMatrix4(toLocal).sub(rayO);
+  return rayBox(rayO.x, rayO.y, rayO.z, rayD.x, rayD.y, rayD.z, UNIT_BOX);
+}
 
 /** The pose hierarchy stays off-scene. At most five draws are needed for the crowd. */
 export class ZombieBatch {
@@ -198,7 +208,7 @@ export class Zombie {
   yaw = 0; state: ZState = 'wander';
   group = new THREE.Group();
   private legL = new THREE.Group(); private legR = new THREE.Group(); private armL = new THREE.Group(); private armR = new THREE.Group();
-  private torso: THREE.Mesh; private head: THREE.Group;
+  private torso: THREE.Mesh; private head: THREE.Group; private skull: THREE.Mesh;
   parts: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>[] = [];
   tones: THREE.Color[] = [];
   // Everything above the hips, the elbows, the knees and the feet; stride fades the gait in and out.
@@ -240,7 +250,8 @@ export class Zombie {
     this.torso = part(0.52, 0.66, 0.3, shirt);
     this.torso.position.y = 1.18;
     this.head = new THREE.Group();
-    this.head.add(part(0.27, 0.29, 0.27, skin));
+    this.skull = part(0.27, 0.29, 0.27, skin);
+    this.head.add(this.skull);
     this.head.position.set(0, 1.68, 0.03);
     this.upper.add(this.head, this.armL, this.armR);
     this.armL.add(this.foreL); this.armR.add(this.foreR);
@@ -265,6 +276,15 @@ export class Zombie {
       this.tones.push(tone);
     });
     this.lastX = x; this.lastZ = z;
+  }
+
+  /** Runner only: distance to the head as drawn, or Infinity if missed or behind its own torso. */
+  rayHead(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number {
+    if (this.type !== 'runner') return Infinity;
+    this.group.position.x = this.x; this.group.position.z = this.z;
+    this.group.updateMatrixWorld();
+    const t = rayPart(this.skull, ox, oy, oz, dx, dy, dz);
+    return t < rayPart(this.torso, ox, oy, oz, dx, dy, dz) ? t : Infinity;
   }
 
   get alerted(): boolean {

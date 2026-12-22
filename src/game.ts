@@ -249,14 +249,16 @@ export class Game {
       if (door.open && !door.barricaded && door.openAmt > 0.5) continue;
       const t = rayBox(p.x, p.eye, p.z, d.x, d.y, d.z, door.box); if (t < tWall) tWall = t;
     }
-    let best: Zombie | null = null, bt = tWall;
+    let best: Zombie | null = null, bt = tWall, onHead = false;
     const zb = this.zbox;
     for (const z of this.zombies) {
       if (z.state === 'dead') continue;
       const r = 0.33 * z.scale;
       zb.minX = z.x - r; zb.maxX = z.x + r; zb.minZ = z.z - r; zb.maxZ = z.z + r; zb.minY = 0; zb.maxY = 1.85 * z.scale;
-      const t = rayBox(p.x, p.eye, p.z, d.x, d.y, d.z, zb);
-      if (t < bt) { bt = t; best = z; }
+      // The Runner's head swings outside its body box, so it is tested where it is drawn.
+      const th = z.rayHead(p.x, p.eye, p.z, d.x, d.y, d.z), skull = th < tWall;
+      const t = skull ? th : rayBox(p.x, p.eye, p.z, d.x, d.y, d.z, zb);
+      if (t < bt) { bt = t; best = z; onHead = skull; }
     }
     // tracer starts at the barrel (offset right/down from the eye) and ends where the round stops
     const end = best ? bt : Math.min(tWall, 60);
@@ -265,7 +267,7 @@ export class Game {
     if (end > 2.2) this.vfx.tracer(p.x + rx * 0.12 + d.x * 1.6, p.eye - 0.08 + d.y * 1.6, p.z + rz * 0.12 + d.z * 1.6, hx, hy, hz);
     if (!best && tWall < 60) this.vfx.impact(hx - d.x * 0.05, hy - d.y * 0.05, hz - d.z * 0.05, -d.x, -d.y, -d.z);
     if (best) {
-      const head = p.eye + d.y * bt > 1.5 * best.scale;
+      const head = onHead || p.eye + d.y * bt > 1.5 * best.scale;
       this.vfx.blood(hx, hy, hz, d.x, d.z, head ? 1.5 : 0.9);
       this.hits++; if (head) this.headshots++;
       this.hurtZombie(best, PISTOL_DMG * p.damageScale * (head ? weapons.pistol.head : 1), head);
