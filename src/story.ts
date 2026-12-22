@@ -126,7 +126,7 @@ export interface Save {
   player: { x: number; z: number; yaw: number; health: number; mag: number; reserve: number; boards: number; fuel: number; weapon: 'pipe' | 'pistol'; light: boolean };
   taken: string[]; items: Item[]; read: string[]; asked: boolean; stage: number;
   doors: { name: string; open: boolean; barricaded: boolean; locked: boolean; tried: boolean }[];
-  zombies: { type: ZType; x: number; z: number; hp: number }[];
+  zombies: { type: ZType; x: number; z: number; hp: number; pink?: true }[];
 }
 
 const KEY = 'pd.save', TYPES = ['walker', 'runner', 'brute'];
@@ -145,7 +145,7 @@ export function loadSave(): Save | null {
       && s.taken.every((k: unknown) => typeof k === 'string') && s.items.every((k: any) => ITEMS.includes(k)) && typeof s.asked === 'boolean' && count(s.stage) && s.stage <= 4
       && s.read.every((k: unknown) => NOTES.some(n => n.id === k))
       && s.doors.every((d: any) => typeof d.name === 'string' && [d.open, d.barricaded, d.locked, d.tried].every(b => typeof b === 'boolean'))
-      && s.zombies.length <= 60 && s.zombies.every((z: any) => TYPES.includes(z.type) && num(z.x, z.z, z.hp) && z.hp > 0);
+      && s.zombies.length <= 60 && s.zombies.every((z: any) => TYPES.includes(z.type) && num(z.x, z.z, z.hp) && z.hp > 0 && (z.pink === undefined || z.pink === true));
     return ok ? s : null;
   } catch { return null; }
 }

@@ -259,3 +259,15 @@ test('the Super waits in the stairwell, then follows the player out, bending und
   expect(r).toEqual({ waits: true, roused: true, hall: true, bent: true, upright: true, street: true, held: true, pounds: true, through: true });
   expect(errors).toEqual([]);
 });
+
+test('exactly one zombie is pink, before and after a checkpoint', async ({ page }) => {
+  const errors = await boot(page);
+  const pink = async () => (await state(page)).zombies.filter((z: any) => z.pink);
+  await pourInTrouble(page);
+  expect((await pink()).map((z: any) => z.type)).toEqual(['walker']);
+  await page.reload();
+  await page.waitForFunction(() => !!window.__game);
+  await page.click('#continueBtn');
+  expect((await pink()).map((z: any) => z.type)).toEqual(['walker']);
+  expect(errors).toEqual([]);
+});

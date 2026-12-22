@@ -115,7 +115,8 @@ export class Game {
       return;
     }
     this.addPickup('key', ...SPAWNS.key, 1.02); this.addPickup('cutters', ...SPAWNS.cutters, 0.4);
-    for (const [x, z] of SPAWNS.walkers) this.spawnZombie('walker', x, z);
+    // The Walker beside the fuel can in room 3 is pink, so every run meets it.
+    for (const at of SPAWNS.walkers) { const w = this.spawnZombie('walker', at[0], at[1]); if (at === SPAWNS.walkers[2]) w.paintPink(); }
     for (const [x, z] of SPAWNS.runners) this.spawnZombie('runner', x, z);
     for (const f of PLANS) for (const k of f.items) {
       const at = up(f.level - 1, k.x, k.z), type = k.type === 'key' ? 'flatkey' : k.type;
@@ -554,7 +555,7 @@ export class Game {
       player: { x: p.x, z: p.z, yaw: p.yaw, health: p.health, mag: p.mag, reserve: p.reserve, boards: p.boards, fuel: p.fuel, weapon: p.weapon, light: p.flashlightOn },
       taken: this.pickups.filter((k) => k.taken).map(pickKey), items: [...this.items], read: [...this.read], asked: this.batteryAsked, stage: this.superStage,
       doors: this.level.doors.map((d) => ({ name: d.name, open: d.open, barricaded: d.barricaded, locked: d.locked, tried: d.tried })),
-      zombies: this.zombies.filter((z) => z.state !== 'dead' && z.type !== 'boss').map((z) => ({ type: z.type, x: z.x, z: z.z, hp: z.hp })),
+      zombies: this.zombies.filter((z) => z.state !== 'dead' && z.type !== 'boss').map((z) => ({ type: z.type, x: z.x, z: z.z, hp: z.hp, ...(z.pink && { pink: true as const }) })),
     };
     this.onCheckpoint?.(this.checkpoint);
   }
@@ -590,6 +591,7 @@ export class Game {
       }
       const z = this.spawnZombie(k.type, at.x, at.z);
       z.hp = Math.min(z.maxHp, k.hp);
+      if (k.pink) z.paintPink();
     }
     if (s.power) this.setPowerOn();
     this.batteryAsked = s.asked; this.superStage = s.stage;
@@ -852,7 +854,7 @@ export class Game {
       phase: this.phase, time: this.time,
       wave: this.director.wave, completed: this.director.completed, credits: this.progress.credits,
       player: { x: p.x, y: p.eyeY, z: p.z, yaw: p.yaw, pitch: p.pitch, health: p.health, stamina: p.stamina, weapon: p.weapon, ammo: p.mag, reserve: p.reserve, boards: p.boards, fuelCarried: p.fuel, items: [...this.items], god: p.god, dead: p.dead, reloading: p.reloadT > 0 },
-      zombies: this.zombies.map((z) => ({ id: z.id, type: z.type, state: z.state, hp: z.hp, x: z.x, z: z.z })),
+      zombies: this.zombies.map((z) => ({ id: z.id, type: z.type, state: z.state, hp: z.hp, x: z.x, z: z.z, pink: z.pink })),
       objective: { fuelDelivered: this.fuelDelivered, fuelNeeded: FUEL_NEEDED, powerOn: this.powerOn, bossSpawned: this.bossSpawned, bossDead: this.bossDead, superStage: this.superStage, step: STEPS[this.step].id },
       doors: this.level.doors.map((d) => ({ id: d.id, name: d.name, x: d.x, z: d.z, open: d.open, locked: d.locked, tried: d.tried, barricaded: d.barricaded, breakTimer: d.breakTimer })),
       pickups: this.pickups.filter((k) => !k.taken).map((k) => ({ type: k.type, x: k.x, z: k.z })),

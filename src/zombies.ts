@@ -303,6 +303,14 @@ export class Zombie {
     return this.state === 'chase' || this.state === 'attack' || this.state === 'telegraph' || this.state === 'charge' || this.state === 'recover';
   }
 
+  /** The one pink zombie: skin and clothes keep their light and dark, only the hue changes. */
+  pink = false;
+  paintPink() {
+    this.pink = true;
+    for (const t of this.tones) { const light = 0.42 + 1.5 * Math.sqrt(0.3 * t.r + 0.59 * t.g + 0.11 * t.b); t.setHex(0xe0528f).multiplyScalar(light); }
+    return this;
+  }
+
   investigate(x: number, z: number) {
     if (this.state === 'dead' || this.state === 'flee' || this.alerted) return;
     this.loose = true;
