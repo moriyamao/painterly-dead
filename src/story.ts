@@ -18,7 +18,7 @@ export const STEPS: Step[] = [
   { id: 'fuel', act: 'Blackout', text: g => g.fuelText(), target: g => g.fuelTarget(), done: g => g.powerOn },
   {
     id: 'boss', act: 'The Super', checkpoint: true,
-    text: () => 'Kill <b>The Super</b> in the condo stairwell lobby (red door at the far end of the corridor).',
+    text: g => g.boss?.loose ? 'He is out of the stairwell. Kill <b>The Super</b>.' : 'Kill <b>The Super</b> in the condo stairwell lobby (red door at the far end of the corridor).',
     target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, 'The Super') : null,
     done: g => g.bossDead,
   },

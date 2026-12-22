@@ -231,3 +231,28 @@ test('waves keep both doors open and leave the story items out', async ({ page }
   for (const name of ['kiosk', 'shed']) expect(s.doors.find((d: any) => d.name === name)).toMatchObject({ locked: false, open: true });
   expect(s.pickups.some((p: any) => ['key', 'cutters', 'fuel'].includes(p.type))).toBe(false);
 });
+
+test('the Super waits in the stairwell, then follows the player out, bending under the door frames', async ({ page }) => {
+  const errors = await boot(page);
+  const r = await page.evaluate(async () => {
+    const { Game } = await import('/src/game.ts' as string);
+    const g: any = new Game(false, 'normal'), out: any = {}; g.phase = 'playing'; g.setGodMode(true); g.zombies.length = 0; g.turnPowerOn();
+    const B = g.boss, exit = g.level.doors.find((d: any) => d.isExit);
+    g.teleportPlayer(4, 0, 32); g.advance(10); out.waits = B.z < 16 && !B.loose;
+    g.teleportPlayer(32, 0, 15); B.yaw = Math.atan2(32 - B.x, 15 - B.z); g.advance(1); out.roused = B.loose;
+    const chase = (x: number, z: number, limit: number) => {
+      g.teleportPlayer(x, 0, z); let t = 0, bent = 0;
+      while (t < limit && Math.hypot(B.x - x, B.z - z) > 1.8) { g.advance(1 / 30); t += 1 / 30; if (Math.abs(B.z - exit.z) < 0.2) bent = Math.max(bent, B.duck); }
+      return { reached: t < limit, bent };
+    };
+    const hall = chase(12, 20, 40); out.hall = hall.reached; out.bent = hall.bent > 0.9;
+    out.upright = B.duck < 0.1; out.street = chase(-10, 20, 40).reached;
+    // A barricade holds him for a while, not for good.
+    const front = g.level.doors.find((d: any) => d.name === 'front');
+    B.x = -4; B.z = 20; g.setDoor(front, false); front.barricaded = true; front.breakTimer = 0; g.teleportPlayer(8, 0, 20);
+    g.advance(4); out.held = B.x < 2; out.pounds = B.breaking; g.advance(20); out.through = B.x > 2;
+    return out;
+  });
+  expect(r).toEqual({ waits: true, roused: true, hall: true, bent: true, upright: true, street: true, held: true, pounds: true, through: true });
+  expect(errors).toEqual([]);
+});

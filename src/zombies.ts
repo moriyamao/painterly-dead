@@ -16,8 +16,8 @@ export const Z_STATS = {
   boss: { hp: 600, speed: 2.5, dps: 15, scale: 1.55, radius: 0.6, windup: 0.5, period: 0.7, accent: 0x2f4257 },
 };
 const CHARGE_TELEGRAPH = 1.2, CHARGE_DMG = 35, CHARGE_SPEED = 11;
-/** The Super never leaves the stairwell lobby: its path targets are clamped to this rectangle. */
-export const BOSS_LEASH = { minX: 26.7, maxX: 37.5, minZ: 4.4, maxZ: 15.5 };
+/** The Super waits in the stairwell lobby until he sees or hears the player. After that nothing holds him. */
+const BOSS_DEN = { minX: 26.7, maxX: 37.5, minZ: 4.4, maxZ: 15.5 };
 
 /** Unit block with cut corners: sloped at the top, widest near it, narrowing downwards. Nearly every part uses it. */
 function taperGeo(): THREE.BufferGeometry {
@@ -228,6 +228,11 @@ export class Zombie {
   private visible = false;
   private voiceT = Math.random() * 4; // sound only, so it stays off the seeded sequence
   windingUp = false;
+  /** The Super only: he has been roused and hunts for good. */
+  loose = false;
+  private stuckT = 0;
+  /** 0 upright, 1 bent under a door frame. */
+  duck = 0;
   path: Pt[] | null = null; pathI = 0; repathT = 0;
   tx = 0; tz = 0; lastX = 0; lastZ = 0;
   stateT = 0; attackT = 0; lostT = 0; staggerT = 0; deadT = 0; wanderT = 0; groanT: number; walkPhase = 0; doorWait = 0;
@@ -293,6 +298,7 @@ export class Zombie {
 
   investigate(x: number, z: number) {
     if (this.state === 'dead' || this.alerted) return;
+    this.loose = true;
     this.tx = x; this.tz = z;
     this.path = null; this.repathT = 0; this.stateT = 0;
     if (this.state !== 'stagger') this.state = 'investigate';
@@ -311,6 +317,7 @@ export class Zombie {
       return true;
     }
     if (this.type === 'boss') {
+      this.loose = true;
       if (this.state === 'wander' || this.state === 'investigate') this.state = 'chase';
     } else {
       this.state = 'stagger'; this.staggerT = 0.45;
@@ -325,13 +332,14 @@ export class Zombie {
   }
 
   private toChase(g: Game) {
+    this.loose = true;
     this.state = 'chase'; this.lostT = 0; this.repathT = 0; this.lastX = g.player.x; this.lastZ = g.player.z;
     g.audio.speak(this, 'alert');
   }
 
   private setPath(tx: number, tz: number, g: Game) {
-    if (this.type === 'boss') {
-      const L = BOSS_LEASH;
+    if (this.type === 'boss' && !this.loose) {
+      const L = BOSS_DEN;
       tx = Math.max(L.minX, Math.min(L.maxX, tx)); tz = Math.max(L.minZ, Math.min(L.maxZ, tz));
     }
     this.path = g.level.nav.findPath(this.x, this.z, tx, tz, g.doorCost, this.pathBuffer, this.waypoints);
@@ -339,14 +347,21 @@ export class Zombie {
   }
 
   private move(dx: number, dz: number, g: Game) {
-    g.collide(this.x + dx, this.z + dz, this.radius, this.tmp);
+    g.collide(this.x + dx, this.z + dz, this.girth, this.tmp);
     this.x = this.tmp.x; this.z = this.tmp.z;
-    if (this.type === 'boss') this.keepInLobby();
   }
 
-  keepInLobby() {
-    this.x = Math.max(BOSS_LEASH.minX, Math.min(BOSS_LEASH.maxX, this.x));
-    this.z = Math.max(BOSS_LEASH.minZ, Math.min(BOSS_LEASH.maxZ, this.z));
+  /** The Super is wider than the paths are clear, so he turns a shoulder in doorways and wherever he catches on something. */
+  get girth() { return this.type === 'boss' && (this.duck > 0.2 || this.stuckT > 0.2) ? 0.36 : this.radius; }
+
+  /** How far he must bend for the nearest door frame. */
+  private frameAhead(g: Game): number {
+    let near = 9;
+    for (const d of g.level.doors) {
+      const across = Math.abs(d.axis === 'x' ? this.x - d.x : this.z - d.z), through = Math.abs(d.axis === 'x' ? this.z - d.z : this.x - d.x);
+      if (across < d.width / 2 + 0.4 && through < near) near = through;
+    }
+    return smooth(unit((1.9 - near) / 0.8));
   }
 
   /** Follow the current path. Returns true once the end is reached (or there is no path). */
@@ -378,7 +393,9 @@ export class Zombie {
     const dx = wp.x - this.x, dz = wp.z - this.z;
     const dl = Math.hypot(dx, dz);
     if (dl < 0.25) { this.pathI++; return this.pathI >= path.length; }
+    const ox = this.x, oz = this.z;
     this.move((dx / dl) * speed * dt, (dz / dl) * speed * dt, g);
+    if (this.type === 'boss') this.stuckT = Math.hypot(this.x - ox, this.z - oz) < speed * dt * 0.5 ? Math.min(1, this.stuckT + dt) : Math.max(0, this.stuckT - dt * 0.5);
     this.yaw = lerpAngle(this.yaw, Math.atan2(dx, dz), dt * 8);
     this.stepAhead(dt, this.type === 'walker' ? speed * WALKER_CADENCE : 2.5 + speed * 2.2, g);
     return false;
@@ -429,6 +446,7 @@ export class Zombie {
     const atkRange = this.radius + 0.95;
     const stats = Z_STATS[this.type];
     this.group.rotation.x = 0;
+    if (this.type === 'boss') this.duck += (this.frameAhead(g) - this.duck) * Math.min(1, dt * (this.state === 'charge' ? 25 : 10));
 
     switch (this.state) {
       case 'stagger':
@@ -461,7 +479,7 @@ export class Zombie {
       case 'chase': {
         if (sees) { this.lostT = 0; this.lastX = p.x; this.lastZ = p.z; } else this.lostT += dt;
         if (p.dead) { this.state = 'wander'; this.path = null; break; }
-        if (this.lostT > 4 && !g.waveMode) { this.state = 'wander'; this.investigate(this.lastX, this.lastZ); break; }
+        if (this.lostT > 4 && !g.waveMode && this.type !== 'boss') { this.state = 'wander'; this.investigate(this.lastX, this.lastZ); break; }
         if (sees && d < atkRange) {
           this.state = 'attack'; this.windingUp = true; this.attackT = stats.windup;
           this.windUpSound(g);
@@ -471,8 +489,8 @@ export class Zombie {
           this.chargeCd -= dt;
           if (sees && d > 3.5 && d < 13 && this.chargeCd <= 0) { this.state = 'telegraph'; this.stateT = 0; g.audio.windUp(this); break; }
         }
-        // for the first second after losing sight they still "sense" where you are
-        const track = this.lostT < 1 || g.waveMode;
+        // for the first second after losing sight they still "sense" where you are; The Super always does
+        const track = this.lostT < 1 || g.waveMode || this.type === 'boss';
         const tx = track ? p.x : this.lastX, tz = track ? p.z : this.lastZ;
         this.repathT -= dt;
         if (this.repathT <= 0) { this.setPath(tx, tz, g); this.repathT = (d > 14 ? 1 : 0.35) + g.rnd() * 0.2; }
@@ -791,7 +809,7 @@ export class Zombie {
     else this.bossPose(wave, k);
     this.posed = true;
 
-    const p = this.pose;
+    const p = this.pose, duck = this.duck, bent = p[LEAN] + duck * Math.max(0, 1.02 - p[LEAN]);
     this.group.rotation.x += p[TILT];
     const hurt = this.flinch * this.flinch * Math.min(1, (1 - this.flinch) * 6) * (this.type === 'runner' ? 1 : this.type === 'brute' ? 0.6 : 0.4);
     for (const f of FEET) {
@@ -804,10 +822,11 @@ export class Zombie {
     // Weight settles over the planted leg just after it lands.
     const load = Math.sin(this.walkPhase - 0.75) * k, bob = -Math.cos(this.walkPhase * 2 - (this.type === 'runner' ? 1.9 : 1.2)) * L.bob * k;
     const sway = load * (this.type === 'brute' ? 0.075 : this.type === 'boss' ? 0.05 : 0.02);
-    this.stand(L, L.hip + p[DROP] + bob - 0.07 * hurt, p[BACK] - 0.05 * hurt, sway, p[SPREAD]);
-    this.upper.rotation.set(p[LEAN] - 0.4 * hurt, p[TWIST] + 0.4 * hurt * this.hurtSide, p[ROLL] - load * (this.type === 'brute' ? 0.09 : 0.04));
-    this.head.rotation.set(p[NOD] - 0.35 * hurt, -p[TWIST] * 0.8, load * 0.05 + 0.25 * hurt * this.hurtSide);
-    this.armL.rotation.set(p[ARM_L] + 0.5 * hurt, 0, -p[OUT_L] - 0.3 * hurt); this.armR.rotation.set(p[ARM_R] + 0.5 * hurt, 0, p[OUT_R] + 0.3 * hurt);
+    this.stand(L, L.hip + p[DROP] + bob - 0.07 * hurt - 0.2 * duck * unit(1 + p[DROP] * 3), p[BACK] - 0.05 * hurt - 0.12 * duck, sway, p[SPREAD]);
+    this.upper.rotation.set(bent - 0.4 * hurt, p[TWIST] + 0.4 * hurt * this.hurtSide, p[ROLL] - load * (this.type === 'brute' ? 0.09 : 0.04));
+    this.head.rotation.set(p[NOD] - 0.35 * hurt - 0.35 * duck, -p[TWIST] * 0.8, load * 0.05 + 0.25 * hurt * this.hurtSide);
+    // Bent under a frame, one hand feels ahead for it and the other hangs.
+    this.armL.rotation.set(p[ARM_L] + 0.5 * hurt - 0.75 * duck, 0, -p[OUT_L] - 0.3 * hurt); this.armR.rotation.set(p[ARM_R] + 0.5 * hurt - 0.45 * duck, 0, p[OUT_R] + 0.3 * hurt);
     this.foreL.rotation.x = p[ELBOW_L]; this.foreR.rotation.x = p[ELBOW_R];
     if (this.keys) this.keys.rotation.set(-p[LEAN] * 0.7 - 0.3 * Math.abs(wave), 0, 0.3 * load);
   }
@@ -881,6 +900,7 @@ export class Zombie {
     } else {
       const hot = this.alerted, lean = 0.12 + breath;
       this.body(9, lean, 0.15 * wave, -0.02, -0.06, 0.02, -lean + 0.1);
+      if (this.breaking) { this.pound(1.2); return; }
       this.arms(9, -lean + (hot ? -0.25 : 0) - 0.42 * wave, -lean + (hot ? -0.25 : 0) + 0.42 * wave, hot ? -0.75 : -0.3, hot ? -0.75 : -0.3, 0.16, 0.16);
     }
   }
