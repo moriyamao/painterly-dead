@@ -454,8 +454,41 @@ export class Level {
     this.box(x - 1.9, x - 0.6, h + 0.1, h + 1.1, z - 0.7, z + 0.8, leaf2, false);
   }
   private shell(x0: number, x1: number, z0: number, z1: number, h: number, color: number) {
-    this.box(x0, x1, 0, h, z0, z1, mat(color, 'facade'));
+    const face = mat(color, 'facade');
+    this.box(x0, x1, 0, h, z0, z1, face);
     this.box(x0 - 0.3, x1 + 0.3, h, h + 0.4, z0 - 0.3, z1 + 0.3, mat(C.plasterDark, 'grunge'), false);
+    // All upper floors sit on the original solid footprint.
+    const x = (x0 + x1) / 2, z = (z0 + z1) / 2;
+    const trim = mat(C.plasterDark, 'grunge');
+    if (h >= 12) {
+      const rise = h === 18 ? 10 : h * 0.42;
+      this.box(x0 + 2, x1 - 2, h + 0.4, h + rise, z0 + 2, z1 - 2, face, false);
+      this.box(x0 + 1.8, x1 - 1.8, h + rise, h + rise + 0.45, z0 + 1.8, z1 - 1.8, trim, false);
+      h += rise + 0.45;
+    }
+    if (x0 === -2) {
+      const brass = mat(0xc8a364, 'none', 0x764420, 0.42);
+      // Fluted crown and tapering setbacks on the north block.
+      for (const w of [6, 4, 2, 1]) {
+        this.box(x - w, x + w, h, h + 3, z - w, z + w, face, false);
+        for (const dx of [-w, 0, w]) {
+          this.box(x + dx - 0.21, x + dx + 0.21, h, h + 3.4, z - w - 0.18, z - w + 0.18, brass, false);
+        }
+        h += 3;
+      }
+      this.box(x - 0.26, x + 0.26, h, h + 6, z - 0.26, z + 0.26, brass, false);
+    } else if (h < 10 || z0 === 58) {
+      const iron = mat(C.metal);
+      const cx = x - 2, cz = z0 + 3.2, base = h + 2.4;
+      for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
+        this.box(cx + dx - 0.1, cx + dx + 0.1, h, base, cz + dz - 0.1, cz + dz + 0.1, iron, false);
+      }
+      const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.8, 3.1, 12), mat(C.rust, 'planks'));
+      const lid = new THREE.Mesh(new THREE.ConeGeometry(2.1, 1.4, 12), iron);
+      tank.position.set(cx, base + 1.55, cz);
+      lid.position.set(cx, base + 3.8, cz);
+      this.group.add(tank, lid);
+    }
   }
   private lamp(x: number, z: number, armX: number) {
     this.box(x - 0.08, x + 0.08, 0, 5, z - 0.08, z + 0.08, mat(C.metal));
@@ -556,6 +589,11 @@ export class Level {
     this.box(-39.4, -39, 0, 2.6, -39.4, 79.4, fence); this.box(79, 79.4, 0, 2.6, -39.4, 79.4, fence);
     this.box(-39.4, 79.4, 0, 2.6, -39.4, -39, fence); this.box(-39.4, 79.4, 0, 2.6, 79, 79.4, fence);
 
+    // Distant infill beyond the perimeter fence cannot interfere with navigation.
+    for (const [x, h] of [[-32, 22], [-14, 31], [4, 23], [22, 27], [40, 34], [58, 22], [76, 29]]) {
+      this.box(x - 8, x + 8, 0, h, 81, 96, mat(0x5e6b72, 'facade'), false);
+      this.box(x - 8, x + 8, 0, 46 - h, -58, -42, mat(0x5a626b, 'facade'), false);
+    }
     const sky = new THREE.Mesh(new THREE.SphereGeometry(280, 24, 12), skyMaterial());
     // Follow the eye, keeping the dome behind the fog and inside the tier's far plane.
     sky.frustumCulled = false;

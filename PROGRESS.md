@@ -47,3 +47,7 @@ Medium pond before/after 60/60 fps (16.67 ms mean), build and Edge 30/30. Tunabl
 ### Furnish room2 within the original furniture footprints
 
 Build and Edge 30/30. Lit Medium 60 fps both, 16.7 ms median, scene 2.08 to 2.22 ms. Shared powered trim, baked and analytic fill, displaced cushions, painted chrome and cloth. Fine loops subtle. Chair outside capture. Next skyline.
+
+### Step the skyline and add rooftop tanks and a Deco spire
+
+Medium city before and skyline 60 fps, median 16.7 ms. Build, boot, open world and flicker passed on Edge. Infill beyond perimeter. Next glass and cladding.
