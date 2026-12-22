@@ -6,7 +6,7 @@ import { rayBox } from './physics';
 import { bring, floorAt, heightAt, warp } from './floors';
 
 export type ZType = 'walker' | 'runner' | 'brute' | 'boss';
-export type ZState = 'wander' | 'investigate' | 'chase' | 'attack' | 'stagger' | 'dead' | 'telegraph' | 'charge' | 'recover';
+export type ZState = 'wander' | 'investigate' | 'chase' | 'attack' | 'stagger' | 'dead' | 'telegraph' | 'charge' | 'recover' | 'flee';
 
 export const HEAR_RANGE = 15, SIGHT_RANGE = 12, SIGHT_COS = Math.cos((35 * Math.PI) / 180);
 export const BARRICADE_BREAK_T = 8;
@@ -231,6 +231,8 @@ export class Zombie {
   private visible = false;
   private voiceT = Math.random() * 4; // sound only, so it stays off the seeded sequence
   windingUp = false;
+  /** The Super only: he backs off instead of dropping below this health. */
+  least = 0;
   /** The Super only: he has been roused and hunts for good. */
   loose = false;
   private stuckT = 0;
@@ -302,7 +304,7 @@ export class Zombie {
   }
 
   investigate(x: number, z: number) {
-    if (this.state === 'dead' || this.alerted) return;
+    if (this.state === 'dead' || this.state === 'flee' || this.alerted) return;
     this.loose = true;
     this.tx = x; this.tz = z;
     this.path = null; this.repathT = 0; this.stateT = 0;
@@ -311,6 +313,7 @@ export class Zombie {
 
   hit(dmg: number, g: Game): boolean {
     if (this.state === 'dead') return false;
+    if (this.least && this.hp - dmg <= this.least) { this.hp = this.least; this.flinch = 1; g.superFlees(); return false; }
     this.hp -= dmg; this.flinch = 1; this.hurtSide = -this.hurtSide;
     this.lastX = g.player.x; this.lastZ = g.player.z; this.lostT = 0;
     if (this.type === 'boss' && !this.spawnedAdds && this.hp <= this.maxHp / 2 && this.hp > 0) {
@@ -432,6 +435,8 @@ export class Zombie {
     const p = g.player, by = bring(p, this, this.shift), px = p.x - by.x, pz = p.z - by.z;
     const dx = px - this.x, dz = pz - this.z;
     const d = Math.hypot(dx, dz);
+    // Nobody wanders on a storey the player cannot see.
+    if (this.state === 'wander' && this.type !== 'boss' && floorAt(this.x, this.z) !== g.storey) return;
     if (d > 14 && this.type !== 'boss' && !this.breaking) {
       this.lodT += dt;
       if (this.lodT < 0.1 - 1e-8) return;
@@ -501,7 +506,7 @@ export class Zombie {
         const track = this.lostT < 1 || g.waveMode || this.type === 'boss';
         const tx = track ? p.x : this.lastX, tz = track ? p.z : this.lastZ;
         this.repathT -= dt;
-        if (this.repathT <= 0) { this.setPath(tx, tz, g); this.repathT = (d > 14 ? 1 : 0.35) + g.rnd() * 0.2; }
+        if (this.repathT <= 0) { this.setPath(tx, tz, g); this.repathT = (d > 60 ? 2.2 : d > 14 ? 1 : 0.35) + g.rnd() * 0.2; }
         this.follow(dt, this.speed, g);
         break;
       }
@@ -541,6 +546,11 @@ export class Zombie {
         if (this.stateT > 1.0 || moved < CHARGE_SPEED * dt * 0.3) { this.state = 'recover'; this.stateT = 0; this.chargeCd = 4.5; if (moved < CHARGE_SPEED * dt * 0.3) { g.audio.thud(); g.vfx.dust(this.x + this.chargeDx * 0.8, 0.6, this.z + this.chargeDz * 0.8, 22); if (d < 14) p.shake = Math.max(p.shake, 0.9 - d * 0.05); } }
         break;
       }
+      case 'flee':
+        this.repathT -= dt;
+        if (this.repathT <= 0) { this.setPath(this.tx, this.tz, g); this.repathT = 0.8; }
+        this.follow(dt, 6.2, g);
+        break;
       case 'recover':
         this.stateT += dt;
         if (this.stateT > 0.9) { this.state = 'chase'; this.repathT = 0; }

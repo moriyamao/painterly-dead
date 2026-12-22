@@ -1,6 +1,11 @@
 import type { Game } from './game';
 import type { ZType } from './zombies';
 import { difficulty } from './progression';
+import { OFFSET } from './floors';
+
+/** A place on an upper storey: 1 is the second floor. Coordinates are those of the plan. */
+export const up = (storey: number, x: number, z: number) => ({ x: x + OFFSET[storey].x, z: z + OFFSET[storey].z });
+export const PLACES = { refuge: up(2, 29, 25), theo: up(2, 29, 29.8), radio: up(3, 3.1, 24.8), hall: up(3, 20, 13), flatkey: up(1, 26, 25), battery: up(1, 34, 28.3) };
 
 export interface Mark { x: number; z: number; label: string }
 export interface Step {
@@ -20,13 +25,39 @@ export const STEPS: Step[] = [
     id: 'boss', act: 'The Super', checkpoint: true,
     text: g => g.boss?.loose ? 'He is out of the stairwell. Kill <b>The Super</b>.' : 'Kill <b>The Super</b> in the condo stairwell lobby (red door at the far end of the corridor).',
     target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, 'The Super') : null,
-    done: g => g.bossDead,
+    done: g => g.superStage > 0,
   },
-  { id: 'done', act: 'The Super', text: () => 'The stairwell is clear.', target: () => null, done: () => false },
+  {
+    id: 'climb', act: 'The building wakes up', checkpoint: true,
+    text: () => 'The Super broke through the barricade on the stairs. Go up after him.',
+    target: g => g.pointAt(PLACES.refuge, 'Upstairs'), done: g => g.reachedRefuge,
+  },
+  {
+    id: 'refuge', act: 'The building wakes up', checkpoint: true,
+    text: () => 'There are people alive in <b>flat 3B</b>. Talk to them.',
+    target: g => g.pointAt(PLACES.theo, 'Survivors'), done: g => g.batteryAsked || g.items.has('battery'),
+  },
+  {
+    id: 'battery', act: 'The building wakes up', checkpoint: true,
+    text: g => g.items.has('flatkey') ? 'Take the pump battery from the fish keeper\u2019s <b>flat 2C</b>, on the second floor.' : 'The radio needs a battery. The fish keeper in <b>2C</b> has one, and the family in <b>2B</b> kept the spare key.',
+    target: g => g.items.has('flatkey') ? g.pointAt(PLACES.battery, 'Battery') : g.pointAt(PLACES.flatkey, 'Flat 2B'), done: g => g.items.has('battery'),
+  },
+  {
+    id: 'radio', act: 'The building wakes up', checkpoint: true,
+    text: g => g.superStage === 2 ? 'He heard you. Get away from <b>The Super</b>, or hurt him until he backs off. Then take the battery to the <b>radio room, 4A</b>.' : 'Take the battery to the <b>radio room, 4A</b>, on the fourth floor.',
+    target: g => g.pointAt(PLACES.radio, 'Radio'), done: g => g.radioUsed,
+  },
+  {
+    id: 'hunt', act: 'The building wakes up', checkpoint: true,
+    text: () => 'The Super is on this floor. Finish it.',
+    target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, 'The Super') : null, done: g => g.bossDead,
+  },
+  { id: 'done', act: 'The building wakes up', text: () => 'It is quiet.', target: () => null, done: () => false },
 ];
 
 /** Things carried for a lock. Never used up, so nothing can be wasted. */
-export type Item = 'key' | 'cutters';
+export const ITEMS = ['key', 'cutters', 'flatkey', 'battery'] as const;
+export type Item = typeof ITEMS[number];
 export interface Lock { item: Item; place: string; tried: string; hint: string; prompt: string; opened: string; hold: number }
 /** Story locks by door name. The item is never behind its own lock. */
 export const LOCKS: Record<string, Lock> = {
@@ -41,6 +72,12 @@ export const LOCKS: Record<string, Lock> = {
     tried: 'Chained shut. A tag on the chain: BOLT CUTTERS LENT TO ROOM 5.',
     hint: 'The shed is chained. The bolt cutters were lent to <b>room 5</b> in the condo.',
     opened: 'The chain drops. Something in the park heard it.',
+  },
+  '2C': {
+    item: 'flatkey', place: 'Flat 2B', prompt: 'Unlock flat 2C', hold: 0,
+    tried: 'Locked. A card by the bell: SPARE KEY WITH THE FAMILY IN 2B.',
+    hint: 'Flat 2C is locked. The family in <b>2B</b> has the spare key.',
+    opened: 'Warm, stale water. Nothing hums in here any more.',
   },
 };
 
@@ -68,13 +105,26 @@ export const NOTES: Note[] = [
     'The stairwell lock fails shut when the lights go. I will wait in there until somebody gets them back on.',
     'My arm is worse where the tenant from the second floor bit me.',
     'If I do not answer, do not come in.', 'The Super'] },
+  { id: 'fishkey', ...up(1, 26.2, 22.4), y: 0.56, title: 'For the twins\u2019 party', text: [
+    'I am sorry to miss the cake. I have to sit with the tank until the power is back. The little pump battery will not last them the week.',
+    'You have my spare key. If I do not come down by Sunday, please feed them.', 'Your neighbour in 2C'] },
+  { id: 'watch', ...up(2, 28.1, 28.3), y: 0.83, title: 'Watch list', text: [
+    'Ines, ten to two. Theo, two to six. Okafor, whenever he likes, he does not sleep.',
+    'The shotgun stays in 3C with whoever is on watch. Nobody has been in 3C since Tuesday.',
+    'If he comes up the stairs, no lights and no talking. He counts the doors.'] },
+  { id: 'log', ...up(3, 10, 33.4), y: 0.83, title: 'Radio log', text: [
+    'Mon  Fire station. No answer.', 'Tue  Hospital. A recording.', 'Wed  Transit office at the end of the park walk. A voice! They still have a bus and a driver.',
+    'Thu  Battery flat before I could say how many of us there are.'] },
+  { id: 'ledger', ...up(3, 20.55, 25.9), y: 0.85, title: 'Keys', text: [
+    '1 to 6, returned. 2A, returned. 2B, returned. 2D, returned.', '3B, not returned. 3B, not returned. 3B, not returned.',
+    'They have moved furniture onto my stairs. I will have to charge them for that.'] },
 ];
 
 export interface Save {
-  v: 2; mode: keyof typeof difficulty; step: string;
+  v: 3; mode: keyof typeof difficulty; step: string;
   time: number; kills: number; shots: number; hits: number; headshots: number; fuel: number; power: boolean;
   player: { x: number; z: number; yaw: number; health: number; mag: number; reserve: number; boards: number; fuel: number; weapon: 'pipe' | 'pistol'; light: boolean };
-  taken: string[]; items: Item[]; read: string[];
+  taken: string[]; items: Item[]; read: string[]; asked: boolean; stage: number;
   doors: { name: string; open: boolean; barricaded: boolean; locked: boolean; tried: boolean }[];
   zombies: { type: ZType; x: number; z: number; hp: number }[];
 }
@@ -87,12 +137,12 @@ const count = (...n: unknown[]) => n.every(v => Number.isSafeInteger(v) && (v as
 export function loadSave(): Save | null {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || 'null'), p = s?.player;
-    const ok = s && s.v === 2 && Object.hasOwn(difficulty, s.mode) && STEPS.some(k => k.id === s.step && k.id !== 'done')
+    const ok = s && s.v === 3 && Object.hasOwn(difficulty, s.mode) && STEPS.some(k => k.id === s.step && k.id !== 'done')
       && num(s.time) && s.time >= 0 && count(s.kills, s.shots, s.hits, s.headshots, s.fuel) && s.fuel <= 3
       && typeof s.power === 'boolean' && s.power === (s.step !== 'fuel')
       && num(p.x, p.z, p.yaw, p.health) && p.health > 0 && count(p.mag, p.reserve, p.boards, p.fuel)
       && (p.weapon === 'pipe' || p.weapon === 'pistol') && typeof p.light === 'boolean'
-      && s.taken.every((k: unknown) => typeof k === 'string') && s.items.every((k: unknown) => k === 'key' || k === 'cutters')
+      && s.taken.every((k: unknown) => typeof k === 'string') && s.items.every((k: any) => ITEMS.includes(k)) && typeof s.asked === 'boolean' && count(s.stage) && s.stage <= 4
       && s.read.every((k: unknown) => NOTES.some(n => n.id === k))
       && s.doors.every((d: any) => typeof d.name === 'string' && [d.open, d.barricaded, d.locked, d.tried].every(b => typeof b === 'boolean'))
       && s.zombies.length <= 60 && s.zombies.every((z: any) => TYPES.includes(z.type) && num(z.x, z.z, z.hp) && z.hp > 0);
