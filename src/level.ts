@@ -432,13 +432,47 @@ export class Level {
   }
 
   // ---- open world ----------------------------------------------------------
-  private car(x: number, z: number, alongX: boolean, color: number) {
+  private car(x: number, z: number, alongX: boolean, color: number, kind: 'sedan' | 'wagon' | 'pickup' | 'taxi' | 'wreck' = 'sedan') {
     const L = 4.2, W = 1.8;
     const lx = alongX ? L : W, lz = alongX ? W : L;
     const x0 = x - lx / 2, x1 = x + lx / 2, z0 = z - lz / 2, z1 = z + lz / 2;
-    this.box(x0, x1, 0.3, 1.0, z0, z1, mat(color, 'grunge'), false);
-    const ix = alongX ? 1.0 : 0.12, iz = alongX ? 0.12 : 1.0;
-    this.box(x0 + ix, x1 - ix, 1.0, 1.55, z0 + iz, z1 - iz, mat(0x1f2a3a), false);
+    const paint = mat(color, 'grunge'), glass = mat(0x1f2a3a), iron = mat(C.metal);
+    const cab = kind === 'taxi' || kind === 'wreck';
+    const rear = kind === 'wagon' ? -1.88 : kind === 'pickup' ? -0.22 : -1.15;
+    const part = (a: number, b: number, c: number, d: number, bottom: number, top: number, m: THREE.Material) =>
+      alongX ? this.box(x + a, x + b, bottom, top, z + c, z + d, m, false)
+        : this.box(x + c, x + d, bottom, top, z + a, z + b, m, false);
+    part(-2.1, 2.1, -0.9, 0.9, 0.3, 0.83, paint);
+    part(-2.1, kind === 'wreck' ? 1.17 : 2.1, -0.9, 0.9, 0.83, 1, paint);
+    part(rear, 1.03, -0.77, cab ? 0.36 : 0.77, 1, 1.46, glass);
+    part(rear, 1.03, -0.8, 0.8, 1.46, 1.55, paint);
+    part(-0.09, 0.05, -0.8, 0.8, 1, 1.46, paint);
+    part(2.05, 2.11, -0.85, 0.85, 0.34, 0.46, iron);
+    for (const side of [-0.63, 0.63]) {
+      part(2.07, 2.11, side - 0.19, side + 0.19, 0.55, 0.78, mat(C.bone));
+      part(-2.11, -2.07, side - 0.19, side + 0.19, 0.61, 0.83, mat(C.rust));
+    }
+    if (kind === 'pickup') {
+      part(-2.04, -0.25, -0.74, 0.74, 1, 1.02, glass);
+      for (const side of [-0.83, 0.83]) part(-2.07, -0.25, side - 0.07, side + 0.07, 1, 1.21, paint);
+    }
+    if (cab) {
+      part(-0.3, 0.25, -0.39, 0.39, 1.55, 1.76, mat(C.bone, 'none', 0xd09028, 0.37));
+      for (let i = -5; i < 5; i++) {
+        const y = i % 2 ? 0.67 : 0.78;
+        part(i * 0.21, i * 0.21 + 0.21, -0.91, 0.91, y, y + 0.11, glass);
+      }
+      // Tilt a passenger door out of the recessed cabin within the existing clearance.
+      const door = part(0.08, 1, 0.62, 0.67, 0.54, 1.4, paint);
+      door.matrixAutoUpdate = true;
+      door.rotation.y = alongX ? 0.54 : -0.54;
+      if (kind === 'wreck') {
+        part(1.17, 1.93, -0.66, 0.66, 0.83, 0.91, glass);
+        const hood = part(1.17, 2, -0.81, 0.81, 1.1, 1.18, paint);
+        hood.matrixAutoUpdate = true;
+        if (alongX) hood.rotation.z = 0.78; else hood.rotation.x = -0.78;
+      }
+    }
     const wheel = mat(0x15161a);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       const wx = x + sx * (lx / 2 - (alongX ? 0.8 : 0.1)), wz = z + sz * (lz / 2 - (alongX ? 0.1 : 0.8));
@@ -528,13 +562,13 @@ export class Level {
     // parking for residents, south of the tower
     this.box(-3, 30, -0.6, -0.02, -24, 3.5, asphalt, false);
     for (let x = 0; x <= 27; x += 3) { this.box(x - 0.06, x + 0.06, -0.02, -0.005, -23, -18, line, false); this.box(x - 0.06, x + 0.06, -0.02, -0.005, -3, 2, line, false); }
-    this.car(1.5, -20.5, false, 0x6b2a26); this.car(7.5, -20.3, false, 0x3b4a5c); this.car(16.5, -20.6, false, 0x7a7a70);
-    this.car(4.5, -0.6, false, 0x2f4a3a); this.car(13.5, -0.4, false, 0x8a6a2a); this.car(22.5, -0.8, false, 0x3b3f4a);
-    this.car(11, -11, true, 0x54585e);                    // abandoned mid-lane
+    this.car(1.5, -20.5, false, 0x6b2a26); this.car(7.5, -20.3, false, 0x3b4a5c, 'wagon'); this.car(16.5, -20.6, false, 0x7a7a70);
+    this.car(4.5, -0.6, false, 0x2f4a3a); this.car(13.5, -0.4, false, 0xffc12b, 'taxi'); this.car(22.5, -0.8, false, 0x3b3f4a);
+    this.car(11, -11, true, 0x54585e, 'pickup');                    // abandoned mid-lane
     this.box(27, 29.4, 0, 1.3, 1.2, 2.6, mat(0x2f4a3a, 'grunge'));   // dumpster
     // wrecks on the street
-    this.car(-9, 6, false, 0x7a3a2a); this.car(-14.5, 31, false, 0x3b4a5c); this.car(-10.5, 58, true, 0x6a6a60); this.car(-15, -18, false, 0x8a8478);
-    this.car(30, 47, true, 0x2f3a4a); this.car(58, 51, true, 0x6b2a26);
+    this.car(-9, 6, false, 0xffc12b, 'wreck'); this.car(-14.5, 31, false, 0xffc12b, 'taxi'); this.car(-10.5, 58, true, 0x6a6a60); this.car(-15, -18, false, 0x8a8478, 'wagon');
+    this.car(30, 47, true, 0xffc12b, 'wreck'); this.car(58, 51, true, 0x6b2a26);
     for (const z of [-30, -6, 34, 70]) { this.lamp(-5.2, z, -1.6); this.lamp(-18.8, z + 12, 1.6); }
     for (const x of [14, 40, 66]) this.lamp(x, 43.2, 0);
     this.fire(-4.4, 25.5); this.fire(14, -9);
