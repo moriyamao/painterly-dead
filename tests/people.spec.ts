@@ -118,17 +118,31 @@ test('what people say follows the run, and gifts are given once', async ({ page 
   expect((await state(page)).talk.line).toContain('4A');
   await leave(page);
 
-  // The Super on the run, and then dead, changes the answer.
+  // The Super on the run.
   await page.evaluate(() => { const g = window.__game; g.teleportPlayer(10, 0, 20); for (let i = 0; i < 9 && g.getState().objective.superStage !== 1; i++) { g.completeObjectiveStep(); g.advance(0.1); } });
   expect((await state(page)).objective.superStage).toBe(1);
   await first('nurse');
   expect(await reply(page, 'the Super')).toBe(true);
   const alive = (await state(page)).talk.line;
   await leave(page);
-  await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 9 && !g.getState().objective.bossDead; i++) { g.completeObjectiveStep(); g.advance(0.05); } });
-  expect(await first('nurse')).toContain('keys stopped');
-  await reply(page, 'the Super');
-  expect((await state(page)).talk.line).not.toBe(alive);
+  expect(alive).toBeTruthy();
+
+  // He fled a last time and the bus is waiting: they come along, and still have time to talk about him.
+  await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 9 && g.getState().objective.superStage !== 5; i++) { g.completeObjectiveStep(); g.advance(0.05); } g.killAllZombies(); g.advance(2); });
+  expect((await state(page)).objective).toMatchObject({ superStage: 5, bossDead: false });
+  await first('nurse');
+  expect(await reply(page, 'look at this')).toBe(true);   // a new step, so she sees to the wound first
+  expect(await reply(page, 'the Super')).toBe(true);
+  expect((await state(page)).talk.node).toContain('super');
+  await leave(page);
+
+  // Once he is dead everybody runs for the bus, and nobody stops for a chat.
+  await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 9 && !g.getState().objective.bossDead; i++) { g.completeObjectiveStep(); g.advance(0.05); } g.killAllZombies(); });
+  expect((await state(page)).objective).toMatchObject({ bossDead: true, step: 'run' });
+  expect((await state(page)).people.length).toBe(3);
+  expect(await visit(page, 'nurse')).not.toContain('Talk');
+  await page.evaluate(() => window.__game.interact());
+  expect((await state(page)).talk).toBeNull();
   expect(errors).toEqual([]);
 });
 

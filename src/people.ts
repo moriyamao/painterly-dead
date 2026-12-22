@@ -82,6 +82,10 @@ export class Person {
   root = new THREE.Group();
   parts: Part[] = [];
   state: PersonState = 'idle';
+  /** Metres per second when running for it; 0 keeps the usual walk. */
+  hurry = 0;
+  /** Seconds since the last swing of the spade. */
+  swing = 9;
   /** Greetings used so far this run. */
   talks = 0;
   private upper = new THREE.Group(); private head = new THREE.Group();
@@ -256,6 +260,10 @@ export class Person {
     this.fright = 1; this.frightT = 0;
   }
   get startled() { return this.frightT < 8; }
+  /** Turn to something and bring the spade down on it. */
+  strike(x: number, z: number) { this.swing = 0; this.homeYaw = this.yaw = Math.atan2(x - this.x, z - this.z); }
+  /** Put down somewhere at once, for a checkpoint. */
+  put(x: number, z: number) { this.x = this.drawnX = x; this.z = this.drawnZ = z; this.path = null; }
   /** A new line of talk: move a hand with it. */
   speak() { this.talkT = 0; this.frightT = 9; }
 
@@ -378,7 +386,7 @@ export class Person {
     }
     // On the stairs, or in a crowd, there is no better place: just keep a respectful distance.
     if (!this.sidestep && seen && d < (inCore(this.x, this.z) ? KEEP * 0.8 : 1.4)) { this.rest(); return; }
-    if (this.step(dt, d > HURRY ? 3 : 2.6, g)) this.rest();
+    if (this.step(dt, this.hurry || (d > HURRY ? 3 : 2.6), g)) this.rest();
     if (this.stuck > 1) { this.path = null; this.stuck = 0; }
   }
   /** Heading for a chosen place beside the player rather than for the player. */
@@ -388,12 +396,12 @@ export class Person {
   private rest() { this.waiting = true; this.sidestep = false; this.path = null; this.stuck = 0; this.thinkT = 0; }
 
   update(dt: number, g: Game) {
-    this.pressed = Math.max(0, this.pressed - dt); this.frightT += dt;
+    this.pressed = Math.max(0, this.pressed - dt); this.frightT += dt; this.swing += dt;
     const p = g.player;
     if (this.state === 'talk') this.state = this.before;
     if (this.state === 'follow') this.followStep(dt, g);
     else if (this.state === 'walk') {
-      if (this.step(dt, 2.6, g)) this.stay();
+      if (this.step(dt, this.hurry || 2.6, g)) this.stay();
       else if (this.stuck > 1) { this.stuck = 0; if (!this.plan(this.goalX, this.goalZ, g)) this.stay(); }
     }
     if (floorAt(p.x, p.z) !== floorAt(this.x, this.z) && !bring(p, this).y) return; // nobody is there to see it
@@ -527,7 +535,10 @@ export class Person {
     this.mouth.scale.y = talking && this.talkT < 1.9 ? 1 + 1.6 * Math.abs(Math.sin(t * 13) * Math.sin(t * 5.1)) : 1;
     if (this.id === 'groundskeeper') {
       const c = this.carry;
+      const chop = this.swing < 0.6 ? Math.sin(this.swing / 0.6 * Math.PI) : 0;
+      this.armR.rotation.x -= 1.9 * chop; this.armL.rotation.x -= 1.2 * chop; this.upper.rotation.x += 0.35 * chop;
       this.thing.position.set(-0.36 + p[SWAY] * 0.5, 0.14 * c + bob * c, 0.33 - 0.03 * c); this.thing.rotation.set(-0.02 - 0.1 * c, 0.25, -0.05);
+      if (chop) { this.thing.position.y += 0.75 * chop; this.thing.position.z += 0.25 * chop; this.thing.rotation.x -= 1.5 * chop; }
     }
   }
 

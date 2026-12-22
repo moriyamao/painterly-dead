@@ -41,6 +41,16 @@ pull request and is played before the next one starts.
   he hunts for up to a minute, or until he is at 40 %. Using the radio starts the fight on his own floor.
 - One Super exists at a time. `superStage` says where he is in the story, and `least` is the health at which he leaves.
 
+## Act 3
+- **The last bus:** at 25 % health The Super leaves the fourth floor. Walk into 3B and the three survivors come along; they follow over the stairs.
+- **Lobby:** the siege starts when everybody is down, or after 14 seconds at most. 15 seconds to board up, then three
+  pushes from the corridor and the stairs, until 88 seconds have passed (`SIEGE` in `src/story.ts`).
+- **The survivors work:** Mr. Okafor hits what comes close to him, Ines gives 30 health when the player is below 45 (once in
+  28 seconds), Theo calls out each push. They cannot be hurt. Nobody talks to the player during this part.
+- **Last fight:** The Super comes down once more and stays until he is dead. Then the sky warms, the street is
+  open and the survivors run for the bus. Reaching it wins.
+- `superStage` 5 is his flight from the fourth floor and 6 the last fight.
+
 ## Checkpoints
 - Saved when fuel is poured, when the key or the cutters are picked up, and when a step marked `checkpoint` begins. One save, in this
   browser (`pd.save`). A new run replaces it only when it reaches its own first checkpoint.

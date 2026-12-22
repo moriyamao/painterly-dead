@@ -11,6 +11,7 @@ import { furnishGeneratorRoom, furnishCorridor, furnishLobby } from './interiors
 import { furnishKiosk, furnishShed } from './interiors/outside';
 import { NOTES } from './story';
 import { dressStreets } from './interiors/streets';
+import { bus } from './interiors/bus';
 import { buildStairs } from './interiors/stairs';
 import { PLANS } from './condo/plan';
 import { furnishFloor2 } from './condo/floor2';
@@ -53,6 +54,9 @@ export class Level {
   colliders: Box[] = [];
   doors: Door[] = [];
   emergency: EmergencyLight[] = [];
+  /** Lamps and cabin of the minibus outside the transit office. */
+  busLights: THREE.Group | null = null;
+  sky!: THREE.MeshLambertMaterial;
   ceiling: CeilingLight[] = [];
   moon: THREE.PointLight[] = [];
   fires: FireLight[] = [];
@@ -642,13 +646,14 @@ export class Level {
     this.box(-39.4, 79.4, 0, 2.6, -39.4, -39, fence); this.box(-39.4, 79.4, 0, 2.6, 79, 79.4, fence);
 
     dressStreets(this);
+    bus(this);
 
     // Distant infill beyond the perimeter fence cannot interfere with navigation.
     for (const [x, h] of [[-32, 22], [-14, 31], [4, 23], [22, 27], [40, 34], [58, 22], [76, 29]]) {
       this.box(x - 8, x + 8, 0, h, 81, 96, mat(0x5e6b72, 'facade'), false);
       this.box(x - 8, x + 8, 0, 46 - h, -58, -42, mat(0x5a626b, 'facade'), false);
     }
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(280, 24, 12), skyMaterial());
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(280, 24, 12), this.sky = skyMaterial());
     // Follow the eye, keeping the dome behind the fog and inside the tier's far plane.
     sky.frustumCulled = false;
     sky.onBeforeRender = (_renderer, _scene, camera) => {

@@ -89,8 +89,8 @@ test('climb, key, battery, ambush, radio and the last fight can be walked throug
   s = await step();
   expect(s.objective).toMatchObject({ step: 'hunt', superStage: 4 });
   expect(s.zombies.filter((z: any) => z.type === 'boss').map((z: any) => z.hp)).toEqual([360]);
-  await page.evaluate(() => { const g = window.__game; g.setGodMode(true); g.killAllZombies(); g.advance(3); });
-  expect((await step()).phase).toBe('won');
+  const after = await page.evaluate(() => { const g = window.__game; g.setGodMode(true); g.killAllZombies(); g.advance(22); return g.getState().objective; });
+  expect(after).toMatchObject({ step: 'gather', superStage: 5, bossDead: false });
   expect(errors).toEqual([]);
 });
 

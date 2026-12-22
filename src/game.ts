@@ -11,7 +11,7 @@ import { separate, WaveDirector } from './director';
 import { quality } from './quality';
 import { PLANS } from './condo/plan';
 import { newRun, upgrades, type difficulty } from './progression';
-import { STEPS, LOCKS, NOTES, ITEMS, PLACES, up, type Save, type Item, type Note } from './story';
+import { STEPS, LOCKS, NOTES, ITEMS, PLACES, SIEGE, POSTS, up, type Save, type Item, type Note } from './story';
 import { PeopleBatch, spawnPeople, type Person } from './people';
 import { Conversation, nameOf } from './talk';
 import type { Pt, Box } from './nav';
@@ -30,6 +30,7 @@ export const FUEL_NEEDED = 3;
 const SAFE_HEALTH = 50, SAFE_ROUNDS = 12, SAFE_DIST = 10;
 const pickKey = (k: { type: string; x: number; z: number }) => `${k.type}@${k.x},${k.z}`;
 
+const DAWN = new THREE.Color(0x4a3d46), SUN = new THREE.Color(0xf0b088), ROSE = new THREE.Color(0xffa07c);
 const xz = (p: Pt) => [p.x, p.z] as const;
 
 export class Game {
@@ -62,9 +63,10 @@ export class Game {
 
   fuelDelivered = 0; powerOn = false; powerT = 0;
   bossSpawned = false; bossDead = false; boss: Zombie | null = null;
-  /** The Super: 0 in the stairwell, 1 fled upstairs, 2 hunting on the second floor, 3 fled again, 4 the last fight. */
+  /** The Super: 0 in the stairwell, 1 fled upstairs, 2 hunting on the second floor, 3 fled again, 4 on his own floor, 5 fled a third time, 6 the last fight. */
   superStage = 0; private huntT = 0;
   reachedRefuge = false; batteryAsked = false; radioUsed = false;
+  escorting = false; inLobby = false; siegeT = 0; private pushes = 0; private runT = 0; private dawn = 0; private downT = 0;
   kills = 0; winT = -1; shots = 0; hits = 0; headshots = 0;
   /** seconds left on the crosshair hit marker; headshot marks it red */
   hitT = 0; hitHead = false; killT = 0;
@@ -165,7 +167,7 @@ export class Game {
     if (f === this.storey) return;
     this.storey = f;
     this.level.show(f);
-    this.moon.intensity = f ? 0 : 0.75;       // no moonlight through the floors above
+    this.moon.intensity = f ? 0 : 0.75 + 0.55 * this.dawn;       // no moonlight through the floors above
     this.vfx.rainOn = !f;
     this.scene.userData.storey = f;
     for (const k of this.pickups) k.mesh.visible = !k.taken && floorAt(k.x, k.z) === f;
@@ -274,15 +276,15 @@ export class Game {
     if (!died) return;
     this.kills++; this.progress.credits++; this.killT = 0.35;
     this.vfx.death(zb.x, zb.z, zb.scale);
-    if (zb === this.boss) {
-      this.bossDead = true;
-      this.audio.setBoss(false);
-      this.winT = 1.8;
-      this.say('The Super is down.', 5);
-      this.player.shake = 1.3;
-      this.vfx.dust(zb.x, 0.2, zb.z, 30);
-      this.vfx.blood(zb.x, 1.9, zb.z, 0, 0, 2.6);
-    }
+    if (zb === this.boss) this.superFalls(zb);
+  }
+  private superFalls(zb: Zombie) {
+    this.bossDead = true;
+    this.audio.setBoss(false);
+    this.say('The Super is down.', 5);
+    this.player.shake = 1.3;
+    this.vfx.dust(zb.x, 0.2, zb.z, 30);
+    this.vfx.blood(zb.x, 1.9, zb.z, 0, 0, 2.6);
   }
 
   // ---- combat ---------------------------------------------------------------
@@ -497,7 +499,8 @@ export class Game {
       sheet = n; bd = dist;
     }
     let who: Person | null = null;
-    for (const k of this.people) { const d = k.inReach(this); if (d < Math.max(bd, 1.2) && d < Infinity) { who = k; bd = d; } }
+    // Nobody has time to talk while the lobby is under attack.
+    if (!this.inLobby) for (const k of this.people) { const d = k.inReach(this); if (d < Math.max(bd, 1.2) && d < Infinity) { who = k; bd = d; } }
     if (who) return this.personTarget = { kind: 'person', person: who };
     if (sheet) { this.noteTarget.note = sheet; return this.noteTarget; }
     if (!best) return null;
@@ -645,6 +648,8 @@ export class Game {
   private updateSuper(dt: number) {
     const b = this.boss, p = this.player;
     if (this.superStage === 2 && b && b.state !== 'flee') { this.huntT += dt; if (this.huntT > 60) this.superFlees(); }
+    // At the end he always knows where the player went.
+    if (this.superStage === 6 && b && (b.state === 'wander' || b.state === 'investigate') && Math.floor(this.time / 2) !== Math.floor((this.time - dt) / 2)) b.investigate(p.x, p.z);
     if (!b || b.state !== 'flee') return;
     this.huntT += dt;
     const stairs = this.level.doors.find((d) => d.name === 'stairs')!;
@@ -657,7 +662,7 @@ export class Game {
         const at = up(1, 37, 8); b.tx = at.x; b.tz = at.z; b.repathT = 0;
       }
       if (floorAt(b.x, b.z) > 0 || this.huntT > 32) this.superGone(1);
-    } else if (floorAt(b.x, b.z) > 1 || this.huntT > 20) this.superGone(3);
+    } else if (floorAt(b.x, b.z) === 2 || this.huntT > 20) this.superGone(this.superStage + 1);
   }
 
   private superGone(stage: number) {
@@ -666,6 +671,111 @@ export class Game {
     this.audio.setBoss(false);
     if (stage === 1) { this.openStairs(); this.populateFloors(); this.say('He tore straight through it. The whole building heard.   Checkpoint reached', 6); }
     else this.say('He is gone. For now.', 4);
+  }
+
+  // ---- Act 3: down to the lobby, the siege, the last fight, the bus --------------------
+  private updateEscape(dt: number) {
+    const p = this.player, id = STEPS[this.step].id;
+    if (id === 'siege' || id === 'final' || id === 'run') this.helpOut(dt);
+    if (id === 'gather' && this.storey === 2 && p.x > OFFSET[2].x + 20 && p.z > OFFSET[2].z + 22.3) {
+      this.escorting = true; this.escort(true);
+      this.say('"A bus? An actual bus?" They already have their coats on.', 5);
+    } else if (id === 'down' && this.storey === 0 && p.x > 26 && p.z < 17.5) {
+      this.downT += dt;
+      // Wait for the slowest, but not for ever.
+      if (this.downT > 14 || this.people.every((k) => floorAt(k.x, k.z) === 0 && k.x > 25)) { this.inLobby = true; this.escort(false); }
+    }
+    else if (id === 'siege') this.updateSiege(dt);
+    else if (id === 'final' && !this.boss) this.lastFight();
+    else if (id === 'run') this.updateRun(dt);
+    else if (id === 'done' && this.winT < 0 && this.phase === 'playing') this.winT = 1.8;
+  }
+
+  // ---- the three survivors in Act 3 ------------------------------------------------
+  private healT = 0; private spadeT = 0;
+  private helpOut(dt: number) {
+    const p = this.player; this.healT -= dt; this.spadeT -= dt;
+    for (const k of this.people) {
+      if (k.id === 'nurse' && this.healT <= 0 && p.health < 45 && Math.hypot(k.x - p.x, k.z - p.z) < 7 && !this.sightBlocked(k.x, k.z, p.x, p.z)) {
+        this.healT = 28; k.speak(); p.health = Math.min(p.maxHealth, p.health + 30); this.audio.pickup();
+        this.say('Ines: "Hold still. No, really." +30', 3);
+      }
+      if (k.id === 'groundskeeper' && this.spadeT <= 0) {
+        let near: Zombie | null = null, d = 2.1;
+        for (const z of this.zombies) if (z.state !== 'dead') { const at = Math.hypot(z.x - k.x, z.z - k.z) - z.radius; if (at < d && !this.sightBlocked(k.x, k.z, z.x, z.z)) { d = at; near = z; } }
+        if (!near) continue;
+        this.spadeT = 1.7; k.strike(near.x, near.z);
+        this.vfx.blood(near.x, 1.3, near.z, 0, 0, 1);
+        const died = near.hit(near.type === 'boss' ? 12 : 40, this);
+        this.audio.wound(near, 'pipe', false, died);
+        if (died) { this.vfx.death(near.x, near.z, near.scale); if (near === this.boss) this.superFalls(near); }
+      }
+    }
+  }
+  private escort(follow: boolean) { for (const k of this.people) if (follow) k.follow(); else k.walkTo(...POSTS[k.id], this); }
+
+  /** Three pushes, from the corridor and down the stairs. Whoever is left alive keeps coming. */
+  private updateSiege(dt: number) {
+    const p = this.player, before = this.siegeT;
+    this.siegeT += dt;
+    if (!before) this.say('Glass breaks at the far end of the corridor. Here they come.', 5);
+    if (this.pushes < SIEGE.pushes.length && this.siegeT >= SIEGE.pushes[this.pushes]) {
+      const n = this.pushes++, stairs = up(1, 32, 14);
+      const crowd: [ZType, number, number][] = [['walker', 6, 20], ['walker', 9, 20.6], ['walker', 12, 19.4], ['walker', stairs.x, stairs.z], ['walker', stairs.x - 2, stairs.z + 1]];
+      if (n > 0) crowd.push(['runner', 5, 20], ['runner', stairs.x + 1, stairs.z + 2]);
+      if (n > 1) crowd.push(['brute', 8, 20], ['runner', 4, 19.5]);
+      for (const [type, x, z] of crowd) if (this.living() < 16) { const at = this.level.nav.randomNear(x, z, 1.5, this.rnd) ?? { x, z }; this.spawnZombie(type, at.x, at.z); }
+      this.audio.crash(5, 20);
+      if (this.people.length) this.say(['Theo: "Corridor! And the stairs! Both! It is both!"', 'Theo: "Fast ones. I can hear them running."', 'Theo: "Something big. The floor is moving."'][n], 4);
+      for (const k of this.people) if (k.id === 'student') k.speak();
+    }
+    // They know where the noise is.
+    if (Math.floor(this.siegeT / 2) !== Math.floor(before / 2) && this.pushes) for (const z of this.zombies) if (z.state === 'wander' && floorAt(z.x, z.z) < 2) z.investigate(p.x, p.z);
+  }
+  private living() { let n = 0; for (const z of this.zombies) if (z.state !== 'dead' && floorAt(z.x, z.z) < 2) n++; return n; }
+
+  /** Half dead and past caring. He comes down his own stairs and does not leave again. */
+  private lastFight() {
+    this.superStage = 6;
+    const at = up(1, 35.1, 9), b = this.callSuper(at.x, at.z, 0.5, 0);
+    b.investigate(this.player.x, this.player.z);
+    this.audio.speak(b, 'roar');
+    this.say('Keys on the stairs. Slow. He is not running any more.', 5);
+  }
+
+  private updateRun(dt: number) {
+    const p = this.player, nav = this.level.nav;
+    if (!this.runT) {
+      const exit = this.level.doors.find((d) => d.isExit)!;
+      exit.barricaded = false; exit.open = true; this.level.setDoorVisual(exit);
+      for (const k of this.people) { k.hurry = 4.4; k.walkTo(PLACES.bus.x, PLACES.bus.z, this); }
+      this.say('An engine, out past the park. The bus is running.', 5);
+      // A crowd along the way, never on the line itself, so there is always a way through.
+      const path = nav.findPath(-8, 20, PLACES.bus.x, PLACES.bus.z, () => 1) ?? [];
+      for (let i = 0; i < 14; i++) {
+        const q = path[Math.floor((0.08 + 0.8 * i / 14) * path.length)];
+        const at = q && nav.randomNear(q.x, q.z, 7, this.rnd);
+        if (at && Math.hypot(at.x - p.x, at.z - p.z) > 9 && path.every((k) => Math.hypot(k.x - at.x, k.z - at.z) > 1.6)) this.spawnZombie(i % 5 === 3 ? 'runner' : 'walker', at.x, at.z);
+      }
+    }
+    // They get on as they arrive.
+    this.people = this.people.filter((k) => Math.hypot(k.x - PLACES.bus.x, k.z - PLACES.bus.z) > 1.1);
+    const before = this.runT; this.runT += dt; this.level.busLights!.visible = true;
+    if (this.dawn < 1) { this.dawn = Math.min(1, this.dawn + dt / 25); this.setDawn(this.dawn); }
+    // More follow out of the building behind the player.
+    if (Math.floor(this.runT / 5) !== Math.floor(before / 5) && !inCondo(p.x, p.z) && this.living() < 20) {
+      const at = nav.randomNear(8, 20, 3, this.rnd);
+      if (at && Math.hypot(at.x - p.x, at.z - p.z) > 14) this.spawnZombie(this.rnd() < 0.35 ? 'runner' : 'walker', at.x, at.z).investigate(p.x, p.z);
+    }
+  }
+
+  /** First light: the cold moon warms and the fog lifts a little. */
+  private setDawn(t: number) {
+    const fog = this.scene.fog as THREE.FogExp2;
+    fog.color.setHex(0x0a0f1a).lerp(DAWN, t); fog.density = 0.017 - 0.004 * t;
+    this.moon.color.setHex(0x8fa6d8).lerp(SUN, t);
+    this.level.sky.emissive.setHex(0xffffff).lerp(ROSE, t); this.level.sky.emissiveIntensity = 0.55 + 1.5 * t;
+    if (!this.storey) this.moon.intensity = 0.75 + 0.55 * t;
   }
 
   private openStairs() {
@@ -702,7 +812,7 @@ export class Game {
     this.radioUsed = true;
     this.audio.powerUp();
     this.superStage = 4;
-    this.callSuper(PLACES.hall.x, PLACES.hall.z, 0.6, 0).investigate(this.player.x, this.player.z);
+    this.callSuper(PLACES.hall.x, PLACES.hall.z, 0.6, 0.25).investigate(this.player.x, this.player.z);
     this.advanceStory();
     this.say('"Marrow Court, this is the transit office. We hear you." Then keys, out in the corridor.', 7);
   }
@@ -766,10 +876,17 @@ export class Game {
     if (s.power) this.setPowerOn();
     this.batteryAsked = s.asked; this.superStage = s.stage;
     const at = (id: string) => this.step >= STEPS.findIndex((k) => k.id === id);
-    this.reachedRefuge = at('refuge'); this.radioUsed = at('hunt');
+    this.reachedRefuge = at('refuge'); this.radioUsed = at('hunt'); this.escorting = at('down'); this.inLobby = at('siege');
+    // Whoever is coming along is beside the player again, or at their post.
+    if (this.escorting) for (const k of this.people) {
+      const [x, z] = this.inLobby ? POSTS[k.id] : [p.x, p.z], spot = this.inLobby ? { x, z } : this.level.nav.randomNear(x, z, 2.5, this.rnd) ?? { x, z };
+      k.put(spot.x, spot.z); if (this.inLobby) k.stay(); else k.follow();
+    }
+    if (at('run')) { this.bossDead = this.bossSpawned = true; this.siegeT = SIEGE.end; }
     if (at('climb')) this.openStairs();
     if (s.step === 'boss') this.callSuper(SPAWNS.boss.x, SPAWNS.boss.z, 1, 0.6);
-    else if (s.step === 'hunt') this.callSuper(PLACES.hall.x, PLACES.hall.z, 0.6, 0).investigate(p.x, p.z);
+    else if (s.step === 'hunt') this.callSuper(PLACES.hall.x, PLACES.hall.z, 0.6, 0.25).investigate(p.x, p.z);
+    else if (s.step === 'final') this.lastFight();
     else if (s.stage === 2) this.superStage = 3;            // he does not wait beside a checkpoint
     p.syncCamera(0);
     this.say('Back at the last checkpoint.');
@@ -967,6 +1084,7 @@ export class Game {
     for (const z of zs) if (z.state !== 'dead' && z.hp < z.maxHp * 0.5 && this.rnd() < dt * 3) this.vfx.drip(z.x, 1.1 * z.scale, z.z);
     this.updateSuper(dt);
     if (!this.reachedRefuge && this.storey === 2 && p.x > OFFSET[2].x + 20 && p.z > OFFSET[2].z + 22.3) this.reachedRefuge = true;
+    if (!this.waveMode) this.updateEscape(dt);
     this.advanceStory();
     this.updateDoors(dt);
     this.updatePickups();
@@ -1055,7 +1173,7 @@ export class Game {
       wave: this.director.wave, completed: this.director.completed, credits: this.progress.credits,
       player: { x: p.x, y: p.eyeY, z: p.z, yaw: p.yaw, pitch: p.pitch, health: p.health, stamina: p.stamina, weapon: p.weapon, ammo: p.mag, reserve: p.reserve, boards: p.boards, fuelCarried: p.fuel, items: [...this.items], god: p.god, dead: p.dead, reloading: p.reloadT > 0, shotgun: p.hasShotgun ? { mag: p.tube, reserve: p.shells } : null, shells: p.shells },
       zombies: this.zombies.map((z) => ({ id: z.id, type: z.type, state: z.state, hp: z.hp, x: z.x, z: z.z, pink: z.pink })),
-      objective: { fuelDelivered: this.fuelDelivered, fuelNeeded: FUEL_NEEDED, powerOn: this.powerOn, bossSpawned: this.bossSpawned, bossDead: this.bossDead, superStage: this.superStage, step: STEPS[this.step].id },
+      objective: { fuelDelivered: this.fuelDelivered, fuelNeeded: FUEL_NEEDED, powerOn: this.powerOn, bossSpawned: this.bossSpawned, bossDead: this.bossDead, superStage: this.superStage, siege: this.siegeT, step: STEPS[this.step].id },
       doors: this.level.doors.map((d) => ({ id: d.id, name: d.name, x: d.x, z: d.z, open: d.open, locked: d.locked, tried: d.tried, barricaded: d.barricaded, breakTimer: d.breakTimer })),
       pickups: this.pickups.filter((k) => !k.taken).map((k) => ({ type: k.type, x: k.x, z: k.z })),
       generator: { ...this.level.generator },
@@ -1094,7 +1212,12 @@ export class Game {
       case 'refuge': this.askForBattery(); break;
       case 'battery': this.items.add('battery'); break;
       case 'radio': this.items.add('battery'); this.useRadio(); break;
-      case 'hunt': if (this.boss) this.hurtZombie(this.boss, 1e9);
+      case 'hunt': this.superGone(5); break;
+      case 'gather': this.escorting = true; this.escort(true); break;
+      case 'down': this.inLobby = true; for (const k of this.people) { k.put(...POSTS[k.id]); k.stay(); } break;
+      case 'siege': this.siegeT = SIEGE.end; break;
+      case 'final': if (!this.boss) this.lastFight(); this.hurtZombie(this.boss!, 1e9); break;
+      case 'run': this.teleportPlayer(PLACES.bus.x, 0, PLACES.bus.z);
     }
     this.advanceStory();
     return this.getState().objective;
