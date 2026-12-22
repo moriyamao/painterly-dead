@@ -35,6 +35,11 @@
   #objective { position: absolute; left: 2.5cqw; top: 3cqh; font-size: 2.3cqh; font-style: italic; text-shadow: 2px 2px 0 #000; max-width: 45cqw; }
   #objective b { color: #e9b44c; font-weight: normal; }
   #inv { position: absolute; right: 2.5cqw; top: 3cqh; font-size: 1.9cqh; text-align: right; text-shadow: 2px 2px 0 #000; letter-spacing: 0.08em; }
+  #note { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(6, 7, 10, 0.55); }
+  #noteSheet { width: 46cqw; max-height: 78cqh; overflow: hidden; padding: 4.5cqh 3.2cqw 3cqh; background: #ded4b8; color: #2b2620; font-size: 2.6cqh; line-height: 1.45; box-shadow: 0.5cqh 0.8cqh 0 #0008; transform: rotate(-0.8deg); }
+  #noteSheet h3 { margin: 0 0 1.6cqh; font-size: 3.6cqh; font-weight: normal; font-style: italic; color: #7c1f17; }
+  #noteSheet p { margin: 0 0 1.4cqh; }
+  #noteClose { margin-top: 2.4cqh; font-size: 2cqh; font-style: italic; color: #6d6350; }
   #prompt { position: absolute; left: 0; right: 0; top: 60%; text-align: center; font-size: 2.3cqh; font-style: italic; text-shadow: 2px 2px 0 #000; }
   #lockHint { position: absolute; left: 0; right: 0; bottom: 12cqh; text-align: center; font-size: 1.9cqh; font-style: italic; color: #f1e3b8; text-shadow: 2px 2px 0 #000; }
   #hold { position: absolute; left: 42%; right: 42%; top: 65.5%; height: 1cqh; border: 2px solid rgba(232,220,192,0.6); border-radius: 4px; overflow: hidden; }
@@ -138,6 +143,7 @@
     <div id="boss" class="hidden"><span class="rough">The Super</span><div class="bar"><i id="bossFill"></i></div></div>
     <div id="msg" class="rough"></div>
     <div id="prompt"></div>
+    <div id="note" class="hidden"><div id="noteSheet"><h3 id="noteTitle"></h3><div id="noteText"></div><div id="noteClose"></div></div></div>
     <div id="lockHint" class="hidden">Click the game to capture the mouse. Without capture: drag to look, arrow keys turn, Space attacks.</div>
     <div id="hold" class="hidden"><i id="holdFill"></i></div>
     <div id="bars">

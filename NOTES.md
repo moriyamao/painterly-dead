@@ -29,7 +29,7 @@
 - The canvas is fixed 16:9 and letterboxed in other window shapes.
 
 ## Game rules
-- Pickups (including fuel cans) are collected by walking over them; E is for doors and the generator.
+- Pickups (including fuel cans) are collected by walking over them; E is for doors, notes and the generator.
 - Health kits are left on the floor when health is full.
 - Headshots with the pistol do double damage (body 40, head 80).
 - Walker/runner melee is applied in half-second ticks (5 / 4 damage), i.e. 10 / 8 per second. The boss does 15 per second up close (not specified) plus the 35-damage charge.

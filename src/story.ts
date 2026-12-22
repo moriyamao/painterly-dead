@@ -25,12 +25,57 @@ export const STEPS: Step[] = [
   { id: 'done', act: 'The Super', text: () => 'The stairwell is clear.', target: () => null, done: () => false },
 ];
 
+/** Things carried for a lock. Never used up, so nothing can be wasted. */
+export type Item = 'key' | 'cutters';
+export interface Lock { item: Item; place: string; tried: string; hint: string; prompt: string; opened: string; hold: number }
+/** Story locks by door name. The item is never behind its own lock. */
+export const LOCKS: Record<string, Lock> = {
+  kiosk: {
+    item: 'key', place: 'Laundry', prompt: 'Unlock the kiosk', hold: 0,
+    tried: 'Locked. A note on the glass: BACK IN TEN, DOWN IN THE LAUNDRY.',
+    hint: 'The kiosk is locked. Its keeper went to the <b>laundry</b> (room 4 in the condo).',
+    opened: 'The kiosk is open.',
+  },
+  shed: {
+    item: 'cutters', place: 'Room 5', prompt: 'Cut the chain', hold: 2,
+    tried: 'Chained shut. A tag on the chain: BOLT CUTTERS LENT TO ROOM 5.',
+    hint: 'The shed is chained. The bolt cutters were lent to <b>room 5</b> in the condo.',
+    opened: 'The chain drops. Something in the park heard it.',
+  },
+};
+
+export interface Note { id: string; x: number; y: number; z: number; wall?: '+x' | '-x'; title: string; text: string[] }
+/** Papers to read. `wall` is the way a pinned sheet faces; without it the sheet lies flat. */
+export const NOTES: Note[] = [
+  { id: 'residents', x: 1.88, y: 1.55, z: 21.6, wall: '-x', title: 'To all residents', text: [
+    'The power is out until further notice. The backup generator on the ground floor will run the lights and the stairwell lock, but it needs three cans of fuel.',
+    'There is one can in room 3. The gas station and the park shed should have the others.',
+    'Please keep out of the stairwell after dark.', 'Management'] },
+  { id: 'laundry', x: 6.17, y: 0.88, z: 12.72, title: 'Dom,', text: [
+    'Your kiosk key was in your work shirt again. It is on this table, same as last time. Please check your pockets.',
+    'I am going up to see what the shouting is about.', 'Ines'] },
+  { id: 'student', x: 10.12, y: 1.4, z: 11.68, wall: '+x', title: 'Note to self', text: [
+    'The groundskeeper lent me his bolt cutters for the bike lock. I promised to bring them back tonight.',
+    'He looked scared. He said he was going to chain up the shed and go home.'] },
+  { id: 'shopbook', x: -37.42, y: 1, z: 20.72, title: 'Shop book', text: [
+    '9:10  Sold the last of the batteries.', '9:40  Lights out across the whole block.',
+    '10:05  A man by the pumps. Not buying. Just standing there.', '10:20  Four of them now.',
+    'Key is still in my work shirt, down in the laundry. Pulled the door shut behind me. Back in ten.'] },
+  { id: 'groundskeeper', x: 69.32, y: 1.5, z: 30.6, wall: '-x', title: 'Third night', text: [
+    'The big fellow from the condo came through again, keys jangling, straight over the flower beds.',
+    'That is our superintendent. I said good evening. He did not know me.', 'I am chaining this door and going home.'] },
+  { id: 'super', x: 29.14, y: 1.45, z: 28.83, wall: '+x', title: 'Whoever fixes the power', text: [
+    'The stairwell lock fails shut when the lights go. I will wait in there until somebody gets them back on.',
+    'My arm is worse where the tenant from the second floor bit me.',
+    'If I do not answer, do not come in.', 'The Super'] },
+];
+
 export interface Save {
-  v: 1; mode: keyof typeof difficulty; step: string;
+  v: 2; mode: keyof typeof difficulty; step: string;
   time: number; kills: number; shots: number; hits: number; headshots: number; fuel: number; power: boolean;
   player: { x: number; z: number; yaw: number; health: number; mag: number; reserve: number; boards: number; fuel: number; weapon: 'pipe' | 'pistol'; light: boolean };
-  taken: string[];
-  doors: { name: string; open: boolean; barricaded: boolean }[];
+  taken: string[]; items: Item[]; read: string[];
+  doors: { name: string; open: boolean; barricaded: boolean; locked: boolean; tried: boolean }[];
   zombies: { type: ZType; x: number; z: number; hp: number }[];
 }
 
@@ -42,13 +87,14 @@ const count = (...n: unknown[]) => n.every(v => Number.isSafeInteger(v) && (v as
 export function loadSave(): Save | null {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || 'null'), p = s?.player;
-    const ok = s && s.v === 1 && Object.hasOwn(difficulty, s.mode) && STEPS.some(k => k.id === s.step && k.id !== 'done')
+    const ok = s && s.v === 2 && Object.hasOwn(difficulty, s.mode) && STEPS.some(k => k.id === s.step && k.id !== 'done')
       && num(s.time) && s.time >= 0 && count(s.kills, s.shots, s.hits, s.headshots, s.fuel) && s.fuel <= 3
       && typeof s.power === 'boolean' && s.power === (s.step !== 'fuel')
       && num(p.x, p.z, p.yaw, p.health) && p.health > 0 && count(p.mag, p.reserve, p.boards, p.fuel)
       && (p.weapon === 'pipe' || p.weapon === 'pistol') && typeof p.light === 'boolean'
-      && s.taken.every((k: unknown) => typeof k === 'string')
-      && s.doors.every((d: any) => typeof d.name === 'string' && typeof d.open === 'boolean' && typeof d.barricaded === 'boolean')
+      && s.taken.every((k: unknown) => typeof k === 'string') && s.items.every((k: unknown) => k === 'key' || k === 'cutters')
+      && s.read.every((k: unknown) => NOTES.some(n => n.id === k))
+      && s.doors.every((d: any) => typeof d.name === 'string' && [d.open, d.barricaded, d.locked, d.tried].every(b => typeof b === 'boolean'))
       && s.zombies.length <= 60 && s.zombies.every((z: any) => TYPES.includes(z.type) && num(z.x, z.z, z.hp) && z.hp > 0);
     return ok ? s : null;
   } catch { return null; }

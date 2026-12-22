@@ -157,7 +157,7 @@ export function furnishShed(L: Level) {
   k.box(69.56, 0.98, 32.05, 0.2, 0.05, 0.8, TAN_PALE, 'planks'); k.box(69.56, 1.03, 32.2, 0.07, 0.02, 0.4, AGED_IRON);
   k.rings(69.68, 0.98, 32.68, [[0, 0.17, 0.17], [0.16, 0.17, 0.17], [0.24, 0.05, 0.05], [0.36, 0.04, 0.04]], OLD_RUST, 'flat', 0.5);
 
-  // Pegboard the width of the bench: saw, wrench, and the painted ghost of a hammer.
+  // Pegboard the width of the bench: saw, wrench, and the painted ghost of the bolt cutters.
   k.box(69.88, 1.38, Z, 0.04, 1.15, 1.8, 0x8f8160, 'grunge');
   for (const y of [1.34, 2.5]) k.box(69.86, y, Z, 0.08, 0.07, 1.84, GREEN_DARK);
   const pz = 31.45;
@@ -165,7 +165,8 @@ export function furnishShed(L: Level) {
   k.box(69.82, 2.08, pz, 0.06, 0.1, 0.36, TAN, 'planks'); k.box(69.82, 2.28, pz, 0.06, 0.08, 0.3, TAN, 'planks');
   for (const s of [-0.12, 0.13]) k.box(69.82, 2.16, pz + s, 0.06, 0.14, 0.08, TAN, 'planks');
   k.box(69.82, 1.51, 31.98, 0.05, 0.62, 0.11, AGED_IRON); k.box(69.82, 2.08, 32.03, 0.06, 0.12, 0.34, AGED_IRON); k.box(69.82, 2.26, 31.96, 0.06, 0.1, 0.22, AGED_IRON); k.box(69.82, 2.16, 31.9, 0.06, 0.12, 0.09, AGED_IRON);
-  k.box(69.862, 1.52, 32.55, 0.006, 0.6, 0.09, 0xb9ac86); k.box(69.862, 2.1, 32.55, 0.006, 0.18, 0.4, 0xb9ac86);
+  for (const s of [-1, 1]) { k.box(69.862, 1.48, 32.55 + s * 0.1, 0.006, 0.6, 0.07, 0xb9ac86, 'flat', { rx: -s * 0.17 }); k.box(69.862, 2.12, 32.55 + s * 0.055, 0.006, 0.24, 0.085, 0xb9ac86, 'flat', { rx: s * 0.2 }); }
+  k.box(69.862, 2.03, 32.55, 0.006, 0.13, 0.2, 0xb9ac86);
 
   // Tool cabinet fills the north-east corner; an oil drum closes the gap between bench and timber.
   L.solid(69.34, 69.9, 1.9, 30.1, 31.1); L.solid(69.34, 69.9, 0.86, 32.9, 33.45);
