@@ -120,11 +120,11 @@ export class UI {
     const e = this.el, p = g.player;
     this.set('hp', Math.round(100 * p.health / p.maxHealth), (v) => { e.hp.style.width = v + '%'; });
     this.set('st', Math.round(p.stamina), (v) => { e.st.style.width = v + '%'; });
-    const pistol = p.weapon === 'pistol';
-    this.set('ammo', pistol ? `${p.mag} / ${p.reserve}` : 'Pipe', (v) => { e.ammoMain.textContent = v; });
-    this.set('ammoSub', pistol ? (p.reloadT > 0 ? 'Reloading...' : p.mag === 0 ? `Empty. ${binding('KeyR')} to reload` : `Pistol  ${p.magSize}-round`) : (p.stamina < 15 ? 'Too tired to swing' : 'Lead pipe'), (v) => { e.ammoSub.textContent = v; });
+    const pistol = p.weapon === 'pistol', shotgun = p.weapon === 'shotgun';
+    this.set('ammo', shotgun ? `${p.tube} / ${p.shells}` : pistol ? `${p.mag} / ${p.reserve}` : 'Pipe', (v) => { e.ammoMain.textContent = v; });
+    this.set('ammoSub', shotgun ? (p.reloadT > 0 ? 'Loading shells...' : p.tube === 0 ? (p.shells ? `Empty. ${binding('KeyR')} to load` : 'Out of shells') : 'Shotgun') : pistol ? (p.reloadT > 0 ? 'Reloading...' : p.mag === 0 ? `Empty. ${binding('KeyR')} to reload` : `Pistol  ${p.magSize}-round`) : (p.stamina < 15 ? 'Too tired to swing' : 'Lead pipe'), (v) => { e.ammoSub.textContent = v; });
     this.set('obj', g.objectiveText(), (v) => { e.objective.innerHTML = v; });
-    this.set('inv', g.waveMode ? `Wave ${g.director.wave}/10 · ${g.director.remaining} incoming · ${g.progress.credits} credits` : `${g.items.has('key') ? 'Kiosk key  ·  ' : ''}${g.items.has('cutters') ? 'Bolt cutters  ·  ' : ''}Boards ${p.boards}  ·  Fuel ${p.fuel}`, (v) => { e.inv.textContent = v; });
+    this.set('inv', g.waveMode ? `Wave ${g.director.wave}/10 · ${g.director.remaining} incoming · ${g.progress.credits} credits` : `${g.items.has('key') ? 'Kiosk key  ·  ' : ''}${g.items.has('cutters') ? 'Bolt cutters  ·  ' : ''}${p.shells && !p.hasShotgun ? `Shells ${p.shells}  ·  ` : ''}Boards ${p.boards}  ·  Fuel ${p.fuel}`, (v) => { e.inv.textContent = v; });
     this.set('prompt', g.prompt, (v) => { e.prompt.textContent = v.replace(/\bE\b/g, binding('KeyE')); });
     this.set('note', g.note && g.phase === 'playing' ? g.note.id : '', (v) => {
       $('note').classList.toggle('hidden', !v);

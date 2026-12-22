@@ -44,9 +44,9 @@ then kill **The Super** in the stairwell lobby behind the red door at the far en
 | Arrow keys, or drag on the game | turn / look when the mouse is not captured |
 | Shift | sprint (drains stamina) |
 | C | hold to crouch and walk at half speed |
-| Left click or Space | attack: pipe swing or pistol shot |
-| 1 / 2 | pipe / pistol |
-| R | reload |
+| Left click or Space | attack: pipe swing, pistol or shotgun shot |
+| 1 / 2 / 3 | pipe / pistol / shotgun (once found) |
+| R | reload. Shotgun shells go in one at a time; firing breaks off loading |
 | E | open or close a door, pour fuel, read a note, use the kiosk key. Hold E to cut the shed chain. **Hold E for 3 s** at a door to barricade it (needs a board) |
 | F | flashlight |
 | Esc / P | pause and settings |

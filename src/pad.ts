@@ -22,7 +22,7 @@ export function pollPad(g: Game, dt: number) {
   if (pressed & 1) g.interactPress();
   if (held & ~down & 1) g.interactRelease();
   if (pressed & 4) g.reload();
-  if (pressed & 8) g.switchWeapon(p.weapon === 'pipe' ? 'pistol' : 'pipe');
+  if (pressed & 8) g.cycleWeapon();
   if (pressed & 128) g.wantFire = true;
   if (pressed & 512) g.pause();
   held = down;
