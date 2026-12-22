@@ -438,9 +438,9 @@ export class AudioSys {
     return g;
   }
 
-  private placeholderBurst(dur: number, freq: number, gain: number, type: BiquadFilterType = 'lowpass', q = 1, dest?: AudioNode, sweepTo?: number) {
+  private placeholderBurst(dur: number, freq: number, gain: number, type: BiquadFilterType = 'lowpass', q = 1, dest?: AudioNode, sweepTo?: number, at = 0) {
     const c = this.ctx; if (!c || this.voiceCount >= this.voiceCap) return;
-    const t = c.currentTime;
+    const t = c.currentTime + at;
     const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true;
     const f = c.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
     if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + dur);
@@ -459,18 +459,42 @@ export class AudioSys {
     o.start(t); o.stop(t + dur + 0.02);
   }
 
-  gunshot() {
+  gunshot() { this.shoot(); }
+  /** Lower, longer and wider than the pistol, with a flat crack on top. */
+  blast() {
+    this.shoot(1.7, 2700, 105, 1.25, 1.15);
+    this.placeholderBurst(0.07, 1500, 0.5, 'highpass', 0.7);
+    this.placeholderBurst(0.7, 520, 0.3, 'lowpass', 0.8, undefined, 90, 0.05);
+  }
+  /** Back, then home: two dry clacks with a scrape between. */
+  pump() {
+    this.placeholderBurst(0.1, 900, 0.2, 'bandpass', 1.4, undefined, 1900);
+    this.placeholderBurst(0.045, 1500, 0.42, 'bandpass', 2.5, undefined, 900, 0.08);
+    this.placeholderTone(240, 120, 0.05, 0.16, 'square', undefined, 0.08);
+    this.placeholderBurst(0.05, 2300, 0.46, 'bandpass', 2.5, undefined, 1200, 0.26);
+    this.placeholderTone(330, 150, 0.06, 0.18, 'square', undefined, 0.26);
+  }
+  /** A shell slides past the gate and the spring clicks behind it. */
+  shellIn() {
+    this.placeholderBurst(0.07, 700, 0.2, 'bandpass', 1.5, undefined, 1500);
+    this.placeholderBurst(0.03, 2900, 0.3, 'bandpass', 4, undefined, undefined, 0.06);
+    this.placeholderTone(480, 300, 0.035, 0.1, 'square', undefined, 0.06);
+  }
+  /** The hammer falls on nothing. */
+  dryFire() { this.placeholderBurst(0.03, 1900, 0.3, 'bandpass', 3); this.placeholderTone(300, 160, 0.04, 0.12, 'square'); }
+  /** The reused shot voice. The defaults are the pistol. */
+  private shoot(long = 1, bright = 3800, bass = 160, noise = 0.9, body = 0.7) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     if (t >= this.shotUntil && this.voiceCount >= this.voiceCap) return;
-    this.shotUntil = t + 0.4;
+    this.shotUntil = t + 0.4 * long;
     // The crowd dips under the shot and is back before the echo ends.
     this.creatures.gain.cancelScheduledValues(t).setTargetAtTime(0.35, t, 0.004).setTargetAtTime(1, t + 0.09, 0.09);
     this.peakVoices = Math.max(this.peakVoices, this.voiceCount);
-    this.shotFilter.frequency.cancelScheduledValues(t).setValueAtTime(3800, t).exponentialRampToValueAtTime(300, t + 0.28);
-    this.shotBass.frequency.cancelScheduledValues(t).setValueAtTime(160, t).exponentialRampToValueAtTime(40, t + 0.18);
-    this.shotNoise.gain.cancelScheduledValues(t).setValueAtTime(0.9, t).exponentialRampToValueAtTime(0.001, t + 0.38).linearRampToValueAtTime(0, this.shotUntil);
-    this.shotBody.gain.cancelScheduledValues(t).setValueAtTime(0.7, t).exponentialRampToValueAtTime(0.001, t + 0.18).linearRampToValueAtTime(0, t + 0.2);
+    this.shotFilter.frequency.cancelScheduledValues(t).setValueAtTime(bright, t).exponentialRampToValueAtTime(300 / long, t + 0.28 * long);
+    this.shotBass.frequency.cancelScheduledValues(t).setValueAtTime(bass, t).exponentialRampToValueAtTime(40 / long, t + 0.18 * long);
+    this.shotNoise.gain.cancelScheduledValues(t).setValueAtTime(noise, t).exponentialRampToValueAtTime(0.001, t + 0.38 * long).linearRampToValueAtTime(0, this.shotUntil);
+    this.shotBody.gain.cancelScheduledValues(t).setValueAtTime(body, t).exponentialRampToValueAtTime(0.001, t + 0.18 * long).linearRampToValueAtTime(0, t + 0.2 * long);
   }
   click() { this.placeholderBurst(0.04, 2500, 0.25, 'highpass'); }
   reload() { this.placeholderBurst(0.05, 1800, 0.2, 'bandpass', 3); this.placeholderTone(700, 500, 0.04, 0.08, 'square', undefined, 0.25); }
@@ -597,8 +621,8 @@ export class AudioSys {
   /** Claws that found the player. */
   clawed(x: number, z: number) { this.play('claw', x, z, { gain: 0.8, spare: 0, clear: true }); }
   /** A bullet or the pipe lands. Head shots crack; the dead rattle and drop. */
-  wound(z: Speaker, weapon: 'pipe' | 'pistol', head: boolean, died: boolean) {
-    const boss = z.type === 'boss', late = weapon === 'pistol' ? 0.03 : 0;
+  wound(z: Speaker, weapon: 'pipe' | 'pistol' | 'shotgun', head: boolean, died: boolean) {
+    const boss = z.type === 'boss', late = weapon === 'pipe' ? 0 : 0.03;
     this.play(head ? 'head' : weapon === 'pipe' ? 'pipe' : 'flesh', z.x, z.z, { gain: head ? 1.1 : 0.85, max: 60, at: late, clear: true });
     this.speak(z, died ? 'death' : 'hurt', late + (head ? 0.07 : 0.02));
     // The body meets the floor as the falling pose does.

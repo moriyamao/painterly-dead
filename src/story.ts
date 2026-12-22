@@ -1,6 +1,7 @@
 import type { Game } from './game';
 import type { ZType } from './zombies';
 import { difficulty } from './progression';
+import { SHOTGUN, type WeaponId } from './player';
 import { OFFSET } from './floors';
 
 /** A place on an upper storey: 1 is the second floor. Coordinates are those of the plan. */
@@ -123,7 +124,9 @@ export const NOTES: Note[] = [
 export interface Save {
   v: 3; mode: keyof typeof difficulty; step: string;
   time: number; kills: number; shots: number; hits: number; headshots: number; fuel: number; power: boolean;
-  player: { x: number; z: number; yaw: number; health: number; mag: number; reserve: number; boards: number; fuel: number; weapon: 'pipe' | 'pistol'; light: boolean };
+  player: { x: number; z: number; yaw: number; health: number; mag: number; reserve: number; boards: number; fuel: number; weapon: WeaponId; light: boolean;
+    /** Only once the gun is owned. `shells` are loose ones picked up before that. */
+    shotgun?: { mag: number; reserve: number }; shells?: number };
   taken: string[]; items: Item[]; read: string[]; asked: boolean; stage: number;
   doors: { name: string; open: boolean; barricaded: boolean; locked: boolean; tried: boolean }[];
   zombies: { type: ZType; x: number; z: number; hp: number; pink?: true }[];
@@ -133,6 +136,13 @@ const KEY = 'pd.save', TYPES = ['walker', 'runner', 'brute'];
 const num = (...n: unknown[]) => n.every(v => typeof v === 'number' && Number.isFinite(v));
 const count = (...n: unknown[]) => n.every(v => Number.isSafeInteger(v) && (v as number) >= 0);
 
+function armed(p: any): boolean {
+  const s = p.shotgun;
+  if (s !== undefined && !(s && typeof s === 'object' && count(s.mag, s.reserve) && s.mag <= SHOTGUN.tube && p.shells === undefined)) return false;
+  if (p.shells !== undefined && !count(p.shells)) return false;
+  return p.weapon === 'pipe' || p.weapon === 'pistol' || (p.weapon === 'shotgun' && s !== undefined);
+}
+
 /** The stored checkpoint, or null if there is none or it cannot be trusted. */
 export function loadSave(): Save | null {
   try {
@@ -141,7 +151,7 @@ export function loadSave(): Save | null {
       && num(s.time) && s.time >= 0 && count(s.kills, s.shots, s.hits, s.headshots, s.fuel) && s.fuel <= 3
       && typeof s.power === 'boolean' && s.power === (s.step !== 'fuel')
       && num(p.x, p.z, p.yaw, p.health) && p.health > 0 && count(p.mag, p.reserve, p.boards, p.fuel)
-      && (p.weapon === 'pipe' || p.weapon === 'pistol') && typeof p.light === 'boolean'
+      && armed(p) && typeof p.light === 'boolean'
       && s.taken.every((k: unknown) => typeof k === 'string') && s.items.every((k: any) => ITEMS.includes(k)) && typeof s.asked === 'boolean' && count(s.stage) && s.stage <= 4
       && s.read.every((k: unknown) => NOTES.some(n => n.id === k))
       && s.doors.every((d: any) => typeof d.name === 'string' && [d.open, d.barricaded, d.locked, d.tried].every(b => typeof b === 'boolean'))

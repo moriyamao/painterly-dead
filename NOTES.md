@@ -40,6 +40,14 @@
 - Barricade break progress does not reset if the zombies wander off.
 - Noise: walking is heard at 3.5 m, sprinting at 9 m, a pipe hit at 8 m, gunshots at 25 m (ordinary sounds are capped by the 15 m hearing range).
 - The player starts with both the pipe and the pistol (12 + 24 rounds).
+- **Pump shotgun** (`SHOTGUN` in `src/player.ts`): 8 pellets of 14 in a cone of 3.2 degrees, heads x1.6, full damage to 8 m, then a straight fade to 0 at 18 m. 0.85 s a shot, tube of 5, 0.55 s a shell, heard at 32 m.
+  - At 2 m a body shot does 112: one shell for a Walker (100) or a Runner (60) on Normal. On Hard a Walker has 125 and takes a head pellet or a second shell.
+  - A Brute (205) would fall in two, so his bulk lets only 45% through: 50 a shell, five shells, about the same count as the pistol. The Super loses at most 90 a shell whatever the upgrades, so seven at best.
+  - A shell is one shot and at most one hit and one headshot (more than half the pellets in the head), but every enemy it kills counts.
+  - Within 4 m it pushes anyone but The Super back 0.4 m, in 8 cm steps through `collide` so no thin door is ever crossed.
+  - Shells load after the pump, one by one, and firing breaks off loading. An empty tube loads itself. The reload upgrade speeds shells up too; Magazine +4 is for the pistol only.
+  - Shells can be collected before the gun. Saves hold `player.shotgun` once it is owned, and `player.shells` for loose shells before that. Both are optional.
+  - Waves: given once when wave 3 is cleared; the supply trade then adds 4 shells.
 
 ## Tests
 - In `?test=1` the simulation only advances through `__game.advance(seconds)` at a fixed 60 Hz, so game tests are deterministic

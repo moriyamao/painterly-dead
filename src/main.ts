@@ -3,6 +3,7 @@ import { settings, mapCode, bindSettings, applySettings } from './settings';
 import { pollPad } from './pad';
 import * as THREE from 'three';
 import { Game } from './game';
+import type { WeaponId } from './player';
 import { loadSave, storeSave, clearSave, type Save } from './story';
 import { Painter, PRESETS, PRESET_ORDER, MIN_STROKES, OUT_W, OUT_H, adaptStep, strokeTotal, recommendPreset, type PresetName } from './painter';
 import { UI } from './ui';
@@ -86,7 +87,8 @@ if (testMode || reviewMode) painter.adaptive = false;
   advance: (s: number) => game.advance(s),
   lookAt: (x: number, z: number, y?: number) => game.lookAt(x, z, y),
   attack: () => game.attack(),
-  switchWeapon: (w: 'pipe' | 'pistol') => game.switchWeapon(w),
+  switchWeapon: (w: WeaponId) => game.switchWeapon(w),
+  cycleWeapon: () => game.cycleWeapon(),
   reload: () => game.reload(),
   interact: () => game.tap(),
   holdInteract: (s: number) => game.holdInteract(s),
@@ -223,6 +225,7 @@ addEventListener('keydown', (e) => {
   else if (code === 'KeyR') game.reload();
   else if (code === 'Digit1') game.switchWeapon('pipe');
   else if (code === 'Digit2') game.switchWeapon('pistol');
+  else if (code === 'Digit3') game.switchWeapon('shotgun');
   else if (code === 'KeyF') game.player.flashlightOn = !game.player.flashlightOn;
 });
 addEventListener('keyup', (e) => {
@@ -281,7 +284,7 @@ const tbtn = (id: string, down: () => void, up?: () => void) => {
 tbtn('tFire', () => { game.wantFire = true; });
 tbtn('tUse', () => game.interactPress(), () => game.interactRelease());
 tbtn('tReload', () => { game.reload(); });
-tbtn('tSwap', () => game.switchWeapon(game.player.weapon === 'pistol' ? 'pipe' : 'pistol'));
+tbtn('tSwap', () => game.cycleWeapon());
 tbtn('tLight', () => { game.player.flashlightOn = !game.player.flashlightOn; $('tLight').classList.toggle('on', game.player.flashlightOn); });
 tbtn('tPause', () => { resetStick(); lookId = -1; game.pause(); });
 

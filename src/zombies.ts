@@ -291,12 +291,17 @@ export class Zombie {
   }
 
   /** Runner only: distance to the head as drawn, or Infinity if missed or behind its own torso. */
-  rayHead(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number {
+  rayHead(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, settled = false): number {
     if (this.type !== 'runner') return Infinity;
-    this.group.position.set(this.x, this.sink, this.z);
-    this.group.updateMatrixWorld();
+    if (!settled) this.settle();
     const t = rayPart(this.skull, ox, oy, oz, dx, dy, dz);
     return t < rayPart(this.torso, ox, oy, oz, dx, dy, dz) ? t : Infinity;
+  }
+
+  /** Put the drawn parts where the body is now. Once is enough for all the pellets of a shot. */
+  settle() {
+    this.group.position.set(this.x, this.sink, this.z);
+    this.group.updateMatrixWorld();
   }
 
   get alerted(): boolean {
@@ -339,6 +344,11 @@ export class Zombie {
       this.state = 'stagger'; this.staggerT = 0.45;
     }
     return false;
+  }
+
+  /** Knocked back by a blast, in steps short enough that no wall or door is ever crossed. */
+  shove(dx: number, dz: number, g: Game) {
+    for (let i = 0; i < 5; i++) this.move(dx / 5, dz / 5, g);
   }
 
   /** A snarl now, and the claws whistle just before they land. */
