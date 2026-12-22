@@ -77,7 +77,7 @@ function blotches(ctx: CanvasRenderingContext2D, s: number, r: () => number, n: 
   }
 }
 
-let _tex: { grunge: THREE.Texture; planks: THREE.Texture; tiles: THREE.Texture; facade: THREE.Texture; grass: THREE.Texture } | null = null;
+let _tex: Record<Exclude<TexName, 'none'>, THREE.Texture> | null = null;
 export function textures() {
   if (_tex) return _tex;
   const grunge = makeTex(11, (ctx, s, r) => {
@@ -118,7 +118,35 @@ export function textures() {
         ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + (r() - 0.5) * 6, s); ctx.stroke();
       }
     }
+    for (let i = 0; i < 8; i++) {
+      const x = i * 32 + 16, y = 50 + r() * 156;
+      ctx.strokeStyle = '#40261599'; ctx.lineWidth = 2;
+      for (const radius of [3, 7, 11]) {
+        ctx.beginPath(); ctx.ellipse(x, y, radius, radius * 2.7, 0.08, 0, 6.29); ctx.stroke();
+      }
+    }
     blotches(ctx, s, r, 30, 40, 200);
+  });
+  const peeling = makeTex(24, (ctx, s, r) => {
+    ctx.drawImage(planks.image as HTMLCanvasElement, 0, 0);
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = '#ae7040'; ctx.fillRect(0, 0, s, s);
+    ctx.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < 8; i++) {
+      ctx.fillStyle = i % 2 ? '#72918a' : '#587977';
+      for (let j = 0; j < 12; j++) {
+        const top = r() * 65 - 45, bottom = 170 + r() * 110;
+        ctx.fillRect(i * 32 + 2 + j * 2.5, top, 2.6, bottom - top);
+      }
+    }
+    blotches(ctx, s, r, 22, 20, 150);
+  });
+  const shingles = makeTex(25, (ctx, s, r) => {
+    ctx.fillStyle = '#322933'; ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 6; i++) for (let j = -1; j < 4; j++) {
+      ctx.fillStyle = 'hsl(14,32%,' + (31 + r() * 27) + '%)';
+      ctx.fillRect(j * 64 + i % 2 * 32, i * s / 6, 61, 38);
+    }
   });
   const tiles = makeTex(37, (ctx, s, r) => {
     for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
@@ -145,11 +173,11 @@ export function textures() {
     blotches(ctx, s, r, 120, 60, 255);
     for (let i = 0; i < 900; i++) { const v = 90 + Math.floor(r() * 160); ctx.fillStyle = `rgba(${v},${v},${v},0.5)`; ctx.fillRect(r() * s, r() * s, 2, 5 + r() * 6); }
   });
-  _tex = { grunge, planks, tiles, facade, grass };
+  _tex = { grunge, planks, peeling, shingles, tiles, facade, grass };
   return _tex;
 }
 
-export type TexName = 'grunge' | 'planks' | 'tiles' | 'facade' | 'grass' | 'none';
+export type TexName = 'peeling' | 'shingles' | 'grunge' | 'planks' | 'tiles' | 'facade' | 'grass' | 'none';
 const cache = new Map<string, THREE.MeshLambertMaterial>();
 
 /** Shared (cached) Lambert material. */

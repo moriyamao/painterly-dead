@@ -35,3 +35,7 @@ Tests: 22 Playwright tests, all passing (`npm test`, about 2.5 minutes headless)
 - Point lights have no shadows; a red emergency light can glow faintly through a thin wall.
 - Zombies and the player do not block each other hard: a crowd can push through a doorway together.
 - Restart reloads the page.
+
+### Keep Lambert and weather the pine boards and shed roof
+
+Removed uncommitted PBR trial. Reusable tools/room2-bench.mjs runs Edge at 720p Medium for 240 static frames, scale 1, no enemies. Shed before/after 60.00 / 59.75 fps, both median 16.7 ms. Knots subtle at distance. Build passed. Chromium timed out on Quit (29/30), full npm test passed 30/30 using temporary Edge channel override. Next pond and atmosphere.

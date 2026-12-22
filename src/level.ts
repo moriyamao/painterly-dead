@@ -435,10 +435,17 @@ export class Level {
     this.box(48, 56, -0.6, -0.01, 26, 34, mat(0x23405a, 'none', 0x16304a, 0.5), false);
     for (const [x, z] of [[46, 2], [53, -4], [66, -2], [74, 10], [70, 18], [47, 14], [45, 36], [56, 38], [74, 38], [65, 24], [52, 22]]) this.tree(x, z, 2.8 + ((x * 7 + z * 3) % 5) * 0.25);
     this.bench(57.5, 17.5); this.bench(63, 23.5); this.bench(50, 24.5);
-    const shed = mat(C.woodDark, 'planks');
+    const shed = mat(0xffffff, 'peeling');
     this.wall('z', 70, 30, 34, [], shed); this.wall('x', 30, 66, 70, [], shed); this.wall('x', 34, 66, 70, [], shed);
     this.wall('z', 66, 30, 34, [[32, 1.4]], shed);
-    this.box(65.7, 70.3, WALL_H, WALL_H + 0.2, 29.7, 34.3, mat(C.rust, 'grunge'), false);
+    this.box(65.7, 70.3, WALL_H, WALL_H + 0.2, 29.7, 34.3, mat(C.woodDark), false);
+    for (const side of [-1, 1]) {
+      const roof = new THREE.Mesh(boxGeo(2.85, 0.14, 4.9), mat(0xffffff, 'shingles'));
+      roof.position.set(68 + side * 1.23, 3.88, 32);
+      roof.rotation.z = -side * 0.52;
+      roof.castShadow = roof.receiveShadow = true;
+      this.group.add(roof);
+    }
     this.box(69.3, 69.8, 0, 1.2, 30.4, 31.6, mat(C.metal, 'grunge'));
     // trees along the street and behind the tower
     for (const [x, z] of [[-4.5, 9], [-4.5, 33], [-19.5, 2], [-19.5, 38], [8, 38], [22, 38], [34, 38], [41, 30], [41, 10], [34, -6]]) this.tree(x, z, 3.4);
