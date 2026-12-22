@@ -13,7 +13,10 @@ import { NOTES } from './story';
 import { dressStreets } from './interiors/streets';
 import { buildStairs } from './interiors/stairs';
 import { PLANS } from './condo/plan';
-import { CORE, OFFSET, TOP } from './floors';
+import { furnishFloor2 } from './condo/floor2';
+import { furnishFloor3 } from './condo/floor3';
+import { furnishFloor4 } from './condo/floor4';
+import { CORE, OFFSET, TOP, floorAt } from './floors';
 
 export const WALL_H = 3;
 export const DOOR_H = 2.2;
@@ -94,9 +97,11 @@ export class Level {
       this.box(1.9, 38.1, y0, y1, 18, 22, hall, false); this.box(1.9, 38.1, y0, y1, 22, 34.1, m, false); this.box(1.9, 26, y0, y1, 7.9, 18, m, false);
       this.box(26, CORE.x0 - 0.2, y0, y1, 3.9, 18, hall, false); this.box(CORE.x0 - 0.2, 38.1, y0, y1, CORE.foot, 18, hall, false);
     };
-    slab(-0.2, 0, mat(C.floor, 'planks'), mat(C.floorDark, 'tiles')); slab(WALL_H, WALL_H + 0.2, mat(C.ceiling, 'grunge'), mat(C.ceiling, 'grunge'));
+    slab(-0.2, 0, mat(C.floor, 'planks'), mat(C.floorDark, 'tiles'));
+    for (const r of plan.rooms) if (r.floor === 'tiles') this.box(r.rect[0], r.rect[2], -0.02, 0.003, r.rect[1], r.rect[3], mat(C.floor, 'tiles'), false); slab(WALL_H, WALL_H + 0.2, mat(C.ceiling, 'grunge'), mat(C.ceiling, 'grunge'));
     if (f === TOP) this.box(CORE.x0 - 0.2, 38.1, WALL_H, WALL_H + 0.2, 3.9, CORE.foot, mat(C.ceiling, 'grunge'), false);
     for (const w of plan.walls) {
+      if (w.at === 34.2 || w.at === 11.2) continue;            // the stair core builds its own
       const rim = w.at === 34 || w.at === 2 || w.at === 38 || w.at === 4 || w.at === 8;
       this.wall(w.axis, w.at, w.from, w.to, w.gaps.map((g) => [g.center, g.width]), rim ? outer : w.at < 22 && w.axis === 'x' ? tint : inner);
     }
@@ -106,7 +111,11 @@ export class Level {
     }
     for (const l of this.emergency) { const { x, z } = l.light.position; this.box(x - 0.12, x + 0.12, WALL_H - 0.16, WALL_H, z - 0.12, z + 0.12, l.mat, false); }
     for (const l of this.ceiling) { const { x, z } = l.light.position; this.box(x - 0.45, x + 0.45, WALL_H - 0.08, WALL_H, z - 0.14, z + 0.14, l.mat, false); }
+    // The plan is the hit box; the furnishing modules only draw.
+    for (const p of plan.furniture) if (p.solid) this.solid(p.rect[0], p.rect[2], p.height, p.rect[1], p.rect[3]);
+    [furnishFloor2, furnishFloor3, furnishFloor4][f - 1](this, plan);
     buildStairs(this, f);
+    this.papers(f);
     this.kit.finish(); this.batchProps();
     for (const b of this.colliders) ground.push({ minX: b.minX + o.x, maxX: b.maxX + o.x, minY: b.minY, maxY: b.maxY, minZ: b.minZ + o.z, maxZ: b.maxZ + o.z });
     this.colliders = ground;
@@ -360,8 +369,15 @@ export class Level {
     this.door('kiosk', 'z', -33, 20, 1.6, false, false, 'glass');
     this.door('shed', 'z', 66, 32, 1.4, false, false, 'chain');
     this.door('stairs', 'x', (CORE.x0 + CORE.mid - 0.1) / 2, CORE.z1, CORE.mid - 0.1 - CORE.x0, false, false, 'pile');
-    const paper = mat(0xe2dac2, 'none', 0xe2dac2, 0.35), board = mat(0x3a2c20), red = mat(0x8a2a22);
-    for (const n of NOTES) {
+    this.papers(0);
+  }
+
+  /** The notes of one storey, drawn in plan coordinates. */
+  private papers(f: number) {
+    const paper = mat(0xe2dac2, 'none', 0xe2dac2, 0.35), board = mat(0x3a2c20), red = mat(0x8a2a22), o = OFFSET[f];
+    for (const it of NOTES) {
+      if (floorAt(it.x, it.z) !== f) continue;
+      const n = { ...it, x: it.x - o.x, z: it.z - o.z };
       if (n.wall) this.box(n.x - 0.008, n.x + 0.008, n.y - 0.17, n.y + 0.17, n.z - 0.12, n.z + 0.12, paper, false);
       if (n.wall) { this.box(n.x - 0.004, n.x + 0.004, n.y - 0.23, n.y + 0.23, n.z - 0.18, n.z + 0.18, board, false); this.box(n.x - 0.011, n.x + 0.011, n.y + 0.09, n.y + 0.13, n.z - 0.09, n.z + 0.09, red, false); }
       else this.box(n.x - 0.12, n.x + 0.12, n.y, n.y + 0.012, n.z - 0.16, n.z + 0.16, paper, false);

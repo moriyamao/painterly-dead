@@ -301,6 +301,8 @@ export class Person {
     }
     const dx = wp.x - this.x, dz = wp.z - this.z, dl = Math.hypot(dx, dz);
     if (dl < 0.2) return ++this.pathI >= path.length;
+    // The player is standing on the very spot: near enough.
+    if (this.pathI === path.length - 1 && dl < 1.1 && Math.hypot(wp.x - g.player.x, wp.z - g.player.z) < 0.8) return true;
     const ox = this.x, oz = this.z, go = Math.min(dl, speed * dt);
     g.collide(ox + dx / dl * go, oz + dz / dl * go, 0.3, this.tmp);
     // Round the player, never through them.
@@ -324,7 +326,12 @@ export class Person {
   private clear(x: number, z: number, g: Game): boolean {
     if (inCore(x, z)) return false;
     for (const d of g.level.doors) if (Math.hypot(d.x - x, d.z - z) < 1.3) return false;
-    for (const o of g.people) if (o !== this && Math.hypot(o.x - x, o.z - z) < 0.8) return false;
+    for (const o of g.people) {
+      if (o === this) continue;
+      // Everybody claims the place they are heading for.
+      const going = o.state === 'follow' && !o.waiting && o.sidestep;
+      if (Math.hypot((going ? o.aimX : o.x) - x, (going ? o.aimZ : o.z) - z) < 0.9) return false;
+    }
     return true;
   }
   /** The nearest good place to stand around (cx, cz), between `lo` and `hi` metres from it. */
@@ -352,8 +359,13 @@ export class Person {
         // The player is coming back this way: step off their line.
         const v = Math.hypot(p.vx, p.vz), nx = -p.vz / v, nz = p.vx / v;
         this.thinkT = 0.5;
-        if (this.place(this.x, this.z, 0.9, 1.3, g, (x, z) => -Math.abs((x - p.x) * nx + (z - p.z) * nz)) && this.plan(spot.x, spot.z, g)) this.waiting = false;
+        if (this.place(this.x, this.z, 0.9, 1.3, g, (x, z) => -Math.abs((x - p.x) * nx + (z - p.z) * nz)) && this.plan(spot.x, spot.z, g)) this.claim(1.5);
       } else if (d > LOSE || this.lost > 0.6) { this.waiting = false; this.path = null; this.thinkT = 0; }
+      else if (!clear && this.thinkT <= 0 && !inCore(this.x, this.z)) {
+        // Stopped somewhere awkward: a doorway, or somebody else's toes.
+        this.thinkT = 1;
+        if (this.place(p.x, p.z, 1.8, 2.3, g, (x, z) => Math.hypot(x - this.x, z - this.z)) && this.plan(spot.x, spot.z, g)) this.claim(1);
+      }
       return;
     }
     if (d < KEEP && seen && clear && (!this.sidestep || this.stuck > 0.3)) { this.rest(); return; }
@@ -361,16 +373,18 @@ export class Person {
       this.thinkT = 0.5;
       // Close by, pick a place to stand. Farther off, just come.
       const near = seen && d < 5 && this.place(p.x, p.z, 1.8, 2.3, g, (x, z) => Math.hypot(x - this.x, z - this.z));
-      this.sidestep = near;
+      if (near) this.claim(0.5); else this.sidestep = false;
       if (!(near ? this.plan(spot.x, spot.z, g) : this.plan(p.x, p.z, g))) { this.thinkT = 1; return; }
     }
-    // On the stairs there is no better place: just keep a respectful distance.
-    if (!this.sidestep && seen && d < KEEP * 0.8 && inCore(this.x, this.z)) { this.rest(); return; }
+    // On the stairs, or in a crowd, there is no better place: just keep a respectful distance.
+    if (!this.sidestep && seen && d < (inCore(this.x, this.z) ? KEEP * 0.8 : 1.4)) { this.rest(); return; }
     if (this.step(dt, d > HURRY ? 3 : 2.6, g)) this.rest();
     if (this.stuck > 1) { this.path = null; this.stuck = 0; }
   }
   /** Heading for a chosen place beside the player rather than for the player. */
-  private sidestep = false;
+  private sidestep = false; private aimX = 0; private aimZ = 0;
+  /** Make for `spot`, and think again in `t` seconds. */
+  private claim(t: number) { this.waiting = false; this.sidestep = true; this.aimX = spot.x; this.aimZ = spot.z; this.thinkT = t; }
   private rest() { this.waiting = true; this.sidestep = false; this.path = null; this.stuck = 0; this.thinkT = 0; }
 
   update(dt: number, g: Game) {

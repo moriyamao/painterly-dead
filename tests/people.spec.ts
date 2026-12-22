@@ -110,7 +110,7 @@ test('what people say follows the run, and gifts are given once', async ({ page 
   await first('student');
   await reply(page, 'plan with the radio');
   await page.evaluate(() => window.__game.choose(-1));
-  expect((await state(page)).said.filter((f: string) => f === 'student:asked')).toHaveLength(1);
+  expect((await state(page)).said).toContain('student:plan');
   await leave(page);
   await page.evaluate(() => window.__game.giveItem('battery'));
   expect(await first('student')).toContain('aquarium');
@@ -118,14 +118,14 @@ test('what people say follows the run, and gifts are given once', async ({ page 
   expect((await state(page)).talk.line).toContain('4A');
   await leave(page);
 
-  // The end of the Super changes the answer.
-  await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 3; i++) g.completeObjectiveStep(); });
-  await first('student'); await leave(page);
+  // The Super on the run, and then dead, changes the answer.
+  await page.evaluate(() => { const g = window.__game; g.teleportPlayer(10, 0, 20); for (let i = 0; i < 9 && g.getState().objective.superStage !== 1; i++) { g.completeObjectiveStep(); g.advance(0.1); } });
+  expect((await state(page)).objective.superStage).toBe(1);
   await first('nurse');
   expect(await reply(page, 'the Super')).toBe(true);
   const alive = (await state(page)).talk.line;
   await leave(page);
-  await page.evaluate(() => window.__game.completeObjectiveStep());
+  await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 9 && !g.getState().objective.bossDead; i++) { g.completeObjectiveStep(); g.advance(0.05); } });
   expect(await first('nurse')).toContain('keys stopped');
   await reply(page, 'the Super');
   expect((await state(page)).talk.line).not.toBe(alive);
@@ -137,13 +137,13 @@ test('every line can be reached in the script, is short, and leads somewhere', a
   const bad = await page.evaluate(async () => {
     const [{ TALKS, knownFlag }, { Game }] = await Promise.all([import('/src/talk.ts' as string), import('/src/game.ts' as string)]);
     const g: any = new Game(false, 'normal'), out: string[] = [];
-    const states = [{}, { powerOn: true, bossFled: true, kills: 40 }, { bossDead: true, radioUsed: true, powerOn: true }];
+    const states = [{}, { powerOn: true, superStage: 1, kills: 40 }, { powerOn: true, superStage: 4 }, { bossDead: true, radioUsed: true, powerOn: true }];
     for (const [who, t] of Object.entries<any>(TALKS)) {
       const lines = new Set<string>([...t.hello, t.bye, ...t.remarks.map((r: any) => r.say)]), used = new Set<string>();
       for (const r of [...t.asides, ...t.topics]) { lines.add(r.text); for (const to of [r.to, r.again]) if (to) { used.add(to); if (!t.nodes[to]) out.push(`${who}: no node ${to}`); } if (!knownFlag(`${who}:${r.to}`)) out.push(`${who}: flag ${r.to}`); }
       for (const n of Object.keys(t.nodes)) if (!used.has(n)) out.push(`${who}: nothing leads to ${n}`);
       for (const s of states) for (const item of ['', 'flatkey', 'battery']) {
-        Object.assign(g, { powerOn: false, bossFled: false, bossDead: false, radioUsed: false }, s); g.items = new Set(item ? [item] : []);
+        Object.assign(g, { powerOn: false, superStage: 0, bossDead: false, radioUsed: false }, s); g.items = new Set(item ? [item] : []);
         for (const n of [{ say: t.meet }, ...Object.values<any>(t.nodes)]) for (const l of typeof n.say === 'function' ? n.say(g) : n.say) lines.add(l);
       }
       for (const l of lines) if (!l || l.length > 160) out.push(`${who}: ${l}`);
@@ -159,9 +159,9 @@ test('what was talked about survives a checkpoint, and made-up flags are refused
   for (const id of ['nurse', 'student']) { await visit(page, id); await page.evaluate(() => window.__game.interact()); await reply(page, id === 'nurse' ? 'holding up' : 'radio'); await leave(page); }
   await page.evaluate(() => { const g = window.__game, k = g.getState().pickups.find((p: any) => p.type === 'key'); g.teleportPlayer(k.x, 0, k.z + 0.7); g.advance(0.1); });
   const said = (await state(page)).said;
-  expect(said).toEqual(expect.arrayContaining(['nurse:met', 'nurse:self', 'student:met', 'student:asked']));
+  expect(said).toEqual(expect.arrayContaining(['nurse:met', 'nurse:self', 'student:met', 'student:plan']));
   const save = await page.evaluate(() => JSON.parse(localStorage.getItem('pd.save')!));
-  expect(save).toMatchObject({ v: 3, said });
+  expect(save).toMatchObject({ v: 3, said, asked: true });
   for (const wrong of [{ v: 2 }, { said: undefined }, { said: 'nurse:met' }, { said: ['nurse:met', 'nurse:met'] }, { said: ['nurse:secret'] }, { said: [3] }]) {
     const loaded = await page.evaluate(async (s) => { localStorage.setItem('pd.save', JSON.stringify(s)); return (await import('/src/story.ts' as string)).loadSave(); }, { ...save, ...wrong });
     expect(loaded, JSON.stringify(wrong)).toBeNull();
@@ -202,13 +202,18 @@ test('a follower keeps up over the stairs and back, opens doors, and never pins 
     g.teleportPlayer(k.x - 2, 0, k.z); p.yaw = -Math.PI / 2; p.keys.KeyW = true;
     g.advance(0.7); out.stopped = p.x < k.x - 0.6; g.advance(2); out.through = p.x > k.x + 0.5; p.keys.KeyW = false;
     out.unmoved = Math.abs(k.x - (OFFSET[2].x + 16)) < 0.01 && Number.isFinite(x0);
+    k.walkTo(p.x, p.z, g); g.advance(6); out.besides = k.state === 'idle' && gap() > 0.7 && gap() < 1.5;
+    g.teleportPlayer(...([at(2, 20, 19)[0], 0, at(2, 20, 19)[1]] as const));
     out.walk = k.walkTo(...at(2, 24, 20), g); g.advance(6); out.there = k.state === 'idle' && Math.hypot(k.x - at(2, 24, 20)[0], k.z - at(2, 24, 20)[1]) < 0.4;
     // Bullets and the dead leave people alone.
     g.teleportPlayer(k.x - 2, 0, k.z); g.lookAt(k.x, k.z); g.attack(); g.advance(0.2); out.flinch = k.fright > 0.5; g.advance(2); out.unhurt = g.people.length === 3 && g.hits === 0;
     g.syncBodies(); out.drawn = g.crowd.meshes.filter((m: any) => m.visible).length; g.teleportPlayer(...([90 + 20, 0, 20] as const)); g.syncBodies(); out.elsewhere = g.crowd.meshes.filter((m: any) => m.visible).length;
+    // All three at once: nobody stands in anybody else.
+    g.teleportPlayer(...([at(2, 14, 20)[0], 0, at(2, 14, 20)[1]] as const)); g.people.forEach((q: any) => q.follow()); g.advance(25);
+    out.crowd = g.people.every((q: any) => q.waiting && Math.hypot(q.x - p.x, q.z - p.z) < 3.5 && g.people.every((o: any) => o === q || Math.hypot(o.x - q.x, o.z - q.z) > 0.7));
     out.waves = new Game(true, 'normal').people.length;
     return out;
   });
-  expect(r).toEqual({ corridor: true, up: true, upstairs: true, inside: true, back: true, home: true, apart: true, stopped: true, through: true, unmoved: true, walk: true, there: true, flinch: true, unhurt: true, drawn: 3, elsewhere: 0, waves: 0 });
+  expect(r).toEqual({ corridor: true, up: true, upstairs: true, inside: true, back: true, home: true, apart: true, stopped: true, through: true, unmoved: true, besides: true, crowd: true, walk: true, there: true, flinch: true, unhurt: true, drawn: 3, elsewhere: 0, waves: 0 });
   expect(errors).toEqual([]);
 });

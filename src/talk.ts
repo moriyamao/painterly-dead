@@ -24,7 +24,7 @@ export interface Node {
   run?: (g: Game) => void;
 }
 /** Something noticed when the talk opens, said once. */
-interface Remark { id: string; when: (g: Game) => boolean; say: string }
+interface Remark { id: string; when: (g: Game) => boolean; say: string; /** The introduction already covers it. */ met?: true }
 interface Script {
   name: string;
   meet: (g: Game) => string[];
@@ -42,12 +42,12 @@ interface Script {
 const hurt = (g: Game, below: number) => g.player.health < below;
 const shedCut = (g: Game) => g.level.doors.some((d) => d.name === 'shed' && !d.locked) && !g.waveMode;
 const treatedNow = (g: Game) => `nurse:treated:${STEPS[g.step].id}`;
-/** How far along the radio is. `radioUsed` comes with the radio room. */
-const radio = (g: Game & { radioUsed?: boolean }): 'used' | 'battery' | 'key' | 'none' => g.radioUsed ? 'used' : g.items.has('battery') ? 'battery' : g.items.has('flatkey') ? 'key' : 'none';
+/** How far along the radio is. */
+const radio = (g: Game): 'used' | 'battery' | 'key' | 'none' => g.radioUsed ? 'used' : g.items.has('battery') ? 'battery' : g.items.has('flatkey') ? 'key' : 'none';
 const byRadio = (lines: Record<ReturnType<typeof radio>, string[]>) => (g: Game) => lines[radio(g)];
 /** What has become of the Super, as far as anybody up here can tell. */
 export function superState(g: Game): 'dead' | 'fled' | 'loose' | 'shut' {
-  return g.bossDead ? 'dead' : g.bossFled ? 'fled' : g.boss?.loose ? 'loose' : 'shut';
+  return g.bossDead ? 'dead' : g.superStage === 1 || g.superStage === 3 ? 'fled' : g.superStage || g.boss?.loose ? 'loose' : 'shut';
 }
 const bySuper = (lines: Record<ReturnType<typeof superState>, string[]>) => (g: Game) => lines[superState(g)];
 
@@ -63,9 +63,9 @@ export const TALKS: Record<PersonId, Script> = {
     ],
     remarks: [
       { id: 'dead', when: (g) => g.bossDead, say: 'The keys stopped. I kept listening for them, and they stopped.' },
-      { id: 'fled', when: (g) => g.bossFled, say: 'He went past our door bleeding. I nearly got my bag. Habit.' },
+      { id: 'fled', when: (g) => superState(g) === 'fled', say: 'He went past our door bleeding. I nearly got my bag. Habit.' },
       { id: 'cutters', when: (g) => shedCut(g), say: 'You cut the chain on the shed. Mr. Okafor has gone quiet about it. Go and say something.' },
-      { id: 'many', when: (g) => g.kills >= 25, say: 'You have blood up to the elbow. None of it is yours. I checked while you walked in.' },
+      { id: 'many', met: true, when: (g) => g.kills >= 25, say: 'You have blood up to the elbow. None of it is yours. I checked while you walked in.' },
     ],
     hello: ['Still breathing? Good. Keep it up.', 'You again. All your fingers?', 'Shut the door behind you. Quietly.'],
     asides: [
@@ -111,7 +111,7 @@ export const TALKS: Record<PersonId, Script> = {
         say: (g) => [
           ...bySuper({
             dead: ['He mended my sink twice and never sent a bill.', 'Tell me it was quick. Even if it was not.'],
-            fled: ['He is hurt, so he will go home. The trouble is that his home is this building.', 'He came to me with that bite. I cleaned it and told him it would be fine.'],
+            fled: ['He is hurt, so he will go home. Home is 4B. That is right above our heads.', 'He came to me with that bite. I cleaned it and told him it would be fine.'],
             loose: ['He came to me with a bite on his arm. I cleaned it. I told him it would be fine.', 'I say that to everybody. It is most of the job.'],
             shut: ['He came to me with a bite on his arm. I cleaned it. I told him it would be fine.', 'He asked which stairwell had the strongest door. I should have asked why.'],
           })(g),
@@ -120,7 +120,7 @@ export const TALKS: Record<PersonId, Script> = {
       },
       superAgain: { say: bySuper({
         dead: ['It is finished. Let me have that.'],
-        fled: ['He is hurt and he is somewhere below us. That is all I have.'],
+        fled: ['He is hurt, and he is in this building. That is all I have.'],
         loose: ['I cleaned the bite. I would rather not clean it again.'],
         shut: ['I cleaned the bite. I would rather not clean it again.'],
       }) },
@@ -141,10 +141,10 @@ export const TALKS: Record<PersonId, Script> = {
       { id: 'dead', when: (g) => g.bossDead, say: 'You got him? He lent me a torch once. I still have it. That is a strange thing to still have.' },
       { id: 'radio', when: (g) => radio(g) === 'used', say: 'You got through. I could hear you in the pipes. I did not touch anything. I just stood here.' },
       { id: 'battery', when: (g) => radio(g) === 'battery', say: 'Is that what I think it is? It is. I have never been so happy to see an aquarium part.' },
-      { id: 'key', when: (g) => radio(g) === 'key', say: 'That is the key to 2C, with the little fish on it. So you went in there. Was the cake still out?' },
-      { id: 'fled', when: (g) => g.bossFled, say: 'I heard him go by on the stairs. Fast. He never took those stairs fast.' },
-      { id: 'power', when: (g) => g.powerOn, say: 'The lights! I had forgotten the fridge makes a noise. I nearly hit it.' },
-      { id: 'hurt', when: (g) => hurt(g, 35), say: 'That is a lot of blood. Ines? Ines, there is a lot of blood.' },
+      { id: 'key', when: (g) => radio(g) === 'key', say: 'That is the key to 2C, the blue tag. So you went in to the family. Was the cake still out?' },
+      { id: 'fled', when: (g) => superState(g) === 'fled', say: 'I heard him go by on the stairs. Fast. He never took those stairs fast.' },
+      { id: 'power', met: true, when: (g) => g.powerOn, say: 'The lights! I had forgotten the fridge makes a noise. I nearly hit it.' },
+      { id: 'hurt', met: true, when: (g) => hurt(g, 35), say: 'That is a lot of blood. Ines? Ines, there is a lot of blood.' },
     ],
     hello: ['Hang on, I almost had something. No. That was the fridge.', 'Oh, good, it is you. I had a screwdriver ready.', 'Listen. Hear that? Nothing. That is an improvement.'],
     asides: [
@@ -183,7 +183,7 @@ export const TALKS: Record<PersonId, Script> = {
       }) },
       super: { say: bySuper({
         dead: ['He used to knock before he fixed things. Even in the corridor. He would knock on the corridor.', 'I am glad it is over. I am going to be sad later, when there is time.'],
-        fled: ['Only heard him. The keys went down and round and then they stopped.', 'So he is somewhere he can listen too. I do not love that.'],
+        fled: ['Only heard him. The keys went up past our floor, and then they stopped.', 'So he is somewhere he can listen too. I do not love that.'],
         loose: ['He knocked on my door the first night. He said my name. I did not open it.', 'He had been good to me about the rent. So.'],
         shut: ['He knocked on my door the first night. He said my name. I did not open it.', 'He had been good to me about the rent. So.'],
       }) },
@@ -205,8 +205,8 @@ export const TALKS: Record<PersonId, Script> = {
     ],
     remarks: [
       { id: 'dead', when: (g) => g.bossDead, say: 'You put him down. Then he can rest. I would like to know where he fell, some day.' },
-      { id: 'fled', when: (g) => g.bossFled, say: 'He is wounded, and he hung half the doors in this building. Mind the doors.' },
-      { id: 'chain', when: (g) => shedCut(g), say: 'I heard my chain drop. I know that sound. I also know who had my cutters.' },
+      { id: 'fled', when: (g) => superState(g) === 'fled', say: 'He is wounded, and he hung half the doors in this building. Mind the doors.' },
+      { id: 'chain', met: true, when: (g) => shedCut(g), say: 'I heard my chain drop. I know that sound. I also know who had my cutters.' },
       { id: 'many', when: (g) => g.kills >= 20, say: 'I watched you from the window. You clear ground like somebody who has done it before.' },
     ],
     hello: ['Mind the spade.', 'Back again. Good. That is the part most people miss.', 'It is all quiet on this side. I have been looking.'],
@@ -255,7 +255,6 @@ export function knownFlag(f: unknown): f is string {
   if (!Object.hasOwn(TALKS, who) || more !== undefined) return false;
   if (step !== undefined) return who === 'nurse' && key === 'treated' && STEPS.some((k) => k.id === step);
   const t = TALKS[who as PersonId];
-  if (key === 'asked') return who === 'student';   // for the battery
   return key === 'met' || [...t.asides, ...t.topics].some((r) => r.to === key) || t.remarks.some((r) => seenRemark(r.id) === key);
 }
 export const nameOf = (id: PersonId) => TALKS[id].name;
@@ -276,9 +275,10 @@ export class Conversation {
     this.name = t.name;
     if (!said.has(flagOf(who, 'met'))) {
       said.add(flagOf(who, 'met'));
-      // Whatever the introduction already covers is not news next time.
-      for (const r of t.remarks) if (r.when(g)) said.add(flagOf(who, seenRemark(r.id)));
-      this.show('meet', { say: t.meet });
+      // The introduction takes in the biggest news. The rest keeps for next time.
+      const now = t.remarks.filter((r) => r.when(g)), big = now.find((r) => !r.met);
+      for (const r of now) if (r.met || r === big) said.add(flagOf(who, seenRemark(r.id)));
+      this.show('meet', { say: [...t.meet(g), ...(big ? [big.say] : [])] });
       return;
     }
     const news = t.remarks.find((r) => !said.has(flagOf(who, seenRemark(r.id))) && r.when(g));

@@ -116,7 +116,7 @@ test('the keys jump once per charge and never on the half-health roar', async ({
   await stage(page);
   const r = await page.evaluate(async () => {
     const { g, log, run } = (window as any).sfx, p = g.player;
-    g.teleportPlayer(35, 0, 10);
+    g.teleportPlayer(33.4, 0, 10);
     const boss = g.spawnZombie('boss', 29, 10);
     boss.hp = boss.maxHp;
     g.hurtZombie(boss, boss.maxHp * 0.6);

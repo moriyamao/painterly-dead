@@ -43,9 +43,9 @@ test('boots from the title screen with zero console errors', async ({ page }) =>
   expect(s.zombies.filter((z: G) => z.type === 'walker').length).toBe(10);
   expect(s.zombies.filter((z: G) => z.type === 'runner').length).toBe(3);
   expect(s.pickups.filter((p: G) => p.type === 'fuel').length).toBe(3);
-  expect(s.pickups.filter((p: G) => p.type === 'health').length).toBe(4);
-  expect(s.pickups.filter((p: G) => p.type === 'ammo').length).toBe(5);
-  expect(s.pickups.filter((p: G) => p.type === 'board').length).toBe(4);
+  expect(s.pickups.filter((p: G) => p.type === 'health' && p.x < 85).length).toBe(4);
+  expect(s.pickups.filter((p: G) => p.type === 'ammo' && p.x < 85).length).toBe(5);
+  expect(s.pickups.filter((p: G) => p.type === 'board' && p.x < 85).length).toBe(4);
   await expect(page.locator('#hud')).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -292,7 +292,7 @@ test('scripted bot delivers 3 fuel cans, the boss spawns, killing it wins', asyn
   expect(await page.evaluate(() => window.__game.getState().player.items)).toEqual(['key', 'cutters']);
   let carried = 0;
   for (const f of s0.pickups.filter((p: G) => p.type === 'fuel')) {
-    const lock = s0.doors.find((d: G) => d.locked && d.name !== 'exit' && Math.hypot(d.x - f.x, d.z - f.z) < 3);
+    const lock = s0.doors.find((d: G) => d.locked && d.name !== 'exit' && d.name !== 'stairs' && Math.hypot(d.x - f.x, d.z - f.z) < 3);
     if (lock) {
       expect(await walk(lock.x + (lock.name === 'shed' ? -1.2 : 1.2), lock.z)).toBeLessThan(90);
       await page.evaluate((d) => { const g = window.__game; g.lookAt(d.x, d.z); if (d.name === 'shed') g.holdInteract(2.2); else g.interact(); }, lock);
@@ -311,7 +311,7 @@ test('scripted bot delivers 3 fuel cans, the boss spawns, killing it wins', asyn
   expect(boss.hp).toBe(600);
   expect(boss.x).toBeGreaterThan(26);   // in the stairwell lobby
   expect(boss.z).toBeLessThan(18);
-  const s2 = await page.evaluate(() => { const g = window.__game; g.killAllZombies(); g.advance(3); return g.getState(); });
+  const s2 = await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 12 && g.getState().objective.step !== 'done'; i++) { g.completeObjectiveStep(); g.advance(0.1); } g.advance(3); return g.getState(); });
   expect(s2.objective.bossDead).toBe(true);
   expect(s2.phase).toBe('won');
   await expect(page.locator('#win')).toBeVisible();
