@@ -460,6 +460,10 @@ export class AudioSys {
   }
 
   gunshot() { this.shoot(); }
+  /** Somebody else's pistol: smaller than the player's, and placed in the room. */
+  pop(x: number, z: number) { const g = this.spatial(x, z, 0.8); if (g) { this.placeholderBurst(0.16, 1900, 0.8, 'lowpass', 1, g, 260); this.placeholderTone(170, 60, 0.1, 0.45, 'square', g); } }
+  /** Two rubber bands let go. */
+  twang(x: number, z: number) { const g = this.spatial(x, z, 0.7); if (g) this.placeholderTone(460, 150, 0.12, 0.4, 'triangle', g); }
   /** Lower, longer and wider than the pistol, with a flat crack on top. */
   blast() {
     this.shoot(1.7, 2700, 105, 1.25, 1.15);

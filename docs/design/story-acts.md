@@ -45,11 +45,17 @@ pull request and is played before the next one starts.
 - **The last bus:** at 25 % health The Super leaves the fourth floor. Walk into 3B and the three survivors come along; they follow over the stairs.
 - **Lobby:** the siege starts when everybody is down, or after 14 seconds at most. 15 seconds to board up, then three
   pushes from the corridor and the stairs, until 88 seconds have passed (`SIEGE` in `src/story.ts`).
-- **The survivors work:** Mr. Okafor hits what comes close to him, Ines gives 30 health when the player is below 45 (once in
+- **The survivors fight** wherever they are, from Act 2 on (`ARMS` in `src/game.ts`): Mr. Okafor with the spade, Ines with a pistol,
+  Theo with a slingshot. They only take on zombies that already know about the player, and leave the last blow at The Super to them.
+- **In the lobby** Ines gives 30 health when the player is below 45 (once in
   28 seconds), Theo calls out each push. They cannot be hurt. Nobody talks to the player during this part.
 - **Last fight:** The Super comes down once more and stays until he is dead. Then the sky warms, the street is
   open and the survivors run for the bus. Reaching it wins.
 - `superStage` 5 is his flight from the fourth floor and 6 the last fight.
+
+## Ammunition
+- Besides the boxes in the rooms, zombies in the story may drop 4 rounds or 2 shells (`DROPS`): Walkers 12 %, Runners 16 %, Brutes 50 %,
+  doubled when the player is nearly out, and at the latest on the ninth kill without any. At most 8 lie around, and saves do not keep them.
 
 ## Checkpoints
 - Saved when fuel is poured, when the key or the cutters are picked up, and when a step marked `checkpoint` begins. One save, in this

@@ -61,7 +61,7 @@ radio on the fourth floor working. Then bring everybody down, hold the lobby unt
 **Touch (phones and tablets, landscape):** left thumb anywhere on the left side is a floating move stick (push it to the rim to sprint),
 right thumb drags to look, and on-screen buttons fire, use (hold at a door to barricade), reload, swap weapon, toggle the light and pause.
 
-Health kits, ammo, boards and fuel cans are picked up by walking over them. A waypoint strip under the boss bar points at the
+Health kits, ammo, boards and fuel cans are picked up by walking over them. In the story, zombies sometimes drop ammo. A waypoint strip under the boss bar points at the
 nearest fuel can, then the generator, then The Super, with the distance in metres. Your best escape time is kept in this browser
 (`localStorage`, key `pd.best`), with separate wave records in `pd.bestWaves`, settings in `pd.settings` and tier in `pd.preset`.
 
