@@ -1,4 +1,4 @@
-import raw from './floors.json';
+import raw from '../../docs/design/condo-floors.json';
 import type { ZType } from '../zombies';
 
 /** The drawn plan of the upper storeys. The format is described in docs/design/condo-floors-brief.md. */
