@@ -47,7 +47,7 @@ const radio = (g: Game): 'used' | 'battery' | 'key' | 'none' => g.radioUsed ? 'u
 const byRadio = (lines: Record<ReturnType<typeof radio>, string[]>) => (g: Game) => lines[radio(g)];
 /** What has become of the Super, as far as anybody up here can tell. */
 export function superState(g: Game): 'dead' | 'fled' | 'loose' | 'shut' {
-  return g.bossDead ? 'dead' : g.superStage === 1 || g.superStage === 3 ? 'fled' : g.superStage || g.boss?.loose ? 'loose' : 'shut';
+  return g.bossDead ? 'dead' : [1, 3, 5].includes(g.superStage) ? 'fled' : g.superStage || g.boss?.loose ? 'loose' : 'shut';
 }
 const bySuper = (lines: Record<ReturnType<typeof superState>, string[]>) => (g: Game) => lines[superState(g)];
 
