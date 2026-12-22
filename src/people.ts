@@ -50,6 +50,7 @@ export class PeopleBatch {
       p.root.position.set(p.x + by.x, heightAt(p.x, p.z) + by.y, p.z + by.z);
       p.root.updateMatrixWorld();
       for (const part of p.parts) {
+        if (!part.parent!.visible) continue;
         const mesh = part.geometry === cube ? this.small : part.material.map ? this.cloth : this.smooth;
         mesh.setColorAt(mesh.count, tone.copy(part.material.color).multiplyScalar(SHADE));
         mesh.setMatrixAt(mesh.count++, part.matrixWorld);
@@ -86,6 +87,13 @@ export class Person {
   hurry = 0;
   /** Seconds since the last swing of the spade. */
   swing = 9;
+  /** Who this person is fighting, or null. Set by the game. */
+  foe: Pt | null = null;
+  /** How far the weapon is up, 0 to 1. */
+  aim = 0;
+  /** Recoil, or the slingshot let go: 1 at the shot, then back to 0. */
+  private kick = 0;
+  private arms = new THREE.Group();
   /** Greetings used so far this run. */
   talks = 0;
   private upper = new THREE.Group(); private head = new THREE.Group();
@@ -185,6 +193,10 @@ export class Person {
     attach(this.thing, mat(0x6b4a2c), 0.23, 0.32, 0.015, 0, 0, 0, 0, 0, 0, cube); attach(this.thing, mat(0xe9e2cf), 0.2, 0.27, 0.012, 0, -0.01, 0.01, 0, 0, 0, cube);
     attach(this.thing, mat(0x8d9698), 0.09, 0.03, 0.03, 0, 0.145, 0.01, 0, 0, 0, cube);
     this.foreL.add(this.thing);
+    // An old pistol, only drawn when it is needed. The barrel runs along the forearm.
+    const steel = mat(0x3b4046);
+    attach(this.arms, steel, 0.042, 0.2, 0.05, 0, -0.42, 0.055, 0, 0, 0, cube); attach(this.arms, mat(0x5b3a24), 0.036, 0.06, 0.12, 0, -0.345, 0, 0, 0, 0, cube);
+    this.arms.visible = false; this.foreR.add(this.arms);
     attach(this.foreR, mat(0x2d4f8f), 0.014, 0.014, 0.14, 0.03, -0.35, 0.05, 0.4, 0, 0, cube);
   }
 
@@ -212,6 +224,11 @@ export class Person {
     this.thing.position.set(-0.05, -0.33, 0.06); this.thing.rotation.set(1.45, 0, 0);
     attach(this.thing, mat(0x8e4632), 0.26, 0.17, 0.08, 0, 0, 0, 0, 0, 0, cube); attach(this.thing, mat(0xd9cba6), 0.1, 0.11, 0.012, -0.06, 0, 0.043, 0, 0, 0, cube);
     attach(this.thing, mat(0xe6dfcf, 'none'), 0.09, 0.03, 0.012, 0.065, 0.04, 0.043, 0, 0, 0, cube);
+    // A slingshot: a forked branch held upright in the left fist, with two red bands drawn back.
+    const wood = mat(0x8a5a30), band = mat(0xb03a2c);
+    attach(this.arms, wood, 0.032, 0.032, 0.16, 0, -0.33, 0.02, 0, 0, 0, cube);
+    for (const s of [-1, 1]) { attach(this.arms, wood, 0.026, 0.026, 0.12, s * 0.045, -0.33, 0.145, 0, s * 0.35, 0, cube); attach(this.arms, band, 0.012, 0.34, 0.012, s * 0.035, -0.17, 0.185, 0, 0, s * -0.1, cube); }
+    this.arms.visible = false; this.foreL.add(this.arms);
     for (const x of [0.04, 0.09]) attach(this.thing, mat(0x23252a), 0.028, 0.028, 0.03, x, -0.035, 0.045, 0, 0, 0, cube);
     attach(this.thing, mat(0xb9c0c2), 0.01, 0.36, 0.01, 0.12, 0.24, -0.02, 0, 0, -0.35, cube);
     this.foreL.add(this.thing);
@@ -256,12 +273,19 @@ export class Person {
   stay() { this.state = 'idle'; this.path = null; this.homeYaw = this.yaw; }
   /** A shot nearby. */
   startle(x: number, z: number) {
-    if (floorAt(x, z) !== floorAt(this.x, this.z) || Math.hypot(x - this.x, z - this.z) > GUN_FRIGHT) return;
+    // Somebody in the middle of a fight has no time to duck.
+    if (this.foe || this.aim > 0.2 || floorAt(x, z) !== floorAt(this.x, this.z) || Math.hypot(x - this.x, z - this.z) > GUN_FRIGHT) return;
     this.fright = 1; this.frightT = 0;
   }
   get startled() { return this.frightT < 8; }
   /** Turn to something and bring the spade down on it. */
-  strike(x: number, z: number) { this.swing = 0; this.homeYaw = this.yaw = Math.atan2(x - this.x, z - this.z); }
+  strike(x: number, z: number) { this.swing = 0; this.yaw = Math.atan2(x - this.x, z - this.z); }
+  /** A shot from the pistol or the slingshot. */
+  shoot() { this.kick = 1; }
+  /** Weapon up, and pointing near enough at them. */
+  get ready() { return !!this.foe && this.aim > 0.85 && Math.abs(this.off(this.foe)) < 1; }
+  /** How far to the side somebody is, from straight ahead. */
+  private off(at: Pt) { const a = Math.atan2(at.x - this.x, at.z - this.z) - this.yaw; return a - Math.round(a / (Math.PI * 2)) * Math.PI * 2; }
   /** Put down somewhere at once, for a checkpoint. */
   put(x: number, z: number) { this.x = this.drawnX = x; this.z = this.drawnZ = z; this.path = null; }
   /** A new line of talk: move a hand with it. */
@@ -407,7 +431,9 @@ export class Person {
     if (floorAt(p.x, p.z) !== floorAt(this.x, this.z) && !bring(p, this).y) return; // nobody is there to see it
     const d = Math.hypot(p.x - this.x, p.z - this.z), standing = this.state === 'idle' || (this.state === 'follow' && this.waiting);
     const seen = d < NOTICE && !g.sightBlocked(this.x, this.z, p.x, p.z);
-    if (standing) this.face(dt, seen ? Math.atan2(p.x - this.x, p.z - this.z) : this.state === 'idle' ? this.homeYaw : this.yaw);
+    this.aim = Math.max(0, Math.min(1, this.aim + dt * (this.foe ? 4 : -2))); this.kick = Math.max(0, this.kick - dt * 4);
+    if (standing && this.foe) this.face(dt * 2, Math.atan2(this.foe.x - this.x, this.foe.z - this.z));
+    else if (standing) this.face(dt, seen ? Math.atan2(p.x - this.x, p.z - this.z) : this.state === 'idle' ? this.homeYaw : this.yaw);
     else this.turning = 0;
     this.animate(dt, g, seen, false);
   }
@@ -463,15 +489,28 @@ export class Person {
     } else if (k < 0.3 && side > 0.6) { q[TURN] = (side > 0.8 ? 1 : -1) * 0.7; q[NOD] = -0.04; }
     else if (k > 0.3) q[NOD] = -q[LEAN];
     if (talking) this.gesture(q);
+    if (this.foe && !talking) this.fight(q, k);
     if (this.fright > 0.25) {
       // Down behind both forearms, before there is time to think about it.
       q[DROP] = -0.2; q[LEAN] = 0.42; q[NOD] = 0.35; q[TURN] = 0;
       this.arm(false, -1.5, 0.12, -0.5, -2.2); this.arm(true, -1.5, 0.12, -0.5, -2.2);
     }
-    const rate = this.posed ? 1 - Math.exp(-dt * (this.fright > 0.25 ? 22 : 7)) : 1;
+    const rate = this.posed ? 1 - Math.exp(-dt * (this.fright > 0.25 ? 22 : this.foe ? 14 : 7)) : 1;
     for (let i = 0; i < JOINTS; i++) this.pose[i] += (q[i] - this.pose[i]) * rate;
     this.posed = true;
     this.apply(k, talking);
+  }
+
+  /** Weapon up and eyes on them. On the move the body turns at the waist. */
+  private fight(q: Float32Array, k: number) {
+    const off = Math.max(-1, Math.min(1, this.off(this.foe!))), kick = this.kick;
+    q[TWIST] = off; q[TURN] = 0; q[NOD] = -0.02; q[TILT] = 0; q[LEAN] = 0.04 + 0.06 * k;
+    if (this.id === 'nurse') { this.arm(true, -1.5 - 0.3 * kick, 0, 0.22, -0.06 - 0.2 * kick); this.arm(false, -1.32 - 0.2 * kick, 0, -0.5, -0.32); q[TILT] = -0.08; }
+    else if (this.id === 'groundskeeper') { this.arm(true, -0.35, 0.02, 0.42, -1.1); this.arm(false, -0.7, 0.02, 0.42, -0.75); q[LEAN] += 0.08; q[DROP] = -0.05; }
+    else if (this.id === 'student') {
+      // Left arm straight out with the fork, right hand back at the cheek until the shot goes.
+      this.arm(false, -1.52, 0, 0.1, -0.05); this.arm(true, -1.45 + 0.25 * kick, 0.25, 0.35, -2.05 + 1.1 * kick); q[TILT] = 0.12;
+    }
   }
 
   /** What each of them does with their hands when nobody is asking anything. */
@@ -533,12 +572,19 @@ export class Person {
     const t = this.clock;
     this.eyes.scale.y = t % 3.7 < 0.13 ? 0.15 : this.fright > 0.25 ? 1.35 : 1;
     this.mouth.scale.y = talking && this.talkT < 1.9 ? 1 + 1.6 * Math.abs(Math.sin(t * 13) * Math.sin(t * 5.1)) : 1;
+    // The clipboard and the radio go away while the hands are needed.
+    const armed = this.aim > 0.45 && this.id !== 'groundskeeper';
+    this.arms.visible = armed;
+    if (this.id !== 'groundskeeper') this.thing.visible = !armed;
     if (this.id === 'groundskeeper') {
       const c = this.carry;
-      const chop = this.swing < 0.6 ? Math.sin(this.swing / 0.6 * Math.PI) : 0;
-      this.armR.rotation.x -= 1.9 * chop; this.armL.rotation.x -= 1.2 * chop; this.upper.rotation.x += 0.35 * chop;
-      this.thing.position.set(-0.36 + p[SWAY] * 0.5, 0.14 * c + bob * c, 0.33 - 0.03 * c); this.thing.rotation.set(-0.02 - 0.1 * c, 0.25, -0.05);
-      if (chop) { this.thing.position.y += 0.75 * chop; this.thing.position.z += 0.25 * chop; this.thing.rotation.x -= 1.5 * chop; }
+      // At rest it is a walking stick. In a fight both hands level it, and a blow is a hard shove forward.
+      const w = smooth(this.aim), jab = this.swing < 0.5 ? Math.sin(this.swing / 0.5 * Math.PI) : 0, at = this.thing.position, turn = this.thing.rotation;
+      at.set(-0.36 + p[SWAY] * 0.5, 0.14 * c + bob * c, 0.33 - 0.03 * c); turn.set(-0.02 - 0.1 * c, 0.25, -0.05);
+      this.armR.rotation.x -= 0.45 * jab; this.armL.rotation.x -= 0.4 * jab; this.foreR.rotation.x += 0.35 * jab; this.foreL.rotation.x += 0.3 * jab; this.upper.rotation.x += 0.16 * jab;
+      const side = Math.sin(p[TWIST]) * w, ahead = 0.98 + 0.34 * jab;
+      at.x += (ahead * side - 0.02 - at.x) * w; at.y += (hip + 0.2 - 0.04 * jab - at.y) * w; at.z += (ahead * Math.cos(p[TWIST]) - at.z) * w;
+      turn.x += (-1.52 - turn.x) * w; turn.y += (0 - turn.y) * w; turn.z += (-p[TWIST] - turn.z) * w;
     }
   }
 

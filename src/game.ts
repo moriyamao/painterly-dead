@@ -19,7 +19,15 @@ import { bring, heightAt, floorAt, inCondo, OFFSET, CORE } from './floors';
 
 export type Phase = 'title' | 'playing' | 'paused' | 'dead' | 'won';
 export type PickType = 'fuel' | 'health' | 'ammo' | 'board' | 'shotgun' | 'shells' | Item;
-interface Pickup { type: PickType; x: number; z: number; mesh: THREE.Group; taken: boolean; phase: number; y: number }
+interface Pickup { type: PickType; x: number; z: number; mesh: THREE.Group; taken: boolean; phase: number; y: number; /** Left by a zombie: how many rounds. Not kept in a save. */ drop?: number }
+/** What the survivors fight with: seen from, reach, seconds between, damage, damage to The Super, chance to hit. */
+const ARMS: Record<string, { see: number; reach: number; every: number; damage: number; boss: number; aim: number; shot?: 'pop' | 'twang' }> = {
+  nurse: { see: 10, reach: 10, every: 2.4, damage: 18, boss: 6, aim: 0.8, shot: 'pop' },
+  student: { see: 8, reach: 8, every: 2, damage: 11, boss: 3, aim: 0.7, shot: 'twang' },
+  groundskeeper: { see: 4, reach: 2.1, every: 1.7, damage: 40, boss: 12, aim: 1 },
+};
+/** Chance that a dead one leaves ammunition. */
+const DROPS: Record<string, number> = { walker: 0.12, runner: 0.16, brute: 0.5 };
 /** Where a bullet or pellet stopped. `z` is null for a wall or for nothing at all. */
 interface Shot { z: Zombie | null; t: number; head: boolean; x: number; y: number; z3: number }
 type Target = { kind: 'door'; door: Door } | { kind: 'gen' } | { kind: 'radio' } | { kind: 'note'; note: Note } | { kind: 'person'; person: Person } | null;
@@ -275,7 +283,7 @@ export class Game {
     this.audio.wound(zb, this.player.weapon, head, died);
     if (!died) return;
     this.kills++; this.progress.credits++; this.killT = 0.35;
-    this.vfx.death(zb.x, zb.z, zb.scale);
+    this.vfx.death(zb.x, zb.z, zb.scale); this.maybeDrop(zb);
     if (zb === this.boss) this.superFalls(zb);
   }
   private superFalls(zb: Zombie) {
@@ -691,24 +699,79 @@ export class Game {
     else if (id === 'done' && this.winT < 0 && this.phase === 'playing') this.winT = 1.8;
   }
 
+  // ---- the survivors fight ----------------------------------------------------------
+  private armT: Record<string, number> = {}; private seekT = 0; private fought = false;
+  /**
+   * Each of them takes on the nearest zombie in reach. Only those that already know about the player (or are almost
+   * touching), so nobody gives a quiet player away. They cannot be hurt, and they never take the last blow at The Super.
+   */
+  private peopleFight(dt: number) {
+    const p = this.player, storey = floorAt(p.x, p.z);
+    this.seekT -= dt;
+    const seek = this.seekT <= 0; if (seek) this.seekT = 0.2;
+    for (const k of this.people) {
+      const arm = ARMS[k.id], foe = k.foe as Zombie | null;
+      this.armT[k.id] = (this.armT[k.id] ?? 0) - dt;
+      if (foe && (foe.state === 'dead' || foe.removed)) k.foe = null;
+      if (seek) {
+        let near: Zombie | null = null, best = arm.see;
+        if (floorAt(k.x, k.z) === storey && k.state !== 'talk') for (const z of this.zombies) {
+          if (z.state === 'dead' || z.removed || z.state === 'flee') continue;
+          const d = Math.hypot(z.x - k.x, z.z - k.z) - z.radius;
+          if (d < best && (z.alerted || d < 2.5) && !this.sightBlocked(k.x, k.z, z.x, z.z)) { best = d; near = z; }
+        }
+        k.foe = near;
+      }
+      const z = k.foe as Zombie | null;
+      if (!z || this.armT[k.id] > 0) continue;
+      const dx = z.x - k.x, dz = z.z - k.z, d = Math.hypot(dx, dz);
+      if (d - z.radius > arm.reach || (arm.shot && !k.ready)) continue;
+      // Never through the player.
+      const t = ((p.x - k.x) * dx + (p.z - k.z) * dz) / (d * d);
+      if (arm.shot && t > 0 && t < 1 && Math.hypot(k.x + dx * t - p.x, k.z + dz * t - p.z) < 0.5) continue;
+      this.armT[k.id] = arm.every * (0.9 + 0.2 * this.luck());
+      if (!this.fought && k.id === 'nurse') { this.fought = true; this.say('Ines: "Twelve years of nights. You think I came without one?"', 4); }
+      if (arm.shot) {
+        k.shoot(); this.audio[arm.shot](k.x, k.z);
+        const hit = this.luck() < arm.aim, y = heightAt(k.x, k.z) + 1.4, s = hit ? 0 : 0.5, far = hit ? 1 : 1.3, ux = dx / d, uz = dz / d;
+        this.vfx.tracer(k.x + ux * 0.8, y, k.z + uz * 0.8, k.x + dx * far + uz * s, y - 0.1, k.z + dz * far - ux * s);
+        if (!hit) continue;
+      } else k.strike(z.x, z.z);
+      const dmg = z.type === 'boss' ? arm.boss : arm.damage;
+      if (z.type === 'boss' && z.hp <= dmg && !z.least) continue;
+      this.vfx.blood(z.x, heightAt(z.x, z.z) + 1.3, z.z, dx / d, 0, dz / d);
+      const died = z.hit(dmg, this);
+      this.audio.wound(z, arm.shot ? 'pistol' : 'pipe', false, died);
+      if (died) { this.vfx.death(z.x, z.z, z.scale); this.maybeDrop(z); k.foe = null; }
+    }
+  }
+
+  // ---- ammunition on the dead ----------------------------------------------------------
+  /** Its own dice, so the rest of the run is not shifted by it. */
+  private luck = mulberry32(77); private dry = 0;
+  /** Now and then one of them was carrying some: more often when the player is nearly out, and never a long dry spell. */
+  private maybeDrop(z: Zombie) {
+    if (this.waveMode || z.type === 'boss') return;
+    const p = this.player, low = p.mag + p.reserve + (p.hasShotgun ? (p.tube + p.shells) * 2 : 0) < 12;
+    const odds = DROPS[z.type] * (low ? 2 : 1);
+    if (this.luck() >= odds && ++this.dry < 9) return;
+    this.dry = 0;
+    const shells = p.hasShotgun && this.luck() < 0.35, at = this.level.nav.isBlocked(z.x, z.z) ? this.level.nav.randomNear(z.x, z.z, 1, this.luck) ?? z : z;
+    this.addPickup(shells ? 'shells' : 'ammo', at.x, at.z);
+    const k = this.pickups[this.pickups.length - 1]; k.drop = shells ? 2 : 4;
+    const old = this.pickups.filter((d) => d.drop && !d.taken);
+    if (old.length > 8) this.forget(old[0]);
+  }
+  private forget(k: Pickup) { this.scene.remove(k.mesh); this.pickups.splice(this.pickups.indexOf(k), 1); }
+
   // ---- the three survivors in Act 3 ------------------------------------------------
-  private healT = 0; private spadeT = 0;
+  private healT = 0;
   private helpOut(dt: number) {
-    const p = this.player; this.healT -= dt; this.spadeT -= dt;
+    const p = this.player; this.healT -= dt;
     for (const k of this.people) {
       if (k.id === 'nurse' && this.healT <= 0 && p.health < 45 && Math.hypot(k.x - p.x, k.z - p.z) < 7 && !this.sightBlocked(k.x, k.z, p.x, p.z)) {
         this.healT = 28; k.speak(); p.health = Math.min(p.maxHealth, p.health + 30); this.audio.pickup();
         this.say('Ines: "Hold still. No, really." +30', 3);
-      }
-      if (k.id === 'groundskeeper' && this.spadeT <= 0) {
-        let near: Zombie | null = null, d = 2.1;
-        for (const z of this.zombies) if (z.state !== 'dead') { const at = Math.hypot(z.x - k.x, z.z - k.z) - z.radius; if (at < d && !this.sightBlocked(k.x, k.z, z.x, z.z)) { d = at; near = z; } }
-        if (!near) continue;
-        this.spadeT = 1.7; k.strike(near.x, near.z);
-        this.vfx.blood(near.x, 1.3, near.z, 0, 0, 1);
-        const died = near.hit(near.type === 'boss' ? 12 : 40, this);
-        this.audio.wound(near, 'pipe', false, died);
-        if (died) { this.vfx.death(near.x, near.z, near.scale); if (near === this.boss) this.superFalls(near); }
       }
     }
   }
@@ -831,7 +894,7 @@ export class Game {
       fuel: this.fuelDelivered, power: this.powerOn,
       player: { x: p.x, z: p.z, yaw: p.yaw, health: p.health, mag: p.mag, reserve: p.reserve, boards: p.boards, fuel: p.fuel, weapon: p.weapon, light: p.flashlightOn,
         ...(p.hasShotgun ? { shotgun: { mag: p.tube, reserve: p.shells } } : p.shells ? { shells: p.shells } : {}) },
-      taken: this.pickups.filter((k) => k.taken).map(pickKey), items: [...this.items], read: [...this.read], said: [...this.said], asked: this.batteryAsked, stage: this.superStage,
+      taken: this.pickups.filter((k) => k.taken && !k.drop).map(pickKey), items: [...this.items], read: [...this.read], said: [...this.said], asked: this.batteryAsked, stage: this.superStage,
       doors: this.level.doors.map((d) => ({ name: d.name, open: d.open, barricaded: d.barricaded, locked: d.locked, tried: d.tried })),
       zombies: this.zombies.filter((z) => z.state !== 'dead' && z.type !== 'boss').map((z) => ({ type: z.type, x: z.x, z: z.z, hp: z.hp, ...(z.pink && { pink: true as const }) })),
     };
@@ -968,8 +1031,8 @@ export class Game {
       k.mesh.position.y = k.y + Math.sin(this.time * 2 + k.phase) * 0.06;
       if (Math.hypot(k.x - p.x, k.z - p.z) > 1.15) continue;
       if (k.type === 'health') { if (p.health >= p.maxHealth) continue; p.health = Math.min(p.maxHealth, p.health + 40); this.say('Health kit  +40'); }
-      else if (k.type === 'ammo') { p.reserve += 6; this.say('Pistol ammo  +6'); }
-      else if (k.type === 'shells') { p.shells += 4; this.say('Shotgun shells  +4'); }
+      else if (k.type === 'ammo') { const n = k.drop ?? 6; p.reserve += n; this.say(`Pistol ammo  +${n}`); }
+      else if (k.type === 'shells') { const n = k.drop ?? 4; p.shells += n; this.say(`Shotgun shells  +${n}`); }
       else if (k.type === 'shotgun') this.takeShotgun();
       else if (k.type === 'board') { p.boards++; this.say('Board. Hold E at a door to barricade it.'); }
       else if (k.type === 'fuel') { p.fuel++; this.say('Fuel can. Carry it to the generator.'); }
@@ -1078,6 +1141,7 @@ export class Game {
       if (p.dead) return;
     }
     separate(this);
+    if (this.people.length) this.peopleFight(dt);
     for (const k of this.people) k.update(dt, this);
     for (let i = zs.length - 1; i >= 0; i--) if (zs[i].removed) { this.scene.remove(zs[i].group); zs.splice(i, 1); }
 
