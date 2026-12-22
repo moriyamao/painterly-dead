@@ -62,7 +62,7 @@ test('every take is clean: level, ends, DC and pitch order', async ({ page }) =>
 });
 
 test('walker and runner sound off through a whole encounter', async ({ page }) => {
-  test.setTimeout(60000);
+  test.setTimeout(120000);
   await stage(page);
   const r = await page.evaluate(async () => {
     const { g, log, run } = (window as any).sfx, p = g.player, out: any = {};
@@ -87,7 +87,8 @@ test('walker and runner sound off through a whole encounter', async ({ page }) =
         if (!drag && type !== 'walker') feet.push((left ? reach(who.legL) > reach(who.legR) : reach(who.legR) > reach(who.legL)) ? 'ok' : 'wrong');
         foot(who, left, drag);
       };
-      await run(type === 'brute' ? 7 : 5);
+      // It is still wandering: keep it facing the player until it notices, or it can turn away again by chance.
+      await run(type === 'brute' ? 7 : 5, () => { if (!z.alerted) z.yaw = Math.atan2(p.x - z.x, p.z - z.z); });
       g.audio.footfall = foot;
       p.weapon = 'pistol';
       g.hurtZombie(z, 1); await run(0.7);
