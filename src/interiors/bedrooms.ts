@@ -9,7 +9,7 @@ import { P, type Finish, type Kit, type Ring, type Turn } from './kit';
  */
 const NORTH = 0, SOUTH = Math.PI, WEST = Math.PI / 2, EAST = -Math.PI / 2;   // the wall the back stands on
 
-class Spot {
+export class Spot {
   private c: number; private s: number;
   constructor(private L: Level, readonly x: number, readonly z: number, readonly ry: number) {
     this.c = Math.round(Math.cos(ry)); this.s = Math.round(Math.sin(ry));
