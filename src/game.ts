@@ -62,6 +62,7 @@ export class Game {
 
   constructor(public waveMode = false, public mode: keyof typeof difficulty = 'normal', public audio = new AudioSys()) {
     this.progress = newRun(mode);
+    audio.occluded = (x, z) => this.sightBlocked(x, z, this.player.x, this.player.z);
     const s = this.scene;
     s.background = new THREE.Color(0x05060a);
     s.fog = new THREE.FogExp2(0x0a0f1a, 0.017);
@@ -138,7 +139,7 @@ export class Game {
       w.state = 'chase';
     }
     this.say('He is calling the others...');
-    this.audio.roar(boss.x, boss.z);
+    this.audio.speak(boss, 'roar');
   }
 
   setDoor(d: Door, open: boolean): boolean {
@@ -172,6 +173,7 @@ export class Game {
     p.damageFlash = 1;
     p.shake = Math.min(1.2, p.shake + 0.35 + n / 40);
     this.audio.hurt();
+    this.audio.clawed(x, z);
     if (p.health <= 0) {
       p.dead = true; p.auto = null;
       p.syncCamera(0);
@@ -183,10 +185,10 @@ export class Game {
   hurtZombie(zb: Zombie, dmg: number, head = false) {
     const died = zb.hit(dmg, this);
     this.hitT = 0.18; this.hitHead = head;
+    this.audio.wound(zb, this.player.weapon, head, died);
     if (!died) return;
     this.kills++; this.progress.credits++; this.killT = 0.35;
     this.vfx.death(zb.x, zb.z, zb.scale);
-    this.audio.groan(zb.x, zb.z, zb.type, true);
     if (zb === this.boss) {
       this.bossDead = true;
       this.audio.setBoss(false);
@@ -403,7 +405,7 @@ export class Game {
       if (d.barricaded && d.attacked) {
         const before = Math.floor(d.breakTimer * 1.5);
         d.breakTimer += dt;
-        if (Math.floor(d.breakTimer * 1.5) !== before) { this.audio.bang(d.x, d.z); this.vfx.splinters(d.x, 1.2, d.z, 4); }
+        if (Math.floor(d.breakTimer * 1.5) !== before) { this.audio.pound(d.x, d.z); this.vfx.splinters(d.x, 1.2, d.z, 4); }
         d.planks.position.y = Math.sin(this.time * 45) * 0.012;
         if (d.breakTimer >= BARRICADE_BREAK_T) {
           d.barricaded = false; d.open = true; d.breakTimer = 0;
