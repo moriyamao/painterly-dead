@@ -63,3 +63,11 @@
 - Blood is drawn as velocity-stretched slivers rather than cubes: small cubes turn into flat blotches at 480x270.
 - Touch controls appear on coarse-pointer devices or after the first touch. Portrait phones get a "turn sideways" card.
 - Restart builds a new run in the same page. Story steps and checkpoints: `src/story.ts`, `docs/design/story-acts.md`.
+
+## People
+- Ines, Theo and Mr. Okafor stand where the plan puts them (`people` in `docs/design/condo-floors.json`). `src/people.ts` builds, moves and draws them:
+  three instanced draws for all three, none from another storey. They are not marked as enemies, so they get no red outline.
+- `src/talk.ts` holds every line. What has been said is kept as flags such as `nurse:met`, and saved as `said`; a save with an unknown flag is refused.
+- A talk offers at most one passing remark, what to do next, one or two other topics, and a way out. Ines treats a wound once per story step.
+- The world waits during a talk. The mouse is let go so replies can be clicked, the weapon goes down, and the flashlight dims so faces do not wash out.
+- The player is stopped by a person, but after 0.7 s of pushing may walk through, so nobody can be trapped. Followers are not saved: after continuing, everybody is back in 3B.
