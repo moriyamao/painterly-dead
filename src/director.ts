@@ -24,21 +24,20 @@ export function separate(g: Game) {
           if (d2 >= min * min) continue;
           const d = Math.sqrt(d2), push = (min - d) * 0.5;
           const mx = d ? dx * push / d : push, mz = d ? dz * push / d : 0;
-          g.collide(a.x - mx, a.z - mz, a.radius, contact); a.x = contact.x; a.z = contact.z;
-          g.collide(b.x + mx, b.z + mz, b.radius, contact); b.x = contact.x; b.z = contact.z;
+          g.collide(a.x - mx, a.z - mz, a.girth, contact); a.x = contact.x; a.z = contact.z;
+          g.collide(b.x + mx, b.z + mz, b.girth, contact); b.x = contact.x; b.z = contact.z;
         }
       }
     }
     const dx = a.x - p.x, dz = a.z - p.z, min = a.radius + PLAYER_R;
     if (dx * dx + dz * dz < min * min) {
       const d = Math.hypot(dx, dz);
-      g.collide(p.x + (d ? dx * min / d : min), p.z + (d ? dz * min / d : 0), a.radius, contact);
+      g.collide(p.x + (d ? dx * min / d : min), p.z + (d ? dz * min / d : 0), a.girth, contact);
       a.x = contact.x; a.z = contact.z;
     }
     next[i] = first[cell];
     first[cell] = i;
   }
-  for (const z of zs) if (z.type === 'boss') z.keepInLobby();
 }
 
 export class WaveDirector {

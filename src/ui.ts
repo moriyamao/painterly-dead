@@ -1,7 +1,7 @@
 import type { Game, Phase } from './game';
 import type { Painter } from './painter';
 import { settings, binding } from './settings';
-import { loadSave, STEPS } from './story';
+import { loadSave, STEPS, NOTES } from './story';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -104,7 +104,7 @@ export class UI {
     }
     if (p === 'won') {
       $('winText').textContent = g.waveMode ? 'The tenth wave has fallen. Marrow Court stands.' : 'The Super is down, the lights are on, and the stairwell is clear.';
-      e.winStats.innerHTML = cell(st.clock, 'Time') + cell(st.kills, 'Put to rest') + cell(st.accuracy + '%', 'Accuracy') + (g.waveMode ? cell(waves, 'Waves survived') : cell(st.health, 'Health left'));
+      e.winStats.innerHTML = cell(st.clock, 'Time') + cell(st.kills, 'Put to rest') + cell(st.accuracy + '%', 'Accuracy') + (g.waveMode ? cell(waves, 'Waves survived') : cell(st.health, 'Health left') + cell(st.notes, 'Notes read'));
       if (g.waveMode) return;
       const r = loadRecord();
       if (!r || st.time < r.time) {
@@ -124,8 +124,16 @@ export class UI {
     this.set('ammo', pistol ? `${p.mag} / ${p.reserve}` : 'Pipe', (v) => { e.ammoMain.textContent = v; });
     this.set('ammoSub', pistol ? (p.reloadT > 0 ? 'Reloading...' : p.mag === 0 ? `Empty. ${binding('KeyR')} to reload` : `Pistol  ${p.magSize}-round`) : (p.stamina < 15 ? 'Too tired to swing' : 'Lead pipe'), (v) => { e.ammoSub.textContent = v; });
     this.set('obj', g.objectiveText(), (v) => { e.objective.innerHTML = v; });
-    this.set('inv', g.waveMode ? `Wave ${g.director.wave}/10 · ${g.director.remaining} incoming · ${g.progress.credits} credits` : `Boards ${p.boards}   Fuel ${p.fuel}`, (v) => { e.inv.textContent = v; });
+    this.set('inv', g.waveMode ? `Wave ${g.director.wave}/10 · ${g.director.remaining} incoming · ${g.progress.credits} credits` : `${g.items.has('key') ? 'Kiosk key  ·  ' : ''}${g.items.has('cutters') ? 'Bolt cutters  ·  ' : ''}Boards ${p.boards}  ·  Fuel ${p.fuel}`, (v) => { e.inv.textContent = v; });
     this.set('prompt', g.prompt, (v) => { e.prompt.textContent = v.replace(/\bE\b/g, binding('KeyE')); });
+    this.set('note', g.note && g.phase === 'playing' ? g.note.id : '', (v) => {
+      $('note').classList.toggle('hidden', !v);
+      const n = NOTES.find((k) => k.id === v);
+      if (!n) return;
+      $('noteTitle').textContent = n.title;
+      $('noteText').replaceChildren(...n.text.map((t) => { const line = document.createElement('p'); line.textContent = t; return line; }));
+      $('noteClose').textContent = document.body.classList.contains('touch') ? 'Use to put it down' : `${binding('KeyE')} or click to put it down`;
+    });
     const hold = Math.round(Math.min(1, g.holdFrac) * 50) * 2;
     this.set('hold', hold, (v) => { e.hold.classList.toggle('hidden', v <= 0); e.holdFill.style.width = v + '%'; });
     this.set('msg', g.messageT > 0 ? g.message : '', (v) => { e.msg.textContent = v.replace(/\bE\b/g, binding('KeyE')); });

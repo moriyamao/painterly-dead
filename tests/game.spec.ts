@@ -40,11 +40,11 @@ test('boots from the title screen with zero console errors', async ({ page }) =>
   const s = await page.evaluate(() => window.__game.getState());
   expect(['playing', 'paused']).toContain(s.phase);
   expect(s.player.health).toBe(100);
-  expect(s.zombies.filter((z: G) => z.type === 'walker').length).toBe(8);
+  expect(s.zombies.filter((z: G) => z.type === 'walker').length).toBe(10);
   expect(s.zombies.filter((z: G) => z.type === 'runner').length).toBe(3);
   expect(s.pickups.filter((p: G) => p.type === 'fuel').length).toBe(3);
-  expect(s.pickups.filter((p: G) => p.type === 'health').length).toBe(3);
-  expect(s.pickups.filter((p: G) => p.type === 'ammo').length).toBe(4);
+  expect(s.pickups.filter((p: G) => p.type === 'health').length).toBe(4);
+  expect(s.pickups.filter((p: G) => p.type === 'ammo').length).toBe(5);
   expect(s.pickups.filter((p: G) => p.type === 'board').length).toBe(4);
   await expect(page.locator('#hud')).toBeVisible();
   expect(errors).toEqual([]);
@@ -287,8 +287,16 @@ test('scripted bot delivers 3 fuel cans, the boss spawns, killing it wins', asyn
     }, [x, z]);
   const s0 = await page.evaluate(() => window.__game.getState());
   expect(s0.doors.find((d: G) => d.name === 'exit').locked).toBe(true);
+  // The kiosk and the shed are locked: fetch what opens them first, as a player would.
+  for (const item of ['key', 'cutters']) { const k = s0.pickups.find((p: G) => p.type === item); expect(await walk(k.x, k.z + 0.7)).toBeLessThan(90); }   // the key lies on a table
+  expect(await page.evaluate(() => window.__game.getState().player.items)).toEqual(['key', 'cutters']);
   let carried = 0;
   for (const f of s0.pickups.filter((p: G) => p.type === 'fuel')) {
+    const lock = s0.doors.find((d: G) => d.locked && d.name !== 'exit' && Math.hypot(d.x - f.x, d.z - f.z) < 3);
+    if (lock) {
+      expect(await walk(lock.x + (lock.name === 'shed' ? -1.2 : 1.2), lock.z)).toBeLessThan(90);
+      await page.evaluate((d) => { const g = window.__game; g.lookAt(d.x, d.z); if (d.name === 'shed') g.holdInteract(2.2); else g.interact(); }, lock);
+    }
     expect(await walk(f.x, f.z)).toBeLessThan(90);
     carried++;
     expect(await page.evaluate(() => window.__game.getState().player.fuelCarried)).toBe(carried);

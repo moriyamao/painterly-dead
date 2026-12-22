@@ -35,7 +35,7 @@ npm test           # Playwright suite (first time: npx playwright install chromi
 
 The power is out at Marrow Court Condominiums. You start on the street in a small open block (120 x 120 m): the condo tower,
 its parking lot, a gas station across the road and a park behind. Find **3 fuel cans** (one in a condo unit, one in the gas
-station kiosk, one in the park shed), carry them to the **generator** inside the condo (last door on the left of the corridor),
+station kiosk, one in the park shed; the kiosk is locked and the shed is chained, so look for what opens them), carry them to the **generator** inside the condo (last door on the left of the corridor),
 then kill **The Super** in the stairwell lobby behind the red door at the far end of the corridor.
 
 | Key | Action |
@@ -47,7 +47,7 @@ then kill **The Super** in the stairwell lobby behind the red door at the far en
 | Left click or Space | attack: pipe swing or pistol shot |
 | 1 / 2 | pipe / pistol |
 | R | reload |
-| E | open or close a door, pour fuel. **Hold E for 3 s** at a door to barricade it (needs a board) |
+| E | open or close a door, pour fuel, read a note, use the kiosk key. Hold E to cut the shed chain. **Hold E for 3 s** at a door to barricade it (needs a board) |
 | F | flashlight |
 | Esc / P | pause and settings |
 | Backtick | toggle fps, frame time, draw calls, triangles, textures, enemies and JS heap when available |\n| F2 | toggle the plain (un-painted) renderer |

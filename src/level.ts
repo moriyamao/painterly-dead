@@ -9,6 +9,7 @@ import { furnishRoom3, furnishRoom5, furnishRoom6 } from './interiors/bedrooms';
 import { furnishRoom4 } from './interiors/storage';
 import { furnishGeneratorRoom, furnishCorridor, furnishLobby } from './interiors/common';
 import { furnishKiosk, furnishShed } from './interiors/outside';
+import { NOTES } from './story';
 import { dressStreets } from './interiors/streets';
 
 export const WALL_H = 3;
@@ -19,6 +20,8 @@ export interface Door {
   x: number; z: number; axis: 'x' | 'z'; width: number;
   open: boolean; locked: boolean; barricaded: boolean; isExit: boolean;
   breakTimer: number; attacked: boolean; openAmt: number;
+  /** Story locks only: the player has tried it, and the chain shown while it is locked. */
+  tried: boolean; chain?: THREE.Group;
   pivot: THREE.Group; planks: THREE.Group; box: Box; baseRot: number;
 }
 
@@ -28,12 +31,13 @@ export interface CeilingLight { light: THREE.PointLight; mat: THREE.MeshLambertM
 // The condo ground floor sits at x 2..38, z 4..34. The open world around it spans -40..80.
 export const SPAWNS = {
   player: { x: -10, z: 20, yaw: -Math.PI / 2 },   // on the street, facing the condo entrance
-  walkers: [[7, 29], [17, 31], [24, 29], [13, 14], [21, 11], [12, -14], [60, 22], [-12, 64]] as [number, number][],
+  walkers: [[7, 29], [17, 31], [24, 29], [13, 14], [21, 11], [12, -14], [60, 22], [-12, 64], [8.3, 15.2], [-26, 25]] as [number, number][],
   runners: [[32, 27], [-12, -24], [66, 6]] as [number, number][],
   boss: { x: 32, z: 9 },
   fuel: [[21, 33], [-35.5, 20], [68, 32]] as [number, number][],          // condo unit, gas station kiosk, park shed
-  health: [[19, 33], [8.8, 16.5], [20, -20]] as [number, number][],
-  ammo: [[6.5, 31], [25, 16.5], [-27, 17.5], [52, 10]] as [number, number][],
+  key: [6.17, 13.3] as [number, number], cutters: [11, 10.35] as [number, number],   // laundry table, beside the bicycle in room 5
+  health: [[19, 33], [8.8, 16.5], [20, -20], [66.9, 32.9]] as [number, number][],
+  ammo: [[6.5, 31], [25, 16.5], [-27, 17.5], [52, 10], [-36.45, 21.2]] as [number, number][],
   board: [[12.5, 31], [28, 25.5], [-4.5, 14], [6, -4]] as [number, number][],
 };
 export interface FireLight { light: THREE.PointLight; mat: THREE.MeshLambertMaterial; phase: number }
@@ -114,12 +118,12 @@ export class Level {
     seg(cur, a1, 0, WALL_H);
   }
 
-  private door(name: string, axis: 'x' | 'z', x: number, z: number, width: number, open: boolean, isExit = false) {
+  private door(name: string, axis: 'x' | 'z', x: number, z: number, width: number, open: boolean, isExit = false, lock?: 'glass' | 'chain') {
     const id = this.doors.length;
     const pivot = new THREE.Group();
     const baseRot = axis === 'x' ? 0 : -Math.PI / 2;
     if (axis === 'x') pivot.position.set(x - width / 2, 0, z); else pivot.position.set(x, 0, z - width / 2);
-    const m = mat(isExit ? C.exitDoor : C.door, 'planks');
+    const m = lock === 'glass' ? mat(0x3c6764, 'grunge') : lock ? mat(0x34493a, 'planks') : mat(isExit ? C.exitDoor : C.door, 'planks');
     const panel = new THREE.Mesh(boxGeo(width - 0.04, DOOR_H - 0.04, 0.08), m);
     panel.position.set(width / 2, DOOR_H / 2, 0);
     pivot.add(panel);
@@ -130,6 +134,22 @@ export class Level {
       const sign = new THREE.Mesh(boxGeo(0.7, 0.22, 0.3), mat(0x1f3a22, 'none', 0x2bd24a, 0.6));
       sign.position.set(width / 2, DOOR_H + 0.35, 0);
       pivot.add(sign);
+    }
+    let chain: THREE.Group | undefined;
+    if (lock === 'glass') {
+      // Shop door: dark glass above a kick panel, with the keeper's card in it.
+      const add = (w: number, h: number, d: number, u: number, y: number, mm: THREE.Material) => { const o = new THREE.Mesh(boxGeo(w, h, d), mm); o.position.set(u, y, 0); pivot.add(o); };
+      add(width - 0.34, 1.2, 0.1, width / 2, 1.42, mat(0x1f2a3a)); add(width - 0.04, 0.07, 0.13, width / 2, 0.78, mat(0x59605e, 'grunge'));
+      add(0.42, 0.28, 0.12, width / 2, 1.5, mat(0xe2dac2, 'none', 0xe2dac2, 0.3)); add(0.3, 0.05, 0.125, width / 2, 1.55, mat(0x673a32)); add(0.24, 0.04, 0.125, width / 2, 1.45, mat(0x35363a));
+    } else if (lock) {
+      // Two battens on the boards, and a chain across the outside with a padlock and a tag.
+      for (const y of [0.35, 1.8]) { const b = new THREE.Mesh(boxGeo(width - 0.1, 0.14, 0.12), mat(0x26352c, 'planks')); b.position.set(width / 2, y, 0); pivot.add(b); }
+      chain = new THREE.Group(); chain.position.set(x, 0, z); chain.rotation.y = baseRot;
+      const link = mat(0x4c5557), pin = mat(0x353c3f), part = (w: number, h: number, u: number, y: number, r: number, mm: THREE.Material, d = 0.3) => { const o = new THREE.Mesh(boxGeo(w, h, d), mm); o.position.set(u, y, 0); o.rotation.z = r; chain!.add(o); };
+      for (const s of [-1, 1]) for (let i = 0; i < 13; i++) part(0.145, i % 2 ? 0.035 : 0.085, (i - 6) * 0.115, 1.12 + s * (i - 6) * 0.046, s * 0.38, i % 2 ? pin : link, i % 2 ? 0.24 : 0.27);
+      part(0.17, 0.17, 0, 1.02, 0, mat(0x8a6c34), 0.36); part(0.1, 0.1, 0, 1.15, 0, link, 0.33);
+      part(0.13, 0.22, 0.2, 0.9, 0.12, mat(0xb8a67c), 0.32);
+      this.group.add(chain);
     }
     this.group.add(pivot);
     const planks = new THREE.Group();
@@ -147,7 +167,7 @@ export class Level {
     const box: Box = axis === 'x'
       ? { minX: x - hw, maxX: x + hw, minY: 0, maxY: DOOR_H, minZ: z - 0.1, maxZ: z + 0.1 }
       : { minX: x - 0.1, maxX: x + 0.1, minY: 0, maxY: DOOR_H, minZ: z - hw, maxZ: z + hw };
-    const d: Door = { id, name, x, z, axis, width, open, locked: isExit, barricaded: false, isExit, breakTimer: 0, attacked: false, openAmt: open ? 1 : 0, pivot, planks, box, baseRot };
+    const d: Door = { id, name, x, z, axis, width, open, locked: isExit || !!lock, tried: false, chain, barricaded: false, isExit, breakTimer: 0, attacked: false, openAmt: open ? 1 : 0, pivot, planks, box, baseRot };
     pivot.rotation.y = baseRot + d.openAmt * Math.PI * 0.5;
     this.doors.push(d);
     return d;
@@ -271,6 +291,14 @@ export class Level {
     furnishCorridor(this);
     furnishLobby(this);
     this.buildOutside();
+    this.door('kiosk', 'z', -33, 20, 1.6, false, false, 'glass');
+    this.door('shed', 'z', 66, 32, 1.4, false, false, 'chain');
+    const paper = mat(0xe2dac2, 'none', 0xe2dac2, 0.35), board = mat(0x3a2c20), red = mat(0x8a2a22);
+    for (const n of NOTES) {
+      if (n.wall) this.box(n.x - 0.008, n.x + 0.008, n.y - 0.17, n.y + 0.17, n.z - 0.12, n.z + 0.12, paper, false);
+      if (n.wall) { this.box(n.x - 0.004, n.x + 0.004, n.y - 0.23, n.y + 0.23, n.z - 0.18, n.z + 0.18, board, false); this.box(n.x - 0.011, n.x + 0.011, n.y + 0.09, n.y + 0.13, n.z - 0.09, n.z + 0.09, red, false); }
+      else this.box(n.x - 0.12, n.x + 0.12, n.y, n.y + 0.012, n.z - 0.16, n.z + 0.16, paper, false);
+    }
   }
 
   // ---- open world ----------------------------------------------------------
@@ -565,5 +593,6 @@ export class Level {
   setDoorVisual(d: Door) {
     d.pivot.rotation.y = d.baseRot + d.openAmt * Math.PI * 0.5;
     d.planks.visible = d.barricaded;
+    if (d.chain) d.chain.visible = d.locked;
   }
 }

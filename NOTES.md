@@ -29,7 +29,7 @@
 - The canvas is fixed 16:9 and letterboxed in other window shapes.
 
 ## Game rules
-- Pickups (including fuel cans) are collected by walking over them; E is for doors and the generator.
+- Pickups (including fuel cans) are collected by walking over them; E is for doors, notes and the generator.
 - Health kits are left on the floor when health is full.
 - Headshots with the pistol do double damage (body 40, head 80).
 - Walker/runner melee is applied in half-second ticks (5 / 4 damage), i.e. 10 / 8 per second. The boss does 15 per second up close (not specified) plus the 35-damage charge.
@@ -47,8 +47,8 @@
 - Renderer tests check the adaptation rule, preset budgets, preset switching, a shortened benchmark run, frame-to-frame stability and screenshot sanity. They do not assert fps.
 
 ## Finishing pass
-- **The Super is leashed to the stairwell lobby.** Its path targets are clamped to the lobby rectangle, so it waits at the
-  doorway instead of following you down the corridor. A charge can still carry it a step past the door; it walks back.
+- **The Super waits in the stairwell lobby until he sees or hears you, then hunts you anywhere** and never loses track.
+  He bends under door frames, turns a shoulder where a gap is narrower than he is, opens doors and breaks barricades.
 - **Effects are ordinary geometry**, not post effects: the stroke pass paints them, which keeps the look consistent and costs
   three instanced draw calls (lit particles, glowing particles, blood pools) plus rain. Unlit blood glowed in the dark scene, so
   blood, grit, dust and splinters are lit Lambert; only sparks, embers, glints, tracers and the muzzle flash are unlit.
