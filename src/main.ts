@@ -56,7 +56,7 @@ const perf = {
   feedFps: (f: number) => { painter.adapt(f); syncPerf(); return { q: painter.q, gLevel: painter.gLevel, strokeCount: painter.strokeCount, gBuffer: painter.gBufferSize }; },
   runBenchmark: (secondsPerPreset = 5) => runBenchmark(secondsPerPreset),
   frameDiff: () => frameDiff(),
-  draw: () => { const p = game.player; game.batch.sync(game.zombies, game.player); painter.render(game.scene, p.camera, performance.now() / 1000, p.dead ? 1 : p.damageFlash); ui.update(game, painter, perf.fps); },
+  draw: () => { const p = game.player; game.syncBodies(); painter.render(game.scene, p.camera, performance.now() / 1000, p.dead ? 1 : p.damageFlash); ui.update(game, painter, perf.fps); },
 };
 function syncPerf() { perf.strokeCount = painter.strokeCount; perf.preset = painter.preset; perf.quality = painter.q; perf.gBuffer = painter.gBufferSize; }
 function setPreset(p: PresetName) {
@@ -89,6 +89,8 @@ if (testMode || reviewMode) painter.adaptive = false;
   switchWeapon: (w: 'pipe' | 'pistol') => game.switchWeapon(w),
   reload: () => game.reload(),
   interact: () => game.tap(),
+  /** Hear the person out, then give reply `i`. */
+  choose: (i: number) => { while (game.talk && !game.talk.asking) game.interactPress(); game.interactRelease(); return game.choose(i); },
   holdInteract: (s: number) => game.holdInteract(s),
   botWalkTo: (x: number, z: number) => game.botWalkTo(x, z),
   botBusy: () => !!game.player.auto,
@@ -112,11 +114,20 @@ game.onPhase = (p) => {
   if (p !== 'playing' && document.pointerLockElement === canvas) document.exitPointerLock();
 };
 game.onCheckpoint = storeSave;
+/** Replies are clicked with a free pointer, so the mouse is let go for the length of a talk. */
+function talkOpened(open: boolean) {
+  resetStick(); lookId = -1; dragging = false;
+  if (!open) { if (hadPointer) lock(); return; }
+  hadPointer = document.pointerLockElement === canvas;
+  if (hadPointer) { hadLock = false; document.exitPointerLock(); }
+}
+let hadPointer = false;
+game.onTalk = talkOpened;
 ui.showPhase(game.phase, game);
 if (reviewMode) { for (const id of ['title', 'hud', 'fps']) $(id).classList.add('hidden'); }
 
 function lock() {
-  if (testMode || lost) return;
+  if (testMode || lost || game.talk) return;
   try { const r: any = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch { /* headless */ }
 }
 // Drop Three.js disposal listeners while their original GL context still owns the resources.
@@ -152,6 +163,7 @@ function resetRun(play: boolean, save: Save | null = null) {
   game = save ? new Game(false, save.mode) : new Game(settings.waveMode, settings.difficulty);
   game.onPhase = onPhase;
   game.onCheckpoint = storeSave;
+  game.onTalk = talkOpened;
   applySettings(game, painter);
   if (play) { game.start(); if (save) game.restore(save); lock(); }
   else game.setPhase('title');
@@ -162,6 +174,11 @@ function startRun() {
 }
 $('startBtn').addEventListener('click', startRun);
 $('resumeBtn').addEventListener('click', () => { game.resume(); lock(); });
+$('talk').addEventListener('click', (e) => {
+  const reply = (e.target as HTMLElement).closest('button');
+  if (reply) game.choose(Number(reply.value));
+  else if (!game.talk?.asking) { game.interactPress(); game.interactRelease(); }
+});
 $('quitBtn').onclick = () => resetRun(false);
 for (const id of ['restartBtn', 'retryBtn', 'againBtn']) $(id).onclick = () => resetRun(true);
 $('continueBtn').onclick = () => resetRun(true, loadSave());
@@ -215,6 +232,15 @@ addEventListener('keydown', (e) => {
   if (game.phase !== 'playing') {
     if (code === 'Enter' && game.phase === 'title') startRun();
     else if (code === 'Enter' && (game.phase === 'dead' || game.phase === 'won')) resetRun(true, game.phase === 'dead' ? game.checkpoint : null);
+    return;
+  }
+  if (game.talk) {
+    e.preventDefault();
+    if (/^(Digit|Numpad)[1-4]$/.test(e.code)) game.choose(Number(e.code.slice(-1)) - 1);
+    else if (code === 'ArrowUp' || code === 'KeyW') game.talk.move(-1);
+    else if (code === 'ArrowDown' || code === 'KeyS') game.talk.move(1);
+    else if (code === 'KeyE') game.interactPress();
+    else if (code === 'Enter' || code === 'Space') { game.interactPress(); game.interactRelease(); }
     return;
   }
   game.player.keys[code] = true;
@@ -320,7 +346,7 @@ async function runBenchmark(secondsPerPreset: number) {
 
 // ---- flicker probe (used by the self-review + tests) ---------------------------------------
 function grab(time: number, into: Uint8Array) {
-  game.batch.sync(game.zombies, game.player); painter.render(game.scene, game.player.camera, time, 0);
+  game.syncBodies(); painter.render(game.scene, game.player.camera, time, 0);
   const gl = renderer.getContext();
   gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, into);
 }
@@ -403,9 +429,9 @@ function frame(now: number) {
   // software GL in headless tests is slow: after the first frame, tests draw on demand with __perf.draw()
   if (testMode) { if (lastDraw) return; lastDraw = now; }
   const dmg = p.dead ? 1 : Math.max(p.damageFlash, p.health < 30 ? (1 - p.health / 30) * 0.35 : 0);
-  game.batch.sync(game.zombies, game.player); painter.render(game.scene, p.camera, now / 1000, dmg * settings.feedback);
+  game.syncBodies(); painter.render(game.scene, p.camera, now / 1000, dmg * settings.feedback);
   if (!reviewMode) ui.update(game, painter, fps);
-  const needHint = game.phase === 'playing' && document.pointerLockElement !== canvas && !testMode && !document.body.classList.contains('touch');
+  const needHint = game.phase === 'playing' && document.pointerLockElement !== canvas && !testMode && !game.talk && !document.body.classList.contains('touch');
   if (needHint !== hintOn) { hintOn = needHint; $('lockHint').classList.toggle('hidden', !needHint); }
 }
 requestAnimationFrame(frame);

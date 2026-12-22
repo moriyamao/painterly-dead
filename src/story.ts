@@ -1,6 +1,7 @@
 import type { Game } from './game';
 import type { ZType } from './zombies';
 import { difficulty } from './progression';
+import { knownFlag } from './talk';
 
 export interface Mark { x: number; z: number; label: string }
 export interface Step {
@@ -26,7 +27,8 @@ export const STEPS: Step[] = [
 ];
 
 /** Things carried for a lock. Never used up, so nothing can be wasted. */
-export type Item = 'key' | 'cutters';
+export type Item = 'key' | 'cutters' | 'flatkey' | 'battery';
+const ITEMS = ['key', 'cutters', 'flatkey', 'battery'];
 export interface Lock { item: Item; place: string; tried: string; hint: string; prompt: string; opened: string; hold: number }
 /** Story locks by door name. The item is never behind its own lock. */
 export const LOCKS: Record<string, Lock> = {
@@ -71,10 +73,12 @@ export const NOTES: Note[] = [
 ];
 
 export interface Save {
-  v: 2; mode: keyof typeof difficulty; step: string;
+  v: 3; mode: keyof typeof difficulty; step: string;
   time: number; kills: number; shots: number; hits: number; headshots: number; fuel: number; power: boolean;
   player: { x: number; z: number; yaw: number; health: number; mag: number; reserve: number; boards: number; fuel: number; weapon: 'pipe' | 'pistol'; light: boolean };
   taken: string[]; items: Item[]; read: string[];
+  /** What has been talked about, as flags of src/talk.ts. */
+  said: string[];
   doors: { name: string; open: boolean; barricaded: boolean; locked: boolean; tried: boolean }[];
   zombies: { type: ZType; x: number; z: number; hp: number }[];
 }
@@ -87,13 +91,14 @@ const count = (...n: unknown[]) => n.every(v => Number.isSafeInteger(v) && (v as
 export function loadSave(): Save | null {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || 'null'), p = s?.player;
-    const ok = s && s.v === 2 && Object.hasOwn(difficulty, s.mode) && STEPS.some(k => k.id === s.step && k.id !== 'done')
+    const ok = s && s.v === 3 && Object.hasOwn(difficulty, s.mode) && STEPS.some(k => k.id === s.step && k.id !== 'done')
       && num(s.time) && s.time >= 0 && count(s.kills, s.shots, s.hits, s.headshots, s.fuel) && s.fuel <= 3
       && typeof s.power === 'boolean' && s.power === (s.step !== 'fuel')
       && num(p.x, p.z, p.yaw, p.health) && p.health > 0 && count(p.mag, p.reserve, p.boards, p.fuel)
       && (p.weapon === 'pipe' || p.weapon === 'pistol') && typeof p.light === 'boolean'
-      && s.taken.every((k: unknown) => typeof k === 'string') && s.items.every((k: unknown) => k === 'key' || k === 'cutters')
+      && s.taken.every((k: unknown) => typeof k === 'string') && s.items.every((k: unknown) => ITEMS.includes(k as string))
       && s.read.every((k: unknown) => NOTES.some(n => n.id === k))
+      && Array.isArray(s.said) && s.said.every(knownFlag) && new Set(s.said).size === s.said.length
       && s.doors.every((d: any) => typeof d.name === 'string' && [d.open, d.barricaded, d.locked, d.tried].every(b => typeof b === 'boolean'))
       && s.zombies.length <= 60 && s.zombies.every((z: any) => TYPES.includes(z.type) && num(z.x, z.z, z.hp) && z.hp > 0);
     return ok ? s : null;

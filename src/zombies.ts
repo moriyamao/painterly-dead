@@ -43,17 +43,17 @@ function taperGeo(): THREE.BufferGeometry {
   g.computeVertexNormals(); // unshared vertices, so the planes stay flat
   return g;
 }
-const taper = taperGeo();
+export const taper = taperGeo();
 /** Faint, muted yellow: enough to find a tenant in the dark, far below the attack flare. The Super's is a dull ember. */
 const DULL_EYE = 0x74642a, BOSS_EYE = 0x7c3a1c;
 
 // The Walker's gait. Lengths in metres at scale 1; the phase advances with distance, so planted feet do not skate.
 const THIGH = 0.41, SHIN = 0.41, HIP_Y = 0.85, WALKER_CADENCE = 5.6;
 const STRIDE = (Math.PI * 2) / WALKER_CADENCE;
-const smooth = (t: number) => t * t * (3 - 2 * t);
-const unit = (t: number) => Math.max(0, Math.min(1, t));
+export const smooth = (t: number) => t * t * (3 - 2 * t);
+export const unit = (t: number) => Math.max(0, Math.min(1, t));
 
-interface Legs {
+export interface Legs {
   thigh: number; shin: number; hip: number; ankle: number; toe: number; heel: number;
   /** Metres a sole stays put, and the longest share of a turn it may do so. */
   travel: number; duty: number;
@@ -70,7 +70,7 @@ const LEGS: Record<'runner' | 'brute' | 'boss', Legs> = {
   boss: { thigh: 0.42, shin: 0.42, hip: 0.85, ankle: 0.09, toe: 0.24, heel: 0.13, travel: 0.8, duty: 0.62, lead: 0.5, lift: 0.14, late: 1.25, push: 0.6, land: -0.22, bob: 0.025, kick: 1.1 },
 };
 /** Where an ankle goes, in upright body space. Shared by every enemy, so posing allocates nothing. */
-interface Foot { y: number; z: number; pitch: number }
+export interface Foot { y: number; z: number; pitch: number }
 const FOOT_L: Foot = { y: 0, z: 0, pitch: 0 }, FOOT_R: Foot = { y: 0, z: 0, pitch: 0 }, FEET = [FOOT_L, FOOT_R];
 /** Aim a sole at the floor: tipped, it turns about its toe or its heel, and that point stays where it is. */
 function aimFoot(f: Foot, L: { ankle: number; toe: number; heel: number }, lift: number, z: number, pitch: number) {
@@ -85,7 +85,7 @@ function limp(o: THREE.Object3D, by: number, x: number, y = 0, z = 0) {
 }
 
 /** One foot of the gait. `u` counts turns from its landing, `span` is the ground covered per turn. */
-function stepFoot(out: Foot, L: Legs, u: number, span: number) {
+export function stepFoot(out: Foot, L: Legs, u: number, span: number) {
   const duty = Math.min(L.duty, L.travel / Math.max(span, 0.01)), run = duty * span, front = run * L.lead;
   let z = front - u * span, lift = 0, pitch: number;
   if (u < duty) {
@@ -111,7 +111,7 @@ const FINE_PARTS = true;
 // Channels of a pose. Each eases towards its target, so no state change snaps.
 const LEAN = 0, TWIST = 1, ROLL = 2, DROP = 3, BACK = 4, SPREAD = 5, ARM_L = 6, ARM_R = 7, ELBOW_L = 8, ELBOW_R = 9, OUT_L = 10, OUT_R = 11, NOD = 12, TILT = 13;
 
-function lerpAngle(a: number, b: number, t: number): number {
+export function lerpAngle(a: number, b: number, t: number): number {
   let d = (b - a) % (Math.PI * 2);
   if (d > Math.PI) d -= Math.PI * 2;
   if (d < -Math.PI) d += Math.PI * 2;
@@ -195,7 +195,7 @@ function part(w: number, h: number, d: number, material: THREE.Material, geometr
   return mesh;
 }
 /** Fix a tapered (or plain) block to a joint. Only the joints move, so its own matrix is built once. */
-function attach(to: THREE.Object3D, m: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, geometry: THREE.BufferGeometry = taper) {
+export function attach(to: THREE.Object3D, m: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, geometry: THREE.BufferGeometry = taper) {
   const mesh = part(w, h, d, m, geometry);
   mesh.position.set(x, y, z);
   mesh.rotation.set(rx, ry, rz);

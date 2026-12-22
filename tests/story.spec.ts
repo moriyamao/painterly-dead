@@ -125,9 +125,9 @@ test('damaged saves are ignored and waves never save', async ({ page }) => {
   const errors = await boot(page);
   await pourInTrouble(page);
   const good = await saved(page);
-  const bad = ['{', '[]', '7', JSON.stringify({ ...good, v: 1 }), JSON.stringify({ ...good, mode: 'toString' }), JSON.stringify({ ...good, step: 'boss' }),
+  const bad = ['{', '[]', '7', JSON.stringify({ ...good, v: 2 }), JSON.stringify({ ...good, mode: 'toString' }), JSON.stringify({ ...good, step: 'boss' }),
     JSON.stringify({ ...good, player: { ...good.player, x: null } }), JSON.stringify({ ...good, zombies: [{ type: 'boss', x: 1, z: 1, hp: 1 }] }), JSON.stringify({ ...good, doors: undefined }),
-    JSON.stringify({ ...good, items: ['toString'] }), JSON.stringify({ ...good, read: undefined })];
+    JSON.stringify({ ...good, items: ['toString'] }), JSON.stringify({ ...good, read: undefined }), JSON.stringify({ ...good, said: ['nurse:nobody'] })];
   for (const text of bad) {
     await page.evaluate((t) => localStorage.setItem('pd.save', t), text);
     await page.reload();

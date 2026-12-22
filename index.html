@@ -40,6 +40,19 @@
   #noteSheet h3 { margin: 0 0 1.6cqh; font-size: 3.6cqh; font-weight: normal; font-style: italic; color: #7c1f17; }
   #noteSheet p { margin: 0 0 1.4cqh; }
   #noteClose { margin-top: 2.4cqh; font-size: 2cqh; font-style: italic; color: #6d6350; }
+  #talk { position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
+  #talkBox { position: absolute; left: 21cqw; right: 21cqw; bottom: 4cqh; padding: 2.4cqh 2.4cqw 2cqh; border-left: 0.5cqh solid var(--blood); border-radius: 2px 16px 4px 12px; font-style: italic; }
+  #talkName { font-size: 2.2cqh; letter-spacing: 0.14em; text-transform: uppercase; color: #e9b44c; }
+  #talkLine { margin: 1cqh 0 1.2cqh; font-size: 3cqh; line-height: 1.35; min-height: 8.1cqh; text-shadow: 2px 2px 0 #000; }
+  #talkReplies { display: grid; gap: 0.5cqh; }
+  #talkReplies button { display: flex; gap: 1cqw; margin: 0; padding: 0.7cqh 1cqw; text-align: left; font-size: 2.4cqh; color: var(--bone); background: none; box-shadow: none; border-radius: 3px 10px 4px 8px; transform: none; }
+  #talkReplies button.picked { background: #e8dcc026; color: #fff3d2; }
+  #talkReplies i { color: #e9b44c; min-width: 1em; }
+  #talkMore { font-size: 1.8cqh; opacity: 0.65; text-align: right; }
+  #talkMore:empty { display: none; }
+  body.touch #talkReplies button { padding: 1.5cqh 1cqw; }
+  #hud.talking > :not(#msg):not(#objective):not(#inv) { visibility: hidden; }
+  #tPause { z-index: 3; }
   #prompt { position: absolute; left: 0; right: 0; top: 60%; text-align: center; font-size: 2.3cqh; font-style: italic; text-shadow: 2px 2px 0 #000; }
   #lockHint { position: absolute; left: 0; right: 0; bottom: 12cqh; text-align: center; font-size: 1.9cqh; font-style: italic; color: #f1e3b8; text-shadow: 2px 2px 0 #000; }
   #hold { position: absolute; left: 42%; right: 42%; top: 65.5%; height: 1cqh; border: 2px solid rgba(232,220,192,0.6); border-radius: 4px; overflow: hidden; }
@@ -107,7 +120,7 @@
   #bench { z-index: 4; pointer-events: none; }
   #hud .rough, button.rough, .screen p.rough { filter: none; }
   .bar > i { clip-path: polygon(0 5%,90% 1%,98% 8%,95% 22%,100% 37%,97% 62%,99% 82%,93% 86%,95% 100%,1% 94%); }
-  dialog, #bars, #ammo { background-color: #0b0d10df; background-image: repeating-linear-gradient(92deg,#eee2bd06 0 1px,transparent 1px 4px),repeating-linear-gradient(2deg,#eee2bd05 0 1px,transparent 1px 3px); }
+  dialog, #bars, #ammo, #talkBox { background-color: #0b0d10df; background-image: repeating-linear-gradient(92deg,#eee2bd06 0 1px,transparent 1px 4px),repeating-linear-gradient(2deg,#eee2bd05 0 1px,transparent 1px 3px); }
   #bars, #ammo { border-radius: 2px 12px 3px 9px; padding: 1.2cqh 1.1cqw; }
   #damageDirection { position: absolute; top:50%; left:50%; width: 24cqh; height:24cqh; margin:-12cqh; opacity:0; }
   #damageDirection::before { content:""; display:block; margin:auto; width:32%; height:11%; background:#ef4939; clip-path:polygon(0 94%,50% 0,100% 86%,50% 65%); }
@@ -157,6 +170,7 @@
     <div class="tb" id="tFire">Fire</div><div class="tb" id="tUse">Use</div><div class="tb" id="tReload">Reload</div>
     <div class="tb" id="tSwap">Swap</div><div class="tb on" id="tLight">Light</div><div class="tb" id="tPause">II</div>
   </div>
+  <div id="talk" class="hidden"><div id="talkBox"><div id="talkName"></div><p id="talkLine"></p><div id="talkReplies"></div><div id="talkMore"></div></div></div>
   <div id="bench" class="layer hidden"></div>
   <div id="fps"></div>
 
