@@ -1,0 +1,4748 @@
+{
+  "schema": 1,
+  "source": "main@b3ca3b4",
+  "units": "metres; x east, z north, y up. bounds [west,south,east,north], at [x,z], size [dx,dz]. Wall centres unless collision box.",
+  "existing": {
+    "map": [
+      -40,
+      -40,
+      80,
+      80
+    ],
+    "nav": {
+      "extent": [
+        -38.5,
+        -38.5,
+        78.5,
+        78.5
+      ],
+      "cell": 0.5,
+      "inflation": 0.3,
+      "playerRadius": 0.35
+    },
+    "fenceInside": [
+      -39,
+      -39,
+      79,
+      79
+    ],
+    "buildings": [
+      {
+        "id": "C",
+        "name": "Marrow Court",
+        "floor": 0,
+        "footprints": [
+          [
+            2,
+            8,
+            38,
+            34
+          ],
+          [
+            26,
+            4,
+            38,
+            8
+          ]
+        ],
+        "wallHeight": 3,
+        "wallWidth": 0.2,
+        "rooms": [
+          "C0",
+          "C1",
+          "C2",
+          "C3",
+          "CG",
+          "C4",
+          "C5",
+          "C6",
+          "CL"
+        ]
+      },
+      {
+        "id": "K",
+        "name": "Gas & Go  /  kiosk",
+        "floor": 0,
+        "footprints": [
+          [
+            -38,
+            16,
+            -33,
+            24
+          ]
+        ],
+        "wallHeight": 3,
+        "wallWidth": 0.2,
+        "rooms": [
+          "K1"
+        ]
+      },
+      {
+        "id": "S",
+        "name": "Park tool shed",
+        "floor": 0,
+        "footprints": [
+          [
+            66,
+            30,
+            70,
+            34
+          ]
+        ],
+        "wallHeight": 3,
+        "wallWidth": 0.2,
+        "rooms": [
+          "S1"
+        ]
+      }
+    ],
+    "rooms": [
+      {
+        "id": "C0",
+        "name": "Common hall",
+        "building": "C",
+        "bounds": [
+          2,
+          18,
+          38,
+          22
+        ],
+        "size": [
+          36,
+          4
+        ],
+        "brief": "Cold tile / three red pools. Preserve the west-to-east sightline past the three crates and metal cabinet. The left turn at the far end leads to power, right to the locked lobby."
+      },
+      {
+        "id": "C1",
+        "name": "Bedroom",
+        "building": "C",
+        "bounds": [
+          2,
+          22,
+          11,
+          34
+        ],
+        "size": [
+          9,
+          12
+        ],
+        "brief": "Bed against north wall, west shelf, crate NE. Ammo by bed. A fallen slipper painted against the skirting points toward the open lateral escape. Two windows, warm ochre bedding."
+      },
+      {
+        "id": "C2",
+        "name": "Living room",
+        "building": "C",
+        "bounds": [
+          11,
+          22,
+          20,
+          34
+        ],
+        "size": [
+          9,
+          12
+        ],
+        "brief": "Three-way refuge. Chair SW, central rug and stone table, north sofa and ceramics. Cross east–west below the rug centre. Board west, health east. Preserve the cool window and powered pendants."
+      },
+      {
+        "id": "C3",
+        "name": "Fuel flat",
+        "building": "C",
+        "bounds": [
+          20,
+          22,
+          29,
+          34
+        ],
+        "size": [
+          9,
+          12
+        ],
+        "brief": "Fuel tucked NW beyond the table. Bed at SE, stacked crates east. Scuffed amber paint on table edge leads around its west side. Leave link23 as a second retreat."
+      },
+      {
+        "id": "CG",
+        "name": "Generator",
+        "building": "C",
+        "bounds": [
+          29,
+          22,
+          38,
+          34
+        ],
+        "size": [
+          9,
+          12
+        ],
+        "brief": "Single approach. Exposed shelf east, crate NW and machine NE. Keep the south face visible from the red emergency pool. Green indicator means return to C0. Runner starts inside."
+      },
+      {
+        "id": "C4",
+        "name": "Storage",
+        "building": "C",
+        "bounds": [
+          2,
+          8,
+          10,
+          18
+        ],
+        "size": [
+          8,
+          10
+        ],
+        "brief": "Two west racks and a stack SE. Medical dressing visible by hall wall. Cool teal shelves, faded linen against twin moon washes. Retreat east into C5."
+      },
+      {
+        "id": "C5",
+        "name": "Dining flat",
+        "building": "C",
+        "bounds": [
+          10,
+          8,
+          18,
+          18
+        ],
+        "size": [
+          8,
+          10
+        ],
+        "brief": "Central table breaks pursuit. South shelving, bed west, crate SE. An interrupted meal in warm clay hues marks the open route back to the hall. Walker near west side."
+      },
+      {
+        "id": "C6",
+        "name": "End flat",
+        "building": "C",
+        "bounds": [
+          18,
+          8,
+          26,
+          18
+        ],
+        "size": [
+          8,
+          10
+        ],
+        "brief": "Ammo NE, bed SE, crates SW and table north. Use a folded evacuation plan on the table as a false lead to the adjacent lobby. No opening through the east wall."
+      },
+      {
+        "id": "CL",
+        "name": "Stair lobby",
+        "building": "C",
+        "bounds": [
+          26,
+          4,
+          38,
+          18
+        ],
+        "size": [
+          12,
+          14
+        ],
+        "brief": "Two offset pillars split charge lines. Blocked east stair and debris leave a central dodge lane. North entry is the only retreat. Cold emergency light gives way to powered overhead light."
+      },
+      {
+        "id": "K1",
+        "name": "Kiosk",
+        "building": "K",
+        "bounds": [
+          -38,
+          16,
+          -33,
+          24
+        ],
+        "size": [
+          5,
+          8
+        ],
+        "brief": "East opening faces both pumps. Narrow west counter backs the fuel. Paint a half-counted till and a torn closing notice on its face. Dim reflected blue, no new lamp."
+      },
+      {
+        "id": "S1",
+        "name": "Tool shed",
+        "building": "S",
+        "bounds": [
+          66,
+          30,
+          70,
+          34
+        ],
+        "size": [
+          4,
+          4
+        ],
+        "brief": "West opening aligns with fuel. Metal chest SE, chipped timber and rust shingles. Use a pale tool silhouette on the back wall. No second exit or hidden stock."
+      }
+    ],
+    "areas": [
+      {
+        "id": "ST",
+        "name": "Main street",
+        "bounds": [
+          -18,
+          -40,
+          -6,
+          80
+        ],
+        "size": [
+          12,
+          120
+        ],
+        "brief": "12 m asphalt canyon. The spawn faces the condo across the east walk. Wrecks split the lanes. Keep the north and south fence ends legible as dead ends."
+      },
+      {
+        "id": "CT",
+        "name": "Cross street",
+        "bounds": [
+          -40,
+          44,
+          80,
+          54
+        ],
+        "size": [
+          120,
+          10
+        ],
+        "brief": "10 m exposed transverse road, two wrecks east. North blocks and spire orient the return from the park. North verge is open ground, no formal sidewalk."
+      },
+      {
+        "id": "EW",
+        "name": "East walk",
+        "bounds": [
+          -6,
+          -40,
+          -3,
+          44
+        ],
+        "size": [
+          3,
+          84
+        ],
+        "brief": "Trees, posts and burning drum. Board south of canopy. Retain the lit fire as the return beacon from the cross street."
+      },
+      {
+        "id": "WW",
+        "name": "West walk",
+        "bounds": [
+          -21,
+          -40,
+          -18,
+          44
+        ],
+        "size": [
+          3,
+          84
+        ],
+        "brief": "Kiosk-side pavement. Posts alternate with trees. Keep a clear break facing the forecourt; silhouettes cross before a Runner can close."
+      },
+      {
+        "id": "NW",
+        "name": "North walk",
+        "bounds": [
+          -3,
+          41,
+          80,
+          44
+        ],
+        "size": [
+          83,
+          3
+        ],
+        "brief": "Three posts along the south lip of CT. Follow it east past the last condo bay to the park spine."
+      },
+      {
+        "id": "AP",
+        "name": "Arrival apron",
+        "bounds": [
+          -3,
+          16.5,
+          1.9,
+          23.5
+        ],
+        "size": [
+          4.9,
+          7
+        ],
+        "brief": "Canopy and paired supports frame front. Retain the luminous condo sign. Escape straight across to K1."
+      },
+      {
+        "id": "PK",
+        "name": "Resident lot",
+        "bounds": [
+          -3,
+          -24,
+          30,
+          3.5
+        ],
+        "size": [
+          33,
+          27.5
+        ],
+        "brief": "Two striped parking rows, seven vehicles, a fire and dumpster. Pick up a board at the north row and medicine by the south row. Dodge around the pickup; long north–south gaps suit Runners."
+      },
+      {
+        "id": "GS",
+        "name": "Fuel court",
+        "bounds": [
+          -33,
+          11,
+          -23,
+          29
+        ],
+        "size": [
+          10,
+          18
+        ],
+        "brief": "Open apron on three sides with an 8 × 14 m canopy, four posts and two pumps. Ammo east of south pump. The lit fascia reads from ST. K1 has the only enclosed shop floor."
+      },
+      {
+        "id": "PA",
+        "name": "Park study area",
+        "bounds": [
+          42,
+          -8,
+          78,
+          41
+        ],
+        "size": [
+          36,
+          49
+        ],
+        "brief": "Open grass, eleven park trees and three benches. Design envelope only. South ammo diversion trades a quiet pocket for Runner exposure. Blue shore lights orient the return."
+      },
+      {
+        "id": "PX",
+        "name": "Park traverse",
+        "bounds": [
+          42,
+          19,
+          78,
+          21
+        ],
+        "size": [
+          36,
+          2
+        ],
+        "brief": "Two-metre tiled walk. West end stops short of the condo; there is no east condo door."
+      },
+      {
+        "id": "PZ",
+        "name": "Park spine",
+        "bounds": [
+          59,
+          -8,
+          61,
+          41
+        ],
+        "size": [
+          2,
+          49
+        ],
+        "brief": "From NW to southern grass. Walker north of junction. Turn east at z32 for S1."
+      },
+      {
+        "id": "PW",
+        "name": "Pond",
+        "bounds": [
+          48,
+          26,
+          56,
+          34
+        ],
+        "size": [
+          8,
+          8
+        ],
+        "brief": "Square, visually wet and physically traversable. Two pale bank lights to north. No collision lip. Use as an open flanking space."
+      },
+      {
+        "id": "LN",
+        "name": "North garden gap",
+        "bounds": [
+          2,
+          34,
+          38,
+          41
+        ],
+        "size": [
+          36,
+          7
+        ],
+        "brief": "Unpaved gap behind C, three trees. A return lane from park to front, with no rear door."
+      },
+      {
+        "id": "LE",
+        "name": "East service gap",
+        "bounds": [
+          38,
+          4,
+          42,
+          34
+        ],
+        "size": [
+          4,
+          30
+        ],
+        "brief": "Two trees between blank east wall and park. Withdraw south past lobby to lot. No gate."
+      },
+      {
+        "id": "LS",
+        "name": "South cut",
+        "bounds": [
+          -3,
+          3.5,
+          38,
+          7.9
+        ],
+        "size": [
+          41,
+          4.4
+        ],
+        "brief": "Open grade south of units. East end pinches at the projecting lobby; stay south of z3 there."
+      },
+      {
+        "id": "LW",
+        "name": "Station verge",
+        "bounds": [
+          -38,
+          -6,
+          -21,
+          32
+        ],
+        "size": [
+          17,
+          38
+        ],
+        "brief": "Unpaved space around GS between sealed shells. Use the outer court edges to bypass pumps. The strip behind K1 is too narrow for a reliable horde path."
+      },
+      {
+        "id": "NG",
+        "name": "North slot",
+        "bounds": [
+          30,
+          58,
+          36,
+          76
+        ],
+        "size": [
+          6,
+          18
+        ],
+        "brief": "Six-metre gap between sealed blocks. End fence leaves little turning space. No reward; mark as a dead end."
+      },
+      {
+        "id": "SG",
+        "name": "South slot",
+        "bounds": [
+          30,
+          -38,
+          40,
+          -14
+        ],
+        "size": [
+          10,
+          24
+        ],
+        "brief": "Open strip between southern shells. Faces the lot, no playable back doors."
+      },
+      {
+        "id": "NE",
+        "name": "North verge",
+        "bounds": [
+          -38,
+          54,
+          78,
+          58
+        ],
+        "size": [
+          116,
+          4
+        ],
+        "brief": "Unmarked buffer north of CT. Bypass the wrecks or turn into NG."
+      },
+      {
+        "id": "SE",
+        "name": "South grass",
+        "bounds": [
+          30,
+          -14,
+          78,
+          3.5
+        ],
+        "size": [
+          48,
+          17.5
+        ],
+        "brief": "Southern cross-lot bypass into PA. Keep the mixed tree line open and expose the Runner approach."
+      }
+    ],
+    "blocks": [
+      {
+        "id": "D1",
+        "bounds": [
+          -2,
+          58,
+          30,
+          76
+        ],
+        "size": [
+          32,
+          18
+        ],
+        "baseHeight": 18,
+        "face": "limestone",
+        "crown": "Deco spire"
+      },
+      {
+        "id": "D2",
+        "bounds": [
+          36,
+          58,
+          76,
+          76
+        ],
+        "size": [
+          40,
+          18
+        ],
+        "baseHeight": 12,
+        "face": "glass",
+        "crown": "tank"
+      },
+      {
+        "id": "D3",
+        "bounds": [
+          -38,
+          58,
+          -22,
+          76
+        ],
+        "size": [
+          16,
+          18
+        ],
+        "baseHeight": 15,
+        "face": "limestone",
+        "crown": "tank"
+      },
+      {
+        "id": "D4",
+        "bounds": [
+          -38,
+          -36,
+          -22,
+          -6
+        ],
+        "size": [
+          16,
+          30
+        ],
+        "baseHeight": 15,
+        "face": "glass",
+        "crown": "setback"
+      },
+      {
+        "id": "D5",
+        "bounds": [
+          -38,
+          32,
+          -22,
+          42
+        ],
+        "size": [
+          16,
+          10
+        ],
+        "baseHeight": 7,
+        "face": "limestone",
+        "crown": "tank"
+      },
+      {
+        "id": "D6",
+        "bounds": [
+          0,
+          -38,
+          30,
+          -29
+        ],
+        "size": [
+          30,
+          9
+        ],
+        "baseHeight": 9,
+        "face": "limestone",
+        "crown": "tank"
+      },
+      {
+        "id": "D7",
+        "bounds": [
+          40,
+          -38,
+          76,
+          -14
+        ],
+        "size": [
+          36,
+          24
+        ],
+        "baseHeight": 21,
+        "face": "glass",
+        "crown": "setback"
+      }
+    ],
+    "doors": [
+      {
+        "id": "room1",
+        "index": 0,
+        "at": [
+          6.5,
+          22
+        ],
+        "axis": "x",
+        "width": 1.4,
+        "open": false,
+        "locked": false,
+        "connects": [
+          "C0",
+          "C1"
+        ]
+      },
+      {
+        "id": "room2",
+        "index": 1,
+        "at": [
+          15.5,
+          22
+        ],
+        "axis": "x",
+        "width": 1.4,
+        "open": true,
+        "locked": false,
+        "connects": [
+          "C0",
+          "C2"
+        ]
+      },
+      {
+        "id": "room3",
+        "index": 2,
+        "at": [
+          24.5,
+          22
+        ],
+        "axis": "x",
+        "width": 1.4,
+        "open": false,
+        "locked": false,
+        "connects": [
+          "C0",
+          "C3"
+        ]
+      },
+      {
+        "id": "generator",
+        "index": 3,
+        "at": [
+          33.5,
+          22
+        ],
+        "axis": "x",
+        "width": 1.4,
+        "open": false,
+        "locked": false,
+        "connects": [
+          "C0",
+          "CG"
+        ]
+      },
+      {
+        "id": "room4",
+        "index": 4,
+        "at": [
+          6,
+          18
+        ],
+        "axis": "x",
+        "width": 1.4,
+        "open": false,
+        "locked": false,
+        "connects": [
+          "C0",
+          "C4"
+        ]
+      },
+      {
+        "id": "room5",
+        "index": 5,
+        "at": [
+          14,
+          18
+        ],
+        "axis": "x",
+        "width": 1.4,
+        "open": true,
+        "locked": false,
+        "connects": [
+          "C0",
+          "C5"
+        ]
+      },
+      {
+        "id": "room6",
+        "index": 6,
+        "at": [
+          22,
+          18
+        ],
+        "axis": "x",
+        "width": 1.4,
+        "open": false,
+        "locked": false,
+        "connects": [
+          "C0",
+          "C6"
+        ]
+      },
+      {
+        "id": "exit",
+        "index": 7,
+        "at": [
+          32,
+          18
+        ],
+        "axis": "x",
+        "width": 2,
+        "open": false,
+        "locked": true,
+        "connects": [
+          "C0",
+          "CL"
+        ]
+      },
+      {
+        "id": "link12",
+        "index": 8,
+        "at": [
+          11,
+          28
+        ],
+        "axis": "z",
+        "width": 1.4,
+        "open": true,
+        "locked": false,
+        "connects": [
+          "C1",
+          "C2"
+        ]
+      },
+      {
+        "id": "link23",
+        "index": 9,
+        "at": [
+          20,
+          28
+        ],
+        "axis": "z",
+        "width": 1.4,
+        "open": false,
+        "locked": false,
+        "connects": [
+          "C2",
+          "C3"
+        ]
+      },
+      {
+        "id": "link45",
+        "index": 10,
+        "at": [
+          10,
+          13
+        ],
+        "axis": "z",
+        "width": 1.4,
+        "open": true,
+        "locked": false,
+        "connects": [
+          "C4",
+          "C5"
+        ]
+      },
+      {
+        "id": "link56",
+        "index": 11,
+        "at": [
+          18,
+          13
+        ],
+        "axis": "z",
+        "width": 1.4,
+        "open": false,
+        "locked": false,
+        "connects": [
+          "C5",
+          "C6"
+        ]
+      },
+      {
+        "id": "front",
+        "index": 12,
+        "at": [
+          2,
+          20
+        ],
+        "axis": "z",
+        "width": 2,
+        "open": false,
+        "locked": false,
+        "connects": [
+          "AP",
+          "C0"
+        ]
+      }
+    ],
+    "openings": [
+      {
+        "id": "K-in",
+        "at": [
+          -33,
+          20
+        ],
+        "width": 1.6,
+        "axis": "z",
+        "connects": [
+          "GS",
+          "K1"
+        ]
+      },
+      {
+        "id": "S-in",
+        "at": [
+          66,
+          32
+        ],
+        "width": 1.4,
+        "axis": "z",
+        "connects": [
+          "PA",
+          "S1"
+        ]
+      }
+    ],
+    "doorHeight": 2.2,
+    "windows": [
+      [
+        "x",
+        34,
+        6.5,
+        -1
+      ],
+      [
+        "x",
+        34,
+        15.5,
+        -1
+      ],
+      [
+        "x",
+        34,
+        24.5,
+        -1
+      ],
+      [
+        "x",
+        34,
+        33.5,
+        -1
+      ],
+      [
+        "x",
+        8,
+        6,
+        1
+      ],
+      [
+        "x",
+        8,
+        14,
+        1
+      ],
+      [
+        "x",
+        8,
+        22,
+        1
+      ],
+      [
+        "z",
+        38,
+        14,
+        -1
+      ],
+      [
+        "z",
+        2,
+        12,
+        1
+      ],
+      [
+        "z",
+        2,
+        28,
+        1
+      ]
+    ],
+    "windowFormat": "wall axis, constant coordinate, along-wall coordinate, inward sign",
+    "vehicles": [
+      [
+        1.5,
+        -20.5,
+        "z",
+        "sedan"
+      ],
+      [
+        7.5,
+        -20.3,
+        "z",
+        "wagon"
+      ],
+      [
+        16.5,
+        -20.6,
+        "z",
+        "sedan"
+      ],
+      [
+        4.5,
+        -0.6,
+        "z",
+        "sedan"
+      ],
+      [
+        13.5,
+        -0.4,
+        "z",
+        "taxi"
+      ],
+      [
+        22.5,
+        -0.8,
+        "z",
+        "sedan"
+      ],
+      [
+        11,
+        -11,
+        "x",
+        "pickup"
+      ],
+      [
+        -9,
+        6,
+        "z",
+        "wreck"
+      ],
+      [
+        -14.5,
+        31,
+        "z",
+        "taxi"
+      ],
+      [
+        -10.5,
+        58,
+        "x",
+        "sedan"
+      ],
+      [
+        -15,
+        -18,
+        "z",
+        "wagon"
+      ],
+      [
+        30,
+        47,
+        "x",
+        "wreck"
+      ],
+      [
+        58,
+        51,
+        "x",
+        "sedan"
+      ]
+    ],
+    "vehicleFormat": "x,z,long axis,body",
+    "lighting": {
+      "ceilingXZPower": [
+        [
+          6.5,
+          28,
+          16
+        ],
+        [
+          15.5,
+          28,
+          16
+        ],
+        [
+          24.5,
+          28,
+          16
+        ],
+        [
+          33.5,
+          28,
+          16
+        ],
+        [
+          6,
+          13,
+          16
+        ],
+        [
+          14,
+          13,
+          16
+        ],
+        [
+          22,
+          13,
+          16
+        ],
+        [
+          8,
+          20,
+          12
+        ],
+        [
+          20,
+          20,
+          12
+        ],
+        [
+          32,
+          20,
+          12
+        ],
+        [
+          32,
+          11,
+          22
+        ]
+      ],
+      "emergencyXZPower": [
+        [
+          9,
+          20,
+          7
+        ],
+        [
+          20,
+          20,
+          7
+        ],
+        [
+          31,
+          20,
+          7
+        ],
+        [
+          32,
+          12,
+          7
+        ],
+        [
+          33,
+          27,
+          7
+        ]
+      ],
+      "fires": [
+        [
+          -4.4,
+          25.5
+        ],
+        [
+          14,
+          -9
+        ]
+      ],
+      "bank": [
+        [
+          49,
+          34.18
+        ],
+        [
+          55,
+          34.18
+        ]
+      ]
+    },
+    "markers": [
+      {
+        "id": "F1",
+        "type": "fuel",
+        "at": [
+          21,
+          33
+        ]
+      },
+      {
+        "id": "F2",
+        "type": "fuel",
+        "at": [
+          -35.5,
+          20
+        ]
+      },
+      {
+        "id": "F3",
+        "type": "fuel",
+        "at": [
+          68,
+          32
+        ]
+      },
+      {
+        "id": "A1",
+        "type": "ammo",
+        "at": [
+          6.5,
+          31
+        ]
+      },
+      {
+        "id": "A2",
+        "type": "ammo",
+        "at": [
+          25,
+          16.5
+        ]
+      },
+      {
+        "id": "A3",
+        "type": "ammo",
+        "at": [
+          -27,
+          17.5
+        ]
+      },
+      {
+        "id": "A4",
+        "type": "ammo",
+        "at": [
+          52,
+          10
+        ]
+      },
+      {
+        "id": "H1",
+        "type": "health",
+        "at": [
+          19,
+          33
+        ]
+      },
+      {
+        "id": "H2",
+        "type": "health",
+        "at": [
+          8.8,
+          16.5
+        ]
+      },
+      {
+        "id": "H3",
+        "type": "health",
+        "at": [
+          20,
+          -20
+        ]
+      },
+      {
+        "id": "B1",
+        "type": "board",
+        "at": [
+          12.5,
+          31
+        ]
+      },
+      {
+        "id": "B2",
+        "type": "board",
+        "at": [
+          28,
+          25.5
+        ]
+      },
+      {
+        "id": "B3",
+        "type": "board",
+        "at": [
+          -4.5,
+          14
+        ]
+      },
+      {
+        "id": "B4",
+        "type": "board",
+        "at": [
+          6,
+          -4
+        ]
+      },
+      {
+        "id": "W1",
+        "type": "walkers",
+        "at": [
+          7,
+          29
+        ]
+      },
+      {
+        "id": "W2",
+        "type": "walkers",
+        "at": [
+          17,
+          31
+        ]
+      },
+      {
+        "id": "W3",
+        "type": "walkers",
+        "at": [
+          24,
+          29
+        ]
+      },
+      {
+        "id": "W4",
+        "type": "walkers",
+        "at": [
+          13,
+          14
+        ]
+      },
+      {
+        "id": "W5",
+        "type": "walkers",
+        "at": [
+          21,
+          11
+        ]
+      },
+      {
+        "id": "W6",
+        "type": "walkers",
+        "at": [
+          12,
+          -14
+        ]
+      },
+      {
+        "id": "W7",
+        "type": "walkers",
+        "at": [
+          60,
+          22
+        ]
+      },
+      {
+        "id": "W8",
+        "type": "walkers",
+        "at": [
+          -12,
+          64
+        ]
+      },
+      {
+        "id": "R1",
+        "type": "runners",
+        "at": [
+          32,
+          27
+        ]
+      },
+      {
+        "id": "R2",
+        "type": "runners",
+        "at": [
+          -12,
+          -24
+        ]
+      },
+      {
+        "id": "R3",
+        "type": "runners",
+        "at": [
+          66,
+          6
+        ]
+      },
+      {
+        "id": "P",
+        "type": "start",
+        "at": [
+          -10,
+          20
+        ]
+      },
+      {
+        "id": "G",
+        "type": "machine",
+        "at": [
+          35.6,
+          32.2
+        ]
+      },
+      {
+        "id": "T",
+        "type": "Super",
+        "at": [
+          32,
+          9
+        ]
+      }
+    ],
+    "playerYaw": -1.570796,
+    "bossLeash": [
+      26.7,
+      4.4,
+      37.5,
+      15.5
+    ],
+    "colliders": [
+      {
+        "index": 0,
+        "type": "support",
+        "bounds": [
+          -1.1,
+          17.3,
+          -0.9,
+          17.5
+        ],
+        "y": [
+          0,
+          2.75
+        ]
+      },
+      {
+        "index": 1,
+        "type": "support",
+        "bounds": [
+          -1.1,
+          22.5,
+          -0.9,
+          22.7
+        ],
+        "y": [
+          0,
+          2.75
+        ]
+      },
+      {
+        "index": 2,
+        "type": "wall",
+        "bounds": [
+          2,
+          21.9,
+          5.8,
+          22.1
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 3,
+        "type": "wall",
+        "bounds": [
+          5.8,
+          21.9,
+          7.2,
+          22.1
+        ],
+        "y": [
+          2.2,
+          3
+        ]
+      },
+      {
+        "index": 4,
+        "type": "wall",
+        "bounds": [
+          7.2,
+          21.9,
+          14.8,
+          22.1
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 5,
+        "type": "wall",
+        "bounds": [
+          14.8,
+          21.9,
+          16.2,
+          22.1
+        ],
+        "y": [
+          2.2,
+          3
+        ]
+      },
+      {
+        "index": 6,
+        "type": "wall",
+        "bounds": [
+          16.2,
+          21.9,
+          23.8,
+          22.1
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 7,
+        "type": "wall",
+        "bounds": [
+          23.8,
+          21.9,
+          25.2,
+          22.1
+        ],
+        "y": [
+          2.2,
+          3
+        ]
+      },
+      {
+        "index": 8,
+        "type": "wall",
+        "bounds": [
+          25.2,
+          21.9,
+          32.8,
+          22.1
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 9,
+        "type": "wall",
+        "bounds": [
+          32.8,
+          21.9,
+          34.2,
+          22.1
+        ],
+        "y": [
+          2.2,
+          3
+        ]
+      },
+      {
+        "index": 10,
+        "type": "wall",
+        "bounds": [
+          34.2,
+          21.9,
+          38,
+          22.1
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 11,
+        "type": "wall",
+        "bounds": [
+          2,
+          17.9,
+          5.3,
+          18.1
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 12,
+        "type": "wall",
+        "bounds": [
+          5.3,
+          17.9,
+          6.7,
+          18.1
+        ],
+        "y": [
+          2.2,
+          3
+        ]
+      },
+      {
+        "index": 13,
+        "type": "wall",
+        "bounds": [
+          6.7,
+          17.9,
+          13.3,
+          18.1
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 14,
+        "type": "wall",
+        "bounds": [
+          13.3,
+          17.9,
+          14.7,
+          18.1
+        ],
+        "y": [
+          2.2,
+          3
+        ]
+      },
+      {
+        "index": 15,
+        "type": "wall",
+        "bounds": [
+          14.7,
+          17.9,
+          21.3,
+          18.1
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 16,
+        "type": "wall",
+        "bounds": [
+          21.3,
+          17.9,
+          22.7,
+          18.1
+        ],
+        "y": [
+          2.2,
+          3
+        ]
+      },
+      {
+        "index": 17,
+        "type": "wall",
+        "bounds": [
+          22.7,
+          17.9,
+          31,
+          18.1
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 18,
+        "type": "wall",
+        "bounds": [
+          31,
+          17.9,
+          33,
+          18.1
+        ],
+        "y": [
+          2.2,
+          3
+        ]
+      },
+      {
+        "index": 19,
+        "type": "wall",
+        "bounds": [
+          33,
+          17.9,
+          38,
+          18.1
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 20,
+        "type": "wall",
+        "bounds": [
+          2,
+          33.9,
+          38,
+          34.1
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 21,
+        "type": "wall",
+        "bounds": [
+          2,
+          7.9,
+          26,
+          8.1
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 22,
+        "type": "wall",
+        "bounds": [
+          26,
+          3.9,
+          38,
+          4.1
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 23,
+        "type": "wall",
+        "bounds": [
+          1.9,
+          8,
+          2.1,
+          19
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 24,
+        "type": "wall",
+        "bounds": [
+          1.9,
+          19,
+          2.1,
+          21
+        ],
+        "y": [
+          2.2,
+          3
+        ]
+      },
+      {
+        "index": 25,
+        "type": "wall",
+        "bounds": [
+          1.9,
+          21,
+          2.1,
+          34
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 26,
+        "type": "wall",
+        "bounds": [
+          37.9,
+          4,
+          38.1,
+          34
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 27,
+        "type": "wall",
+        "bounds": [
+          10.9,
+          22,
+          11.1,
+          27.3
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 28,
+        "type": "wall",
+        "bounds": [
+          10.9,
+          27.3,
+          11.1,
+          28.7
+        ],
+        "y": [
+          2.2,
+          3
+        ]
+      },
+      {
+        "index": 29,
+        "type": "wall",
+        "bounds": [
+          10.9,
+          28.7,
+          11.1,
+          34
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 30,
+        "type": "wall",
+        "bounds": [
+          19.9,
+          22,
+          20.1,
+          27.3
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 31,
+        "type": "wall",
+        "bounds": [
+          19.9,
+          27.3,
+          20.1,
+          28.7
+        ],
+        "y": [
+          2.2,
+          3
+        ]
+      },
+      {
+        "index": 32,
+        "type": "wall",
+        "bounds": [
+          19.9,
+          28.7,
+          20.1,
+          34
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 33,
+        "type": "wall",
+        "bounds": [
+          28.9,
+          22,
+          29.1,
+          34
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 34,
+        "type": "wall",
+        "bounds": [
+          9.9,
+          8,
+          10.1,
+          12.3
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 35,
+        "type": "wall",
+        "bounds": [
+          9.9,
+          12.3,
+          10.1,
+          13.7
+        ],
+        "y": [
+          2.2,
+          3
+        ]
+      },
+      {
+        "index": 36,
+        "type": "wall",
+        "bounds": [
+          9.9,
+          13.7,
+          10.1,
+          18
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 37,
+        "type": "wall",
+        "bounds": [
+          17.9,
+          8,
+          18.1,
+          12.3
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 38,
+        "type": "wall",
+        "bounds": [
+          17.9,
+          12.3,
+          18.1,
+          13.7
+        ],
+        "y": [
+          2.2,
+          3
+        ]
+      },
+      {
+        "index": 39,
+        "type": "wall",
+        "bounds": [
+          17.9,
+          13.7,
+          18.1,
+          18
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 40,
+        "type": "wall",
+        "bounds": [
+          25.9,
+          4,
+          26.1,
+          18
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 41,
+        "type": "bed",
+        "bounds": [
+          3.2,
+          32.7,
+          5.2,
+          33.7
+        ],
+        "y": [
+          0,
+          0.6
+        ]
+      },
+      {
+        "index": 42,
+        "type": "shelf",
+        "bounds": [
+          2.15,
+          24,
+          2.55,
+          25.6
+        ],
+        "y": [
+          0,
+          2
+        ]
+      },
+      {
+        "index": 43,
+        "type": "crate",
+        "bounds": [
+          9.2,
+          32.2,
+          10,
+          33
+        ],
+        "y": [
+          0,
+          0.8
+        ]
+      },
+      {
+        "index": 44,
+        "type": "table",
+        "bounds": [
+          14.8,
+          29.6,
+          16.2,
+          30.4
+        ],
+        "y": [
+          0,
+          0.8
+        ]
+      },
+      {
+        "index": 45,
+        "type": "shelf",
+        "bounds": [
+          17,
+          33.45,
+          18.6,
+          33.85
+        ],
+        "y": [
+          0,
+          2
+        ]
+      },
+      {
+        "index": 46,
+        "type": "chair",
+        "bounds": [
+          11.6,
+          22.8,
+          12.4,
+          23.6
+        ],
+        "y": [
+          0,
+          0.8
+        ]
+      },
+      {
+        "index": 47,
+        "type": "sofa",
+        "bounds": [
+          13,
+          32.8,
+          15,
+          33.8
+        ],
+        "y": [
+          0,
+          0.6
+        ]
+      },
+      {
+        "index": 48,
+        "type": "bed",
+        "bounds": [
+          26.6,
+          22.5,
+          28.6,
+          23.5
+        ],
+        "y": [
+          0,
+          0.6
+        ]
+      },
+      {
+        "index": 49,
+        "type": "table",
+        "bounds": [
+          21.8,
+          31.1,
+          23.2,
+          31.9
+        ],
+        "y": [
+          0,
+          0.8
+        ]
+      },
+      {
+        "index": 50,
+        "type": "crate",
+        "bounds": [
+          27.6,
+          30.1,
+          28.4,
+          30.9
+        ],
+        "y": [
+          0,
+          0.8
+        ]
+      },
+      {
+        "index": 51,
+        "type": "buildGenerator",
+        "bounds": [
+          34.6,
+          31.6,
+          36.6,
+          32.8
+        ],
+        "y": [
+          0,
+          1.2
+        ]
+      },
+      {
+        "index": 52,
+        "type": "crate",
+        "bounds": [
+          29.55,
+          32.55,
+          30.45,
+          33.45
+        ],
+        "y": [
+          0,
+          0.9
+        ]
+      },
+      {
+        "index": 53,
+        "type": "shelf",
+        "bounds": [
+          37.45,
+          23.5,
+          37.85,
+          25.1
+        ],
+        "y": [
+          0,
+          2
+        ]
+      },
+      {
+        "index": 54,
+        "type": "shelf",
+        "bounds": [
+          2.15,
+          10.5,
+          2.55,
+          12.1
+        ],
+        "y": [
+          0,
+          2
+        ]
+      },
+      {
+        "index": 55,
+        "type": "shelf",
+        "bounds": [
+          2.15,
+          13.5,
+          2.55,
+          15.1
+        ],
+        "y": [
+          0,
+          2
+        ]
+      },
+      {
+        "index": 56,
+        "type": "crate",
+        "bounds": [
+          8.4,
+          8.7,
+          9.2,
+          9.5
+        ],
+        "y": [
+          0,
+          0.8
+        ]
+      },
+      {
+        "index": 57,
+        "type": "crate",
+        "bounds": [
+          7.4,
+          8.6,
+          8.2,
+          9.4
+        ],
+        "y": [
+          0,
+          0.8
+        ]
+      },
+      {
+        "index": 58,
+        "type": "table",
+        "bounds": [
+          13.3,
+          11.1,
+          14.7,
+          11.9
+        ],
+        "y": [
+          0,
+          0.8
+        ]
+      },
+      {
+        "index": 59,
+        "type": "crate",
+        "bounds": [
+          16.4,
+          8.8,
+          17.2,
+          9.6
+        ],
+        "y": [
+          0,
+          0.8
+        ]
+      },
+      {
+        "index": 60,
+        "type": "shelf",
+        "bounds": [
+          11,
+          8.15,
+          12.6,
+          8.55
+        ],
+        "y": [
+          0,
+          2
+        ]
+      },
+      {
+        "index": 61,
+        "type": "bed",
+        "bounds": [
+          10.3,
+          14.6,
+          11.3,
+          16.6
+        ],
+        "y": [
+          0,
+          0.6
+        ]
+      },
+      {
+        "index": 62,
+        "type": "bed",
+        "bounds": [
+          23.6,
+          8.3,
+          25.6,
+          9.3
+        ],
+        "y": [
+          0,
+          0.6
+        ]
+      },
+      {
+        "index": 63,
+        "type": "crate",
+        "bounds": [
+          18.6,
+          8.6,
+          19.4,
+          9.4
+        ],
+        "y": [
+          0,
+          0.8
+        ]
+      },
+      {
+        "index": 64,
+        "type": "crate",
+        "bounds": [
+          18.75,
+          9.85,
+          19.45,
+          10.55
+        ],
+        "y": [
+          0,
+          0.7
+        ]
+      },
+      {
+        "index": 65,
+        "type": "table",
+        "bounds": [
+          21.6,
+          14.8,
+          23,
+          15.6
+        ],
+        "y": [
+          0,
+          0.8
+        ]
+      },
+      {
+        "index": 66,
+        "type": "crate",
+        "bounds": [
+          11.65,
+          18.25,
+          12.35,
+          18.95
+        ],
+        "y": [
+          0,
+          0.7
+        ]
+      },
+      {
+        "index": 67,
+        "type": "crate",
+        "bounds": [
+          26.65,
+          21.05,
+          27.35,
+          21.75
+        ],
+        "y": [
+          0,
+          0.7
+        ]
+      },
+      {
+        "index": 68,
+        "type": "crate",
+        "bounds": [
+          17.3,
+          21.15,
+          17.9,
+          21.75
+        ],
+        "y": [
+          0,
+          0.6
+        ]
+      },
+      {
+        "index": 69,
+        "type": "cabinet",
+        "bounds": [
+          36.5,
+          20.9,
+          37.8,
+          21.8
+        ],
+        "y": [
+          0,
+          0.9
+        ]
+      },
+      {
+        "index": 70,
+        "type": "stairs",
+        "bounds": [
+          36,
+          5.2,
+          37.9,
+          11.2
+        ],
+        "y": [
+          0,
+          2.4
+        ]
+      },
+      {
+        "index": 71,
+        "type": "crate",
+        "bounds": [
+          36.15,
+          11.35,
+          37.05,
+          12.25
+        ],
+        "y": [
+          0,
+          0.9
+        ]
+      },
+      {
+        "index": 72,
+        "type": "crate",
+        "bounds": [
+          36.95,
+          11.35,
+          37.65,
+          12.05
+        ],
+        "y": [
+          0,
+          0.7
+        ]
+      },
+      {
+        "index": 73,
+        "type": "pillar",
+        "bounds": [
+          29.2,
+          12.2,
+          29.8,
+          12.8
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 74,
+        "type": "pillar",
+        "bounds": [
+          33.2,
+          7.2,
+          33.8,
+          7.8
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 75,
+        "type": "crate",
+        "bounds": [
+          26.6,
+          4.6,
+          27.4,
+          5.4
+        ],
+        "y": [
+          0,
+          0.8
+        ]
+      },
+      {
+        "index": 76,
+        "type": "crate",
+        "bounds": [
+          26.7,
+          16.5,
+          27.5,
+          17.3
+        ],
+        "y": [
+          0,
+          0.8
+        ]
+      },
+      {
+        "index": 77,
+        "type": "crate",
+        "bounds": [
+          36.75,
+          16.35,
+          37.65,
+          17.25
+        ],
+        "y": [
+          0,
+          0.9
+        ]
+      },
+      {
+        "index": 78,
+        "type": "car",
+        "bounds": [
+          0.6,
+          -22.6,
+          2.4,
+          -18.4
+        ],
+        "y": [
+          0,
+          1.55
+        ]
+      },
+      {
+        "index": 79,
+        "type": "car",
+        "bounds": [
+          6.6,
+          -22.4,
+          8.4,
+          -18.2
+        ],
+        "y": [
+          0,
+          1.55
+        ]
+      },
+      {
+        "index": 80,
+        "type": "car",
+        "bounds": [
+          15.6,
+          -22.7,
+          17.4,
+          -18.5
+        ],
+        "y": [
+          0,
+          1.55
+        ]
+      },
+      {
+        "index": 81,
+        "type": "car",
+        "bounds": [
+          3.6,
+          -2.7,
+          5.4,
+          1.5
+        ],
+        "y": [
+          0,
+          1.55
+        ]
+      },
+      {
+        "index": 82,
+        "type": "car",
+        "bounds": [
+          12.6,
+          -2.5,
+          14.4,
+          1.7
+        ],
+        "y": [
+          0,
+          1.55
+        ]
+      },
+      {
+        "index": 83,
+        "type": "car",
+        "bounds": [
+          21.6,
+          -2.9,
+          23.4,
+          1.3
+        ],
+        "y": [
+          0,
+          1.55
+        ]
+      },
+      {
+        "index": 84,
+        "type": "car",
+        "bounds": [
+          8.9,
+          -11.9,
+          13.1,
+          -10.1
+        ],
+        "y": [
+          0,
+          1.55
+        ]
+      },
+      {
+        "index": 85,
+        "type": "dumpster",
+        "bounds": [
+          27,
+          1.2,
+          29.4,
+          2.6
+        ],
+        "y": [
+          0,
+          1.3
+        ]
+      },
+      {
+        "index": 86,
+        "type": "car",
+        "bounds": [
+          -9.9,
+          3.9,
+          -8.1,
+          8.1
+        ],
+        "y": [
+          0,
+          1.55
+        ]
+      },
+      {
+        "index": 87,
+        "type": "car",
+        "bounds": [
+          -15.4,
+          28.9,
+          -13.6,
+          33.1
+        ],
+        "y": [
+          0,
+          1.55
+        ]
+      },
+      {
+        "index": 88,
+        "type": "car",
+        "bounds": [
+          -12.6,
+          57.1,
+          -8.4,
+          58.9
+        ],
+        "y": [
+          0,
+          1.55
+        ]
+      },
+      {
+        "index": 89,
+        "type": "car",
+        "bounds": [
+          -15.9,
+          -20.1,
+          -14.1,
+          -15.9
+        ],
+        "y": [
+          0,
+          1.55
+        ]
+      },
+      {
+        "index": 90,
+        "type": "car",
+        "bounds": [
+          27.9,
+          46.1,
+          32.1,
+          47.9
+        ],
+        "y": [
+          0,
+          1.55
+        ]
+      },
+      {
+        "index": 91,
+        "type": "car",
+        "bounds": [
+          55.9,
+          50.1,
+          60.1,
+          51.9
+        ],
+        "y": [
+          0,
+          1.55
+        ]
+      },
+      {
+        "index": 92,
+        "type": "lamp",
+        "bounds": [
+          -5.28,
+          -30.08,
+          -5.12,
+          -29.92
+        ],
+        "y": [
+          0,
+          5
+        ]
+      },
+      {
+        "index": 93,
+        "type": "lamp",
+        "bounds": [
+          -18.88,
+          -18.08,
+          -18.72,
+          -17.92
+        ],
+        "y": [
+          0,
+          5
+        ]
+      },
+      {
+        "index": 94,
+        "type": "lamp",
+        "bounds": [
+          -5.28,
+          -6.08,
+          -5.12,
+          -5.92
+        ],
+        "y": [
+          0,
+          5
+        ]
+      },
+      {
+        "index": 95,
+        "type": "lamp",
+        "bounds": [
+          -18.88,
+          5.92,
+          -18.72,
+          6.08
+        ],
+        "y": [
+          0,
+          5
+        ]
+      },
+      {
+        "index": 96,
+        "type": "lamp",
+        "bounds": [
+          -5.28,
+          33.92,
+          -5.12,
+          34.08
+        ],
+        "y": [
+          0,
+          5
+        ]
+      },
+      {
+        "index": 97,
+        "type": "lamp",
+        "bounds": [
+          -18.88,
+          45.92,
+          -18.72,
+          46.08
+        ],
+        "y": [
+          0,
+          5
+        ]
+      },
+      {
+        "index": 98,
+        "type": "lamp",
+        "bounds": [
+          -5.28,
+          69.92,
+          -5.12,
+          70.08
+        ],
+        "y": [
+          0,
+          5
+        ]
+      },
+      {
+        "index": 99,
+        "type": "lamp",
+        "bounds": [
+          -18.88,
+          81.92,
+          -18.72,
+          82.08
+        ],
+        "y": [
+          0,
+          5
+        ]
+      },
+      {
+        "index": 100,
+        "type": "lamp",
+        "bounds": [
+          13.92,
+          43.12,
+          14.08,
+          43.28
+        ],
+        "y": [
+          0,
+          5
+        ]
+      },
+      {
+        "index": 101,
+        "type": "lamp",
+        "bounds": [
+          39.92,
+          43.12,
+          40.08,
+          43.28
+        ],
+        "y": [
+          0,
+          5
+        ]
+      },
+      {
+        "index": 102,
+        "type": "lamp",
+        "bounds": [
+          65.92,
+          43.12,
+          66.08,
+          43.28
+        ],
+        "y": [
+          0,
+          5
+        ]
+      },
+      {
+        "index": 103,
+        "type": "fire",
+        "bounds": [
+          -4.7,
+          25.2,
+          -4.1,
+          25.8
+        ],
+        "y": [
+          0,
+          0.9
+        ]
+      },
+      {
+        "index": 104,
+        "type": "fire",
+        "bounds": [
+          13.7,
+          -9.3,
+          14.3,
+          -8.7
+        ],
+        "y": [
+          0,
+          0.9
+        ]
+      },
+      {
+        "index": 105,
+        "type": "post",
+        "bounds": [
+          -31.7,
+          13.3,
+          -31.3,
+          13.7
+        ],
+        "y": [
+          0,
+          4.2
+        ]
+      },
+      {
+        "index": 106,
+        "type": "post",
+        "bounds": [
+          -24.7,
+          13.3,
+          -24.3,
+          13.7
+        ],
+        "y": [
+          0,
+          4.2
+        ]
+      },
+      {
+        "index": 107,
+        "type": "post",
+        "bounds": [
+          -31.7,
+          26.3,
+          -31.3,
+          26.7
+        ],
+        "y": [
+          0,
+          4.2
+        ]
+      },
+      {
+        "index": 108,
+        "type": "post",
+        "bounds": [
+          -24.7,
+          26.3,
+          -24.3,
+          26.7
+        ],
+        "y": [
+          0,
+          4.2
+        ]
+      },
+      {
+        "index": 109,
+        "type": "pump",
+        "bounds": [
+          -28.4,
+          17,
+          -27.6,
+          18
+        ],
+        "y": [
+          0,
+          1.7
+        ]
+      },
+      {
+        "index": 110,
+        "type": "pump",
+        "bounds": [
+          -28.4,
+          22,
+          -27.6,
+          23
+        ],
+        "y": [
+          0,
+          1.7
+        ]
+      },
+      {
+        "index": 111,
+        "type": "wall",
+        "bounds": [
+          -38.1,
+          16,
+          -37.9,
+          24
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 112,
+        "type": "wall",
+        "bounds": [
+          -38,
+          15.9,
+          -33,
+          16.1
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 113,
+        "type": "wall",
+        "bounds": [
+          -38,
+          23.9,
+          -33,
+          24.1
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 114,
+        "type": "wall",
+        "bounds": [
+          -33.1,
+          16,
+          -32.9,
+          19.2
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 115,
+        "type": "wall",
+        "bounds": [
+          -33.1,
+          19.2,
+          -32.9,
+          20.8
+        ],
+        "y": [
+          2.2,
+          3
+        ]
+      },
+      {
+        "index": 116,
+        "type": "wall",
+        "bounds": [
+          -33.1,
+          20.8,
+          -32.9,
+          24
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 117,
+        "type": "counter",
+        "bounds": [
+          -37.8,
+          17,
+          -37.2,
+          23
+        ],
+        "y": [
+          0,
+          1
+        ]
+      },
+      {
+        "index": 118,
+        "type": "tree",
+        "bounds": [
+          45.78,
+          1.78,
+          46.22,
+          2.22
+        ],
+        "y": [
+          0,
+          3.55
+        ]
+      },
+      {
+        "index": 119,
+        "type": "tree",
+        "bounds": [
+          52.78,
+          -4.22,
+          53.22,
+          -3.78
+        ],
+        "y": [
+          0,
+          3.8
+        ]
+      },
+      {
+        "index": 120,
+        "type": "tree",
+        "bounds": [
+          65.78,
+          -2.22,
+          66.22,
+          -1.78
+        ],
+        "y": [
+          0,
+          3.05
+        ]
+      },
+      {
+        "index": 121,
+        "type": "tree",
+        "bounds": [
+          73.78,
+          9.78,
+          74.22,
+          10.22
+        ],
+        "y": [
+          0,
+          3.55
+        ]
+      },
+      {
+        "index": 122,
+        "type": "tree",
+        "bounds": [
+          69.78,
+          17.78,
+          70.22,
+          18.22
+        ],
+        "y": [
+          0,
+          3.8
+        ]
+      },
+      {
+        "index": 123,
+        "type": "tree",
+        "bounds": [
+          46.78,
+          13.78,
+          47.22,
+          14.22
+        ],
+        "y": [
+          0,
+          3.05
+        ]
+      },
+      {
+        "index": 124,
+        "type": "tree",
+        "bounds": [
+          44.78,
+          35.78,
+          45.22,
+          36.22
+        ],
+        "y": [
+          0,
+          3.55
+        ]
+      },
+      {
+        "index": 125,
+        "type": "tree",
+        "bounds": [
+          55.78,
+          37.78,
+          56.22,
+          38.22
+        ],
+        "y": [
+          0,
+          3.05
+        ]
+      },
+      {
+        "index": 126,
+        "type": "tree",
+        "bounds": [
+          73.78,
+          37.78,
+          74.22,
+          38.22
+        ],
+        "y": [
+          0,
+          3.3
+        ]
+      },
+      {
+        "index": 127,
+        "type": "tree",
+        "bounds": [
+          64.78,
+          23.78,
+          65.22,
+          24.22
+        ],
+        "y": [
+          0,
+          3.3
+        ]
+      },
+      {
+        "index": 128,
+        "type": "tree",
+        "bounds": [
+          51.78,
+          21.78,
+          52.22,
+          22.22
+        ],
+        "y": [
+          0,
+          2.8
+        ]
+      },
+      {
+        "index": 129,
+        "type": "bench",
+        "bounds": [
+          56.6,
+          17.25,
+          58.4,
+          17.78
+        ],
+        "y": [
+          0,
+          0.9
+        ]
+      },
+      {
+        "index": 130,
+        "type": "bench",
+        "bounds": [
+          62.1,
+          23.25,
+          63.9,
+          23.78
+        ],
+        "y": [
+          0,
+          0.9
+        ]
+      },
+      {
+        "index": 131,
+        "type": "bench",
+        "bounds": [
+          49.1,
+          24.25,
+          50.9,
+          24.78
+        ],
+        "y": [
+          0,
+          0.9
+        ]
+      },
+      {
+        "index": 132,
+        "type": "wall",
+        "bounds": [
+          69.9,
+          30,
+          70.1,
+          34
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 133,
+        "type": "wall",
+        "bounds": [
+          66,
+          29.9,
+          70,
+          30.1
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 134,
+        "type": "wall",
+        "bounds": [
+          66,
+          33.9,
+          70,
+          34.1
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 135,
+        "type": "wall",
+        "bounds": [
+          65.9,
+          30,
+          66.1,
+          31.3
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 136,
+        "type": "wall",
+        "bounds": [
+          65.9,
+          31.3,
+          66.1,
+          32.7
+        ],
+        "y": [
+          2.2,
+          3
+        ]
+      },
+      {
+        "index": 137,
+        "type": "wall",
+        "bounds": [
+          65.9,
+          32.7,
+          66.1,
+          34
+        ],
+        "y": [
+          0,
+          3
+        ]
+      },
+      {
+        "index": 138,
+        "type": "chest",
+        "bounds": [
+          69.3,
+          30.4,
+          69.8,
+          31.6
+        ],
+        "y": [
+          0,
+          1.2
+        ]
+      },
+      {
+        "index": 139,
+        "type": "tree",
+        "bounds": [
+          -4.72,
+          8.78,
+          -4.28,
+          9.22
+        ],
+        "y": [
+          0,
+          3.4
+        ]
+      },
+      {
+        "index": 140,
+        "type": "tree",
+        "bounds": [
+          -4.72,
+          32.78,
+          -4.28,
+          33.22
+        ],
+        "y": [
+          0,
+          3.4
+        ]
+      },
+      {
+        "index": 141,
+        "type": "tree",
+        "bounds": [
+          -19.72,
+          1.78,
+          -19.28,
+          2.22
+        ],
+        "y": [
+          0,
+          3.4
+        ]
+      },
+      {
+        "index": 142,
+        "type": "tree",
+        "bounds": [
+          -19.72,
+          37.78,
+          -19.28,
+          38.22
+        ],
+        "y": [
+          0,
+          3.4
+        ]
+      },
+      {
+        "index": 143,
+        "type": "tree",
+        "bounds": [
+          7.78,
+          37.78,
+          8.22,
+          38.22
+        ],
+        "y": [
+          0,
+          3.4
+        ]
+      },
+      {
+        "index": 144,
+        "type": "tree",
+        "bounds": [
+          21.78,
+          37.78,
+          22.22,
+          38.22
+        ],
+        "y": [
+          0,
+          3.4
+        ]
+      },
+      {
+        "index": 145,
+        "type": "tree",
+        "bounds": [
+          33.78,
+          37.78,
+          34.22,
+          38.22
+        ],
+        "y": [
+          0,
+          3.4
+        ]
+      },
+      {
+        "index": 146,
+        "type": "tree",
+        "bounds": [
+          40.78,
+          29.78,
+          41.22,
+          30.22
+        ],
+        "y": [
+          0,
+          3.4
+        ]
+      },
+      {
+        "index": 147,
+        "type": "tree",
+        "bounds": [
+          40.78,
+          9.78,
+          41.22,
+          10.22
+        ],
+        "y": [
+          0,
+          3.4
+        ]
+      },
+      {
+        "index": 148,
+        "type": "tree",
+        "bounds": [
+          33.78,
+          -6.22,
+          34.22,
+          -5.78
+        ],
+        "y": [
+          0,
+          3.4
+        ]
+      },
+      {
+        "index": 149,
+        "type": "shell",
+        "bounds": [
+          -2,
+          58,
+          30,
+          76
+        ],
+        "y": [
+          0,
+          18
+        ]
+      },
+      {
+        "index": 150,
+        "type": "shell",
+        "bounds": [
+          36,
+          58,
+          76,
+          76
+        ],
+        "y": [
+          0,
+          12
+        ]
+      },
+      {
+        "index": 151,
+        "type": "shell",
+        "bounds": [
+          -38,
+          58,
+          -22,
+          76
+        ],
+        "y": [
+          0,
+          15
+        ]
+      },
+      {
+        "index": 152,
+        "type": "shell",
+        "bounds": [
+          -38,
+          -36,
+          -22,
+          -6
+        ],
+        "y": [
+          0,
+          15
+        ]
+      },
+      {
+        "index": 153,
+        "type": "shell",
+        "bounds": [
+          -38,
+          32,
+          -22,
+          42
+        ],
+        "y": [
+          0,
+          7
+        ]
+      },
+      {
+        "index": 154,
+        "type": "shell",
+        "bounds": [
+          0,
+          -38,
+          30,
+          -29
+        ],
+        "y": [
+          0,
+          9
+        ]
+      },
+      {
+        "index": 155,
+        "type": "shell",
+        "bounds": [
+          40,
+          -38,
+          76,
+          -14
+        ],
+        "y": [
+          0,
+          21
+        ]
+      },
+      {
+        "index": 156,
+        "type": "fence",
+        "bounds": [
+          -39.4,
+          -39.4,
+          -39,
+          79.4
+        ],
+        "y": [
+          0,
+          2.6
+        ]
+      },
+      {
+        "index": 157,
+        "type": "fence",
+        "bounds": [
+          79,
+          -39.4,
+          79.4,
+          79.4
+        ],
+        "y": [
+          0,
+          2.6
+        ]
+      },
+      {
+        "index": 158,
+        "type": "fence",
+        "bounds": [
+          -39.4,
+          -39.4,
+          79.4,
+          -39
+        ],
+        "y": [
+          0,
+          2.6
+        ]
+      },
+      {
+        "index": 159,
+        "type": "fence",
+        "bounds": [
+          -39.4,
+          79,
+          79.4,
+          79.4
+        ],
+        "y": [
+          0,
+          2.6
+        ]
+      }
+    ],
+    "visualOnly": {
+      "canopy": [
+        -32,
+        13,
+        -24,
+        27
+      ],
+      "entryRoof": [
+        -1.2,
+        17.2,
+        2,
+        22.8
+      ],
+      "parkingStripes": {
+        "x": [
+          0,
+          3,
+          6,
+          9,
+          12,
+          15,
+          18,
+          21,
+          24,
+          27
+        ],
+        "z": [
+          [
+            -23,
+            -18
+          ],
+          [
+            -3,
+            2
+          ]
+        ]
+      },
+      "skyline": {
+        "xCenters": [
+          -32,
+          -14,
+          4,
+          22,
+          40,
+          58,
+          76
+        ],
+        "width": 16,
+        "northZ": [
+          81,
+          96
+        ],
+        "southZ": [
+          -58,
+          -42
+        ],
+        "northHeights": [
+          22,
+          31,
+          23,
+          27,
+          34,
+          22,
+          29
+        ],
+        "southHeight": "46 - northHeight"
+      },
+      "room2": {
+        "rug": [
+          13.5,
+          28.275,
+          17.5,
+          31.725
+        ],
+        "underlay": [
+          12.7,
+          28.05,
+          17.5,
+          32.55
+        ],
+        "pendantsXZ": [
+          [
+            13.3,
+            33.2
+          ],
+          [
+            13.72,
+            33
+          ],
+          [
+            14.1,
+            33.3
+          ]
+        ],
+        "treeXZ": [
+          17.34,
+          33.65
+        ]
+      },
+      "stackedCratesXZSideBottom": [
+        [
+          28,
+          30.5,
+          0.5,
+          0.8
+        ],
+        [
+          8.8,
+          9.1,
+          0.6,
+          0.8
+        ],
+        [
+          19.1,
+          10.2,
+          0.7,
+          0.8
+        ]
+      ]
+    },
+    "roomIndex": {
+      "C0": {
+        "portals": [
+          "room1",
+          "room2",
+          "room3",
+          "generator",
+          "room4",
+          "room5",
+          "room6",
+          "exit",
+          "front"
+        ],
+        "markers": [],
+        "props": [
+          66,
+          67,
+          68,
+          69
+        ]
+      },
+      "C1": {
+        "portals": [
+          "room1",
+          "link12"
+        ],
+        "markers": [
+          "A1",
+          "W1"
+        ],
+        "props": [
+          41,
+          42,
+          43
+        ]
+      },
+      "C2": {
+        "portals": [
+          "room2",
+          "link12",
+          "link23"
+        ],
+        "markers": [
+          "H1",
+          "B1",
+          "W2"
+        ],
+        "props": [
+          44,
+          45,
+          46,
+          47
+        ]
+      },
+      "C3": {
+        "portals": [
+          "room3",
+          "link23"
+        ],
+        "markers": [
+          "F1",
+          "B2",
+          "W3"
+        ],
+        "props": [
+          48,
+          49,
+          50
+        ]
+      },
+      "CG": {
+        "portals": [
+          "generator"
+        ],
+        "markers": [
+          "R1",
+          "G"
+        ],
+        "props": [
+          51,
+          52,
+          53
+        ]
+      },
+      "C4": {
+        "portals": [
+          "room4",
+          "link45"
+        ],
+        "markers": [
+          "H2"
+        ],
+        "props": [
+          54,
+          55,
+          56,
+          57
+        ]
+      },
+      "C5": {
+        "portals": [
+          "room5",
+          "link45",
+          "link56"
+        ],
+        "markers": [
+          "W4"
+        ],
+        "props": [
+          58,
+          59,
+          60,
+          61
+        ]
+      },
+      "C6": {
+        "portals": [
+          "room6",
+          "link56"
+        ],
+        "markers": [
+          "A2",
+          "W5"
+        ],
+        "props": [
+          62,
+          63,
+          64,
+          65
+        ]
+      },
+      "CL": {
+        "portals": [
+          "exit"
+        ],
+        "markers": [
+          "T"
+        ],
+        "props": [
+          70,
+          71,
+          72,
+          73,
+          74,
+          75,
+          76,
+          77
+        ]
+      },
+      "K1": {
+        "portals": [
+          "K-in"
+        ],
+        "markers": [
+          "F2"
+        ],
+        "props": [
+          117
+        ]
+      },
+      "S1": {
+        "portals": [
+          "S-in"
+        ],
+        "markers": [
+          "F3"
+        ],
+        "props": [
+          138
+        ]
+      }
+    },
+    "story": {
+      "required": 3,
+      "playerStart": "P",
+      "fuel": [
+        "F1",
+        "F2",
+        "F3"
+      ],
+      "machine": "G",
+      "useRadiusExclusive": 2.6,
+      "standAt": [
+        35.6,
+        30.5
+      ],
+      "unlocks": "exit",
+      "spawns": "T",
+      "win": "bossDead",
+      "pickupRadius": 1.15
+    },
+    "floors": {
+      "C": {
+        "ground": 0,
+        "ceiling": 3,
+        "slabTop": 3.2,
+        "shellTop": 30,
+        "roofCap": 30.6,
+        "plantTop": 33,
+        "upperPlayable": false
+      },
+      "K": {
+        "ground": 0,
+        "roofTop": 3.25
+      },
+      "S": {
+        "ground": -0.04,
+        "flatRoofTop": 3.2,
+        "roofPanelCenters": [
+          [
+            66.77,
+            3.88,
+            32
+          ],
+          [
+            69.23,
+            3.88,
+            32
+          ]
+        ],
+        "panelSizeXYZ": [
+          2.85,
+          0.14,
+          4.9
+        ],
+        "rotationZRadians": [
+          0.52,
+          -0.52
+        ]
+      }
+    }
+  },
+  "design": {
+    "status": "proposal only",
+    "routes": {
+      "supply": [
+        [
+          -10,
+          20
+        ],
+        [
+          -35.5,
+          20
+        ]
+      ],
+      "garden": [
+        [
+          -35.5,
+          20
+        ],
+        [
+          -10,
+          20
+        ],
+        [
+          -10,
+          42
+        ],
+        [
+          60,
+          42
+        ],
+        [
+          60,
+          32
+        ],
+        [
+          68,
+          32
+        ]
+      ],
+      "home": [
+        [
+          68,
+          32
+        ],
+        [
+          60,
+          32
+        ],
+        [
+          60,
+          39.8
+        ],
+        [
+          -7,
+          39.8
+        ],
+        [
+          -7,
+          20
+        ],
+        [
+          2,
+          20
+        ],
+        [
+          24.5,
+          20
+        ],
+        [
+          24.5,
+          28
+        ],
+        [
+          21,
+          28
+        ],
+        [
+          21,
+          33
+        ]
+      ],
+      "power": [
+        [
+          21,
+          33
+        ],
+        [
+          21,
+          28
+        ],
+        [
+          24.5,
+          28
+        ],
+        [
+          24.5,
+          20
+        ],
+        [
+          33.5,
+          20
+        ],
+        [
+          33.5,
+          30
+        ],
+        [
+          35.6,
+          30.5
+        ]
+      ],
+      "finale": [
+        [
+          35.6,
+          30.5
+        ],
+        [
+          33.5,
+          30
+        ],
+        [
+          33.5,
+          20
+        ],
+        [
+          32,
+          20
+        ],
+        [
+          32,
+          14
+        ],
+        [
+          31,
+          11
+        ]
+      ],
+      "dodge": [
+        [
+          31,
+          11
+        ],
+        [
+          28.2,
+          11
+        ],
+        [
+          28.2,
+          14
+        ],
+        [
+          32,
+          14
+        ],
+        [
+          35,
+          14
+        ],
+        [
+          35,
+          9
+        ],
+        [
+          31,
+          9
+        ],
+        [
+          31,
+          11
+        ]
+      ],
+      "links": [
+        [
+          15.5,
+          20
+        ],
+        [
+          15.5,
+          28
+        ],
+        [
+          24.5,
+          28
+        ]
+      ],
+      "dining": [
+        [
+          14,
+          20
+        ],
+        [
+          14,
+          13
+        ]
+      ],
+      "north": [
+        [
+          6.5,
+          20
+        ],
+        [
+          6.5,
+          31
+        ],
+        [
+          6.5,
+          28
+        ],
+        [
+          12.5,
+          28
+        ],
+        [
+          12.5,
+          31
+        ],
+        [
+          12.5,
+          28
+        ],
+        [
+          19,
+          28
+        ],
+        [
+          19,
+          33
+        ]
+      ],
+      "south": [
+        [
+          6,
+          20
+        ],
+        [
+          6,
+          16.5
+        ],
+        [
+          8.8,
+          16.5
+        ],
+        [
+          8.8,
+          13
+        ],
+        [
+          20,
+          13
+        ],
+        [
+          20,
+          16.5
+        ],
+        [
+          25,
+          16.5
+        ],
+        [
+          24,
+          16.5
+        ],
+        [
+          24,
+          17
+        ],
+        [
+          22,
+          17
+        ],
+        [
+          22,
+          20
+        ]
+      ],
+      "lot": [
+        [
+          -10,
+          20
+        ],
+        [
+          -4.5,
+          14
+        ],
+        [
+          -6,
+          12
+        ],
+        [
+          -6,
+          4
+        ],
+        [
+          6,
+          4
+        ],
+        [
+          6,
+          -4
+        ],
+        [
+          6,
+          -7
+        ],
+        [
+          20,
+          -7
+        ],
+        [
+          20,
+          -20
+        ],
+        [
+          20,
+          -15
+        ],
+        [
+          32,
+          -15
+        ],
+        [
+          32,
+          0
+        ],
+        [
+          52,
+          0
+        ],
+        [
+          52,
+          10
+        ],
+        [
+          60,
+          10
+        ],
+        [
+          60,
+          32
+        ]
+      ],
+      "court": [
+        [
+          -27,
+          20
+        ],
+        [
+          -27,
+          17.5
+        ]
+      ],
+      "shed": [
+        [
+          68,
+          32
+        ],
+        [
+          68,
+          33
+        ],
+        [
+          67,
+          33
+        ],
+        [
+          67,
+          32
+        ]
+      ],
+      "shop": [
+        [
+          -35.5,
+          20
+        ],
+        [
+          -35.5,
+          22.5
+        ],
+        [
+          -36.5,
+          22.5
+        ],
+        [
+          -36.5,
+          17.5
+        ],
+        [
+          -35.5,
+          17.5
+        ],
+        [
+          -35.5,
+          20
+        ]
+      ]
+    },
+    "metres": {
+      "supply": 25.5,
+      "garden": 135.5,
+      "home": 150.6,
+      "power": 37.66,
+      "finale": 22.82,
+      "dodge": 23.6,
+      "links": 17,
+      "dining": 7,
+      "north": 37.5,
+      "south": 36,
+      "lot": 160.64,
+      "court": 2.5,
+      "shed": 3,
+      "shop": 12
+    },
+    "primary": [
+      "supply",
+      "garden",
+      "home",
+      "power",
+      "finale"
+    ],
+    "propRules": "centre [x,y,z]; size [width along wall,height] for facades, [dx,dz] for ground. Project onto actual finish, no new collider. Leave 1.5 m either side of threshold along travel and preserve entire gap. Keep pickup radius 1.15 and all actor starts clear of new solids.",
+    "modules": [
+      {
+        "id": "M01",
+        "area": "D5",
+        "name": "Laundry shutters",
+        "center": [
+          -30,
+          1.48,
+          32
+        ],
+        "normal": "-z",
+        "size": [
+          9,
+          2.7
+        ],
+        "brief": "Three 3 m bays. Blue-green wash below a bleached lintel. Paint a half-lowered shutter, baskets and crossed tape. Read from GS.",
+        "collision": false
+      },
+      {
+        "id": "M02",
+        "area": "D3",
+        "name": "Closed dispensary",
+        "center": [
+          -29,
+          1.48,
+          58
+        ],
+        "normal": "-z",
+        "size": [
+          6,
+          2.7
+        ],
+        "brief": "Two shutter bays, cold porcelain blue. A collection queue ends at the west curb. No health icon or implied entry.",
+        "collision": false
+      },
+      {
+        "id": "M03",
+        "area": "D1",
+        "name": "Evacuation arcade",
+        "center": [
+          12,
+          1.48,
+          58
+        ],
+        "normal": "-z",
+        "size": [
+          15,
+          2.7
+        ],
+        "brief": "Five bays under the spire. Bus queue numbers fade into empty shutters. The crown remains the north reference.",
+        "collision": false
+      },
+      {
+        "id": "M04",
+        "area": "D6",
+        "name": "Motor pool",
+        "center": [
+          13,
+          1.48,
+          -29
+        ],
+        "normal": "+z",
+        "size": [
+          12,
+          2.7
+        ],
+        "brief": "Four blackened garage bays. Repeat the taxi chequer once at full width. Close the parking sightline.",
+        "collision": false
+      },
+      {
+        "id": "M05",
+        "area": "NW",
+        "name": "Park turn",
+        "center": [
+          60,
+          0.006,
+          42
+        ],
+        "normal": "+y",
+        "size": [
+          2.4,
+          1.1
+        ],
+        "brief": "Worn leaf stencil on tile. Arrow points south down PZ. Match the shed paint.",
+        "collision": false
+      },
+      {
+        "id": "M06",
+        "area": "LN",
+        "name": "Return trail",
+        "center": [
+          20,
+          -0.034,
+          39.8
+        ],
+        "normal": "+y",
+        "size": [
+          40,
+          1.6
+        ],
+        "brief": "Flatten grass into two faded wheel tracks. Lead west past the three trees, ending before the forecourt turn.",
+        "collision": false
+      },
+      {
+        "id": "M07",
+        "area": "LE",
+        "name": "Drain strip",
+        "center": [
+          39.3,
+          -0.034,
+          19
+        ],
+        "normal": "+y",
+        "size": [
+          1.2,
+          28
+        ],
+        "brief": "A narrow wet runnel follows the wall. Pale drain edges point toward the lot. No trench.",
+        "collision": false
+      },
+      {
+        "id": "M08",
+        "area": "PK",
+        "name": "Interrupted departure",
+        "center": [
+          10,
+          -0.014,
+          -16
+        ],
+        "normal": "+y",
+        "size": [
+          4,
+          1.4
+        ],
+        "brief": "Paint a tipped suitcase shadow and a pair of child-sized sole prints between the pickup and southern stalls.",
+        "collision": false
+      },
+      {
+        "id": "M09",
+        "area": "GS",
+        "name": "Queue line",
+        "center": [
+          -26,
+          -0.014,
+          20
+        ],
+        "normal": "+y",
+        "size": [
+          1.4,
+          9
+        ],
+        "brief": "Broken ivory chevrons point west. Leave the south pump ammunition readable.",
+        "collision": false
+      },
+      {
+        "id": "M10",
+        "area": "K1",
+        "name": "Till ledger",
+        "center": [
+          -37.19,
+          0.56,
+          20
+        ],
+        "normal": "+x",
+        "size": [
+          1.8,
+          0.55
+        ],
+        "brief": "Cream till slips and a torn orange shift card on the existing counter face.",
+        "collision": false
+      },
+      {
+        "id": "M11",
+        "area": "S1",
+        "name": "Missing tools",
+        "center": [
+          69.89,
+          1.48,
+          32.7
+        ],
+        "normal": "-x",
+        "size": [
+          1.6,
+          1.1
+        ],
+        "brief": "Broad dark saw and spade outlines with one clean gap. Preserve the red can silhouette.",
+        "collision": false
+      },
+      {
+        "id": "M12",
+        "area": "C0",
+        "name": "Power trace",
+        "center": [
+          30,
+          0.006,
+          20
+        ],
+        "normal": "+y",
+        "size": [
+          8,
+          0.35
+        ],
+        "brief": "Paint a worn amber line. End in a split at the red door and generator approach. Distinguish directions with a stair glyph and a coil.",
+        "collision": false
+      },
+      {
+        "id": "M13",
+        "area": "CG",
+        "name": "Service mat",
+        "center": [
+          35.5,
+          0.006,
+          30.6
+        ],
+        "normal": "+y",
+        "size": [
+          2.4,
+          1.2
+        ],
+        "brief": "Broken safety border marks the usable side, never a second interaction prompt.",
+        "collision": false
+      },
+      {
+        "id": "M14",
+        "area": "CL",
+        "name": "Stair closure",
+        "center": [
+          35.88,
+          0.72,
+          8
+        ],
+        "normal": "-x",
+        "size": [
+          4,
+          0.55
+        ],
+        "brief": "Faded diagonal bands on the existing stair side. No new obstacle in either pillar lane.",
+        "collision": false
+      },
+      {
+        "id": "M15",
+        "area": "D2",
+        "name": "Transit blinds",
+        "center": [
+          52,
+          1.48,
+          58
+        ],
+        "normal": "-z",
+        "size": [
+          12,
+          2.7
+        ],
+        "brief": "Four smoked bays. A broad interrupted timetable rhythm faces the park crossing.",
+        "collision": false
+      },
+      {
+        "id": "M16",
+        "area": "D4",
+        "name": "Delivery bays",
+        "center": [
+          -22,
+          1.48,
+          -18
+        ],
+        "normal": "+x",
+        "size": [
+          12,
+          2.7
+        ],
+        "brief": "Four ribbed shutters face ST. Repeat one teal number from the laundry.",
+        "collision": false
+      },
+      {
+        "id": "M17",
+        "area": "D7",
+        "name": "Depot frontage",
+        "center": [
+          54,
+          1.48,
+          -14
+        ],
+        "normal": "+z",
+        "size": [
+          12,
+          2.7
+        ],
+        "brief": "Four opaque corrugated bays behind the southern park. Keep the nearest tree silhouette clean.",
+        "collision": false
+      },
+      {
+        "id": "M18",
+        "area": "PW",
+        "name": "High water mark",
+        "center": [
+          52,
+          -0.034,
+          34.7
+        ],
+        "normal": "+y",
+        "size": [
+          7,
+          0.6
+        ],
+        "brief": "Blue-grey silt line behind the two lights. Break it into reeds at the ends, no raised border.",
+        "collision": false
+      }
+    ],
+    "future": [
+      {
+        "id": "X1",
+        "anchor": [
+          36.95,
+          11.2
+        ],
+        "description": "Potential upper landing only after approval. Existing stair solid remains."
+      }
+    ]
+  }
+}
