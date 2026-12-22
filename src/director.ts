@@ -4,8 +4,8 @@ import { PLAYER_R } from './player';
 
 export const LAST_WAVE = 10;
 
-// Two-metre buckets span the fenced [-38.5, 78.5] world with a one-cell border.
-const first = new Int32Array(64 * 64);
+// Two-metre buckets span the whole map, upper storeys included, with a one-cell border.
+const COLS = 88, first = new Int32Array(COLS * 64);
 let next = new Int32Array(64);
 const contact = { x: 0, z: 0 };
 export function separate(g: Game) {
@@ -15,8 +15,8 @@ export function separate(g: Game) {
   for (let i = 0; i < zs.length; i++) {
     const a = zs[i];
     if (a.state === 'dead') continue;
-    const cell = Math.floor((a.x + 42) / 2) + 64 * Math.floor((a.z + 42) / 2);
-    for (let row = cell - 64; row <= cell + 64; row += 64) {
+    const cell = Math.floor((a.x + 42) / 2) + COLS * Math.floor((a.z + 42) / 2);
+    for (let row = cell - COLS; row <= cell + COLS; row += COLS) {
       for (let c = row - 1; c <= row + 1; c++) {
         for (let j = first[c]; j >= 0; j = next[j]) {
           const b = zs[j], dx = b.x - a.x, dz = b.z - a.z;

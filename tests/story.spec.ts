@@ -57,7 +57,9 @@ test('dying after a pour continues from the checkpoint, and the run can still be
     g.setGodMode(true);
     for (const k of g.getState().pickups.filter((k: any) => k.type === 'fuel')) { g.teleportPlayer(k.x, 0, k.z); g.advance(0.1); }
     const at = g.getState().generator;
-    g.teleportPlayer(at.x - 1.5, 0, at.z); g.interact(); g.killAllZombies(); g.advance(3);
+    g.teleportPlayer(at.x - 1.5, 0, at.z); g.interact(); g.advance(0.1);
+    for (let i = 0; i < 12 && g.getState().objective.step !== 'done'; i++) { g.completeObjectiveStep(); g.advance(0.1); }
+    g.advance(3);
   });
   expect((await state(page)).phase).toBe('won');
   expect(await saved(page)).toBeNull();
@@ -85,7 +87,7 @@ test('the boss checkpoint survives a page reload with doors and power intact', a
   const doors = (g: any) => g.doors.map((d: any) => [d.name, d.open, d.locked, d.barricaded]);
   expect(doors(s)).toEqual(doors(before));
   expect(s.zombies.filter((z: any) => z.type === 'boss').map((z: any) => z.hp)).toEqual([600]);
-  await page.evaluate(() => { const g = window.__game; g.setGodMode(true); g.killAllZombies(); g.advance(3); });
+  await page.evaluate(() => { const g = window.__game; g.setGodMode(true); for (let i = 0; i < 12 && g.getState().objective.step !== 'done'; i++) { g.completeObjectiveStep(); g.advance(0.1); } g.advance(3); });
   expect((await state(page)).phase).toBe('won');
   expect(errors).toEqual([]);
 });
@@ -125,9 +127,9 @@ test('damaged saves are ignored and waves never save', async ({ page }) => {
   const errors = await boot(page);
   await pourInTrouble(page);
   const good = await saved(page);
-  const bad = ['{', '[]', '7', JSON.stringify({ ...good, v: 1 }), JSON.stringify({ ...good, mode: 'toString' }), JSON.stringify({ ...good, step: 'boss' }),
+  const bad = ['{', '[]', '7', JSON.stringify({ ...good, v: 2 }), JSON.stringify({ ...good, mode: 'toString' }), JSON.stringify({ ...good, step: 'boss' }),
     JSON.stringify({ ...good, player: { ...good.player, x: null } }), JSON.stringify({ ...good, zombies: [{ type: 'boss', x: 1, z: 1, hp: 1 }] }), JSON.stringify({ ...good, doors: undefined }),
-    JSON.stringify({ ...good, items: ['toString'] }), JSON.stringify({ ...good, read: undefined })];
+    JSON.stringify({ ...good, items: ['toString'] }), JSON.stringify({ ...good, read: undefined }), JSON.stringify({ ...good, asked: 1 }), JSON.stringify({ ...good, stage: 9 }), JSON.stringify({ ...good, said: ['nurse:nobody'] })];
   for (const text of bad) {
     await page.evaluate((t) => localStorage.setItem('pd.save', t), text);
     await page.reload();
@@ -201,7 +203,8 @@ test('locks, items and read notes survive a checkpoint', async ({ page }) => {
 
 test('every note can be read; the world waits, and E or a click closes it without acting', async ({ page }) => {
   const errors = await boot(page);
-  const spots: [string, number, number, number, number][] = [['residents', 0.5, 21.5, 1.9, 21.6], ['laundry', 6.2, 14.2, 6.17, 12.7], ['student', 11.6, 11.7, 10.1, 11.7], ['shopbook', -36.2, 20.7, -37.4, 20.7], ['groundskeeper', 68.2, 31.1, 69.3, 30.6], ['super', 30.5, 28.8, 29.1, 28.8]];
+  const spots: [string, number, number, number, number][] = [['residents', 0.5, 21.5, 1.9, 21.6], ['laundry', 6.2, 14.2, 6.17, 12.7], ['student', 11.6, 11.7, 10.1, 11.7], ['shopbook', -36.2, 20.7, -37.4, 20.7], ['groundskeeper', 68.2, 31.1, 69.3, 30.6], ['super', 30.5, 28.8, 29.1, 28.8],
+    ['fishkey', 116.2, 23.6, 116.2, 22.4], ['watch', 118.1, 69.4, 118.1, 68.3], ['log', 100, -7.6, 100, -6.6], ['ledger', 111.6, -13.3, 110.55, -14.1]];
   await page.evaluate(() => { const g = window.__game; g.start(); g.setGodMode(true); });
   for (const [id, x, z, tx, tz] of spots) {
     const t = await page.evaluate(([x, z, tx, tz]) => { const g = window.__game; g.teleportPlayer(x, 0, z); g.lookAt(tx, tz); g.advance(0.05); g.interact(); const t = g.getState().time; g.advance(3); window.__perf.draw(); return g.getState().time - t; }, [x, z, tx, tz]);
@@ -219,7 +222,7 @@ test('every note can be read; the world waits, and E or a click closes it withou
     expect(s.player.ammo).toBe(ammo);
     await expect(page.locator('#note')).toBeHidden();
   }
-  expect((await state(page)).read.length).toBe(6);
+  expect((await state(page)).read.length).toBe(10);
   expect(errors).toEqual([]);
 });
 
@@ -254,5 +257,17 @@ test('the Super waits in the stairwell, then follows the player out, bending und
     return out;
   });
   expect(r).toEqual({ waits: true, roused: true, hall: true, bent: true, upright: true, street: true, held: true, pounds: true, through: true });
+  expect(errors).toEqual([]);
+});
+
+test('exactly one zombie is pink, before and after a checkpoint', async ({ page }) => {
+  const errors = await boot(page);
+  const pink = async () => (await state(page)).zombies.filter((z: any) => z.pink);
+  await pourInTrouble(page);
+  expect((await pink()).map((z: any) => z.type)).toEqual(['walker']);
+  await page.reload();
+  await page.waitForFunction(() => !!window.__game);
+  await page.click('#continueBtn');
+  expect((await pink()).map((z: any) => z.type)).toEqual(['walker']);
   expect(errors).toEqual([]);
 });

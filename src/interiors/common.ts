@@ -10,12 +10,12 @@ const CREAM = 0x91886f, CREAM_DAMP = 0x716a54, TEAL_GREY = 0x3d5452, TRIM = 0x3b
 const DADO = 1.3;
 
 /** Two-triangle painted patch facing into the room, centred on x/y/z. */
-function patch(k: Kit, face: Face, x: number, y: number, z: number, w: number, h: number, color: number, finish: Finish = 'flat', tilt = 0) {
+export function patch(k: Kit, face: Face, x: number, y: number, z: number, w: number, h: number, color: number, finish: Finish = 'flat', tilt = 0) {
   k.add(planeGeo(w, h), x, y, z, color, finish, { ry: YAW[face], rz: tilt });
 }
 
 /** Flat paint on the floor. Two heights only: 0.004 for the ground coat, 0.008 for marks. Blood pools start at 0.012; route paint (floorPaint) sits at 0.014. */
-function ground(k: Kit, x0: number, x1: number, z0: number, z1: number, color: number, finish: Finish = 'flat', y = 0.004) {
+export function ground(k: Kit, x0: number, x1: number, z0: number, z1: number, color: number, finish: Finish = 'flat', y = 0.004) {
   k.add(planeGeo(x1 - x0, z1 - z0), (x0 + x1) / 2, y, (z0 + z1) / 2, color, finish, { rx: -Math.PI / 2 });
 }
 
@@ -23,7 +23,7 @@ function ground(k: Kit, x0: number, x1: number, z0: number, z1: number, color: n
 function ceilingPatch(k: Kit, x: number, y: number, z: number, w: number, d: number, color: number) { k.add(planeGeo(w, d), x, y, z, color, 'flat', { rx: Math.PI / 2 }); }
 
 /** Coarse opaque stain. On a wall with `face`, flat on the floor without. `seed` only picks a shape. */
-function stain(k: Kit, face: Face | null, x: number, y: number, z: number, w: number, h: number, color: number, seed = 1, finish: Finish = 'grunge') {
+export function stain(k: Kit, face: Face | null, x: number, y: number, z: number, w: number, h: number, color: number, seed = 1, finish: Finish = 'grunge') {
   const g = new THREE.CircleGeometry(0.5, 14), p = g.attributes.position, t = g.attributes.uv;
   for (let i = 1; i < p.count; i++) {
     const a = ((i - 1) % 14) / 14 * Math.PI * 2, r = 0.82 + 0.13 * Math.sin(a * 3 + seed * 2.1) + 0.1 * Math.sin(a * 5 - seed * 1.3);
@@ -34,7 +34,7 @@ function stain(k: Kit, face: Face | null, x: number, y: number, z: number, w: nu
 }
 
 /** Damp creeping down from the ceiling: flat along the top, an uneven tide line below. */
-function damp(k: Kit, face: Face, x: number, top: number, z: number, w: number, h: number, color: number, seed: number) {
+export function damp(k: Kit, face: Face, x: number, top: number, z: number, w: number, h: number, color: number, seed: number) {
   const pos: number[] = [], uv: number[] = [], n = 16;
   const low = (i: number) => { const u = i / n; return -h * Math.sin(Math.PI * u) ** 0.6 * (0.72 + 0.2 * Math.sin(i * 0.8 + seed * 2) + 0.08 * Math.sin(i * 1.7 + seed)) - 0.02; };
   for (let i = 0; i < n; i++) {
@@ -47,14 +47,14 @@ function damp(k: Kit, face: Face, x: number, top: number, z: number, w: number, 
   k.add(g, x, top, z, color, 'grunge', { ry: YAW[face] });
 }
 
-function planeGeo(w: number, h: number) {
+export function planeGeo(w: number, h: number) {
   const g = new THREE.PlaneGeometry(w, h), t = g.attributes.uv;
   for (let i = 0; i < t.count; i++) t.setXY(i, t.getX(i) * w * 0.5, t.getY(i) * h * 0.5);
   return g;
 }
 
 /** A band of wall finish along one wall, broken at `gaps`. `inner` is the wall's room-side face, `into` points at the room. */
-function band(k: Kit, axis: 'x' | 'z', inner: number, into: 1 | -1, from: number, to: number, gaps: [number, number][],
+export function band(k: Kit, axis: 'x' | 'z', inner: number, into: 1 | -1, from: number, to: number, gaps: [number, number][],
   y0: number, y1: number, thick: number, color: number, finish: Finish = 'grunge') {
   let cur = from;
   const seg = (a: number, b: number) => {
@@ -67,7 +67,7 @@ function band(k: Kit, axis: 'x' | 'z', inner: number, into: 1 | -1, from: number
 }
 
 /** Two flat jambs and a head around a door. Thin enough for barricade planks to stay in front. */
-function doorTrim(k: Kit, axis: 'x' | 'z', inner: number, into: 1 | -1, at: number, width: number, color = TRIM, wide = 0.1) {
+export function doorTrim(k: Kit, axis: 'x' | 'z', inner: number, into: 1 | -1, at: number, width: number, color = TRIM, wide = 0.1) {
   const h = width / 2, t = 0.04;
   for (const s of [-1, 1]) band(k, axis, inner, into, at + s * (h + wide / 2) - wide / 2, at + s * (h + wide / 2) + wide / 2, [], 0, 2.2, t, color, 'planks');
   band(k, axis, inner, into, at - h - wide, at + h + wide, [], 2.2, 2.2 + wide, t, color, 'planks');
@@ -479,8 +479,7 @@ export function furnishCorridor(L: Level) {
 export function furnishLobby(L: Level) {
   const k = L.kit, W = 26.1, E = 37.9, N = 4.1, S = 17.9;
   const OLIVE = 0x3f4631, BONE = 0x79756a, SLAB = 0x33363a;
-  L.solid(36, 37.9, 2.4, 5.2, 11.2);
-  for (const [x, z] of [[29.5, 12.5], [33.5, 7.5]]) L.solid(x - 0.3, x + 0.3, 3, z - 0.3, z + 0.3);
+  for (const [x, z] of [[29.5, 12.5], [30.9, 7.5]]) L.solid(x - 0.3, x + 0.3, 3, z - 0.3, z + 0.3);
   const power = L.ceiling.find((c) => c.light.position.x === 32 && c.light.position.z === 11)!.mat;
 
   // Olive glazed tile to chest height, an ivory line, tired bone plaster above.
@@ -505,34 +504,8 @@ export function furnishLobby(L: Level) {
     ground(k, x + 0.01, x + 0.99, z + 0.01, z + 0.99, (i * 3 + j) % 5 === 1 ? 0x454641 : 0x4b4b45, 'grunge', 0.008);
   }
 
-  // Stairs, blocked from inside: a mattress and a chair wedged between the rail and the wall.
-  for (let i = 0; i < 8; i++) {
-    k.box(36.95, 0, 5.575 + i * 0.75, 1.9, 0.3 * (i + 1) - 0.05, 0.75, i % 2 ? 0x4b504c : 0x464b48, 'grunge');
-    k.box(36.95, 0.3 * (i + 1) - 0.05, 5.575 + i * 0.75, 1.9, 0.05, 0.75, 0x85816f);
-  }
-  const lift = Math.atan(0.4), railY = (z: number) => 1.2 + (z - 5.2) * 0.4;
-  k.box(35.95, 0, 5.28, 0.1, 1.42, 0.14, TRIM, 'planks'); k.box(35.95, 1.42, 5.28, 0.1, 0.09, 0.16, P.brass);
-  k.add(new THREE.BoxGeometry(0.1, 0.12, 4.3), 35.95, railY(7.35), 7.35, P.walnut, 'planks', { rx: -lift });
-  for (let i = 0; i < 10; i++) {
-    const z = 5.7 + i * 0.4, foot = 0.3 * (Math.floor((z - 5.2) / 0.75) + 1);
-    if (i !== 6) k.box(35.95, foot, z, 0.05, railY(z) - foot - 0.03, 0.05, 0x3a4145);
-  }
-  for (let i = 0; i < 8; i++) k.box(35.985, 0, 5.575 + i * 0.75, 0.03, Math.min(DADO, 0.3 * (i + 1) - 0.1), 0.75, OLIVE, 'tiles');
-  k.box(35.98, DADO, 9.7, 0.04, 0.08, 3, 0x9a937c); k.box(36.95, 0, 11.21, 1.9, DADO, 0.02, OLIVE, 'tiles'); k.box(36.95, DADO, 11.215, 1.9, 0.08, 0.03, 0x9a937c);
-  // Faded warning bands on the tiled flank, behind the balusters.
-  patch(k, '-x', 35.966, 0.72, 9.325, 3.65, 0.55, 0x23251f);
-  for (let i = 0; i < 6; i++) {
-    const z = 7.5 + 3.65 * (i + 0.5) / 6, g = new THREE.BufferGeometry(), a = 0.14, b = 0.27, h = 0.255;
-    g.setAttribute('position', new THREE.Float32BufferAttribute([0, -h, z - b, 0, -h, z - b + 2 * a, 0, h, z + b, 0, -h, z - b, 0, h, z + b, 0, h, z + b - 2 * a], 3));
-    k.add(g, 35.96, 0.72, 0, i === 4 ? 0x4f4527 : 0x66562f, 'flat');
-  }
-  ceilingPatch(k, 36.95, 2.985, 9.6, 1.9, 3.2, 0x131518);                                       // the dark flight above
-  k.soft(36.9, 1.32, 7.7, 1.5, 0.24, 1.9, 0x8d8670, 'fabric', 0.06, { rx: -0.95, rz: 0.12 });
-  k.box(36.7, 0.72, 6.1, 0.5, 0.06, 0.5, P.oak, 'planks', { rx: 0.5, rz: 0.35 });                // chair on its side
-  for (const [dx, dz] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) k.box(36.62 + dx, 0.72, 6.22 + dz, 0.06, 0.5, 0.06, P.walnut, 'planks', { rx: 0.5, rz: 0.35 });
-
   // Pillars clad like the walls. Only the capital is wider than the hit box, well above head height.
-  for (const [x, z] of [[29.5, 12.5], [33.5, 7.5]]) {
+  for (const [x, z] of [[29.5, 12.5], [30.9, 7.5]]) {
     k.box(x, 0, z, 0.6, 0.18, 0.6, INK); k.box(x, 0.18, z, 0.57, DADO - 0.18, 0.57, OLIVE, 'tiles');
     k.box(x, DADO, z, 0.6, 0.08, 0.6, 0x9a937c); k.box(x, DADO + 0.08, z, 0.57, 1.34, 0.57, 0x88836f, 'grunge');
     k.box(x, 2.72, z, 0.74, 0.12, 0.74, 0x9a937c); k.box(x, 2.84, z, 0.86, 0.16, 0.86, INK);
@@ -572,12 +545,12 @@ export function furnishLobby(L: Level) {
 
   // Radiators under the window and between counter and corner; damp where the bone plaster has given up.
   radiator(against(L, '-x', E, 14), 1.6, 0x74756a); radiator(against(L, '+x', W, 14.6), 1.6, 0x74756a);
-  damp(k, '+z', 34.3, 2.84, N + 0.017, 2.4, 1.2, 0x5f5b4e, 2); damp(k, '+x', W + 0.017, 2.84, 14.6, 2.6, 1.2, 0x5f5b4e, 5); damp(k, '+z', 27.8, 2.84, N + 0.017, 2.2, 1.0, 0x5f5b4e, 1);
+  damp(k, '+z', 32.6, 2.84, N + 0.017, 2.4, 1.2, 0x5f5b4e, 2); damp(k, '+x', W + 0.017, 2.84, 14.6, 2.6, 1.2, 0x5f5b4e, 5); damp(k, '+z', 27.8, 2.84, N + 0.017, 2.2, 1.0, 0x5f5b4e, 1);
 
   // Ceiling: a coffer centred on the arena light, with four tube fittings on the same circuit.
-  for (const x of [28.6, 35.4]) k.box(x, 2.88, 11, 0.24, 0.12, 13.62, INK);
-  for (const z of [6.4, 15.6]) k.box(32, 2.88, z, 6.56, 0.12, 0.24, INK);
-  for (const x of [30.2, 33.8]) for (const z of [8.4, 13.6]) {
+  for (const x of [28.2, 33.8]) k.box(x, 2.88, 11, 0.24, 0.12, 13.62, INK);
+  for (const z of [6.4, 15.6]) k.box(31, 2.88, z, 5.36, 0.12, 0.24, INK);
+  for (const x of [29.6, 32.4]) for (const z of [8.4, 13.6]) {
     k.box(x, 2.955, z, 0.34, 0.045, 1.5, P.iron); L.box(x - 0.09, x + 0.09, 2.91, 2.955, z - 0.68, z + 0.68, power, false);
   }
 

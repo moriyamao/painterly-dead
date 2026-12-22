@@ -7,8 +7,8 @@ pull request and is played before the next one starts.
 | Stage | Adds | Status |
 |---|---|---|
 | 0. Foundations | Story step list (`src/story.ts`), checkpoints, continue after death | done |
-| 1. Blackout | Chained park shed (needs the bolt cutters missing from its pegboard), locked kiosk (needs a key from the laundry room), six notes to read | this change |
-| 2. The building wakes up | Power-on repopulates cleared rooms, Brutes in the story, The Super hunts and then retreats, second floor with 4 or 5 rooms, shotgun | |
+| 1. Blackout | Chained park shed (needs the bolt cutters missing from its pegboard), locked kiosk (needs a key from the laundry room), six notes to read | done |
+| 2. The building wakes up | Power-on repopulates cleared rooms, Brutes in the story, The Super hunts and then retreats, floors 2 to 4, survivors to talk to, shotgun | this change |
 | 3. Last night | Radio call, lobby siege, final Super fight, run across the changed street to the transit office | |
 | Waves | Endless option after wave 10 | |
 
@@ -30,6 +30,16 @@ pull request and is played before the next one starts.
 - Two more Walkers (room 4, gas station), one ammo box in the kiosk and one health kit in the shed.
 - Walking time alone, start to stairwell: 70 s before, 93 to 154 s now, depending on the route.
 - Notes: `NOTES` in `src/story.ts`. The world waits while one is up. Waves mode has no locks or notes.
+
+## Act 2
+- **Power on:** Walkers, a Runner and a Brute return to the ground floor, always out of sight. The Super backs off at
+  60 % health and breaks the barricade on the stairs. Enemies upstairs appear only then.
+- **Floors:** the plan is `docs/design/condo-floors.json`; `src/level.ts` builds walls, doors and hit boxes from it and
+  `src/condo/floor2.ts` to `floor4.ts` draw the furniture. Each storey has its own patch of the map
+  (`src/floors.ts`), and crossing the middle of a stair landing moves the walker to the next one.
+- **Errand:** survivors in 3B, spare key in 2B, battery in 2C, radio in 4A. Taking the battery brings The Super down:
+  he hunts for up to a minute, or until he is at 40 %. Using the radio starts the fight on his own floor.
+- One Super exists at a time. `superStage` says where he is in the story, and `least` is the health at which he leaves.
 
 ## Checkpoints
 - Saved when fuel is poured, when the key or the cutters are picked up, and when a step marked `checkpoint` begins. One save, in this

@@ -1,3 +1,4 @@
+import { heightAt } from './floors';
 import * as THREE from 'three';
 import { uniqueMat } from './materials';
 import { quality } from './quality';
@@ -45,8 +46,9 @@ const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 /** Inside the condo footprint there is a roof: no rain. */
-const indoors = (x: number, z: number) => x > 1.4 && x < 38.6 && z > 3.4 && z < 34.6;
+const indoors = (x: number, z: number) => x > 80 || x > 1.4 && x < 38.6 && z > 3.4 && z < 34.6;
 
+const PISTOL_TIP = new THREE.Vector3(0.2, -0.16, -0.62);
 export class Vfx {
   // ---- free particles -------------------------------------------------------------
   private pm: THREE.InstancedMesh;   // glowing: sparks, embers, glints
@@ -117,7 +119,7 @@ export class Vfx {
     const pb = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.1, 0.01), fm2);
     const pc = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.016, 0.12), fm2); pc.position.z = -0.06;
     this.flash.add(core, pa, pb, pc);
-    this.flash.position.set(0.2, -0.16, -0.62);
+    this.flash.position.copy(PISTOL_TIP);
     this.flash.visible = false;
     camera.add(this.flash);
 
@@ -252,17 +254,18 @@ export class Vfx {
   }
 
   // ---- per frame -------------------------------------------------------------------------------
-  update(dt: number, px: number, pz: number, muzzle: boolean) {
+  /** `tip` is where the shotgun's barrel ends, in camera space. Without it the flash is the pistol's. */
+  update(dt: number, px: number, pz: number, muzzle: boolean, tip: THREE.Vector3 | null = null) {
     this.n = Math.min(this.n, quality.particles);
     const d = this.dummy, P = this.P, V = this.V;
     for (let i = this.n - 1; i >= 0; i--) {
       this.life[i] -= dt;
       if (this.life[i] <= 0) { this.kill(i); continue; }
       const k = i * 3;
-      if (this.stick[i] && P[k + 1] <= this.size[i] * 0.5 + 0.01 && V[k + 1] <= 0) {
+      if (this.stick[i] && P[k + 1] <= heightAt(P[k], P[k + 2]) + this.size[i] * 0.5 + 0.01 && V[k + 1] <= 0) {
         // landed: lie flat on the floor, blood leaves a tiny pool
         V[k] = V[k + 1] = V[k + 2] = 0;
-        P[k + 1] = this.size[i] * 0.3;
+        P[k + 1] = heightAt(P[k], P[k + 2]) + this.size[i] * 0.3;
         if (this.stick[i] === 1 && this.C[k] > this.C[k + 1] * 4 && Math.random() < 0.06) this.pool(P[k], P[k + 2], rnd(0.05, 0.1));
         this.stick[i] = 2;
         continue;
@@ -307,7 +310,7 @@ export class Vfx {
       growing = true;
       if (p.age < 1) p.age = Math.min(1, p.age + dt * 1.6);
       const r = p.r * (1 - (1 - p.age) ** 3);
-      d.position.set(p.x, 0.012 + (i % 7) * 0.0015, p.z);
+      d.position.set(p.x, heightAt(p.x, p.z) + 0.012 + (i % 7) * 0.0015, p.z);
       d.rotation.set(0, p.rot, 0); d.scale.set(r, 1, r * 0.78);
       d.updateMatrix();
       this.pools.setMatrixAt(i, d.matrix);
@@ -317,7 +320,7 @@ export class Vfx {
     for (const t of this.tracers) if (t.t > 0) { t.t -= dt; if (t.t <= 0) t.mesh.visible = false; }
 
     this.flash.visible = muzzle;
-    if (muzzle) { this.flash.rotation.z = Math.random() * Math.PI; this.flash.scale.setScalar(rnd(0.7, 1.25)); }
+    if (muzzle) { this.flash.rotation.z = Math.random() * Math.PI; this.flash.scale.setScalar(rnd(0.7, 1.25) * (tip ? 1.8 : 1)); this.flash.position.copy(tip ?? PISTOL_TIP); }
 
     // embers rising from the barrel fires
     this.emberT += dt;

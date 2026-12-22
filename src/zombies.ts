@@ -3,9 +3,10 @@ import { mat, uniqueMat, boxGeo, markEnemy } from './materials';
 import type { Game } from './game';
 import type { Pt } from './nav';
 import { rayBox } from './physics';
+import { bring, floorAt, heightAt, warp } from './floors';
 
 export type ZType = 'walker' | 'runner' | 'brute' | 'boss';
-export type ZState = 'wander' | 'investigate' | 'chase' | 'attack' | 'stagger' | 'dead' | 'telegraph' | 'charge' | 'recover';
+export type ZState = 'wander' | 'investigate' | 'chase' | 'attack' | 'stagger' | 'dead' | 'telegraph' | 'charge' | 'recover' | 'flee';
 
 export const HEAR_RANGE = 15, SIGHT_RANGE = 12, SIGHT_COS = Math.cos((35 * Math.PI) / 180);
 export const BARRICADE_BREAK_T = 8;
@@ -42,17 +43,17 @@ function taperGeo(): THREE.BufferGeometry {
   g.computeVertexNormals(); // unshared vertices, so the planes stay flat
   return g;
 }
-const taper = taperGeo();
+export const taper = taperGeo();
 /** Faint, muted yellow: enough to find a tenant in the dark, far below the attack flare. The Super's is a dull ember. */
 const DULL_EYE = 0x74642a, BOSS_EYE = 0x7c3a1c;
 
 // The Walker's gait. Lengths in metres at scale 1; the phase advances with distance, so planted feet do not skate.
 const THIGH = 0.41, SHIN = 0.41, HIP_Y = 0.85, WALKER_CADENCE = 5.6;
 const STRIDE = (Math.PI * 2) / WALKER_CADENCE;
-const smooth = (t: number) => t * t * (3 - 2 * t);
-const unit = (t: number) => Math.max(0, Math.min(1, t));
+export const smooth = (t: number) => t * t * (3 - 2 * t);
+export const unit = (t: number) => Math.max(0, Math.min(1, t));
 
-interface Legs {
+export interface Legs {
   thigh: number; shin: number; hip: number; ankle: number; toe: number; heel: number;
   /** Metres a sole stays put, and the longest share of a turn it may do so. */
   travel: number; duty: number;
@@ -69,7 +70,7 @@ const LEGS: Record<'runner' | 'brute' | 'boss', Legs> = {
   boss: { thigh: 0.42, shin: 0.42, hip: 0.85, ankle: 0.09, toe: 0.24, heel: 0.13, travel: 0.8, duty: 0.62, lead: 0.5, lift: 0.14, late: 1.25, push: 0.6, land: -0.22, bob: 0.025, kick: 1.1 },
 };
 /** Where an ankle goes, in upright body space. Shared by every enemy, so posing allocates nothing. */
-interface Foot { y: number; z: number; pitch: number }
+export interface Foot { y: number; z: number; pitch: number }
 const FOOT_L: Foot = { y: 0, z: 0, pitch: 0 }, FOOT_R: Foot = { y: 0, z: 0, pitch: 0 }, FEET = [FOOT_L, FOOT_R];
 /** Aim a sole at the floor: tipped, it turns about its toe or its heel, and that point stays where it is. */
 function aimFoot(f: Foot, L: { ankle: number; toe: number; heel: number }, lift: number, z: number, pitch: number) {
@@ -84,7 +85,7 @@ function limp(o: THREE.Object3D, by: number, x: number, y = 0, z = 0) {
 }
 
 /** One foot of the gait. `u` counts turns from its landing, `span` is the ground covered per turn. */
-function stepFoot(out: Foot, L: Legs, u: number, span: number) {
+export function stepFoot(out: Foot, L: Legs, u: number, span: number) {
   const duty = Math.min(L.duty, L.travel / Math.max(span, 0.01)), run = duty * span, front = run * L.lead;
   let z = front - u * span, lift = 0, pitch: number;
   if (u < duty) {
@@ -110,7 +111,7 @@ const FINE_PARTS = true;
 // Channels of a pose. Each eases towards its target, so no state change snaps.
 const LEAN = 0, TWIST = 1, ROLL = 2, DROP = 3, BACK = 4, SPREAD = 5, ARM_L = 6, ARM_R = 7, ELBOW_L = 8, ELBOW_R = 9, OUT_L = 10, OUT_R = 11, NOD = 12, TILT = 13;
 
-function lerpAngle(a: number, b: number, t: number): number {
+export function lerpAngle(a: number, b: number, t: number): number {
   let d = (b - a) % (Math.PI * 2);
   if (d > Math.PI) d -= Math.PI * 2;
   if (d < -Math.PI) d += Math.PI * 2;
@@ -152,10 +153,12 @@ export class ZombieBatch {
     }
   }
 
-  sync(zombies: Zombie[]) {
+  sync(zombies: Zombie[], eye: Pt) {
     for (const mesh of this.meshes) mesh.count = 0;
     for (const z of zombies) {
-      z.group.position.x = z.x; z.group.position.z = z.z;
+      const far = floorAt(z.x, z.z) !== floorAt(eye.x, eye.z), by = bring(eye, z);
+      if (far && !by.y) continue;   // another storey, out of sight
+      z.group.position.set(z.x + by.x, z.sink + heightAt(z.x, z.z) + by.y, z.z + by.z);
       z.group.updateMatrixWorld();
       const angry = z.state === 'telegraph' || z.state === 'charge' || (z.state === 'attack' && z.windingUp);
       for (let i = 0; i < z.parts.length; i++) {
@@ -192,7 +195,7 @@ function part(w: number, h: number, d: number, material: THREE.Material, geometr
   return mesh;
 }
 /** Fix a tapered (or plain) block to a joint. Only the joints move, so its own matrix is built once. */
-function attach(to: THREE.Object3D, m: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, geometry: THREE.BufferGeometry = taper) {
+export function attach(to: THREE.Object3D, m: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, geometry: THREE.BufferGeometry = taper) {
   const mesh = part(w, h, d, m, geometry);
   mesh.position.set(x, y, z);
   mesh.rotation.set(rx, ry, rz);
@@ -228,9 +231,13 @@ export class Zombie {
   private visible = false;
   private voiceT = Math.random() * 4; // sound only, so it stays off the seeded sequence
   windingUp = false;
+  /** The Super only: he backs off instead of dropping below this health. */
+  least = 0;
   /** The Super only: he has been roused and hunts for good. */
   loose = false;
   private stuckT = 0;
+  /** Drawn offset of a falling body, so its lowest part rests on the floor. */
+  sink = 0;
   /** 0 upright, 1 bent under a door frame. */
   duck = 0;
   path: Pt[] | null = null; pathI = 0; repathT = 0;
@@ -238,7 +245,7 @@ export class Zombie {
   stateT = 0; attackT = 0; lostT = 0; staggerT = 0; deadT = 0; wanderT = 0; groanT: number; walkPhase = 0; doorWait = 0;
   removed = false; chargeCd = 1.0; chargeDx = 0; chargeDz = 0; chargeHit = false; spawnedAdds = false;
   breaking = false;
-  private tmp: Pt = { x: 0, z: 0 };
+  private tmp: Pt = { x: 0, z: 0 }; private shift = { x: 0, y: 0, z: 0 };
 
   constructor(public type: ZType, public x: number, public z: number, rnd: () => number) {
     const s = Z_STATS[type];
@@ -284,20 +291,33 @@ export class Zombie {
   }
 
   /** Runner only: distance to the head as drawn, or Infinity if missed or behind its own torso. */
-  rayHead(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number {
+  rayHead(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, settled = false): number {
     if (this.type !== 'runner') return Infinity;
-    this.group.position.x = this.x; this.group.position.z = this.z;
-    this.group.updateMatrixWorld();
+    if (!settled) this.settle();
     const t = rayPart(this.skull, ox, oy, oz, dx, dy, dz);
     return t < rayPart(this.torso, ox, oy, oz, dx, dy, dz) ? t : Infinity;
+  }
+
+  /** Put the drawn parts where the body is now. Once is enough for all the pellets of a shot. */
+  settle() {
+    this.group.position.set(this.x, this.sink, this.z);
+    this.group.updateMatrixWorld();
   }
 
   get alerted(): boolean {
     return this.state === 'chase' || this.state === 'attack' || this.state === 'telegraph' || this.state === 'charge' || this.state === 'recover';
   }
 
+  /** The one pink zombie: skin and clothes keep their light and dark, only the hue changes. */
+  pink = false;
+  paintPink() {
+    this.pink = true;
+    for (const t of this.tones) { const light = 0.05 + 2.9 * Math.sqrt(0.3 * t.r + 0.59 * t.g + 0.11 * t.b); t.setHex(0xe0528f).multiplyScalar(light); }
+    return this;
+  }
+
   investigate(x: number, z: number) {
-    if (this.state === 'dead' || this.alerted) return;
+    if (this.state === 'dead' || this.state === 'flee' || this.alerted) return;
     this.loose = true;
     this.tx = x; this.tz = z;
     this.path = null; this.repathT = 0; this.stateT = 0;
@@ -306,6 +326,7 @@ export class Zombie {
 
   hit(dmg: number, g: Game): boolean {
     if (this.state === 'dead') return false;
+    if (this.least && this.hp - dmg <= this.least) { this.hp = this.least; this.flinch = 1; g.superFlees(); return false; }
     this.hp -= dmg; this.flinch = 1; this.hurtSide = -this.hurtSide;
     this.lastX = g.player.x; this.lastZ = g.player.z; this.lostT = 0;
     if (this.type === 'boss' && !this.spawnedAdds && this.hp <= this.maxHp / 2 && this.hp > 0) {
@@ -323,6 +344,11 @@ export class Zombie {
       this.state = 'stagger'; this.staggerT = 0.45;
     }
     return false;
+  }
+
+  /** Knocked back by a blast, in steps short enough that no wall or door is ever crossed. */
+  shove(dx: number, dz: number, g: Game) {
+    for (let i = 0; i < 5; i++) this.move(dx / 5, dz / 5, g);
   }
 
   /** A snarl now, and the claws whistle just before they land. */
@@ -348,6 +374,8 @@ export class Zombie {
 
   private move(dx: number, dz: number, g: Game) {
     g.collide(this.x + dx, this.z + dz, this.girth, this.tmp);
+    const from = this.x;
+    if (warp(this.tmp, from) && this.path) while (this.pathI < this.path.length - 1 && Math.hypot(this.path[this.pathI].x - this.tmp.x, this.path[this.pathI].z - this.tmp.z) > 20) this.pathI++;
     this.x = this.tmp.x; this.z = this.tmp.z;
   }
 
@@ -421,9 +449,12 @@ export class Zombie {
       if (this.deadT > 1.6) this.removed = true;
       return;
     }
-    const p = g.player;
-    const dx = p.x - this.x, dz = p.z - this.z;
+    // Someone just across a stair landing is seen, and hit, as if beside us.
+    const p = g.player, by = bring(p, this, this.shift), px = p.x - by.x, pz = p.z - by.z;
+    const dx = px - this.x, dz = pz - this.z;
     const d = Math.hypot(dx, dz);
+    // Nobody wanders on a storey the player cannot see.
+    if (this.state === 'wander' && this.type !== 'boss' && floorAt(this.x, this.z) !== g.storey) return;
     if (d > 14 && this.type !== 'boss' && !this.breaking) {
       this.lodT += dt;
       if (this.lodT < 0.1 - 1e-8) return;
@@ -439,7 +470,7 @@ export class Zombie {
       if (d < range) {
         let inCone = alerted || d < 1.6;
         if (!inCone) inCone = (dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw)) / (d || 1) > SIGHT_COS;
-        if (inCone && !g.sightBlocked(this.x, this.z, p.x, p.z)) this.visible = true;
+        if (inCone && !g.sightBlocked(this.x, this.z, px, pz)) this.visible = true;
       }
     }
     const sees = !p.dead && this.visible;
@@ -493,7 +524,7 @@ export class Zombie {
         const track = this.lostT < 1 || g.waveMode || this.type === 'boss';
         const tx = track ? p.x : this.lastX, tz = track ? p.z : this.lastZ;
         this.repathT -= dt;
-        if (this.repathT <= 0) { this.setPath(tx, tz, g); this.repathT = (d > 14 ? 1 : 0.35) + g.rnd() * 0.2; }
+        if (this.repathT <= 0) { this.setPath(tx, tz, g); this.repathT = (d > 60 ? 2.2 : d > 14 ? 1 : 0.35) + g.rnd() * 0.2; }
         this.follow(dt, this.speed, g);
         break;
       }
@@ -503,7 +534,7 @@ export class Zombie {
         this.attackT -= dt;
         if (this.attackT <= 1e-8) {
           if (this.windingUp) {
-            if (!g.sightBlocked(this.x, this.z, p.x, p.z)) g.damagePlayer(this.dps * stats.period, this.x, this.z);
+            if (!g.sightBlocked(this.x, this.z, px, pz)) g.damagePlayer(this.dps * stats.period, this.x, this.z);
             this.attackT = stats.period - stats.windup;
           } else {
             this.attackT = stats.windup;
@@ -528,11 +559,16 @@ export class Zombie {
         this.move(this.chargeDx * CHARGE_SPEED * dt, this.chargeDz * CHARGE_SPEED * dt, g);
         this.stepAhead(dt, 22, g);
         const moved = Math.hypot(this.x - ox, this.z - oz);
-        if (!this.chargeHit && Math.hypot(p.x - this.x, p.z - this.z) < this.radius + 0.85 && !g.sightBlocked(this.x, this.z, p.x, p.z)) { this.chargeHit = true; g.damagePlayer(CHARGE_DMG, this.x, this.z); }
+        if (!this.chargeHit && Math.hypot(px - this.x, pz - this.z) < this.radius + 0.85 && !g.sightBlocked(this.x, this.z, px, pz)) { this.chargeHit = true; g.damagePlayer(CHARGE_DMG, this.x, this.z); }
         if (this.walkPhase % 3 < dt * 22) g.vfx.dust(this.x, 0, this.z, 2);
         if (this.stateT > 1.0 || moved < CHARGE_SPEED * dt * 0.3) { this.state = 'recover'; this.stateT = 0; this.chargeCd = 4.5; if (moved < CHARGE_SPEED * dt * 0.3) { g.audio.thud(); g.vfx.dust(this.x + this.chargeDx * 0.8, 0.6, this.z + this.chargeDz * 0.8, 22); if (d < 14) p.shake = Math.max(p.shake, 0.9 - d * 0.05); } }
         break;
       }
+      case 'flee':
+        this.repathT -= dt;
+        if (this.repathT <= 0) { this.setPath(this.tx, this.tz, g); this.repathT = 0.8; }
+        this.follow(dt, 6.2, g);
+        break;
       case 'recover':
         this.stateT += dt;
         if (this.stateT > 0.9) { this.state = 'chase'; this.repathT = 0; }
@@ -942,7 +978,7 @@ export class Zombie {
       const e = part.matrixWorld.elements;
       low = Math.min(low, e[13] - (Math.abs(e[1]) + Math.abs(e[5]) + Math.abs(e[9])) * (part.geometry === taper ? 0.44 : 0.5)); // tapered blocks have cut corners
     }
-    g.position.y = -low;
+    this.sink = -low;
   }
 
   private animate(dt: number) {
