@@ -527,7 +527,10 @@ export class Painter {
       camera.far = quality.far;
       camera.updateProjectionMatrix();
     }
-    if (this.shadowSize !== quality.shadow || this.lastScene !== scene) {
+    // The moon's map is drawn from the street. A run continued upstairs draws it on the way down.
+    const ground = !scene.userData.storey;
+    if (this.shadowSize !== quality.shadow || this.lastScene !== scene || (ground && !scene.userData.moonDrawn)) {
+      scene.userData.moonDrawn = ground;
       this.lastScene = scene;
       this.shadowSize = quality.shadow;
       r.shadowMap.enabled = this.shadowSize > 0;

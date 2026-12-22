@@ -11,6 +11,9 @@ import { furnishGeneratorRoom, furnishCorridor, furnishLobby } from './interiors
 import { furnishKiosk, furnishShed } from './interiors/outside';
 import { NOTES } from './story';
 import { dressStreets } from './interiors/streets';
+import { buildStairs } from './interiors/stairs';
+import { PLANS } from './condo/plan';
+import { CORE, OFFSET, TOP } from './floors';
 
 export const WALL_H = 3;
 export const DOOR_H = 2.2;
@@ -52,15 +55,62 @@ export class Level {
   fires: FireLight[] = [];
   nav = new NavGrid();
   kit = new Kit(this);
+  /** The street and ground floor, then one group per upper storey. Only the player's storey is drawn. */
+  storeys: THREE.Group[] = [];
+  /** Every light in the condo. The rig moves to the storey the player is on, so upper floors cost no extra lights. */
+  rig = new THREE.Group(); fireLights = new THREE.Group();
+  readonly stairWall = mat(C.plasterDark, 'grunge');
   generator = { x: 35.6, z: 32.2 };
   genLamp!: THREE.MeshLambertMaterial;
   genBody!: THREE.Group;
 
   constructor() {
+    const world = this.group;
+    this.storeys.push(this.group = new THREE.Group());
     this.build();
     this.kit.finish();
     this.batchProps();
+    for (let f = 1; f <= TOP; f++) this.buildStorey(f);
+    this.group = world;
+    world.add(...this.storeys, this.rig, this.fireLights);
+    this.show(0);
     this.nav.build(this.colliders, this.doors);
+  }
+
+  /** Draw one storey and light it. */
+  show(floor: number) {
+    this.storeys.forEach((g, i) => { g.visible = i === floor; });
+    this.rig.position.set(OFFSET[floor].x, 0, OFFSET[floor].z);
+  }
+
+  /** An upper storey is built in the ground floor's coordinates, then its hit boxes and doors move to its own patch of the map. */
+  private buildStorey(f: number) {
+    const plan = PLANS.find((p) => p.level === f + 1)!, o = OFFSET[f], ground = this.colliders, firstDoor = this.doors.length;
+    this.storeys.push(this.group = new THREE.Group());
+    this.group.position.set(o.x, 0, o.z);
+    this.colliders = []; this.kit = new Kit(this);
+    const inner = mat(C.plaster, 'grunge'), outer = mat(C.plasterDark, 'grunge'), tint = mat([C.teal, 0x8a7f6a, 0x5d6660][f - 1], 'grunge');
+    const slab = (y0: number, y1: number, m: THREE.Material, hall: THREE.Material) => {
+      this.box(1.9, 38.1, y0, y1, 18, 22, hall, false); this.box(1.9, 38.1, y0, y1, 22, 34.1, m, false); this.box(1.9, 26, y0, y1, 7.9, 18, m, false);
+      this.box(26, CORE.x0 - 0.2, y0, y1, 3.9, 18, hall, false); this.box(CORE.x0 - 0.2, 38.1, y0, y1, CORE.foot, 18, hall, false);
+    };
+    slab(-0.2, 0, mat(C.floor, 'planks'), mat(C.floorDark, 'tiles')); slab(WALL_H, WALL_H + 0.2, mat(C.ceiling, 'grunge'), mat(C.ceiling, 'grunge'));
+    if (f === TOP) this.box(CORE.x0 - 0.2, 38.1, WALL_H, WALL_H + 0.2, 3.9, CORE.foot, mat(C.ceiling, 'grunge'), false);
+    for (const w of plan.walls) {
+      const rim = w.at === 34 || w.at === 2 || w.at === 38 || w.at === 4 || w.at === 8;
+      this.wall(w.axis, w.at, w.from, w.to, w.gaps.map((g) => [g.center, g.width]), rim ? outer : w.at < 22 && w.axis === 'x' ? tint : inner);
+    }
+    for (const d of plan.doors) { const k = this.door(d.id, d.axis, d.x, d.z, d.width, d.state === 'open'); k.locked = d.state === 'locked'; }
+    for (const w of plan.windows) {
+      if (w.wall === 'west') this.pane('z', 2, w.at, 1); else this.pane('x', w.wall === 'north' ? 34 : 8, w.at, w.wall === 'north' ? -1 : 1);
+    }
+    for (const l of this.emergency) { const { x, z } = l.light.position; this.box(x - 0.12, x + 0.12, WALL_H - 0.16, WALL_H, z - 0.12, z + 0.12, l.mat, false); }
+    for (const l of this.ceiling) { const { x, z } = l.light.position; this.box(x - 0.45, x + 0.45, WALL_H - 0.08, WALL_H, z - 0.14, z + 0.14, l.mat, false); }
+    buildStairs(this, f);
+    this.kit.finish(); this.batchProps();
+    for (const b of this.colliders) ground.push({ minX: b.minX + o.x, maxX: b.maxX + o.x, minY: b.minY, maxY: b.maxY, minZ: b.minZ + o.z, maxZ: b.maxZ + o.z });
+    this.colliders = ground;
+    for (const d of this.doors.slice(firstDoor)) { d.x += o.x; d.z += o.z; d.box = { ...d.box, minX: d.box.minX + o.x, maxX: d.box.maxX + o.x, minZ: d.box.minZ + o.z, maxZ: d.box.maxZ + o.z }; }
   }
 
   // Batch only immutable boxes. Textured boxes must retain their world-scaled UVs.
@@ -118,7 +168,7 @@ export class Level {
     seg(cur, a1, 0, WALL_H);
   }
 
-  private door(name: string, axis: 'x' | 'z', x: number, z: number, width: number, open: boolean, isExit = false, lock?: 'glass' | 'chain') {
+  private door(name: string, axis: 'x' | 'z', x: number, z: number, width: number, open: boolean, isExit = false, lock?: 'glass' | 'chain' | 'pile') {
     const id = this.doors.length;
     const pivot = new THREE.Group();
     const baseRot = axis === 'x' ? 0 : -Math.PI / 2;
@@ -141,6 +191,16 @@ export class Level {
       const add = (w: number, h: number, d: number, u: number, y: number, mm: THREE.Material) => { const o = new THREE.Mesh(boxGeo(w, h, d), mm); o.position.set(u, y, 0); pivot.add(o); };
       add(width - 0.34, 1.2, 0.1, width / 2, 1.42, mat(0x1f2a3a)); add(width - 0.04, 0.07, 0.13, width / 2, 0.78, mat(0x59605e, 'grunge'));
       add(0.42, 0.28, 0.12, width / 2, 1.5, mat(0xe2dac2, 'none', 0xe2dac2, 0.3)); add(0.3, 0.05, 0.125, width / 2, 1.55, mat(0x673a32)); add(0.24, 0.04, 0.125, width / 2, 1.45, mat(0x35363a));
+    } else if (lock === 'pile') {
+      // The foot of the stairs, stuffed with furniture from the flats: a mattress, a table on end, two chairs.
+      pivot.visible = false;
+      chain = new THREE.Group(); chain.position.set(x, 0, z);
+      const add = (w: number, h: number, d: number, u: number, y: number, v: number, mm: THREE.Material, rx = 0, rz = 0) => { const o = new THREE.Mesh(boxGeo(w, h, d), mm); o.position.set(u, y, v); o.rotation.set(rx, 0, rz); chain!.add(o); };
+      const oak = mat(C.wood, 'planks'), dark = mat(C.woodDark, 'planks'), tick = mat(0x8d8670, 'grunge');
+      add(1.5, 1.05, 0.08, 0, 0.55, -0.1, oak, -0.06); for (const s of [-0.62, 0.62]) add(0.08, 0.08, 0.5, s, 0.95, -0.32, dark);
+      add(1.52, 1.5, 0.22, 0.02, 1.42, -0.42, tick, -0.16, 0.05);
+      for (const s of [-1, 1]) { add(0.42, 0.05, 0.42, s * 0.4, 0.45, 0.24, dark, 0, s * 0.08); add(0.42, 0.5, 0.05, s * 0.4, 0.72, 0.04, dark, -0.1, s * 0.08); for (const a of [-0.17, 0.17]) for (const b of [0.07, 0.41]) add(0.05, 0.45, 0.05, s * 0.4 + a, 0.22, b, dark); }
+      this.group.add(chain);
     } else if (lock) {
       // Two battens on the boards, and a chain across the outside with a padlock and a tag.
       for (const y of [0.35, 1.8]) { const b = new THREE.Mesh(boxGeo(width - 0.1, 0.14, 0.12), mat(0x26352c, 'planks')); b.position.set(width / 2, y, 0); pivot.add(b); }
@@ -174,6 +234,14 @@ export class Level {
   }
 
   private windowAt(axis: 'x' | 'z', c: number, a: number, inward: number) {
+    this.pane(axis, c, a, inward);
+    const l = new THREE.PointLight(0x7f9fe0, 9, 9, 1.6);
+    if (axis === 'x') l.position.set(a, 1.9, c + inward * 1.4); else l.position.set(c + inward * 1.4, 1.9, a);
+    this.rig.add(l);
+    this.moon.push(l);
+  }
+
+  private pane(axis: 'x' | 'z', c: number, a: number, inward: number) {
     // Moonlit pane: an emissive panel on the inner wall face plus a cold fill light.
     const pane = mat(0x6f8fc8, 'none', 0x8fb4ff, 0.9);
     const bar = mat(C.woodDark);
@@ -191,10 +259,6 @@ export class Level {
       this.box(off - 0.05, off + 0.05, 1.6, 1.68, a - 0.85, a + 0.85, bar, false);
       this.box(off - 0.12, off + 0.12, 0.9, 1.0, a - 0.9, a + 0.9, bar, false);
     }
-    const l = new THREE.PointLight(0x7f9fe0, 9, 9, 1.6);
-    if (axis === 'x') l.position.set(a, 1.9, c + inward * 1.4); else l.position.set(c + inward * 1.4, 1.9, a);
-    this.group.add(l);
-    this.moon.push(l);
   }
 
   private emergencyAt(x: number, z: number) {
@@ -202,7 +266,7 @@ export class Level {
     this.box(x - 0.12, x + 0.12, WALL_H - 0.16, WALL_H, z - 0.12, z + 0.12, m, false);
     const light = new THREE.PointLight(0xff2a18, 7, 11, 1.5);
     light.position.set(x, WALL_H - 0.4, z);
-    this.group.add(light);
+    this.rig.add(light);
     this.emergency.push({ light, mat: m, phase: x * 1.7 + z, base: 7 });
   }
 
@@ -211,7 +275,7 @@ export class Level {
     this.box(x - 0.45, x + 0.45, WALL_H - 0.08, WALL_H, z - 0.14, z + 0.14, m, false);
     const light = new THREE.PointLight(0xffd9a0, 0, 12, 1.4);
     light.position.set(x, WALL_H - 0.5, z);
-    this.group.add(light);
+    this.rig.add(light);
     this.ceiling.push({ light, mat: m, base: power });
   }
 
@@ -224,8 +288,9 @@ export class Level {
     this.box(1.9, 38.1, -0.2, 0, 22, 34.1, mat(C.floor, 'planks'), false);
     this.box(1.9, 26, -0.2, 0, 7.9, 18, mat(C.floor, 'planks'), false);
     this.box(26, 38.1, -0.2, 0, 3.9, 18, mat(C.floorDark, 'tiles'), false);     // stairwell lobby
-    this.box(1.9, 38.1, WALL_H, WALL_H + 0.2, 7.9, 34.1, mat(C.ceiling, 'grunge'), false);
-    this.box(26, 38.1, WALL_H, WALL_H + 0.2, 3.9, 7.9, mat(C.ceiling, 'grunge'), false);
+    this.box(1.9, 38.1, WALL_H, WALL_H + 0.2, CORE.foot, 34.1, mat(C.ceiling, 'grunge'), false);          // open over the stair core
+    this.box(1.9, CORE.x0 - 0.2, WALL_H, WALL_H + 0.2, 7.9, CORE.foot, mat(C.ceiling, 'grunge'), false);
+    this.box(26, CORE.x0 - 0.2, WALL_H, WALL_H + 0.2, 3.9, 7.9, mat(C.ceiling, 'grunge'), false);
     // the condo tower above the ground floor: nine more storeys of bays and balconies
     const tower = mat(0x8f958c, 'facade');
     this.towerFaces(tower);
@@ -290,9 +355,11 @@ export class Level {
     furnishRoom6(this);
     furnishCorridor(this);
     furnishLobby(this);
+    buildStairs(this, 0);
     this.buildOutside();
     this.door('kiosk', 'z', -33, 20, 1.6, false, false, 'glass');
     this.door('shed', 'z', 66, 32, 1.4, false, false, 'chain');
+    this.door('stairs', 'x', (CORE.x0 + CORE.mid - 0.1) / 2, CORE.z1, CORE.mid - 0.1 - CORE.x0, false, false, 'pile');
     const paper = mat(0xe2dac2, 'none', 0xe2dac2, 0.35), board = mat(0x3a2c20), red = mat(0x8a2a22);
     for (const n of NOTES) {
       if (n.wall) this.box(n.x - 0.008, n.x + 0.008, n.y - 0.17, n.y + 0.17, n.z - 0.12, n.z + 0.12, paper, false);
@@ -415,7 +482,7 @@ export class Level {
     this.box(x - 0.22, x + 0.22, 0.9, 1.15, z - 0.22, z + 0.22, m, false);
     const light = new THREE.PointLight(0xff8a30, 14, 14, 1.5);
     light.position.set(x, 1.5, z);
-    this.group.add(light);
+    this.fireLights.add(light);   // never hidden: a changing light count would recompile every shader
     this.fires.push({ light, mat: m, phase: x + z * 0.7 });
   }
   /** Park bench along x. `face` is the z direction a sitter looks. */

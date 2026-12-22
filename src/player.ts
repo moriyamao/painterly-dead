@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mat, boxGeo, GB_NEAR, GB_FAR } from './materials';
 import { SPAWNS } from './level';
 import type { Pt } from './nav';
+import { heightAt, warp } from './floors';
 
 export const WALK = 5, SPRINT = 8, EYE = 1.65, PLAYER_R = 0.35;
 // Ideal body-hit TTK vs a 100 HP walker, seconds from first input.
@@ -19,6 +20,9 @@ export class Player {
   damageScale = 1; speedScale = 1; regen = 15; damageAngle = 0;
   invertY = false; bobEnabled = true; kickEnabled = true; shakeScale = 1;
   eye = EYE;
+  /** Height underfoot: only the stairs differ from 0. */
+  floorY = 0;
+  get eyeY() { return this.floorY + this.eye; }
   health = 100; stamina = 100; staminaDelay = 0; exhausted = false;
   weapon: 'pipe' | 'pistol' = 'pistol';
   mag = MAG; reserve = 24; reloadT = 0; fireCd = 0; swingT = 0; swingHit = true;
@@ -128,8 +132,9 @@ export class Player {
       if (!this.moving && Math.hypot(this.vx, this.vz) < 0.01) this.vx = this.vz = 0;
       const ox = this.x, oz = this.z;
       collide(this.x + this.vx * dt, this.z + this.vz * dt, PLAYER_R, this.tmp);
+      const moved = Math.hypot(this.tmp.x - ox, this.tmp.z - oz);
+      if (warp(this.tmp, ox) && this.auto) { const a = this.auto; while (a.i < a.path.length - 1 && Math.hypot(a.path[a.i].x - this.tmp.x, a.path[a.i].z - this.tmp.z) > 20) a.i++; }
       this.x = this.tmp.x; this.z = this.tmp.z;
-      const moved = Math.hypot(this.x - ox, this.z - oz);
       this.bob += moved * 1.9;
       this.stepAcc += moved;
       const stride = this.sprinting ? 2.3 : 1.7;
@@ -153,6 +158,7 @@ export class Player {
 
   syncCamera(_dt: number) {
     const cam = this.camera;
+    this.floorY = heightAt(this.x, this.z);
     const fov = 72 + (this.sprinting && this.kickEnabled ? 4 : 0);
     if (cam.fov !== fov) {
       cam.fov += (fov - cam.fov) * (1 - Math.exp(-10 * _dt));
@@ -161,7 +167,7 @@ export class Player {
     }
     const bobY = this.bobEnabled ? Math.sin(this.bob) * 0.035 : 0;
     const bobX = this.bobEnabled ? Math.cos(this.bob * 0.5) * 0.02 : 0;
-    cam.position.set(this.x, (this.dead ? 0.5 : this.eye) + bobY, this.z);
+    cam.position.set(this.x, this.floorY + (this.dead ? 0.5 : this.eye) + bobY, this.z);
     cam.rotation.set(this.pitch + this.recoil * 0.05, this.yaw, this.dead ? 0.9 : 0);
     if (this.shake > 0) {
       // trauma-style shake: squared, so small knocks stay subtle and big ones really jolt

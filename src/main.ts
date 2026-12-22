@@ -56,7 +56,7 @@ const perf = {
   feedFps: (f: number) => { painter.adapt(f); syncPerf(); return { q: painter.q, gLevel: painter.gLevel, strokeCount: painter.strokeCount, gBuffer: painter.gBufferSize }; },
   runBenchmark: (secondsPerPreset = 5) => runBenchmark(secondsPerPreset),
   frameDiff: () => frameDiff(),
-  draw: () => { const p = game.player; game.batch.sync(game.zombies); painter.render(game.scene, p.camera, performance.now() / 1000, p.dead ? 1 : p.damageFlash); ui.update(game, painter, perf.fps); },
+  draw: () => { const p = game.player; game.batch.sync(game.zombies, game.player); painter.render(game.scene, p.camera, performance.now() / 1000, p.dead ? 1 : p.damageFlash); ui.update(game, painter, perf.fps); },
 };
 function syncPerf() { perf.strokeCount = painter.strokeCount; perf.preset = painter.preset; perf.quality = painter.q; perf.gBuffer = painter.gBufferSize; }
 function setPreset(p: PresetName) {
@@ -320,7 +320,7 @@ async function runBenchmark(secondsPerPreset: number) {
 
 // ---- flicker probe (used by the self-review + tests) ---------------------------------------
 function grab(time: number, into: Uint8Array) {
-  game.batch.sync(game.zombies); painter.render(game.scene, game.player.camera, time, 0);
+  game.batch.sync(game.zombies, game.player); painter.render(game.scene, game.player.camera, time, 0);
   const gl = renderer.getContext();
   gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, into);
 }
@@ -403,7 +403,7 @@ function frame(now: number) {
   // software GL in headless tests is slow: after the first frame, tests draw on demand with __perf.draw()
   if (testMode) { if (lastDraw) return; lastDraw = now; }
   const dmg = p.dead ? 1 : Math.max(p.damageFlash, p.health < 30 ? (1 - p.health / 30) * 0.35 : 0);
-  game.batch.sync(game.zombies); painter.render(game.scene, p.camera, now / 1000, dmg * settings.feedback);
+  game.batch.sync(game.zombies, game.player); painter.render(game.scene, p.camera, now / 1000, dmg * settings.feedback);
   if (!reviewMode) ui.update(game, painter, fps);
   const needHint = game.phase === 'playing' && document.pointerLockElement !== canvas && !testMode && !document.body.classList.contains('touch');
   if (needHint !== hintOn) { hintOn = needHint; $('lockHint').classList.toggle('hidden', !needHint); }

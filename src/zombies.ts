@@ -3,6 +3,7 @@ import { mat, uniqueMat, boxGeo, markEnemy } from './materials';
 import type { Game } from './game';
 import type { Pt } from './nav';
 import { rayBox } from './physics';
+import { bring, floorAt, heightAt, warp } from './floors';
 
 export type ZType = 'walker' | 'runner' | 'brute' | 'boss';
 export type ZState = 'wander' | 'investigate' | 'chase' | 'attack' | 'stagger' | 'dead' | 'telegraph' | 'charge' | 'recover';
@@ -152,10 +153,12 @@ export class ZombieBatch {
     }
   }
 
-  sync(zombies: Zombie[]) {
+  sync(zombies: Zombie[], eye: Pt) {
     for (const mesh of this.meshes) mesh.count = 0;
     for (const z of zombies) {
-      z.group.position.x = z.x; z.group.position.z = z.z;
+      const far = floorAt(z.x, z.z) !== floorAt(eye.x, eye.z), by = bring(eye, z);
+      if (far && !by.y) continue;   // another storey, out of sight
+      z.group.position.set(z.x + by.x, z.sink + heightAt(z.x, z.z) + by.y, z.z + by.z);
       z.group.updateMatrixWorld();
       const angry = z.state === 'telegraph' || z.state === 'charge' || (z.state === 'attack' && z.windingUp);
       for (let i = 0; i < z.parts.length; i++) {
@@ -231,6 +234,8 @@ export class Zombie {
   /** The Super only: he has been roused and hunts for good. */
   loose = false;
   private stuckT = 0;
+  /** Drawn offset of a falling body, so its lowest part rests on the floor. */
+  sink = 0;
   /** 0 upright, 1 bent under a door frame. */
   duck = 0;
   path: Pt[] | null = null; pathI = 0; repathT = 0;
@@ -238,7 +243,7 @@ export class Zombie {
   stateT = 0; attackT = 0; lostT = 0; staggerT = 0; deadT = 0; wanderT = 0; groanT: number; walkPhase = 0; doorWait = 0;
   removed = false; chargeCd = 1.0; chargeDx = 0; chargeDz = 0; chargeHit = false; spawnedAdds = false;
   breaking = false;
-  private tmp: Pt = { x: 0, z: 0 };
+  private tmp: Pt = { x: 0, z: 0 }; private shift = { x: 0, y: 0, z: 0 };
 
   constructor(public type: ZType, public x: number, public z: number, rnd: () => number) {
     const s = Z_STATS[type];
@@ -286,7 +291,7 @@ export class Zombie {
   /** Runner only: distance to the head as drawn, or Infinity if missed or behind its own torso. */
   rayHead(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number {
     if (this.type !== 'runner') return Infinity;
-    this.group.position.x = this.x; this.group.position.z = this.z;
+    this.group.position.set(this.x, this.sink, this.z);
     this.group.updateMatrixWorld();
     const t = rayPart(this.skull, ox, oy, oz, dx, dy, dz);
     return t < rayPart(this.torso, ox, oy, oz, dx, dy, dz) ? t : Infinity;
@@ -348,6 +353,8 @@ export class Zombie {
 
   private move(dx: number, dz: number, g: Game) {
     g.collide(this.x + dx, this.z + dz, this.girth, this.tmp);
+    const from = this.x;
+    if (warp(this.tmp, from) && this.path) while (this.pathI < this.path.length - 1 && Math.hypot(this.path[this.pathI].x - this.tmp.x, this.path[this.pathI].z - this.tmp.z) > 20) this.pathI++;
     this.x = this.tmp.x; this.z = this.tmp.z;
   }
 
@@ -421,8 +428,9 @@ export class Zombie {
       if (this.deadT > 1.6) this.removed = true;
       return;
     }
-    const p = g.player;
-    const dx = p.x - this.x, dz = p.z - this.z;
+    // Someone just across a stair landing is seen, and hit, as if beside us.
+    const p = g.player, by = bring(p, this, this.shift), px = p.x - by.x, pz = p.z - by.z;
+    const dx = px - this.x, dz = pz - this.z;
     const d = Math.hypot(dx, dz);
     if (d > 14 && this.type !== 'boss' && !this.breaking) {
       this.lodT += dt;
@@ -439,7 +447,7 @@ export class Zombie {
       if (d < range) {
         let inCone = alerted || d < 1.6;
         if (!inCone) inCone = (dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw)) / (d || 1) > SIGHT_COS;
-        if (inCone && !g.sightBlocked(this.x, this.z, p.x, p.z)) this.visible = true;
+        if (inCone && !g.sightBlocked(this.x, this.z, px, pz)) this.visible = true;
       }
     }
     const sees = !p.dead && this.visible;
@@ -503,7 +511,7 @@ export class Zombie {
         this.attackT -= dt;
         if (this.attackT <= 1e-8) {
           if (this.windingUp) {
-            if (!g.sightBlocked(this.x, this.z, p.x, p.z)) g.damagePlayer(this.dps * stats.period, this.x, this.z);
+            if (!g.sightBlocked(this.x, this.z, px, pz)) g.damagePlayer(this.dps * stats.period, this.x, this.z);
             this.attackT = stats.period - stats.windup;
           } else {
             this.attackT = stats.windup;
@@ -528,7 +536,7 @@ export class Zombie {
         this.move(this.chargeDx * CHARGE_SPEED * dt, this.chargeDz * CHARGE_SPEED * dt, g);
         this.stepAhead(dt, 22, g);
         const moved = Math.hypot(this.x - ox, this.z - oz);
-        if (!this.chargeHit && Math.hypot(p.x - this.x, p.z - this.z) < this.radius + 0.85 && !g.sightBlocked(this.x, this.z, p.x, p.z)) { this.chargeHit = true; g.damagePlayer(CHARGE_DMG, this.x, this.z); }
+        if (!this.chargeHit && Math.hypot(px - this.x, pz - this.z) < this.radius + 0.85 && !g.sightBlocked(this.x, this.z, px, pz)) { this.chargeHit = true; g.damagePlayer(CHARGE_DMG, this.x, this.z); }
         if (this.walkPhase % 3 < dt * 22) g.vfx.dust(this.x, 0, this.z, 2);
         if (this.stateT > 1.0 || moved < CHARGE_SPEED * dt * 0.3) { this.state = 'recover'; this.stateT = 0; this.chargeCd = 4.5; if (moved < CHARGE_SPEED * dt * 0.3) { g.audio.thud(); g.vfx.dust(this.x + this.chargeDx * 0.8, 0.6, this.z + this.chargeDz * 0.8, 22); if (d < 14) p.shake = Math.max(p.shake, 0.9 - d * 0.05); } }
         break;
@@ -942,7 +950,7 @@ export class Zombie {
       const e = part.matrixWorld.elements;
       low = Math.min(low, e[13] - (Math.abs(e[1]) + Math.abs(e[5]) + Math.abs(e[9])) * (part.geometry === taper ? 0.44 : 0.5)); // tapered blocks have cut corners
     }
-    g.position.y = -low;
+    this.sink = -low;
   }
 
   private animate(dt: number) {
