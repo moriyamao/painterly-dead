@@ -39,3 +39,7 @@ Tests: 22 Playwright tests, all passing (`npm test`, about 2.5 minutes headless)
 ### Keep Lambert and weather the pine boards and shed roof
 
 Removed uncommitted PBR trial. Reusable tools/room2-bench.mjs runs Edge at 720p Medium for 240 static frames, scale 1, no enemies. Shed before/after 60.00 / 59.75 fps, both median 16.7 ms. Knots subtle at distance. Build passed. Chromium timed out on Quit (29/30), full npm test passed 30/30 using temporary Edge channel override. Next pond and atmosphere.
+
+### Soften moon shadows and add bank light, mist and rippling reflections
+
+Medium pond before/after 60/60 fps (16.67 ms mean), build and Edge 30/30. Tunable low mist, soft PCF, bank contact shade, simulated scattering and halos. Reflections limited to two fixtures. First net-like pattern replaced. Low freezes water and omits shafts. Next living room.

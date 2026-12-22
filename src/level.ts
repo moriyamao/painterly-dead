@@ -386,8 +386,9 @@ export class Level {
   }
 
   private buildOutside() {
-    const grass = mat(0x3f5c36, 'grass'), asphalt = mat(0x3a3c41, 'grunge'), walk = mat(0x7b7c72, 'tiles'), line = mat(0xcfc9a8);
+    const grass = uniqueMat(0x3f5c36, 'grass'), asphalt = mat(0x3a3c41, 'grunge'), walk = mat(0x7b7c72, 'tiles'), line = mat(0xcfc9a8);
     const fence = mat(0x2c3033, 'planks');
+    grass.defines = { BANK: 1 };
     this.box(-40, 80, -0.6, -0.04, -40, 80, grass, false);
     // main street (runs north-south past the entrance) and a cross street to the north
     this.box(-18, -6, -0.6, -0.02, -40, 80, asphalt, false);
@@ -432,7 +433,13 @@ export class Level {
     // park east of the tower: paths, trees, a pond and a tool shed (a fuel can is inside)
     this.box(42, 78, -0.6, 0, 19, 21, walk, false);
     this.box(59, 61, -0.6, 0, -8, 41, walk, false);
-    this.box(48, 56, -0.6, -0.01, 26, 34, mat(0x23405a, 'none', 0x16304a, 0.5), false);
+    const water = uniqueMat(0x23405a, 'none', 0x16304a, 0.5);
+    water.defines = { POND: 1 };
+    this.box(48, 56, -0.6, -0.01, 26, 34, water, false);
+    for (const x of [49, 55]) {
+      this.box(x-.12, x+.12, -.04, .74, 34.06, 34.3, mat(C.metal), false);
+      this.box(x-.14, x+.14, .74, .98, 34.04, 34.32, mat(0x93bacc, 'none', 0x83caff, 2), false);
+    }
     for (const [x, z] of [[46, 2], [53, -4], [66, -2], [74, 10], [70, 18], [47, 14], [45, 36], [56, 38], [74, 38], [65, 24], [52, 22]]) this.tree(x, z, 2.8 + ((x * 7 + z * 3) % 5) * 0.25);
     this.bench(57.5, 17.5); this.bench(63, 23.5); this.bench(50, 24.5);
     const shed = mat(0xffffff, 'peeling');

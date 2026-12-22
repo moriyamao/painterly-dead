@@ -1,3 +1,4 @@
+import { waterTime } from './materials';
 import * as THREE from 'three';
 import { Level, SPAWNS, type Door } from './level';
 import { Player, weapons, SWING_T, SWING_COST } from './player';
@@ -74,6 +75,7 @@ export class Game {
     moon.shadow.mapSize.set(2048, 2048);
     const sc = moon.shadow.camera;
     sc.left = -92; sc.right = 92; sc.top = 92; sc.bottom = -92; sc.near = 10; sc.far = 220;
+    moon.shadow.radius = 2;
     moon.shadow.bias = -0.0015; moon.shadow.normalBias = 0.12;
     s.add(moon, moon.target);
     this.player.camera.traverse((o) => { o.receiveShadow = true; });
@@ -436,6 +438,7 @@ export class Game {
 
   private updateLights(dt: number) {
     const t = this.time;
+    waterTime.value = t;
     for (const e of this.level.emergency) {
       const fl = this.powerOn ? 0.12 : (0.65 + 0.35 * Math.sin(t * 5 + e.phase)) * (Math.sin(t * 17.3 + e.phase * 3) > 0.9 ? 0.25 : 1);
       e.light.intensity = e.base * fl;

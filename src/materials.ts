@@ -1,4 +1,10 @@
 import * as THREE from 'three';
+import { quality } from './quality';
+
+// Static-camera captures and paused games use simulation time.
+export const waterTime = { value: 0 };
+const weather = { value: 0.65 };
+
 
 // Camera defaults. Perspective reciprocal W gives depth independently of clip planes.
 export const GB_NEAR = 0.05;
@@ -29,6 +35,13 @@ export function markEnemy(m: THREE.MeshLambertMaterial) {
 
 function patch<T extends THREE.Material>(m: T): T {
   m.onBeforeCompile = (s) => {
+    s.uniforms.uTime = waterTime;
+    s.uniforms.uMist = weather;
+    s.uniforms.uDetail = { get value() { return quality.shadow / 1024; } };
+    s.vertexShader = 'varying vec3 vWorld;\n' + s.vertexShader.replace('#include <project_vertex>', `
+      #include <project_vertex>
+      vWorld = cameraPosition + mvPosition.xyz * mat3(viewMatrix);
+    `);
     // Preserve boxGeo's per-face UV scale on the level's axis-aligned instances.
     s.vertexShader = s.vertexShader.replace('#include <uv_vertex>', `
       #include <uv_vertex>
@@ -38,8 +51,49 @@ function patch<T extends THREE.Material>(m: T): T {
       #endif
     `);
     s.fragmentShader =
-      'layout(location = 1) out highp vec4 gND;\n' +
-      s.fragmentShader.replace(
+      'varying vec3 vWorld; uniform float uTime, uMist, uDetail;\nlayout(location = 1) out highp vec4 gND;\n' +
+      s.fragmentShader.replace('#include <opaque_fragment>', `
+        #ifdef BANK
+          vec2 foot = abs(vWorld.xz-vec2(52.,34.18));
+          float dist = length(vec2(foot.x-3.,foot.y));
+          outgoingLight += vec3(.05,.11,.16)*(1.-smoothstep(.1,1.55,dist));
+          outgoingLight *= .3+.7*smoothstep(.11,.47,dist);
+          float rim = max(abs(vWorld.x-52.),abs(vWorld.z-30.));
+          if (rim < 4.55 && uDetail > 0.) {
+            float wash = sin(dot(vWorld.xz,vec2(2.,3.))+uTime+sin(vWorld.z*5.));
+            outgoingLight += vec3(.009,.021,.028)*(1.-smoothstep(4.,4.55,rim))*(.68+.32*wash);
+          }
+        #endif
+        #ifdef POND
+          vec2 p = vWorld.xz - vec2(52.,30.);
+          float t = uDetail > 0. ? uTime : 0.;
+          float ripple = sin(p.y*19.+t*2.+sin(p.x*5.+t));
+          float lace = ripple + sin(p.x*3.-p.y*4.-t + 2.*sin(p.y*2.+p.x)) + .7*sin(p.x*5.+p.y+t);
+          outgoingLight += vec3(.029,.066,.105)*smoothstep(1.05,2.5,lace);
+          // Project the mirrored bank lights onto the water, breaking up their trails.
+          vec2 image = vWorld.xz + (vWorld.xz-cameraPosition.xz)*(.86/max(.2,cameraPosition.y));
+          vec2 d = abs(image-vec2(52.,34.18));
+          d.x = abs(d.x-3.+ripple*.17);
+          outgoingLight += vec3(.42,.66,.8)*(1.-smoothstep(.08,.57,length(d*vec2(1.,.55))));
+        #endif
+        #include <opaque_fragment>
+      `).replace('#include <fog_fragment>', `
+        #include <fog_fragment>
+        #ifdef USE_FOG
+          float veil = uMist * smoothstep(5.,65.,vFogDepth) * (1.-smoothstep(.2,12.,vWorld.y));
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(.048,.077,.125),veil);
+          // Soft shafts around the two bank lamps, clipped by the nearest opaque surface.
+          if (uDetail > 0. && distance(cameraPosition.xz,vec2(52.,34.)) < 24.) {
+            vec3 ray = vWorld-cameraPosition;
+            for(int i=0;i<2;i++){
+              vec3 lamp = vec3(49.+6.*float(i),.85,34.18)-cameraPosition;
+              vec3 delta = ray*clamp(dot(lamp,ray)/max(.001,dot(ray,ray)),0.,1.)-lamp;
+              float plume = 1.-smoothstep(.03,.95,length(delta*vec3(1.,.61,1.)));
+              gl_FragColor.rgb += vec3(.07,.15,.21)*plume*plume;
+            }
+          }
+        #endif
+      `).replace(
         '#include <dithering_fragment>',
         `#include <dithering_fragment>
         {
