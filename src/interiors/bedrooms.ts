@@ -127,7 +127,7 @@ function shelving(s: Spot, w: number, h: number, d: number, rows: number, wood: 
 }
 
 /** Armchair, sofa. */
-function sofa(s: Spot, w: number, d: number, seats: number, body: number, seat: number, legs: number, back = 0.8) {
+export function sofa(s: Spot, w: number, d: number, seats: number, body: number, seat: number, legs: number, back = 0.8) {
   s.solid(w, back, d);
   s.box(0, 0, d / 2, w - 0.12, 0.1, d - 0.12, legs);
   s.box(0, 0.1, d / 2, w, 0.2, d, body, 'fabric');
