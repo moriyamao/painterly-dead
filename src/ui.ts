@@ -120,11 +120,11 @@ export class UI {
     const e = this.el, p = g.player;
     this.set('hp', Math.round(100 * p.health / p.maxHealth), (v) => { e.hp.style.width = v + '%'; });
     this.set('st', Math.round(p.stamina), (v) => { e.st.style.width = v + '%'; });
-    const pistol = p.weapon === 'pistol';
-    this.set('ammo', pistol ? `${p.mag} / ${p.reserve}` : 'Pipe', (v) => { e.ammoMain.textContent = v; });
-    this.set('ammoSub', pistol ? (p.reloadT > 0 ? 'Reloading...' : p.mag === 0 ? `Empty. ${binding('KeyR')} to reload` : `Pistol  ${p.magSize}-round`) : (p.stamina < 15 ? 'Too tired to swing' : 'Lead pipe'), (v) => { e.ammoSub.textContent = v; });
+    const pistol = p.weapon === 'pistol', shotgun = p.weapon === 'shotgun';
+    this.set('ammo', shotgun ? `${p.tube} / ${p.shells}` : pistol ? `${p.mag} / ${p.reserve}` : 'Pipe', (v) => { e.ammoMain.textContent = v; });
+    this.set('ammoSub', shotgun ? (p.reloadT > 0 ? 'Loading shells...' : p.tube === 0 ? (p.shells ? `Empty. ${binding('KeyR')} to load` : 'Out of shells') : 'Shotgun') : pistol ? (p.reloadT > 0 ? 'Reloading...' : p.mag === 0 ? `Empty. ${binding('KeyR')} to reload` : `Pistol  ${p.magSize}-round`) : (p.stamina < 15 ? 'Too tired to swing' : 'Lead pipe'), (v) => { e.ammoSub.textContent = v; });
     this.set('obj', g.objectiveText(), (v) => { e.objective.innerHTML = v; });
-    this.set('inv', g.waveMode ? `Wave ${g.director.wave}/10 · ${g.director.remaining} incoming · ${g.progress.credits} credits` : `${g.items.has('key') ? 'Kiosk key  ·  ' : ''}${g.items.has('cutters') ? 'Bolt cutters  ·  ' : ''}Boards ${p.boards}  ·  Fuel ${p.fuel}`, (v) => { e.inv.textContent = v; });
+    this.set('inv', g.waveMode ? `Wave ${g.director.wave}/10 · ${g.director.remaining} incoming · ${g.progress.credits} credits` : `${g.items.has('key') ? 'Kiosk key  ·  ' : ''}${g.items.has('cutters') ? 'Bolt cutters  ·  ' : ''}${g.items.has('flatkey') ? 'Flat 2C key  ·  ' : ''}${g.items.has('battery') ? 'Battery  ·  ' : ''}${p.shells && !p.hasShotgun ? `Shells ${p.shells}  ·  ` : ''}Boards ${p.boards}  ·  Fuel ${p.fuel}`, (v) => { e.inv.textContent = v; });
     this.set('prompt', g.prompt, (v) => { e.prompt.textContent = v.replace(/\bE\b/g, binding('KeyE')); });
     this.set('note', g.note && g.phase === 'playing' ? g.note.id : '', (v) => {
       $('note').classList.toggle('hidden', !v);
@@ -134,6 +134,24 @@ export class UI {
       $('noteText').replaceChildren(...n.text.map((t) => { const line = document.createElement('p'); line.textContent = t; return line; }));
       $('noteClose').textContent = document.body.classList.contains('touch') ? 'Use to put it down' : `${binding('KeyE')} or click to put it down`;
     });
+    const talk = g.phase === 'playing' ? g.talk : null;
+    this.set('talk', talk ? `${talk.who}|${talk.node}|${talk.line}|${talk.asking}` : '', (v) => {
+      $('talk').classList.toggle('hidden', !v);
+      e.hud.classList.toggle('talking', !!v);
+      if (!talk) return;
+      this.last.reply = -1;
+      $('talkName').textContent = talk.name;
+      $('talkLine').textContent = talk.lines[talk.line];
+      $('talkReplies').replaceChildren(...(talk.asking ? talk.replies : []).map((r, i) => {
+        const b = document.createElement('button'), n = document.createElement('i');
+        b.value = String(i); b.tabIndex = -1; n.textContent = String(i + 1);
+        b.append(n, r.text);
+        b.onpointermove = () => { if (g.talk) g.talk.picked = i; };
+        return b;
+      }));
+      $('talkMore').textContent = talk.asking ? '' : document.body.classList.contains('touch') ? 'Tap to go on' : `${binding('KeyE')} or click to go on`;
+    });
+    if (talk?.asking) this.set('reply', talk.picked, (v) => { [...$('talkReplies').children].forEach((b, i) => b.classList.toggle('picked', i === v)); });
     const hold = Math.round(Math.min(1, g.holdFrac) * 50) * 2;
     this.set('hold', hold, (v) => { e.hold.classList.toggle('hidden', v <= 0); e.holdFill.style.width = v + '%'; });
     this.set('msg', g.messageT > 0 ? g.message : '', (v) => { e.msg.textContent = v.replace(/\bE\b/g, binding('KeyE')); });

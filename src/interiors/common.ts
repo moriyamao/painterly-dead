@@ -10,7 +10,7 @@ const CREAM = 0x91886f, CREAM_DAMP = 0x716a54, TEAL_GREY = 0x3d5452, TRIM = 0x3b
 const DADO = 1.3;
 
 /** Two-triangle painted patch facing into the room, centred on x/y/z. */
-function patch(k: Kit, face: Face, x: number, y: number, z: number, w: number, h: number, color: number, finish: Finish = 'flat', tilt = 0) {
+export function patch(k: Kit, face: Face, x: number, y: number, z: number, w: number, h: number, color: number, finish: Finish = 'flat', tilt = 0) {
   k.add(planeGeo(w, h), x, y, z, color, finish, { ry: YAW[face], rz: tilt });
 }
 
@@ -23,7 +23,7 @@ function ground(k: Kit, x0: number, x1: number, z0: number, z1: number, color: n
 function ceilingPatch(k: Kit, x: number, y: number, z: number, w: number, d: number, color: number) { k.add(planeGeo(w, d), x, y, z, color, 'flat', { rx: Math.PI / 2 }); }
 
 /** Coarse opaque stain. On a wall with `face`, flat on the floor without. `seed` only picks a shape. */
-function stain(k: Kit, face: Face | null, x: number, y: number, z: number, w: number, h: number, color: number, seed = 1, finish: Finish = 'grunge') {
+export function stain(k: Kit, face: Face | null, x: number, y: number, z: number, w: number, h: number, color: number, seed = 1, finish: Finish = 'grunge') {
   const g = new THREE.CircleGeometry(0.5, 14), p = g.attributes.position, t = g.attributes.uv;
   for (let i = 1; i < p.count; i++) {
     const a = ((i - 1) % 14) / 14 * Math.PI * 2, r = 0.82 + 0.13 * Math.sin(a * 3 + seed * 2.1) + 0.1 * Math.sin(a * 5 - seed * 1.3);
@@ -34,7 +34,7 @@ function stain(k: Kit, face: Face | null, x: number, y: number, z: number, w: nu
 }
 
 /** Damp creeping down from the ceiling: flat along the top, an uneven tide line below. */
-function damp(k: Kit, face: Face, x: number, top: number, z: number, w: number, h: number, color: number, seed: number) {
+export function damp(k: Kit, face: Face, x: number, top: number, z: number, w: number, h: number, color: number, seed: number) {
   const pos: number[] = [], uv: number[] = [], n = 16;
   const low = (i: number) => { const u = i / n; return -h * Math.sin(Math.PI * u) ** 0.6 * (0.72 + 0.2 * Math.sin(i * 0.8 + seed * 2) + 0.08 * Math.sin(i * 1.7 + seed)) - 0.02; };
   for (let i = 0; i < n; i++) {
@@ -47,14 +47,14 @@ function damp(k: Kit, face: Face, x: number, top: number, z: number, w: number, 
   k.add(g, x, top, z, color, 'grunge', { ry: YAW[face] });
 }
 
-function planeGeo(w: number, h: number) {
+export function planeGeo(w: number, h: number) {
   const g = new THREE.PlaneGeometry(w, h), t = g.attributes.uv;
   for (let i = 0; i < t.count; i++) t.setXY(i, t.getX(i) * w * 0.5, t.getY(i) * h * 0.5);
   return g;
 }
 
 /** A band of wall finish along one wall, broken at `gaps`. `inner` is the wall's room-side face, `into` points at the room. */
-function band(k: Kit, axis: 'x' | 'z', inner: number, into: 1 | -1, from: number, to: number, gaps: [number, number][],
+export function band(k: Kit, axis: 'x' | 'z', inner: number, into: 1 | -1, from: number, to: number, gaps: [number, number][],
   y0: number, y1: number, thick: number, color: number, finish: Finish = 'grunge') {
   let cur = from;
   const seg = (a: number, b: number) => {
@@ -67,7 +67,7 @@ function band(k: Kit, axis: 'x' | 'z', inner: number, into: 1 | -1, from: number
 }
 
 /** Two flat jambs and a head around a door. Thin enough for barricade planks to stay in front. */
-function doorTrim(k: Kit, axis: 'x' | 'z', inner: number, into: 1 | -1, at: number, width: number, color = TRIM, wide = 0.1) {
+export function doorTrim(k: Kit, axis: 'x' | 'z', inner: number, into: 1 | -1, at: number, width: number, color = TRIM, wide = 0.1) {
   const h = width / 2, t = 0.04;
   for (const s of [-1, 1]) band(k, axis, inner, into, at + s * (h + wide / 2) - wide / 2, at + s * (h + wide / 2) + wide / 2, [], 0, 2.2, t, color, 'planks');
   band(k, axis, inner, into, at - h - wide, at + h + wide, [], 2.2, 2.2 + wide, t, color, 'planks');

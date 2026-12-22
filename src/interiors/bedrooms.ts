@@ -9,7 +9,7 @@ import { P, type Finish, type Kit, type Ring, type Turn } from './kit';
  */
 const NORTH = 0, SOUTH = Math.PI, WEST = Math.PI / 2, EAST = -Math.PI / 2;   // the wall the back stands on
 
-class Spot {
+export class Spot {
   private c: number; private s: number;
   constructor(private L: Level, readonly x: number, readonly z: number, readonly ry: number) {
     this.c = Math.round(Math.cos(ry)); this.s = Math.round(Math.sin(ry));
@@ -127,7 +127,7 @@ function shelving(s: Spot, w: number, h: number, d: number, rows: number, wood: 
 }
 
 /** Armchair, sofa. */
-function sofa(s: Spot, w: number, d: number, seats: number, body: number, seat: number, legs: number, back = 0.8) {
+export function sofa(s: Spot, w: number, d: number, seats: number, body: number, seat: number, legs: number, back = 0.8) {
   s.solid(w, back, d);
   s.box(0, 0, d / 2, w - 0.12, 0.1, d - 0.12, legs);
   s.box(0, 0.1, d / 2, w, 0.2, d, body, 'fabric');

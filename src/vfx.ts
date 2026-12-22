@@ -48,6 +48,7 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 /** Inside the condo footprint there is a roof: no rain. */
 const indoors = (x: number, z: number) => x > 80 || x > 1.4 && x < 38.6 && z > 3.4 && z < 34.6;
 
+const PISTOL_TIP = new THREE.Vector3(0.2, -0.16, -0.62);
 export class Vfx {
   // ---- free particles -------------------------------------------------------------
   private pm: THREE.InstancedMesh;   // glowing: sparks, embers, glints
@@ -118,7 +119,7 @@ export class Vfx {
     const pb = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.1, 0.01), fm2);
     const pc = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.016, 0.12), fm2); pc.position.z = -0.06;
     this.flash.add(core, pa, pb, pc);
-    this.flash.position.set(0.2, -0.16, -0.62);
+    this.flash.position.copy(PISTOL_TIP);
     this.flash.visible = false;
     camera.add(this.flash);
 
@@ -253,7 +254,8 @@ export class Vfx {
   }
 
   // ---- per frame -------------------------------------------------------------------------------
-  update(dt: number, px: number, pz: number, muzzle: boolean) {
+  /** `tip` is where the shotgun's barrel ends, in camera space. Without it the flash is the pistol's. */
+  update(dt: number, px: number, pz: number, muzzle: boolean, tip: THREE.Vector3 | null = null) {
     this.n = Math.min(this.n, quality.particles);
     const d = this.dummy, P = this.P, V = this.V;
     for (let i = this.n - 1; i >= 0; i--) {
@@ -318,7 +320,7 @@ export class Vfx {
     for (const t of this.tracers) if (t.t > 0) { t.t -= dt; if (t.t <= 0) t.mesh.visible = false; }
 
     this.flash.visible = muzzle;
-    if (muzzle) { this.flash.rotation.z = Math.random() * Math.PI; this.flash.scale.setScalar(rnd(0.7, 1.25)); }
+    if (muzzle) { this.flash.rotation.z = Math.random() * Math.PI; this.flash.scale.setScalar(rnd(0.7, 1.25) * (tip ? 1.8 : 1)); this.flash.position.copy(tip ?? PISTOL_TIP); }
 
     // embers rising from the barrel fires
     this.emberT += dt;

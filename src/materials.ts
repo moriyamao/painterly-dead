@@ -33,6 +33,12 @@ export function markEnemy(m: THREE.MeshLambertMaterial) {
   return m;
 }
 
+/** Instanced bodies that turn: keep the plain texture coordinates, so the paint does not slide over them. */
+export function markFigure(m: THREE.MeshLambertMaterial) {
+  m.defines = { ...m.defines, FIGURE: 1 };
+  return m;
+}
+
 function patch<T extends THREE.Material>(m: T): T {
   m.onBeforeCompile = (s) => {
     s.uniforms.uTime = waterTime;
@@ -45,7 +51,7 @@ function patch<T extends THREE.Material>(m: T): T {
     // Preserve boxGeo's per-face UV scale on the level's axis-aligned instances.
     s.vertexShader = s.vertexShader.replace('#include <uv_vertex>', `
       #include <uv_vertex>
-      #if defined(USE_INSTANCING) && defined(USE_MAP) && !defined(ENEMY)
+      #if defined(USE_INSTANCING) && defined(USE_MAP) && !defined(ENEMY) && !defined(FIGURE)
         vec3 size = vec3(instanceMatrix[0].x, instanceMatrix[1].y, instanceMatrix[2].z);
         vMapUv *= abs(normal.x) > 0.5 ? size.zy : abs(normal.y) > 0.5 ? size.xz : size.xy;
       #endif

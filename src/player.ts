@@ -10,6 +10,14 @@ export const weapons = {
   pistol: { damage: 40, head: 2, cooldown: 0.22, magazine: 12, reload: 2.2, still: 0.001, moving: 0.023, ttk: 0.44 },
   pipe: { damage: 25, duration: 0.6, impact: 0.22, cost: 15, reach: 2, ttk: 2.02 },
 };
+/** Pump shotgun: per pellet damage, full to `near` metres and nothing at `far`. */
+export const SHOTGUN = {
+  pellets: 8, damage: 14, head: 1.6, cone: 3.2 * Math.PI / 180, near: 8, far: 18,
+  tube: 5, pump: 0.85, shell: 0.55, noise: 32, push: 0.4, pushRange: 4,
+  /** Brutes are thick enough to soak up most of the shot, and one blast never takes more than `bossCap` off The Super. */
+  brute: 0.45, bossCap: 90,
+};
+export type WeaponId = 'pipe' | 'pistol' | 'shotgun';
 export const MAG = weapons.pistol.magazine, RELOAD_T = weapons.pistol.reload, SWING_T = weapons.pipe.duration, SWING_COST = weapons.pipe.cost;
 
 export type Collide = (x: number, z: number, r: number, out: Pt) => void;
@@ -24,7 +32,9 @@ export class Player {
   floorY = 0;
   get eyeY() { return this.floorY + this.eye; }
   health = 100; stamina = 100; staminaDelay = 0; exhausted = false;
-  weapon: 'pipe' | 'pistol' = 'pistol';
+  weapon: WeaponId = 'pistol';
+  /** Shells can be carried before the gun is found. */
+  hasShotgun = false; tube = 0; shells = 0; private loadK = 0;
   mag = MAG; reserve = 24; reloadT = 0; fireCd = 0; swingT = 0; swingHit = true;
   boards = 0; fuel = 0; god = false; dead = false;
   damageFlash = 0; shake = 0; bob = 0; stepAcc = 0; recoil = 0; muzzleT = 0;
@@ -40,6 +50,9 @@ export class Player {
   muzzle = new THREE.PointLight(0xffc070, 0, 12, 1.5);
   vmPistol = new THREE.Group();
   vmPipe = new THREE.Group();
+  vmShotgun = new THREE.Group();
+  barrelTip = new THREE.Vector3();
+  private pump = new THREE.Group(); private loadHand = new THREE.Group(); private casing!: THREE.Mesh;
   private tmp: Pt = { x: 0, z: 0 };
 
   constructor() {
@@ -71,7 +84,78 @@ export class Player {
     arm2.position.set(0, -0.1, 0.22);
     this.vmPipe.add(pipe, joint, hand2, arm2);
     cam.add(this.vmPipe);
+    this.buildShotgun();
+    cam.add(this.vmShotgun);
     this.syncCamera(0);
+  }
+
+  /** Seconds to push one shell in. The reload upgrade counts here too. */
+  get shellTime() { return SHOTGUN.shell * this.reloadTime / RELOAD_T; }
+
+  /** Long and heavy: steel over a walnut fore-end that slides, with the left hand on it. */
+  private buildShotgun() {
+    const steel = mat(0x464d56), worn = mat(0x69727b), wood = mat(0x8a5630), skin = mat(0xb48a6a), sleeve = mat(0x33485e), red = mat(0xb02a1c), brass = mat(0xc79a3c);
+    const part = (to: THREE.Group, m: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, ry = 0) => {
+      const o = new THREE.Mesh(boxGeo(w, h, d), m);
+      o.position.set(x, y, z); o.rotation.set(rx, ry, 0); to.add(o);
+      return o;
+    };
+    const tube = (r: number, len: number, m: THREE.Material, y: number, z: number) => {
+      const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 8), m);
+      o.rotation.x = Math.PI / 2; o.position.set(0, y, z); this.vmShotgun.add(o);
+    };
+    const g = this.vmShotgun;
+    part(g, steel, 0.056, 0.085, 0.26, 0, 0, 0);
+    part(g, worn, 0.012, 0.035, 0.09, 0.027, 0.012, -0.02);       // ejection port
+    part(g, worn, 0.02, 0.012, 0.2, 0, 0.046, -0.02);
+    // Short enough to stay out of the flashlight, which would burn the muzzle white.
+    tube(0.02, 0.44, steel, 0.024, -0.34); tube(0.017, 0.36, worn, -0.022, -0.29);
+    part(g, steel, 0.028, 0.056, 0.022, 0, 0, -0.455);            // band that joins barrel and tube
+    part(g, brass, 0.01, 0.014, 0.01, 0, 0.05, -0.55);
+    part(g, wood, 0.05, 0.075, 0.13, 0, -0.035, 0.18, 0.3);
+    part(g, wood, 0.055, 0.115, 0.22, 0, -0.085, 0.33, 0.12);
+    part(g, skin, 0.085, 0.095, 0.1, 0.005, -0.065, 0.16, 0.3);
+    part(g, sleeve, 0.095, 0.095, 0.36, 0.05, -0.15, 0.36, 0.3, 0.2);
+    const p = this.pump;
+    part(p, wood, 0.066, 0.062, 0.17, 0, 0, 0);
+    for (const z of [-0.05, 0, 0.05]) part(p, mat(0x63391c), 0.07, 0.05, 0.012, 0, -0.004, z);
+    g.add(p);
+    // The left hand is on the pump, and leaves it to fetch shells.
+    const h = this.loadHand;
+    part(h, skin, 0.1, 0.06, 0.1, -0.005, -0.03, 0, 0, 0.15);
+    part(h, sleeve, 0.09, 0.09, 0.42, -0.1, -0.09, 0.2, 0.25, -0.5);
+    const shell = new THREE.Group();
+    part(shell, red, 0.03, 0.03, 0.055, 0, 0, 0); part(shell, brass, 0.032, 0.032, 0.018, 0, 0, 0.035);
+    shell.position.set(0.012, 0.022, -0.05); shell.name = 'shell'; h.add(shell);
+    g.add(h);
+    this.casing = part(g, red, 0.024, 0.024, 0.06, 0, 0, 0);
+    part(this.casing as unknown as THREE.Group, brass, 0.026, 0.026, 0.018, 0, 0, 0.032);
+  }
+
+  private poseShotgun(dt: number, bobX: number, bobY: number) {
+    const span = (a: number, b: number, t: number) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
+    const loading = this.reloadT > 0 && this.fireCd <= 0;
+    this.loadK += ((loading ? 1 : 0) - this.loadK) * (1 - Math.exp(-14 * dt));
+    if (this.fireCd > 0) this.loadK = 0;
+    const t = SHOTGUN.pump - this.fireCd, live = this.fireCd > 0;
+    const back = live ? span(0.26, 0.42, t) - span(0.48, 0.66, t) : 0, k = this.loadK, r = this.recoil;
+    const g = this.vmShotgun;
+    g.position.set(0.19 + bobX - k * 0.06, -0.185 + bobY * 0.6 + r * 0.012 - back * 0.018 + k * 0.03, -0.37 + r * 0.075 + back * 0.015);
+    g.rotation.set(r * 0.13 - back * 0.05 + k * 0.32, 0.035 + back * 0.05 + k * 0.32, back * 0.12 - k * 0.55);
+    this.barrelTip.set(0, 0.024, -0.6).applyEuler(g.rotation).add(g.position);
+    this.pump.position.set(0, -0.026, -0.29 + back * 0.12);
+    // From below the frame, up to the loading port and forward with the shell.
+    const u = loading ? Math.min(1, 1 - this.reloadT / this.shellTime) : 1;
+    const up = span(0, 0.5, u), push = span(0.55, 0.85, u), h = this.loadHand;
+    h.position.set(-0.06 * (1 - up) * k, (-0.026 - 0.035) + (up * 0.005 - (1 - up) * 0.22) * k, (-0.29 + back * 0.12) * (1 - k) + (0.02 + (1 - up) * 0.12 - push * 0.07) * k);
+    h.getObjectByName('shell')!.visible = loading && k > 0.3 && push < 0.95;
+    // The spent shell hops out to the right as the pump comes back.
+    const fly = live ? (t - 0.36) / 0.3 : -1;
+    this.casing.visible = fly > 0 && fly < 1;
+    if (this.casing.visible) {
+      this.casing.position.set(0.04 + fly * 0.34, 0.02 + fly * 0.26 - fly * fly * 0.42, -0.03 + fly * 0.05);
+      this.casing.rotation.set(fly * 7, fly * 5, 0);
+    }
   }
 
   look(dx: number, dy: number) {
@@ -178,9 +262,10 @@ export class Player {
       cam.position.y += (Math.random() - 0.5) * 0.08 * k;
     }
 
-    const pistol = this.weapon === 'pistol';
-    this.vmPistol.visible = pistol; this.vmPipe.visible = !pistol;
-    if (pistol) {
+    const pistol = this.weapon === 'pistol', shotgun = this.weapon === 'shotgun';
+    this.vmPistol.visible = pistol; this.vmPipe.visible = this.weapon === 'pipe'; this.vmShotgun.visible = shotgun;
+    if (shotgun) this.poseShotgun(_dt, bobX, bobY);
+    else if (pistol) {
       const rl = this.reloadT > 0 ? Math.sin(Math.min(1, (this.reloadTime - this.reloadT) / this.reloadTime) * Math.PI) : 0;
       this.vmPistol.position.set(0.2 + bobX, -0.19 + bobY * 0.6 - rl * 0.25, -0.45 + this.recoil * 0.06);
       this.vmPistol.rotation.set(this.recoil * 0.35 - rl * 0.9, 0.04, rl * 0.5);

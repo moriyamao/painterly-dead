@@ -20,6 +20,8 @@ export function buildStairs(L: Level, floor: number) {
   wall(34.1, x0, 4, front, () => skin(34.2, (4 + front) / 2, 0.2, front - 4));
   wall(mid - 0.1, mid + 0.1, landing, front, () => skin(mid, (landing + front) / 2, 0.2, front - landing));
   skin((x0 + x1) / 2, z0 + 0.05, x1 - x0, 0.1); skin(x1 + 0.05, z0 + depth / 2, 0.1, depth);
+  // The same tile, flat on the outer wall, carries on over the clear landing to where each hall's own finish begins.
+  if (floor) { const z = front + 1; k.box(37.895, 0, z, 0.012, 1.1, 2, OLIVE, 'tiles'); k.box(37.893, 1.1, z, 0.02, 0.08, 2, LINE); k.box(37.895, 1.18, z, 0.012, RISE - 1.18, 2, BONE, 'grunge'); }
 
   const flight = (x: number, w: number, base: number, up: boolean) => {
     const n = 10, run = (foot - landing) / n, rise = RISE / 2 / n;

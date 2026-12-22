@@ -14,6 +14,20 @@ export function pollPad(g: Game, dt: number) {
     return;
   }
   connected = true;
+  if (g.talk) {
+    // Up and down choose, A answers, Start still pauses. Buttons already down when it opened do not count.
+    p.stick.x = p.stick.y = 0;
+    let down = 0;
+    for (let i = 0; i < pad.buttons.length; i++) if (pad.buttons[i].pressed) down |= 1 << i;
+    if (pad.axes[1] < -0.6) down |= 1 << 12; else if (pad.axes[1] > 0.6) down |= 1 << 13;
+    const pressed = down & ~held;
+    held = down;
+    if (pressed & 1 << 12) g.talk.move(-1);
+    if (pressed & 1 << 13) g.talk.move(1);
+    if (pressed & 1) g.interactPress(); else if (!(down & 1)) g.interactRelease();
+    if (pressed & 512) g.pause();
+    return;
+  }
   p.stick.x = axis(pad.axes[0]); p.stick.y = -axis(pad.axes[1]);
   p.look(axis(pad.axes[2]) * dt * 1150, axis(pad.axes[3]) * dt * 850);
   let down = 0;
@@ -22,7 +36,7 @@ export function pollPad(g: Game, dt: number) {
   if (pressed & 1) g.interactPress();
   if (held & ~down & 1) g.interactRelease();
   if (pressed & 4) g.reload();
-  if (pressed & 8) g.switchWeapon(p.weapon === 'pipe' ? 'pistol' : 'pipe');
+  if (pressed & 8) g.cycleWeapon();
   if (pressed & 128) g.wantFire = true;
   if (pressed & 512) g.pause();
   held = down;

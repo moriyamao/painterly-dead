@@ -3,7 +3,7 @@ import type { Painter, PresetName } from './painter';
 
 const actions: Record<string, string> = {
   KeyW: 'Forward', KeyS: 'Back', KeyA: 'Left', KeyD: 'Right', ShiftLeft: 'Sprint', KeyC: 'Crouch',
-  Space: 'Attack', KeyE: 'Use', KeyR: 'Reload', Digit1: 'Pipe', Digit2: 'Pistol', KeyF: 'Light',
+  Space: 'Attack', KeyE: 'Use', KeyR: 'Reload', Digit1: 'Pipe', Digit2: 'Pistol', KeyF: 'Light', Digit3: 'Shotgun',
 };
 const codes = Object.keys(actions);
 const validCode = /^(Key[A-OQ-Z]|Digit[0-9]|ShiftLeft|Space|ControlLeft|ControlRight)$/;
@@ -24,6 +24,8 @@ function load(): typeof defaults {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return defaults;
     // Migrate the original three-field save.
     const s = Object.keys(raw).length === 3 && 'sens' in raw && 'vol' in raw && 'boil' in raw ? { ...defaults, ...raw } : raw;
+    // Keys saved before there was a shotgun: give it 3, or the first number that is free.
+    if (Array.isArray(s.keys) && s.keys.length === codes.length - 1) s.keys = [...s.keys, [3, 4, 5, 6, 7, 8, 9, 0, 1, 2].map(n => 'Digit' + n).find(k => !s.keys.includes(k))];
     for (const [key, def] of Object.entries(defaults)) {
       if (typeof s[key] !== typeof def) return defaults;
     }
@@ -125,7 +127,7 @@ export function bindSettings(game: () => Game, painter: Painter, setPreset: (p: 
     document.querySelectorAll<HTMLElement>('.keys.deskOnly.controls').forEach(line => {
       line.textContent = codes.slice(0,4).map(binding).join('') + ' move · Mouse look · ' + binding('ShiftLeft') +
         ' sprint · ' + binding('KeyC') + ' crouch · Click / ' + binding('Space') + ' attack · ' + binding('KeyR') + ' reload · ' +
-        binding('Digit1') + '/' + binding('Digit2') + ' weapons · ' + binding('KeyE') + ' use (hold to barricade) · ' + binding('KeyF') + ' light · Esc pause';
+        binding('Digit1') + '/' + binding('Digit2') + '/' + binding('Digit3') + ' weapons · ' + binding('KeyE') + ' use (hold to barricade) · ' + binding('KeyF') + ' light · Esc pause';
     });
     $('lockHint').textContent = 'Click to capture the mouse, or drag to look. ' + binding('Space') + ' attacks.';
   };
