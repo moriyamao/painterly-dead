@@ -454,7 +454,7 @@ export class Level {
     this.box(x - 1.9, x - 0.6, h + 0.1, h + 1.1, z - 0.7, z + 0.8, leaf2, false);
   }
   private shell(x0: number, x1: number, z0: number, z1: number, h: number, color: number) {
-    const face = mat(color, 'facade');
+    const face = x0 >= 36 || (x0 === -38 && z0 < 0) ? mat(0xc2d5e2, 'curtainWall') : mat(color, 'facade');
     this.box(x0, x1, 0, h, z0, z1, face);
     this.box(x0 - 0.3, x1 + 0.3, h, h + 0.4, z0 - 0.3, z1 + 0.3, mat(C.plasterDark, 'grunge'), false);
     // All upper floors sit on the original solid footprint.

@@ -20,6 +20,7 @@ try {
     game.phase = 'playing';
     const [x,z,tx,tz,y] = ({
       shed: [59,29,68,32,2.2], pond: [57,25,52,30,0.55],
+      facade: [48,49,50,58,4],
       city: [-10,20,-12,58,11], cars: [-5,2,-10,7,1.3],
     })[view] || [14,25,16,32,1.1];
     game.player.x = x;

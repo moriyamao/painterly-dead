@@ -51,3 +51,7 @@ Build and Edge 30/30. Lit Medium 60 fps both, 16.7 ms median, scene 2.08 to 2.22
 ### Step the skyline and add rooftop tanks and a Deco spire
 
 Medium city before and skyline 60 fps, median 16.7 ms. Build, boot, open world and flicker passed on Edge. Infill beyond perimeter. Next glass and cladding.
+
+### Paint limestone courses and varied curtain wall interiors
+
+Build and three Edge checks passed. Close facade 60 fps, 16.7 ms. Static simulated rooms with 16 variations, no parallax. Next cars.

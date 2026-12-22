@@ -229,6 +229,11 @@ export function textures() {
   // one condo bay per 2 m tile: plaster, a dark window and a balcony ledge
   const facade = makeTex(41, (ctx, s, r) => {
     ctx.fillStyle = '#c9c9c9'; ctx.fillRect(0, 0, s, s);
+    // Pale limestone courses, broken joints and ochre mineral wash.
+    for (let row = 0; row < 4; row++) for (let col = -1; col < 2; col++) {
+      ctx.fillStyle = 'hsl(39, 18%, ' + (70 + r() * 23) + '%)';
+      ctx.fillRect(col * 128 + row % 2 * 64, row * 64, 125, 60);
+    }
     blotches(ctx, s, r, 50, 110, 240);
     ctx.fillStyle = '#2b3a55'; ctx.fillRect(56, 50, 144, 130);
     ctx.fillStyle = '#3d5278'; ctx.fillRect(62, 56, 60, 118);
@@ -276,16 +281,45 @@ export function textures() {
     ctx.fillStyle = shade; ctx.fillRect(-76, -76, 152, 152);
   });
 
+  // Paint the recess, ceiling and furnishings into opaque glass. No extra scene pass.
+  const bay = makeTex(145, (ctx, s) => {
+    ctx.fillStyle = '#182736'; ctx.fillRect(0, 0, s, s);
+    const tint = ctx.createLinearGradient(0, 0, 0, s);
+    tint.addColorStop(0, '#93b7c4'); tint.addColorStop(1, '#2d4055');
+    ctx.fillStyle = tint; ctx.fillRect(6, 7, 244, 225);
+    ctx.fillStyle = '#314051'; ctx.fillRect(36, 39, 184, 152);
+    ctx.fillStyle = '#b19777'; ctx.fillRect(151, 55, 43, 115);
+    ctx.fillStyle = '#182737'; ctx.fillRect(54, 118, 92, 60); ctx.fillRect(128, 155, 58, 23);
+    ctx.fillStyle = '#adcde850';
+    ctx.beginPath(); ctx.moveTo(60, 7); ctx.lineTo(142, 7); ctx.lineTo(85, 232); ctx.lineTo(6, 232); ctx.fill();
+    ctx.fillStyle = '#14202a'; ctx.fillRect(119, 0, 15, s); ctx.fillRect(0, 188, s, 9);
+    ctx.fillStyle = '#739598'; ctx.fillRect(0, 235, s, 7);
+  });
+  const curtainWall = makeTex(146, (ctx, s, r) => {
+    const w = s / 4;
+    for (let i = 0; i < 16; i++) {
+      ctx.save();
+      ctx.translate(i % 4 * w, Math.floor(i / 4) * w);
+      if (r() < .5) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+      ctx.drawImage(bay.image as HTMLCanvasElement, 0, 0, w, w);
+      ctx.fillStyle = '#182537';
+      ctx.globalAlpha = .1 + .75 * r(); ctx.fillRect(0, 0, w, w);
+      ctx.fillStyle = r() < .3 ? '#af976f' : '#354458';
+      ctx.fillRect(2, 2, w - 4, r() * 38);
+      ctx.restore();
+    }
+  });
+  curtainWall.repeat.set(.25, .25);
   const grass = makeTex(53, (ctx, s, r) => {
     ctx.fillStyle = '#b9b9b9'; ctx.fillRect(0, 0, s, s);
     blotches(ctx, s, r, 120, 60, 255);
     for (let i = 0; i < 900; i++) { const v = 90 + Math.floor(r() * 160); ctx.fillStyle = `rgba(${v},${v},${v},0.5)`; ctx.fillRect(r() * s, r() * s, 2, 5 + r() * 6); }
   });
-  _tex = { grunge, boucle, stone, kilim, planks, peeling, shingles, tiles, facade, grass };
+  _tex = { curtainWall, grunge, boucle, stone, kilim, planks, peeling, shingles, tiles, facade, grass };
   return _tex;
 }
 
-export type TexName = 'boucle' | 'stone' | 'kilim' | 'peeling' | 'shingles' | 'grunge' | 'planks' | 'tiles' | 'facade' | 'grass' | 'none';
+export type TexName = 'curtainWall' | 'boucle' | 'stone' | 'kilim' | 'peeling' | 'shingles' | 'grunge' | 'planks' | 'tiles' | 'facade' | 'grass' | 'none';
 const cache = new Map<string, THREE.MeshLambertMaterial>();
 
 /** Shared (cached) Lambert material. */
