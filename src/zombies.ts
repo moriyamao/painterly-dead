@@ -140,6 +140,13 @@ export class Zombie {
     this.head.add(eyeL, eyeR, jaw);
     this.armL = limb(0.13, 0.64, 0.14, skin, -0.33 * thin, 1.46);
     this.armR = limb(0.13, 0.64, 0.14, skin, 0.33 * thin, 1.46);
+    if (type === 'runner') {
+      // Keep the head close to its hit volume and carry the shoulders forward.
+      this.head.position.set(0, 1.61, .19);
+      this.armL.position.z = this.armR.position.z = .14;
+      this.armL.rotation.z = -.38;
+      this.armR.rotation.z = .38;
+    }
     g.add(this.torso, this.head);
     if (type === 'boss') {
       const cap = part(0.3, 0.09, 0.36, mat(0x1c2a3a));
@@ -400,8 +407,13 @@ export class Zombie {
     } else if (this.breaking) {
       const f = Math.sin(performance.now() * 0.012 + this.id);
       aL = -1.6 + f * 0.6; aR = -1.6 - f * 0.6;
+    } else if (this.type === 'runner') {
+      aL = -.48 - sw * 1.18;
+      aR = -.48 + sw * 1.18;
+      this.legL.rotation.x = sw * .78;
+      this.legR.rotation.x = -sw * .78;
     }
-    this.torso.rotation.x = this.type === 'runner' ? 0.3 : 0.1;
+    this.torso.rotation.x = this.type === 'runner' ? .48 : .1;
     this.head.rotation.z = Math.sin(this.walkPhase * 0.5 + this.id) * 0.18;
     if (this.state === 'telegraph') {
       // wind-up: hunch down, arms back, eyes flare

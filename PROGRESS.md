@@ -63,3 +63,7 @@ Build and three Edge checks passed. Medium cars 60 fps both, median 16.7 ms. Rec
 ### Cut out painted leaf sprays and vary tree crowns
 
 Exterior complete. Medium city 60 fps and 16.7 ms median before and after, 49 to 58 draws. Alpha test avoids blended depth. Build and full Edge tests 30/30. Next Runner pose comparison.
+
+### Distinguish the Runner with a forward lean and wider stride
+
+Used existing thin Runner design as no separate plan was found. Two-enemy comparison 60 fps both, 16.7 ms median, 79 draws and 514044 triangles. Build and Edge 30/30 including 10 waves. All visual steps complete. Next check headshot alignment and motion by hand and profile sustained cap gameplay. All numbers here are static 240-frame samples, not stress tests.

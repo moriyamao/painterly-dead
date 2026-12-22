@@ -30,7 +30,18 @@ try {
     game.player.flashlight.intensity = 0;
     for (const c of game.level.ceiling) { c.light.intensity = c.base; c.mat.emissiveIntensity = 1.6; }
     for (const z of game.zombies) z.group.visible = false;
-    game.batch.sync([]);
+    const crowd = [];
+    if (view === 'runner') {
+      for (const [kind, dx] of [['walker', 0], ['runner', 1.5]]) {
+        const zombie = game.spawnZombie(kind, x + dx, z + 3.5);
+        zombie.yaw = Math.PI + .7;
+        zombie.state = 'wander';
+        zombie.walkPhase = 1;
+        zombie.animate(0);
+        crowd.push(zombie);
+      }
+    }
+    game.batch.sync(crowd);
     painter.adaptive = false;
     painter.boil = false;
     painter.profile = true;
