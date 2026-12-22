@@ -18,6 +18,38 @@ const CHARGE_TELEGRAPH = 1.2, CHARGE_DMG = 35, CHARGE_SPEED = 11;
 /** The Super never leaves the stairwell lobby: its path targets are clamped to this rectangle. */
 export const BOSS_LEASH = { minX: 26.7, maxX: 37.5, minZ: 4.4, maxZ: 15.5 };
 
+/** Unit block with cut corners: sloped at the top, widest near it, narrowing downwards. Every Walker part uses it. */
+function taperGeo(): THREE.BufferGeometry {
+  // [height, half width, half depth] of each ring, bottom to top
+  const rings = [[-0.5, 0.36, 0.38], [0.24, 0.5, 0.5], [0.5, 0.35, 0.37]];
+  const corners = [[1, 0.5], [0.5, 1], [-0.5, 1], [-1, 0.5], [-1, -0.5], [-0.5, -1], [0.5, -1], [1, -0.5]];
+  const at = (ring: number, i: number) => {
+    const [y, w, d] = rings[ring], [x, z] = corners[i % 8];
+    return [x * w, y, z * d];
+  };
+  const pos: number[] = [];
+  for (let i = 0; i < 8; i++) {
+    for (let k = 0; k < 2; k++) {
+      const a = at(k, i), b = at(k, i + 1), c = at(k + 1, i + 1), d = at(k + 1, i);
+      pos.push(...a, ...d, ...c, ...a, ...c, ...b);
+    }
+    if (i > 0 && i < 7) pos.push(...at(0, 0), ...at(0, i), ...at(0, i + 1), ...at(2, 0), ...at(2, i + 1), ...at(2, i));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(pos.flatMap((_, i) => i % 3 ? [] : [(pos[i] + pos[i + 2]) * 0.5, pos[i + 1] * 0.5]), 2));
+  g.computeVertexNormals(); // unshared vertices, so the planes stay flat
+  return g;
+}
+const taper = taperGeo();
+/** Faint, muted yellow: enough to find a Walker in the dark, far below the attack flare. */
+const WALKER_EYE = 0x74642a;
+
+// The Walker's gait. Lengths in metres at scale 1; the phase advances with distance, so planted feet do not skate.
+const THIGH = 0.41, SHIN = 0.41, HIP_Y = 0.85, ANKLE_Y = 0.08, WALKER_CADENCE = 5.6;
+const STRIDE = (Math.PI * 2) / WALKER_CADENCE;
+const smooth = (t: number) => t * t * (3 - 2 * t);
+
 function lerpAngle(a: number, b: number, t: number): number {
   let d = (b - a) % (Math.PI * 2);
   if (d > Math.PI) d -= Math.PI * 2;
@@ -28,12 +60,14 @@ function lerpAngle(a: number, b: number, t: number): number {
 let nextId = 1;
 const cube = boxGeo(1, 1, 1);
 
-/** The pose hierarchy stays off-scene. Only three draws are needed for the crowd. */
+/** The pose hierarchy stays off-scene. At most five draws are needed for the crowd. */
 export class ZombieBatch {
   private body = new THREE.InstancedMesh(cube, markEnemy(uniqueMat(0xffffff, 'grunge')), 96 * 11);
   private eyes = new THREE.InstancedMesh(cube, markEnemy(uniqueMat(0x201008, 'none', 0xff381a)), 96 * 2);
   private flare = new THREE.InstancedMesh(cube, markEnemy(uniqueMat(0xff7755, 'none', 0xff3010, 6)), 96 * 2);
-  private meshes = [this.body, this.eyes, this.flare];
+  private tapered = new THREE.InstancedMesh(taper, this.body.material, 96 * 24);
+  private dull = new THREE.InstancedMesh(taper, markEnemy(uniqueMat(0x6b5f2c, 'none', WALKER_EYE)), 96 * 2);
+  private meshes = [this.body, this.eyes, this.flare, this.tapered, this.dull];
 
   constructor(scene: THREE.Scene) {
     for (const mesh of this.meshes) {
@@ -43,8 +77,10 @@ export class ZombieBatch {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       scene.add(mesh);
     }
-    this.body.setColorAt(0, new THREE.Color());
-    this.body.instanceColor!.setUsage(THREE.DynamicDrawUsage);
+    for (const mesh of [this.body, this.tapered]) {
+      mesh.setColorAt(0, new THREE.Color());
+      mesh.instanceColor!.setUsage(THREE.DynamicDrawUsage);
+    }
   }
 
   sync(zombies: Zombie[]) {
@@ -54,16 +90,22 @@ export class ZombieBatch {
       z.group.updateMatrixWorld();
       const angry = z.state === 'telegraph' || z.state === 'charge' || (z.state === 'attack' && z.windingUp);
       for (const part of z.parts) {
-        const mesh = part.material.emissive.r ? (angry ? this.flare : this.eyes) : this.body;
-        if (mesh === this.body) mesh.setColorAt(mesh.count, part.material.color);
+        const own = part.geometry === taper;
+        const mesh = part.material.emissive.r ? (angry ? this.flare : own ? this.dull : this.eyes) : own ? this.tapered : this.body;
+        if (mesh.instanceColor) mesh.setColorAt(mesh.count, part.material.color);
         mesh.setMatrixAt(mesh.count++, part.matrixWorld);
       }
     }
     for (const mesh of this.meshes) {
       mesh.visible = mesh.count > 0;
       if (!mesh.visible) continue;
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      // Upload only the slots in use: resending the full buffers every frame can stall the driver.
+      for (const data of [mesh.instanceMatrix, mesh.instanceColor]) {
+        if (!data) continue;
+        data.clearUpdateRanges();
+        data.addUpdateRange(0, mesh.count * data.itemSize);
+        data.needsUpdate = true;
+      }
     }
   }
 
@@ -75,8 +117,8 @@ export class ZombieBatch {
     }
   }
 }
-function part(w: number, h: number, d: number, material: THREE.Material) {
-  const mesh = new THREE.Mesh(cube, material);
+function part(w: number, h: number, d: number, material: THREE.Material, geometry: THREE.BufferGeometry = cube) {
+  const mesh = new THREE.Mesh(geometry, material);
   mesh.scale.set(w, h, d);
   return mesh;
 }
@@ -88,7 +130,12 @@ export class Zombie {
   group = new THREE.Group();
   private legL: THREE.Group; private legR: THREE.Group; private armL: THREE.Group; private armR: THREE.Group;
   private torso: THREE.Mesh; private head: THREE.Group;
-  parts: THREE.Mesh<THREE.BoxGeometry, THREE.MeshLambertMaterial>[] = [];
+  parts: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>[] = [];
+  // Walker only. Everything above the hips, the knees and the feet; stride fades the gait in and out.
+  private upper = new THREE.Group();
+  private kneeL = new THREE.Group(); private kneeR = new THREE.Group();
+  private footL = new THREE.Group(); private footR = new THREE.Group();
+  private stride = 0; private lastPhase = 0; private hang = 0;
   private pathBuffer: Pt[] = [];
   private waypoints: Pt[] = [];
   private lodT = (this.id % 6) / 60;
@@ -148,6 +195,7 @@ export class Zombie {
       this.armR.rotation.z = .38;
     }
     g.add(this.torso, this.head);
+    if (type === 'walker') this.buildWalker(skin, pants);
     if (type === 'boss') {
       const cap = part(0.3, 0.09, 0.36, mat(0x1c2a3a));
       cap.position.set(0, 0.19, 0.03);
@@ -253,7 +301,7 @@ export class Zombie {
     if (dl < 0.25) { this.pathI++; return this.pathI >= path.length; }
     this.move((dx / dl) * speed * dt, (dz / dl) * speed * dt, g);
     this.yaw = lerpAngle(this.yaw, Math.atan2(dx, dz), dt * 8);
-    this.walkPhase += dt * (2.5 + speed * 2.2);
+    this.walkPhase += dt * (this.type === 'walker' ? speed * WALKER_CADENCE : 2.5 + speed * 2.2);
     this.stepT -= dt;
     if (this.stepT <= 0) {
       this.stepT = 0.85 / Math.max(1, speed);
@@ -392,7 +440,118 @@ export class Zombie {
     this.animate(dt);
   }
 
-  private animate(_dt: number) {
+  /**
+   * The tenant: one crooked vertical shape. It faces +z, so its own left is +x: legR and armR
+   * are the dragging foot and the hanging arm, legL and armL the stepping foot and the reach.
+   */
+  private buildWalker(skin: THREE.Material, pants: THREE.Material) {
+    const g = this.group, up = this.upper;
+    const shirt = mat(0x4a4636, 'grunge'), collar = mat(0x5d5844, 'grunge'), slipper = mat(0x77603f, 'grunge');
+    const eye = mat(0x6b5f2c, 'none', WALKER_EYE), mouth = mat(0x2a1512);
+    const add = (to: THREE.Object3D, m: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => {
+      const mesh = part(w, h, d, m, taper);
+      mesh.position.set(x, y, z);
+      mesh.rotation.set(rx, ry, rz);
+      mesh.updateMatrix(); mesh.matrixAutoUpdate = false; // only the joints move
+      to.add(mesh);
+      return mesh;
+    };
+    g.clear();
+    for (const o of [this.head, this.armL, this.armR, this.legL, this.legR]) o.clear();
+
+    // Offsets in the upper body are measured from the hips.
+    up.position.y = HIP_Y;
+    this.torso = add(up, shirt, 0.6, 0.66, 0.36, 0.01, 0.37, 0, 0, 0, -0.17);
+    add(up, pants, 0.46, 0.36, 0.36, 0, 0, 0);
+    add(up, skin, 0.17, 0.2, 0.17, 0.02, 0.66, 0.02);
+    add(up, collar, 0.27, 0.13, 0.36, -0.12, 0.65, 0.03, 0.1, 0, 0.5);
+
+    add(this.head, skin, 0.33, 0.35, 0.33, 0, 0, 0);
+    add(this.head, skin, 0.31, 0.08, 0.1, 0, 0.055, 0.14, 0.2);
+    for (const x of [-0.075, 0.075]) add(this.head, eye, 0.08, 0.045, 0.05, x, 0.005, 0.15);
+    add(this.head, mouth, 0.17, 0.05, 0.05, 0, -0.1, 0.125);
+    this.head.position.set(0.045, 0.84, 0.06);
+
+    // Reaching arm: long loose cuff. Hanging arm: lower shoulder, sleeve rolled into a thick band.
+    this.armL.position.set(-0.27, 0.6, 0.02);
+    add(this.armL, shirt, 0.22, 0.5, 0.23, 0, -0.2, 0);
+    add(this.armL, shirt, 0.19, 0.12, 0.2, 0, -0.43, 0, Math.PI);
+    add(this.armL, skin, 0.13, 0.24, 0.14, 0, -0.55, 0);
+    add(this.armL, skin, 0.17, 0.2, 0.1, 0, -0.71, 0.01);
+    this.armR.position.set(0.3, 0.47, 0);
+    add(this.armR, shirt, 0.21, 0.34, 0.23, 0, -0.12, 0);
+    add(this.armR, collar, 0.22, 0.11, 0.23, 0, -0.29, 0);
+    add(this.armR, skin, 0.14, 0.38, 0.15, 0, -0.46, 0.02, -0.1);
+    add(this.armR, skin, 0.16, 0.22, 0.11, 0, -0.7, 0.05, -0.15);
+
+    for (const [leg, knee, foot, x, out] of [[this.legL, this.kneeL, this.footL, -0.12, -0.08], [this.legR, this.kneeR, this.footR, 0.14, 0.42]] as const) {
+      leg.position.set(x, HIP_Y, 0);
+      add(leg, pants, 0.24, 0.54, 0.27, 0, -0.2, 0);
+      knee.position.y = -THIGH;
+      add(knee, pants, 0.2, 0.46, 0.22, 0, -0.2, 0);
+      foot.position.y = -SHIN;
+      foot.rotation.order = 'YXZ';
+      foot.rotation.y = out;
+      add(foot, slipper, 0.19, 0.15, 0.36, 0, -0.015, 0.06, Math.PI);
+      knee.add(foot); leg.add(knee);
+    }
+    up.add(this.head, this.armL, this.armR);
+    g.add(up, this.legL, this.legR);
+  }
+
+  /** Bend one leg so its sole is `lift` off the floor, `z` ahead of the hip, tipped by `pitch` (toe down is positive). */
+  private placeFoot(leg: THREE.Group, knee: THREE.Group, foot: THREE.Group, hip: number, lift: number, z: number, pitch: number) {
+    // A tipped foot pivots on its toe or heel, so the ankle rides up instead of the sole sinking.
+    const drop = hip - ANKLE_Y - lift - Math.sin(Math.abs(pitch)) * (pitch > 0 ? 0.2 : 0.1);
+    const d = Math.min(THIGH + SHIN - 0.002, Math.hypot(drop, z));
+    const bend = Math.acos((THIGH * THIGH + d * d - SHIN * SHIN) / (2 * THIGH * d));
+    const fold = Math.PI - Math.acos((THIGH * THIGH + SHIN * SHIN - d * d) / (2 * THIGH * SHIN));
+    leg.position.y = hip;
+    leg.rotation.x = -Math.atan2(z, drop) - bend;
+    knee.rotation.x = fold;
+    foot.rotation.x = pitch - leg.rotation.x - fold;
+  }
+
+  /** Right foot steps and takes the weight; the left toe scrapes up behind it, never leaving the floor. */
+  private shuffle(dt: number) {
+    const moving = this.walkPhase !== this.lastPhase;
+    this.lastPhase = this.walkPhase;
+    this.stride += ((moving ? 1 : 0) - this.stride) * Math.min(1, dt * 8);
+    const k = this.stride, u = (this.walkPhase / (Math.PI * 2)) % 1;
+    const weight = Math.sin(u * Math.PI * 2 + 0.35); // 1 = over the right foot
+    // Up over each planted leg, down between steps, and lower on the bad side.
+    const hip = HIP_Y + 0.02 - k * (0.045 + 0.03 * Math.cos(u * Math.PI * 4 - 0.5) + 0.018 * Math.max(0, -weight));
+
+    const RIGHT = 0.62, LEFT = 0.55, REACH = 0.34, SHORT = 0.12;
+    let z: number, lift = 0, pitch = 0;
+    if (u < RIGHT) {
+      z = REACH - u * STRIDE;
+      const heel = Math.max(0, (u / RIGHT - 0.7) / 0.3);
+      pitch = heel * 0.45 - 0.28 * Math.max(0, 1 - u / 0.08);
+    } else {
+      const t = (u - RIGHT) / (1 - RIGHT), back = REACH - RIGHT * STRIDE;
+      z = back + (REACH - back) * smooth(t);
+      lift = 0.05 * Math.sin(Math.PI * t);
+      pitch = 0.45 - 0.73 * t;
+    }
+    this.placeFoot(this.legL, this.kneeL, this.footL, hip, lift * k, 0.05 + (z - 0.05) * k, pitch * k);
+
+    const trail = SHORT - (1 - LEFT) * STRIDE;
+    if (u >= LEFT) { z = SHORT - (u - LEFT) * STRIDE; pitch = 0.12; }
+    else {
+      const t = u / LEFT;
+      z = trail + (SHORT - trail) * smooth(t);
+      pitch = 0.12 + 0.5 * Math.sin(Math.PI * t);
+    }
+    this.placeFoot(this.legR, this.kneeR, this.footR, hip, 0, -0.05 + (z + 0.05) * k, pitch * k);
+
+    this.upper.position.y = hip;
+    this.upper.rotation.set(0.05 + 0.025 * k * weight, 0.07 * k * weight, (0.045 * weight - 0.01) * k);
+    this.head.rotation.set(0.1 + 0.07 * k * weight, 0, -0.22 - 0.05 * k * weight);
+    return weight * k;
+  }
+
+  private animate(dt: number) {
     const g = this.group;
     g.position.set(this.x, 0, this.z);
     g.rotation.y = this.yaw;
@@ -413,8 +572,19 @@ export class Zombie {
       this.legL.rotation.x = sw * .78;
       this.legR.rotation.x = -sw * .78;
     }
-    this.torso.rotation.x = this.type === 'runner' ? .48 : .1;
-    this.head.rotation.z = Math.sin(this.walkPhase * 0.5 + this.id) * 0.18;
+    if (this.type === 'walker') {
+      const weight = this.shuffle(dt);
+      if (this.state !== 'attack' && !this.breaking) {
+        aL = (this.alerted ? -1.3 : -0.75) - weight * 0.12;
+        aR = 0.06 + weight * 0.1;
+      }
+      // The hanging arm swings up into an attack instead of snapping.
+      aR = this.hang += (aR - this.hang) * Math.min(1, dt * 14);
+      this.armL.rotation.z = 0.06; this.armR.rotation.z = 0.2;
+    } else {
+      this.torso.rotation.x = this.type === 'runner' ? .48 : .1;
+      this.head.rotation.z = Math.sin(this.walkPhase * 0.5 + this.id) * 0.18;
+    }
     if (this.state === 'telegraph') {
       // wind-up: hunch down, arms back, eyes flare
       const k = this.stateT / CHARGE_TELEGRAPH;
