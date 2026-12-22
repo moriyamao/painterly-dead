@@ -310,16 +310,28 @@ export function textures() {
     }
   });
   curtainWall.repeat.set(.25, .25);
+  // Broad overlapping leaf sprays. Empty texels are discarded before either MRT write.
+  const canopy = makeTex(133, (ctx, s, r) => {
+    for (let i = 0; i < 24; i++) {
+      const x = r() * s, y = r() * s, bend = r() * 2 - 1;
+      for (let j = -2; j <= 2; j++) {
+        ctx.fillStyle = ['#8b9861', '#597363', '#b6be71', '#748955'][Math.floor(r() * 4)];
+        ctx.beginPath();
+        ctx.ellipse(x + j * 14, y + Math.abs(j) * 9, 13, 28, bend + j * 0.43, 0, 6.29);
+        ctx.fill();
+      }
+    }
+  });
   const grass = makeTex(53, (ctx, s, r) => {
     ctx.fillStyle = '#b9b9b9'; ctx.fillRect(0, 0, s, s);
     blotches(ctx, s, r, 120, 60, 255);
     for (let i = 0; i < 900; i++) { const v = 90 + Math.floor(r() * 160); ctx.fillStyle = `rgba(${v},${v},${v},0.5)`; ctx.fillRect(r() * s, r() * s, 2, 5 + r() * 6); }
   });
-  _tex = { curtainWall, grunge, boucle, stone, kilim, planks, peeling, shingles, tiles, facade, grass };
+  _tex = { canopy, curtainWall, grunge, boucle, stone, kilim, planks, peeling, shingles, tiles, facade, grass };
   return _tex;
 }
 
-export type TexName = 'curtainWall' | 'boucle' | 'stone' | 'kilim' | 'peeling' | 'shingles' | 'grunge' | 'planks' | 'tiles' | 'facade' | 'grass' | 'none';
+export type TexName = 'canopy' | 'curtainWall' | 'boucle' | 'stone' | 'kilim' | 'peeling' | 'shingles' | 'grunge' | 'planks' | 'tiles' | 'facade' | 'grass' | 'none';
 const cache = new Map<string, THREE.MeshLambertMaterial>();
 
 /** Shared (cached) Lambert material. */
@@ -337,6 +349,7 @@ export function mat(color: number, tex: TexName = 'none', emissive = 0x000000, e
 export function uniqueMat(color: number, tex: TexName = 'none', emissive = 0x000000, emissiveIntensity = 1): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ color, emissive, emissiveIntensity });
   if (tex !== 'none') m.map = textures()[tex];
+  if (tex === 'canopy') m.alphaTest = 0.42;
   return patch(m);
 }
 

@@ -482,10 +482,15 @@ export class Level {
   }
   private tree(x: number, z: number, h = 3.2) {
     this.box(x - 0.22, x + 0.22, 0, h, z - 0.22, z + 0.22, mat(0x3a2a1c, 'planks'));
-    const leaf = mat(0x2f5a34, 'grass'), leaf2 = mat(0x24482c, 'grass');
-    this.box(x - 1.5, x + 1.5, h - 0.4, h + 1.6, z - 1.5, z + 1.5, leaf, false);
-    this.box(x - 1.0, x + 0.9, h + 1.4, h + 2.6, z - 0.9, z + 1.0, leaf2, false);
-    this.box(x - 1.9, x - 0.6, h + 0.1, h + 1.1, z - 0.7, z + 0.8, leaf2, false);
+    const leaf = mat(0x79a86a, 'canopy'), deep = mat(0x547c56, 'canopy');
+    const lean = Math.sin(x + z) * 0.63;
+    this.box(x - 1.28, x + 1.28, h - 0.32, h + 1.63, z - 1.19, z + 1.21, deep, false);
+    this.box(x + lean - 1.01, x + lean + 0.89, h + 0.79, h + 2.54, z - 0.95, z + 1.01, leaf, false);
+    for (const side of [-1, 1]) {
+      const cx = x + side * 1.18, cz = z + side * lean;
+      this.box(cx - 0.73, cx + 0.73, h + side * lean, h + 1.29 + side * lean, cz - 0.77, cz + 0.81, leaf, false);
+      this.box(x + side * lean - 0.72, x + side * lean + 0.72, h, h + 1.26, z + side * 1.21 - 0.59, z + side * 1.21 + 0.59, deep, false);
+    }
   }
   private shell(x0: number, x1: number, z0: number, z1: number, h: number, color: number) {
     const face = x0 >= 36 || (x0 === -38 && z0 < 0) ? mat(0xc2d5e2, 'curtainWall') : mat(color, 'facade');

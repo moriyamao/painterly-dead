@@ -59,3 +59,7 @@ Build and three Edge checks passed. Close facade 60 fps, 16.7 ms. Static simulat
 ### Add damaged cabs, wagons and pickups inside existing car bounds
 
 Build and three Edge checks passed. Medium cars 60 fps both, median 16.7 ms. Recessed doors read as slightly ajar. Next foliage and full suite.
+
+### Cut out painted leaf sprays and vary tree crowns
+
+Exterior complete. Medium city 60 fps and 16.7 ms median before and after, 49 to 58 draws. Alpha test avoids blended depth. Build and full Edge tests 30/30. Next Runner pose comparison.
