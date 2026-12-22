@@ -29,7 +29,10 @@ test('fetch the others, reach the lobby, and hold it through three pushes', asyn
   expect((await page.evaluate(() => { window.__game.advance(0.1); return window.__game.getState(); })).objective.step).toBe('down');
   expect(await walk(page, 30, 13)).toBeLessThan(90);
   const r = await page.evaluate(() => {
-    const g = window.__game, out: any = { start: g.getState().objective.step, peak: 0, early: 0, near: 99, low: 99 };
+    const g = window.__game; let wait = 0;
+    for (; wait < 20 && g.getState().objective.step === 'down'; wait += 0.1) g.advance(0.1);   // the others are a few steps behind
+    const out: any = { wait, start: g.getState().objective.step, peak: 0, early: 0, near: 99, low: 99 };
+    out.people = g.getState().people.map((k: any) => k.x > 25 && k.x < 38 && k.z < 18);
     g.killAllZombies(); g.advance(2.5);
     const t0 = g.getState().time;
     for (let t = 0; t < 120 && g.getState().objective.step === 'siege'; t += 0.5) {
@@ -43,6 +46,8 @@ test('fetch the others, reach the lobby, and hold it through three pushes', asyn
     return out;
   });
   expect(r.start).toBe('siege');
+  expect(r.wait).toBeLessThan(12);
+  expect(r.people).toEqual([true, true, true]);
   expect(r.early).toBe(0);
   expect(r.peak).toBeGreaterThanOrEqual(8);
   expect(r.peak).toBeLessThanOrEqual(16);
@@ -91,5 +96,35 @@ test('every Act 3 checkpoint can be continued', async ({ page }) => {
     expect(s.objective.step, id).toBe(id);
     expect(s.zombies.filter((z: any) => z.type === 'boss').length, id).toBe(id === 'final' ? 1 : 0);
   }
+  expect(errors).toEqual([]);
+});
+
+test('the survivors pull their weight in the siege and get on the bus', async ({ page }) => {
+  const errors = await boot(page);
+  await to(page, 'siege');
+  const r = await page.evaluate(() => {
+    const g = window.__game, out: any = {}; g.killAllZombies(); g.advance(2.5);
+    const at = (id: string) => g.getState().people.find((k: any) => k.id === id);
+    out.posts = g.getState().people.map((k: any) => `${k.x},${k.z}`);
+    // Mr. Okafor's spade: a Walker beside him goes down without the player's help.
+    const o = at('groundskeeper'); g.teleportPlayer(27.5, 0, 9.5);
+    const id = g.spawnZombie('walker', o.x + 1.6, o.z), kills = g.getState().kills;
+    g.advance(8);
+    out.spade = !g.getState().zombies.some((z: any) => z.id === id && z.state !== 'dead'); out.credit = g.getState().kills - kills;
+    // Ines helps when it is needed, and not again at once.
+    g.killAllZombies(); g.advance(2.5);
+    const n = at('nurse'); g.teleportPlayer(n.x + 1.5, 0, n.z + 0.8); g.setGodMode(false);
+    g.damagePlayer(g.getState().player.health - 20); g.setGodMode(true);
+    g.advance(0.2); out.healed = g.getState().player.health; g.advance(3); out.again = g.getState().player.health;
+    return out;
+  });
+  expect(new Set(r.posts).size).toBe(3);
+  expect(r.spade).toBe(true); expect(r.credit).toBe(0);
+  expect(r.healed).toBeCloseTo(50, 0); expect(r.again).toBeCloseTo(50, 0);
+  await to(page, 'run');
+  await page.evaluate(() => { const g = window.__game; g.teleportPlayer(-3, 0, 20); g.lookAt(-10, 20); });
+  const left = await page.evaluate(() => { const g = window.__game; let t = 0; for (; t < 45 && g.getState().people.length; t += 0.5) g.advance(0.5); return { t, n: g.getState().people.length }; });
+  expect(left.n).toBe(0);
+  expect(left.t).toBeLessThan(40);
   expect(errors).toEqual([]);
 });
