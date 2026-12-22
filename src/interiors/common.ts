@@ -479,7 +479,7 @@ export function furnishCorridor(L: Level) {
 export function furnishLobby(L: Level) {
   const k = L.kit, W = 26.1, E = 37.9, N = 4.1, S = 17.9;
   const OLIVE = 0x3f4631, BONE = 0x79756a, SLAB = 0x33363a;
-  for (const [x, z] of [[29.5, 12.5], [31.9, 7.5]]) L.solid(x - 0.3, x + 0.3, 3, z - 0.3, z + 0.3);
+  for (const [x, z] of [[29.5, 12.5], [30.9, 7.5]]) L.solid(x - 0.3, x + 0.3, 3, z - 0.3, z + 0.3);
   const power = L.ceiling.find((c) => c.light.position.x === 32 && c.light.position.z === 11)!.mat;
 
   // Olive glazed tile to chest height, an ivory line, tired bone plaster above.
@@ -505,7 +505,7 @@ export function furnishLobby(L: Level) {
   }
 
   // Pillars clad like the walls. Only the capital is wider than the hit box, well above head height.
-  for (const [x, z] of [[29.5, 12.5], [31.9, 7.5]]) {
+  for (const [x, z] of [[29.5, 12.5], [30.9, 7.5]]) {
     k.box(x, 0, z, 0.6, 0.18, 0.6, INK); k.box(x, 0.18, z, 0.57, DADO - 0.18, 0.57, OLIVE, 'tiles');
     k.box(x, DADO, z, 0.6, 0.08, 0.6, 0x9a937c); k.box(x, DADO + 0.08, z, 0.57, 1.34, 0.57, 0x88836f, 'grunge');
     k.box(x, 2.72, z, 0.74, 0.12, 0.74, 0x9a937c); k.box(x, 2.84, z, 0.86, 0.16, 0.86, INK);

@@ -253,6 +253,39 @@ test('pickups give the gun and shells, and the save keeps them', async ({ page }
   expect(errors).toEqual([]);
 });
 
+test('the plan puts the shotgun in 3C and shells upstairs', async ({ page }) => {
+  const errors = await boot(page);
+  const r = await page.evaluate(() => {
+    const g = window.__game;
+    g.start(); g.setGodMode(true);
+    const of = (type: string) => g.getState().pickups.filter((k: any) => k.type === type).map((k: any) => [k.x, k.z]);
+    const guns = of('shotgun'), shells = of('shells'), blocked = [];
+    for (const [x, z] of [...shells, ...guns]) { g.teleportPlayer(x, 0, z); g.advance(0.05); }
+    if (of('shotgun').length || of('shells').length) blocked.push('left behind');
+    return { guns, shells: shells.length, blocked, player: g.getState().player };
+  });
+  expect(r.guns).toEqual([[94, 55]]);
+  expect(r.shells).toBe(4);
+  expect(r.blocked).toEqual([]);
+  expect(r.player.weapon).toBe('shotgun');
+  expect(r.player.shotgun).toEqual({ mag: 5, reserve: 21 });
+  expect(errors).toEqual([]);
+});
+
+test('The Super backs off from shells at his limit, and that is a hit but not a kill', async ({ page }) => {
+  await boot(page);
+  const r = await page.evaluate(() => {
+    const { range, put } = window as any;
+    const g = range(), z = put(g, 'boss', 2);
+    g.boss = z; z.least = 360;
+    for (let i = 0; i < 5; i++) { g.player.tube = 5; g.player.fireCd = 0; z.x = 20; z.z = 18; g.lookAt(20, 18, 1.5); g.attack(); }
+    const out = { hp: z.hp, state: z.state, kills: g.kills, credits: g.progress.credits, dead: g.bossDead, hits: g.hits };
+    g.boss = null; g.superStage = 0;
+    return out;
+  });
+  expect(r).toEqual({ hp: 360, state: 'flee', kills: 0, credits: 0, dead: false, hits: 5 });
+});
+
 test('waves hand over the shotgun once after wave 3, and supplies then include shells', async ({ page }) => {
   await boot(page);
   const r = await page.evaluate(async () => {
