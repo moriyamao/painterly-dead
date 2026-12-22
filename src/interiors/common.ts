@@ -23,7 +23,7 @@ function ground(k: Kit, x0: number, x1: number, z0: number, z1: number, color: n
 function ceilingPatch(k: Kit, x: number, y: number, z: number, w: number, d: number, color: number) { k.add(planeGeo(w, d), x, y, z, color, 'flat', { rx: Math.PI / 2 }); }
 
 /** Coarse opaque stain. On a wall with `face`, flat on the floor without. `seed` only picks a shape. */
-function stain(k: Kit, face: Face | null, x: number, y: number, z: number, w: number, h: number, color: number, seed = 1, finish: Finish = 'grunge') {
+export function stain(k: Kit, face: Face | null, x: number, y: number, z: number, w: number, h: number, color: number, seed = 1, finish: Finish = 'grunge') {
   const g = new THREE.CircleGeometry(0.5, 14), p = g.attributes.position, t = g.attributes.uv;
   for (let i = 1; i < p.count; i++) {
     const a = ((i - 1) % 14) / 14 * Math.PI * 2, r = 0.82 + 0.13 * Math.sin(a * 3 + seed * 2.1) + 0.1 * Math.sin(a * 5 - seed * 1.3);
@@ -34,7 +34,7 @@ function stain(k: Kit, face: Face | null, x: number, y: number, z: number, w: nu
 }
 
 /** Damp creeping down from the ceiling: flat along the top, an uneven tide line below. */
-function damp(k: Kit, face: Face, x: number, top: number, z: number, w: number, h: number, color: number, seed: number) {
+export function damp(k: Kit, face: Face, x: number, top: number, z: number, w: number, h: number, color: number, seed: number) {
   const pos: number[] = [], uv: number[] = [], n = 16;
   const low = (i: number) => { const u = i / n; return -h * Math.sin(Math.PI * u) ** 0.6 * (0.72 + 0.2 * Math.sin(i * 0.8 + seed * 2) + 0.08 * Math.sin(i * 1.7 + seed)) - 0.02; };
   for (let i = 0; i < n; i++) {
