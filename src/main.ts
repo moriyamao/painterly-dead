@@ -3,6 +3,7 @@ import { settings, mapCode, bindSettings, applySettings } from './settings';
 import { pollPad } from './pad';
 import * as THREE from 'three';
 import { Game } from './game';
+import { loadSave, storeSave, clearSave, type Save } from './story';
 import { Painter, PRESETS, PRESET_ORDER, MIN_STROKES, OUT_W, OUT_H, adaptStep, strokeTotal, recommendPreset, type PresetName } from './painter';
 import { UI } from './ui';
 
@@ -105,9 +106,12 @@ game.onPhase = (p) => {
     game.player.keys = {}; game.wantFire = false; game.interactRelease();
     game.player.stick.x = game.player.stick.y = 0;
   }
+  if (p === 'dead') keepClock(game);
+  if (p === 'won' && !game.waveMode) clearSave();
   ui.showPhase(p, game);
   if (p !== 'playing' && document.pointerLockElement === canvas) document.exitPointerLock();
 };
+game.onCheckpoint = storeSave;
 ui.showPhase(game.phase, game);
 if (reviewMode) { for (const id of ['title', 'hud', 'fps']) $(id).classList.add('hidden'); }
 
@@ -132,16 +136,24 @@ function releaseScene(scene: THREE.Scene) {
   });
   for (const resource of resources) resource.dispose();
 }
-function resetRun(play: boolean) {
+/** Time after a checkpoint still counts when the player dies, quits or goes back to it. */
+function keepClock(g: Game) {
+  if (!g.checkpoint) return;
+  g.checkpoint.time = g.time;
+  storeSave(g.checkpoint);
+}
+function resetRun(play: boolean, save: Save | null = null) {
   const old = game;
+  if (old.phase === 'paused') keepClock(old);
   const onPhase = old.onPhase;
   old.audio.dispose();
   old.batch.dispose();
   releaseScene(old.scene);
-  game = new Game(settings.waveMode, settings.difficulty);
+  game = save ? new Game(false, save.mode) : new Game(settings.waveMode, settings.difficulty);
   game.onPhase = onPhase;
+  game.onCheckpoint = storeSave;
   applySettings(game, painter);
-  if (play) { game.start(); lock(); }
+  if (play) { game.start(); if (save) game.restore(save); lock(); }
   else game.setPhase('title');
 }
 function startRun() {
@@ -152,6 +164,8 @@ $('startBtn').addEventListener('click', startRun);
 $('resumeBtn').addEventListener('click', () => { game.resume(); lock(); });
 $('quitBtn').onclick = () => resetRun(false);
 for (const id of ['restartBtn', 'retryBtn', 'againBtn']) $(id).onclick = () => resetRun(true);
+$('continueBtn').onclick = () => resetRun(true, loadSave());
+for (const id of ['pauseCheckpoint', 'deathCheckpoint']) $(id).onclick = () => resetRun(true, game.checkpoint);
 
 const pick = document.createElement('dialog');
 pick.innerHTML = '<h2>Choose an upgrade</h2>';
@@ -200,7 +214,7 @@ addEventListener('keydown', (e) => {
   if (code === 'KeyP' || code === 'Escape') { if (game.phase === 'playing') game.pause(); else if (game.phase === 'paused') { game.resume(); lock(); } return; }
   if (game.phase !== 'playing') {
     if (code === 'Enter' && game.phase === 'title') startRun();
-    else if (code === 'Enter' && (game.phase === 'dead' || game.phase === 'won')) resetRun(true);
+    else if (code === 'Enter' && (game.phase === 'dead' || game.phase === 'won')) resetRun(true, game.phase === 'dead' ? game.checkpoint : null);
     return;
   }
   game.player.keys[code] = true;

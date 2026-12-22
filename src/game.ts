@@ -10,6 +10,7 @@ import { mat, boxGeo, mulberry32 } from './materials';
 import { separate, WaveDirector } from './director';
 import { quality } from './quality';
 import { newRun, upgrades, type difficulty } from './progression';
+import { STEPS, type Save } from './story';
 import type { Pt, Box } from './nav';
 
 export type Phase = 'title' | 'playing' | 'paused' | 'dead' | 'won';
@@ -19,6 +20,9 @@ type Target = { kind: 'door'; door: Door } | { kind: 'gen' } | null;
 
 export const PISTOL_DMG = weapons.pistol.damage, PIPE_DMG = weapons.pipe.damage, GUNSHOT_RADIUS = 25, BARRICADE_HOLD = 3, UNBARRICADE_HOLD = 1.5;
 export const FUEL_NEEDED = 3;
+/** What a checkpoint guarantees, so a save can never be a dead end. */
+const SAFE_HEALTH = 50, SAFE_ROUNDS = 12, SAFE_DIST = 10;
+const pickKey = (k: { type: string; x: number; z: number }) => `${k.type}@${k.x},${k.z}`;
 
 export class Game {
   phase: Phase = 'title';
@@ -50,6 +54,10 @@ export class Game {
   message = ''; messageT = 0; prompt = ''; holdFrac = 0;
   wantFire = false;
   onPhase: ((p: Phase) => void) | null = null;
+  /** Index into STEPS, and the last checkpoint this run reached or was continued from. */
+  step = 0;
+  checkpoint: Save | null = null;
+  onCheckpoint: ((s: Save) => void) | null = null;
 
   private eHeld = false; private eT = 0; private eUsed = false;
   private heldDoor: Door | null = null;
@@ -342,22 +350,85 @@ export class Game {
     this.fuelDelivered += p.fuel; p.fuel = 0;
     this.audio.pickup();
     if (this.fuelDelivered >= FUEL_NEEDED) this.turnPowerOn();
-    else this.say(`Fuel ${this.fuelDelivered}/${FUEL_NEEDED}`);
+    else {
+      this.saveCheckpoint();
+      this.say(`Fuel ${this.fuelDelivered}/${FUEL_NEEDED}   Checkpoint reached`);
+    }
   }
 
   private turnPowerOn() {
     if (this.powerOn) return;
-    this.powerOn = true; this.powerT = 0; this.fuelDelivered = FUEL_NEEDED;
-    const exit = this.level.doors.find((d) => d.isExit)!;
-    exit.locked = false;
-    this.level.genLamp.emissive.setHex(0x20ff50);
-    this.audio.powerUp(); this.audio.setPower(true);
+    this.setPowerOn();
+    this.audio.powerUp();
     this.vfx.generatorSparks(this.level.generator.x, this.level.generator.z);
     this.player.shake = Math.max(this.player.shake, 0.5);
+    this.say('Power restored. Something heavy is moving in the stairwell.   Checkpoint reached', 6);
+    this.advanceStory();
+  }
+
+  /** Lights, exit lock and The Super: shared by the generator and by a continued run. */
+  private setPowerOn() {
+    this.powerOn = true; this.powerT = 0; this.fuelDelivered = FUEL_NEEDED;
+    this.level.doors.find((d) => d.isExit)!.locked = false;
+    this.level.genLamp.emissive.setHex(0x20ff50);
+    this.audio.setPower(true);
     this.boss = this.spawnZombie('boss', SPAWNS.boss.x, SPAWNS.boss.z);
     this.bossSpawned = true;
     this.audio.setBoss(true);
-    this.say('Power restored. Something heavy is moving in the stairwell.', 6);
+  }
+
+  // ---- story steps and checkpoints ------------------------------------------------
+  private advanceStory() {
+    while (!this.waveMode && STEPS[this.step].done(this)) if (STEPS[++this.step].checkpoint) this.saveCheckpoint();
+  }
+
+  private saveCheckpoint() {
+    const p = this.player;
+    if (this.waveMode || p.dead) return;
+    this.checkpoint = {
+      v: 1, mode: this.mode, step: STEPS[this.step].id,
+      time: this.time, kills: this.kills, shots: this.shots, hits: this.hits, headshots: this.headshots,
+      fuel: this.fuelDelivered, power: this.powerOn,
+      player: { x: p.x, z: p.z, yaw: p.yaw, health: p.health, mag: p.mag, reserve: p.reserve, boards: p.boards, fuel: p.fuel, weapon: p.weapon, light: p.flashlightOn },
+      taken: this.pickups.filter((k) => k.taken).map(pickKey),
+      doors: this.level.doors.map((d) => ({ name: d.name, open: d.open, barricaded: d.barricaded })),
+      zombies: this.zombies.filter((z) => z.state !== 'dead' && z.type !== 'boss').map((z) => ({ type: z.type, x: z.x, z: z.z, hp: z.hp })),
+    };
+    this.onCheckpoint?.(this.checkpoint);
+  }
+
+  /** Put a freshly started story run back to a checkpoint. */
+  restore(s: Save) {
+    const p = this.player, q = s.player;
+    this.checkpoint = s;
+    this.step = Math.max(0, STEPS.findIndex((k) => k.id === s.step));
+    this.time = s.time; this.kills = s.kills; this.shots = s.shots; this.hits = s.hits; this.headshots = s.headshots;
+    this.fuelDelivered = s.fuel;
+    if (!this.level.nav.isBlocked(q.x, q.z)) { p.x = q.x; p.z = q.z; p.yaw = q.yaw; }
+    p.health = Math.min(p.maxHealth, Math.max(SAFE_HEALTH, q.health));
+    p.mag = Math.min(p.magSize, q.mag); p.reserve = Math.max(q.reserve, SAFE_ROUNDS - p.mag);
+    p.boards = q.boards; p.fuel = q.fuel; p.weapon = q.weapon; p.flashlightOn = q.light;
+    for (const k of this.pickups) if (s.taken.includes(pickKey(k))) { k.taken = true; k.mesh.visible = false; }
+    for (const d of this.level.doors) {
+      const was = s.doors.find((k) => k.name === d.name);
+      if (!was) continue;
+      d.barricaded = was.barricaded && !d.isExit; d.open = was.open && !d.barricaded; d.openAmt = d.open ? 1 : 0;
+      this.level.setDoorVisual(d);
+    }
+    for (const z of this.zombies) this.scene.remove(z.group);
+    this.zombies.length = 0;
+    for (const k of s.zombies) {
+      let at: Pt = k;
+      if (Math.hypot(k.x - p.x, k.z - p.z) < SAFE_DIST || this.level.nav.isBlocked(k.x, k.z)) {
+        const far = [...SPAWNS.walkers, ...SPAWNS.runners].sort((a, b) => Math.hypot(b[0] - p.x, b[1] - p.z) - Math.hypot(a[0] - p.x, a[1] - p.z))[this.zombies.length % 3];
+        at = this.level.nav.randomNear(far[0], far[1], 3, this.rnd) ?? { x: far[0], z: far[1] };
+      }
+      const z = this.spawnZombie(k.type, at.x, at.z);
+      z.hp = Math.min(z.maxHp, k.hp);
+    }
+    if (s.power) this.setPowerOn();
+    p.syncCamera(0);
+    this.say('Back at the last checkpoint.');
   }
 
   private interaction(dt: number) {
@@ -500,6 +571,7 @@ export class Game {
     for (let i = zs.length - 1; i >= 0; i--) if (zs[i].removed) { this.scene.remove(zs[i].group); zs.splice(i, 1); }
 
     for (const z of zs) if (z.state !== 'dead' && z.hp < z.maxHp * 0.5 && this.rnd() < dt * 3) this.vfx.drip(z.x, 1.1 * z.scale, z.z);
+    this.advanceStory();
     this.updateDoors(dt);
     this.updatePickups();
     this.vfx.update(dt, p.x, p.z, p.muzzleT > 0);
@@ -520,14 +592,16 @@ export class Game {
       if (this.director.countdown > 0) return 'Next wave in ' + Math.ceil(this.director.countdown) + ' s';
       return 'Survive ten waves. Trade 3 credits for supplies at the generator.';
     }
-    if (this.bossDead) return 'The stairwell is clear.';
-    if (this.powerOn) return 'Kill <b>The Super</b> in the condo stairwell lobby (red door at the far end of the corridor).';
+    return STEPS[this.step].text(this);
+  }
+
+  fuelText(): string {
     const carried = this.player.fuel;
     if (this.fuelDelivered + carried >= FUEL_NEEDED) return `Bring the fuel to the <b>generator</b> in the condo (last door on the left of the corridor). <b>${this.fuelDelivered}/${FUEL_NEEDED}</b>`;
     return `Find fuel cans: one in the condo, one at the gas station, one in the park shed. <b>${this.fuelDelivered}/${FUEL_NEEDED}</b>` + (carried ? ` &middot; carrying ${carried}` : '');
   }
 
-  private pointAt(target: Pt, label: string) {
+  pointAt(target: Pt, label: string) {
     this.waypoint.x = target.x;
     this.waypoint.z = target.z;
     this.waypoint.label = label;
@@ -537,12 +611,11 @@ export class Game {
   /** Reused HUD waypoint, valid until the next update. */
   objectiveTarget(): { x: number; z: number; label: string } | null {
     if (this.waveMode) return this.pointAt(this.level.generator, 'Supplies');
-    if (this.bossDead) return null;
+    return STEPS[this.step].target(this);
+  }
+
+  fuelTarget() {
     const p = this.player;
-    if (this.powerOn) {
-      if (this.boss && this.boss.state !== 'dead') return this.pointAt(this.boss, 'The Super');
-      return null;
-    }
     if (this.fuelDelivered + p.fuel >= FUEL_NEEDED) return this.pointAt(this.level.generator, 'Generator');
     let best: Pickup | null = null, bd = Infinity;
     for (const k of this.pickups) {
@@ -572,7 +645,7 @@ export class Game {
       wave: this.director.wave, completed: this.director.completed, credits: this.progress.credits,
       player: { x: p.x, y: p.eye, z: p.z, yaw: p.yaw, pitch: p.pitch, health: p.health, stamina: p.stamina, weapon: p.weapon, ammo: p.mag, reserve: p.reserve, boards: p.boards, fuelCarried: p.fuel, god: p.god, dead: p.dead, reloading: p.reloadT > 0 },
       zombies: this.zombies.map((z) => ({ id: z.id, type: z.type, state: z.state, hp: z.hp, x: z.x, z: z.z })),
-      objective: { fuelDelivered: this.fuelDelivered, fuelNeeded: FUEL_NEEDED, powerOn: this.powerOn, bossSpawned: this.bossSpawned, bossDead: this.bossDead, step: this.bossDead ? 'done' : this.powerOn ? 'boss' : 'fuel' },
+      objective: { fuelDelivered: this.fuelDelivered, fuelNeeded: FUEL_NEEDED, powerOn: this.powerOn, bossSpawned: this.bossSpawned, bossDead: this.bossDead, step: STEPS[this.step].id },
       doors: this.level.doors.map((d) => ({ id: d.id, name: d.name, x: d.x, z: d.z, open: d.open, locked: d.locked, barricaded: d.barricaded, breakTimer: d.breakTimer })),
       pickups: this.pickups.filter((k) => !k.taken).map((k) => ({ type: k.type, x: k.x, z: k.z })),
       generator: { ...this.level.generator },
@@ -600,6 +673,7 @@ export class Game {
   completeObjectiveStep() {
     if (!this.powerOn) { this.fuelDelivered++; if (this.fuelDelivered >= FUEL_NEEDED) this.turnPowerOn(); }
     else if (this.boss && !this.bossDead) this.hurtZombie(this.boss, 1e9);
+    this.advanceStory();
     return this.getState().objective;
   }
   killAllZombies(): number {

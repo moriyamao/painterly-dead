@@ -161,7 +161,7 @@
       <label>Run <select id="mode"><option value="story">Story</option><option value="waves">10 waves</option></select></label>
       <label>Difficulty <select id="difficulty"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></label>
     </div>
-    <div><button id="startBtn">Play</button><button id="titleSettings">Settings</button><button id="showCredits">Credits</button></div>
+    <div><button id="continueBtn" class="hidden">Continue</button><button id="startBtn">Play</button><button id="titleSettings">Settings</button><button id="showCredits">Credits</button></div>
     <div id="titleBest"></div>
     <p class="keys touchOnly">Left thumb: move (push to the rim to sprint) &middot; Right thumb: drag to look &middot; Fire, Use (hold at a door to barricade), Reload, Swap weapon, Light</p>
     <p class="keys deskOnly controls">WASD move &middot; Mouse look (or drag / arrow keys) &middot; Shift sprint &middot; Click or Space attack &middot; R reload &middot; 1/2 weapons &middot; E interact (hold at a door to barricade) &middot; F flashlight &middot; Esc pause &middot; F2 plain render &middot; F3 benchmark</p>
@@ -169,7 +169,7 @@
   <div id="pause" class="screen hidden">
     <h2 class="rough">Paused</h2>
     <p id="pauseObj"></p>
-    <div><button id="resumeBtn" class="rough">Resume</button><button id="pauseSettings">Settings</button><button id="quitBtn">Quit to title</button><button id="restartBtn" class="rough">Restart</button></div>
+    <div><button id="resumeBtn" class="rough">Resume</button><button id="pauseSettings">Settings</button><button id="pauseCheckpoint" class="hidden">Last checkpoint</button><button id="quitBtn">Quit to title</button><button id="restartBtn" class="rough">Restart</button></div>
     <p class="keys deskOnly controls">WASD move &middot; Mouse look &middot; Shift sprint &middot; Click/Space attack &middot; R reload &middot; 1/2 weapons &middot; E interact &middot; F flashlight</p>
     <p class="keys deskOnly">F3 runs a benchmark and picks the best paint quality for this machine.</p>
   </div>
@@ -200,7 +200,7 @@
     <h2 class="rough" style="color:var(--blood)">You Died</h2>
     <p class="rough" id="deathLine">The floor keeps you.</p>
     <div class="stats" id="deathStats"></div>
-    <button id="retryBtn" class="rough">Try again</button>
+    <div><button id="deathCheckpoint" class="rough hidden">Continue from checkpoint</button><button id="retryBtn" class="rough">Try again</button></div>
   </div>
   <div id="win" class="screen hidden">
     <h2 class="rough">You Made It Out</h2>

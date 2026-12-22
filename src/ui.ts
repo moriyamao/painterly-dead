@@ -1,6 +1,7 @@
 import type { Game, Phase } from './game';
 import type { Painter } from './painter';
 import { settings, binding } from './settings';
+import { loadSave, STEPS } from './story';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -76,7 +77,13 @@ export class UI {
     e.touch.classList.toggle('hidden', p !== 'playing' || !document.body.classList.contains('touch'));
     const st = g.stats();
     const cell = (v: string | number, l: string) => `<div><b>${v}</b><span>${l}</span></div>`;
+    for (const id of ['pauseCheckpoint', 'deathCheckpoint']) $(id).classList.toggle('hidden', !g.checkpoint);
+    $('retryBtn').textContent = g.checkpoint ? 'Start over' : 'Try again';
     if (p === 'title') {
+      const save = loadSave();
+      $('continueBtn').classList.toggle('hidden', !save);
+      $('startBtn').textContent = save ? 'New game' : 'Play';
+      if (save) $('continueBtn').textContent = `Continue  ·  ${STEPS.find(k => k.id === save.step)!.act}  ·  ${clock(save.time)}`;
       const r = loadRecord();
       const wave = loadRecord(WAVE_KEY);
       e.titleBest.textContent = [r && `Best escape ${clock(r.time)}  ·  ${r.kills} put to rest`,
