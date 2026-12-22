@@ -15,7 +15,7 @@ export function patch(k: Kit, face: Face, x: number, y: number, z: number, w: nu
 }
 
 /** Flat paint on the floor. Two heights only: 0.004 for the ground coat, 0.008 for marks. Blood pools start at 0.012; route paint (floorPaint) sits at 0.014. */
-function ground(k: Kit, x0: number, x1: number, z0: number, z1: number, color: number, finish: Finish = 'flat', y = 0.004) {
+export function ground(k: Kit, x0: number, x1: number, z0: number, z1: number, color: number, finish: Finish = 'flat', y = 0.004) {
   k.add(planeGeo(x1 - x0, z1 - z0), (x0 + x1) / 2, y, (z0 + z1) / 2, color, finish, { rx: -Math.PI / 2 });
 }
 
