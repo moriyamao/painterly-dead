@@ -103,23 +103,23 @@ export class Acts {
       case 'fuse': if (!resumed) for (const [type, x, z] of DEPOT_ZOMBIES) { const q = up(DEPOT, x, z); g.spawnZombie(type, q.x, q.z); } break;
       case 'turned': this.benTurns(); break;
       case 'gate':
-        g.say(resumed ? 'Put the fuse in the gate panel.' : 'Joy: "I told him to show somebody that arm. I told him!"', 5);
+        g.say(resumed ? 'Put the fuse in the gate panel.' : 'Joy: "He fixed my kettle this morning. This morning."', 5);
         break;
       case 'hold': this.guard(DEPOT_GUARD, DEPOT); g.audio.powerUp(); break;
       case 'leave':
         for (const k of g.people) if (k.state === 'guard') k.stay();
-        if (!resumed) g.say('Nena: "It\'s open! Everybody on the bus!"', 5);
+        if (!resumed) g.say('Nena: "Gate\'s up! On, on, everybody on!"', 5);
         break;
       case 'goodbye': {
         const o = this.person('groundskeeper');
         if (o) { o.stay(); o.bitten = true; }
-        g.say('Theo: "Hey, something\'s wrong with Mr. Okafor."', 6);
+        g.say('Theo: "Mr. Okafor sat down. He won\'t get up."', 6);
         break;
       }
       case 'beacon': this.toJetty(resumed); break;
       case 'signal': this.guard(JETTY_GUARD, HARBOUR); break;
       case 'hulk': this.hulkComes(); break;
-      case 'ferry': this.ferryT = resumed ? 9 : 0; if (!resumed) g.say('Nena: "That\'s the ferry! Go, go!"', 5); break;
+      case 'ferry': this.ferryT = resumed ? 9 : 0; if (!resumed) g.say('Nena: "That\'s him! That\'s my cousin! Go!"', 5); break;
     }
   }
 
@@ -140,7 +140,7 @@ export class Acts {
     g.people = g.people.filter((k) => k.id !== 'mechanic' && k.id !== 'conductor');
     for (const [id, x, z] of [['mechanic', 13.4, 16.8], ['conductor', 14.9, 17.7]] as const) { const q = up(DEPOT, x, z); g.people.push(new Person(id, q.x, q.z, FACE_SOUTH)); }
     this.person('mechanic')!.bitten = true;
-    g.say('Carlo: "Ben? Ben, sit down, man. Somebody help him!"', 5);
+    g.say('Carlo: "Ben? Ben, you\'ve gone grey. Sit down. Somebody!"', 5);
   }
 
   private toJetty(resumed: boolean) {
@@ -148,7 +148,7 @@ export class Acts {
     if (resumed) return;
     for (const [id, x, z] of [['driver', 20.4, -28.4], ['cleaner', 25.6, -28.6]] as const) { const q = up(HARBOUR, x, z); this.person(id)?.walkTo(q.x, q.z, g); }
     this.follow(['nurse', 'student']);
-    g.say('Ines: "I can\'t... Okay. Okay. We have to go. The tower, come on."', 6);
+    g.say('Ines: "The tower. Come on. Don\'t look back there. Theo, look at me."', 6);
   }
 
   /** Whenever he shows himself again, somebody has found a few more rounds. There is no end to him otherwise. */
@@ -169,7 +169,7 @@ export class Acts {
     g.audio.setBoss(true); g.audio.speak(g.boss, 'roar');
     g.player.shake = Math.max(g.player.shake, 0.8);
     this.guard(JETTY_GUARD, HARBOUR);
-    g.say('Theo: "What is THAT?"', 5);
+    g.say('Theo: "Those are life jackets. Why is it wearing life jackets?"', 5);
   }
 
   // ---- every frame -----------------------------------------------------------------
@@ -210,7 +210,7 @@ export class Acts {
     // He holds on until somebody is there to see it, but not for ever.
     if (ben && !ben.turning && (near('mechanic') < 14 && !g.sightBlocked(g.player.x, g.player.z, ben.x, ben.z) || this.turnedT > 25)) { g.turnPerson(ben); this.turnedT = 100; }
     if (this.turnedT >= 100) {
-      if (before < 102 && this.turnedT >= 102) g.say('Ines: "Get away from him! Carlo, get back!"', 4);
+      if (before < 102 && this.turnedT >= 102) g.say('Ines: "Carlo, back! Get back from him!"', 4);
       if (carlo && !carlo.bitten && this.turnedT >= 104.5) { carlo.bitten = true; g.say('Carlo: "He bit me! He bit me!"', 4); }
       if (carlo && !carlo.turning && this.turnedT >= 107) g.turnPerson(carlo);
     }
@@ -250,14 +250,14 @@ export class Acts {
       if (!depot && n % 2) { g.giveRounds(12); if (g.player.hasShotgun) { g.player.shells += 4; g.got('Shotgun shells +4'); } }
       if (depot && n === 0) { const q = up(DEPOT, 2.4, 11); g.audio.crash(q.x, q.z); g.vfx.dust(q.x, 1, q.z, 20); g.player.shake = Math.max(g.player.shake, 0.6); }
       const lines = depot
-        ? ['Nena: "They broke the other gate! Keep them off the bus!"', 'Theo: "Dogs! Watch your legs!"', 'Theo: "There\'s a screaming one! Shoot that one first!"', 'Theo: "More! And a big one!"']
-        : ['Theo: "They\'re climbing out of the water!"', 'Ines: "How long does a ferry take?!"', 'Theo: "The fat one spits! Get off that stuff!"', 'Nena: "I can see the ferry! Just hold on!"'];
+        ? ['Nena: "Other gate\'s down! Keep them off my bus!"', 'Theo: "Dogs! Ankles! Watch your ankles!"', 'Joy: "The thin one, dear! Before she screams!"', 'Theo: "More. And a big one. Why is there always a big one?"']
+        : ['Theo: "They\'re coming up out of the water!"', 'Ines: "How long does a ferry take?"', 'Theo: "The fat one spits! Don\'t stand in it!"', 'Nena: "Lights! I see his lights! Hold on!"'];
       g.say(lines[n], 4);
     }
     if (place === DEPOT && !this.bitten && this.holdT >= HOLD.bite) {
       this.bitten = true;
       const o = this.person('groundskeeper'); if (o) { o.bitten = true; o.speak(); }
-      g.say('Mr. Okafor: "Ah! My arm!" Ines: "Did it bite you? Let me see!"', 5);
+      g.say('Mr. Okafor: "Ah." Ines: "Show me. Show me your arm. Now."', 5);
     }
     if (Math.floor(this.holdT / 2) !== Math.floor(before / 2)) this.hunt();
   }

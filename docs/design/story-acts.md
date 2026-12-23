@@ -78,6 +78,26 @@ pull request and is played before the next one starts.
 ## Talking
 - Spoken lines and the talk box are at the bottom of the screen. A question that has been asked is not offered again.
 
+## Voices
+Every line in `src/talk.ts`, `src/talk-later.ts`, `src/scenes.ts`, the barks in `src/game.ts` and `src/acts.ts`, and the step text in `STEPS` follows these.
+
+- **Show the feeling, never name it.** People do something, notice something, or change the subject. Nobody says "I'm scared" or "I don't want to talk about it".
+- **One concrete thing per line:** a sink, a mop, a fan belt, a peephole, a dog called Biscuit.
+- **Nobody reads out directions** the waypoint, a note or a locked door already gives.
+- **No stock lines:** "only a scratch", "I'm fine" from somebody bitten, "thank you, my friend", "end of the road", "what is THAT". At most one trailing ellipsis per person per act.
+- **No praise for kills.** People can be uneasy about the player instead.
+- **The step text says where, not what happens.** Events come from sound, barks and people.
+
+| Person | Tone | Habits | Feeling through the game |
+|---|---|---|---|
+| Ines, nurse | Short orders, clinical | Checks you over while she talks; counts things | Holds it together on no sleep; the cracks show after Ben and Okafor, and she keeps walking |
+| Theo, sound engineering student | Fast, jokes when scared, says too much | Hears everything: keys, echoes, the fridge hum | A frightened kid who leans on Mr. Okafor, and loses him |
+| Mr. Okafor, gardener | Slow, warm, formal, few words | Gardens and weather; offers you a seat | Misses Grace every quiet minute; meets his end with dignity and a last request |
+| Nena, driver | Dry, bossy, sarcastic | Calls it her bus; traffic talk | Hides grief for Ben and Carlo in work; relief only when her cousin's ferry shows |
+| Joy, cleaner | Warm, mothering, "dear" | Mops, tea, asks if you've eaten | Worry, then guilt she shows by cleaning the same floor twice; holds on for her boys |
+| Ben, mechanic | Terse, gruff | Gives his things away; sits apart | Knows he is bitten and quietly settles his affairs; no hints in words |
+| Carlo, ticket seller | Chatty, nervous, upbeat | Shows everybody photos of his dog | Cheerful denial until the last second |
+
 ## Ammunition
 - Besides the boxes in the rooms, zombies in the story may drop 4 rounds or 2 shells (`DROPS`): Walkers 12 %, Runners 16 %, Brutes 50 %,
   doubled when the player is nearly out, and at the latest on the ninth kill without any. At most 8 lie around, and saves do not keep them.

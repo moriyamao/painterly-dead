@@ -391,7 +391,7 @@ export class Game {
   private superFalls(zb: Zombie) {
     this.bossDead = true;
     this.audio.setBoss(false);
-    this.say('He\'s dead. He\'s actually dead.', 5);
+    this.say('His keys hit the floor. Then nothing.', 5);
     this.player.shake = 1.3;
     this.vfx.dust(zb.x, 0.2, zb.z, 30);
     this.vfx.blood(zb.x, 1.9, zb.z, 0, 0, 2.6);
@@ -755,7 +755,7 @@ export class Game {
     // The lights wake the building: rooms the player has cleared fill up again.
     this.rouse([['walker', 6.5, 26], ['walker', 15.5, 26], ['walker', 24.5, 26], ['walker', 6, 14], ['walker', 14, 14], ['runner', 22, 14], ['brute', 5, 20]]);
     this.player.shake = Math.max(this.player.shake, 0.5);
-    this.say('Power restored. Something heavy is moving in the stairwell.', 6);
+    this.say('Power restored. Somewhere in the stairwell, a lock clicks open.', 6);
     this.advanceStory();
   }
 
@@ -785,7 +785,7 @@ export class Game {
     const first = this.superStage === 0, at = first ? { x: 35.1, z: 12.3 } : up(2, 35.1, 9);
     b.tx = at.x; b.tz = at.z;
     this.audio.speak(b, 'roar');
-    this.say(first ? 'He\'s running for the stairs!' : 'He\'s backing off.', 4);
+    this.say(first ? 'He runs for the stairs, keys swinging.' : 'He backs off, breathing hard.', 4);
   }
 
   private updateSuper(dt: number) {
@@ -812,8 +812,8 @@ export class Game {
     if (this.boss) this.boss.removed = true;
     this.boss = null; this.superStage = stage; this.huntT = 0;
     this.audio.setBoss(false);
-    if (stage === 1) { this.openStairs(); this.populateFloors(); this.say('It smashed right through. The whole building heard that.', 6); }
-    else this.say('He\'s gone. For now.', 4);
+    if (stage === 1) { this.openStairs(); this.populateFloors(); this.say('The barricade on the stairs gives way. Every floor heard it.', 6); }
+    else this.say('Keys, going up. Then quiet.', 4);
   }
 
   // ---- Act 3: down to the lobby, the siege, the last fight, the bus --------------------
@@ -824,7 +824,7 @@ export class Game {
     if (id === 'siege' || id === 'final') for (const k of this.people) if (k.state === 'idle') k.guard(...GUARD[k.id]);
     if (id === 'gather' && this.storey === 2 && p.x > OFFSET[2].x + 20 && p.z > OFFSET[2].z + 22.3) {
       this.escorting = true; this.escort(true);
-      this.say('Theo: "There\'s a bus? Okay, let\'s go, let\'s go!"', 5);
+      this.say('Theo: "A bus? A real bus? I\'m getting my bag. I don\'t have a bag. Let\'s go!"', 5);
     } else if (id === 'down' && this.storey === 0 && p.x > 26 && p.z < 17.5) {
       this.downT += dt;
       // Wait for the slowest, but not for ever.
@@ -868,7 +868,7 @@ export class Game {
       const t = ((p.x - k.x) * dx + (p.z - k.z) * dz) / (d * d);
       if (arm.shot && t > 0 && t < 1 && Math.hypot(k.x + dx * t - p.x, k.z + dz * t - p.z) < 0.5) continue;
       this.armT[k.id] = arm.every * (0.9 + 0.2 * this.luck());
-      if (!this.fought && k.id === 'nurse') { this.fought = true; this.say('Ines: "What? Yes, I have a gun. Shoot!"', 4); }
+      if (!this.fought && k.id === 'nurse') { this.fought = true; this.say('Ines: "Yes, I have a gun. Don\'t look at me, shoot!"', 4); }
       if (arm.shot) {
         k.shoot(); this.audio[arm.shot](k.x, k.z);
         const hit = this.luck() < arm.aim, y = heightAt(k.x, k.z) + 1.4, s = hit ? 0 : 0.5, far = hit ? 1 : 1.3, ux = dx / d, uz = dz / d;
@@ -914,7 +914,7 @@ export class Game {
     for (const k of this.people) {
       if (k.id === 'nurse' && !k.turning && this.healT <= 0 && p.health < 45 && Math.hypot(k.x - p.x, k.z - p.z) < 7 && !this.sightBlocked(k.x, k.z, p.x, p.z)) {
         this.healT = 28; k.speak(); p.health = Math.min(p.maxHealth, p.health + 30); this.audio.pickup();
-        this.say('Ines: "Hold on, I got you."   +30', 3);
+        this.say('Ines: "Still. Got you."   +30', 3);
       }
     }
   }
@@ -924,7 +924,7 @@ export class Game {
   private updateSiege(dt: number) {
     const p = this.player, before = this.siegeT;
     this.siegeT += dt;
-    if (!before) this.say('Glass breaks at the far end of the corridor. Here they come.', 5);
+    if (!before) this.say('Glass breaks at the end of the corridor.', 5);
     if (this.pushes < SIEGE.pushes.length && this.siegeT >= SIEGE.pushes[this.pushes]) {
 const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
       // The corridor fills from the street door, the stairs from the floor above. Each push brings something the last one did not.
@@ -943,7 +943,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
       }));
       this.audio.crash(5, 20);
       if (n === 2) { this.giveRounds(12); if (p.hasShotgun) { p.shells += 4; this.got('Shotgun shells +4'); } }
-      if (this.people.length) this.say(['Theo: "They\'re coming from the corridor! And the stairs!"', 'Theo: "Dogs! They\'ve got dogs now?!"', 'Mr. Okafor: "Here, take these. I found them behind the desk."', 'Ines: "Get the one that screams! Quick!"', 'Theo: "That\'s all of them, right? Please tell me that\'s all of them!"'][n], 4);
+      if (this.people.length) this.say(['Theo: "Corridor! And the stairs! Both, it\'s both!"', 'Theo: "Dogs? Since when are there dogs?"', 'Mr. Okafor: "Here. A box behind the desk. Take it."', 'Ines: "The screamer. Her first. Now!"', 'Theo: "That\'s all of them. Right? That has to be all of them."'][n], 4);
       for (const k of this.people) if (k.id === 'student') k.speak();
     }
     // They know where the noise is.
@@ -966,7 +966,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
       const exit = this.level.doors.find((d) => d.isExit)!;
       exit.barricaded = false; exit.open = true; this.level.setDoorVisual(exit);
       for (const k of this.people) { k.hurry = 4.4; k.walkTo(PLACES.bus.x, PLACES.bus.z, this); }
-      this.say('You can hear the bus, out past the park. Go!', 5);
+      this.say('A bus horn, out past the park. Twice.', 5);
       // A crowd along the way, never on the line itself, so there is always a way through.
       const path = nav.findPath(-8, 20, PLACES.bus.x, PLACES.bus.z, () => 1) ?? [];
       for (let i = 0; i < 18; i++) {
@@ -1035,7 +1035,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     this.superStage = 4;
     this.callSuper(PLACES.hall.x, PLACES.hall.z, 0.6, 0.25).investigate(this.player.x, this.player.z);
     this.advanceStory();
-    this.say('"Hello? Yes, we hear you! We have a bus, get here if you can!" Then keys, out in the corridor.', 7);
+    this.say('"...hear you. Yes. Transit office. One bus. How many are you? Hello?" Then keys, out in the corridor.', 7);
   }
 
   // ---- story steps and checkpoints ------------------------------------------------
