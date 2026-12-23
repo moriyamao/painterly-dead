@@ -28,6 +28,12 @@ export function pollPad(g: Game, dt: number) {
     if (pressed & 512) g.pause();
     return;
   }
+  if (g.bag) {
+    let down = 0; for (let i = 0; i < pad.buttons.length; i++) if (pad.buttons[i].pressed) down |= 1 << i;
+    p.stick.x = p.stick.y = 0;
+    if (down & ~held & (1 | 2 | 256)) g.toggleBag();
+    held = down; return;
+  }
   p.stick.x = axis(pad.axes[0]); p.stick.y = -axis(pad.axes[1]);
   p.look(axis(pad.axes[2]) * dt * 1150, axis(pad.axes[3]) * dt * 850);
   let down = 0;
@@ -39,6 +45,7 @@ export function pollPad(g: Game, dt: number) {
   if (pressed & 8) g.cycleWeapon();
   if (pressed & 128) g.wantFire = true;
   if (pressed & 512) g.pause();
+  if (pressed & 256) g.toggleBag();
   // B dodges, the right bumper kicks, the left one throws, and down on the pad is for a bandage.
   if (pressed & 2) g.moves.dodge();
   if (pressed & 32) g.moves.kick();

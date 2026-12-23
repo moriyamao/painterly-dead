@@ -4,7 +4,7 @@ import type { Painter, PresetName } from './painter';
 const actions: Record<string, string> = {
   KeyW: 'Forward', KeyS: 'Back', KeyA: 'Left', KeyD: 'Right', ShiftLeft: 'Sprint', KeyC: 'Crouch',
   Space: 'Attack', KeyE: 'Use', KeyR: 'Reload', Digit1: 'Pipe', Digit2: 'Pistol', KeyF: 'Light', Digit3: 'Shotgun',
-  KeyV: 'Kick', KeyQ: 'Dodge', KeyG: 'Fire bottle', KeyH: 'Bandage', Digit4: 'Axe',
+  KeyV: 'Kick', KeyQ: 'Dodge', KeyG: 'Fire bottle', KeyH: 'Bandage', Digit4: 'Axe', KeyI: 'Inventory',
 };
 const codes = Object.keys(actions);
 const validCode = /^(Key[A-OQ-Z]|Digit[0-9]|ShiftLeft|Space|ControlLeft|ControlRight)$/;
@@ -132,7 +132,7 @@ export function bindSettings(game: () => Game, painter: Painter, setPreset: (p: 
       line.textContent = codes.slice(0,4).map(binding).join('') + ' move · Mouse look · ' + binding('ShiftLeft') +
         ' sprint · ' + binding('KeyC') + ' crouch · Click / ' + binding('Space') + ' attack · ' + binding('KeyR') + ' reload · ' +
         binding('Digit1') + '/' + binding('Digit2') + '/' + binding('Digit3') + '/' + binding('Digit4') + ' weapons · ' + binding('KeyV') + ' kick · ' + binding('KeyQ') + ' dodge · ' +
-        binding('KeyG') + ' fire bottle · ' + binding('KeyH') + ' bandage · ' + binding('KeyE') + ' use (hold to barricade) · ' + binding('KeyF') + ' light · Esc pause';
+        binding('KeyG') + ' fire bottle · ' + binding('KeyH') + ' bandage · ' + binding('KeyE') + ' use (hold to barricade) · ' + binding('KeyF') + ' light · ' + binding('KeyI') + ' inventory · Esc pause';
     });
     $('lockHint').textContent = 'Click to capture the mouse, or drag to look. ' + binding('Space') + ' attacks.';
   };

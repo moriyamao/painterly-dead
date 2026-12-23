@@ -53,13 +53,31 @@
   #talkMore { font-size: 1.8cqh; opacity: 0.65; text-align: right; }
   #talkMore:empty { display: none; }
   body.touch #talkReplies button { padding: 1.5cqh 1cqw; }
-  #hud.talking > :not(#msg):not(#objective):not(#inv) { visibility: hidden; }
+  #hud.talking > :not(#feed):not(#objective) { visibility: hidden; }
   #tPause { z-index: 3; }
   #prompt { position: absolute; left: 0; right: 0; top: 60%; text-align: center; font-size: 2.3cqh; font-style: italic; text-shadow: 2px 2px 0 #000; }
-  #lockHint { position: absolute; left: 0; right: 0; bottom: 12cqh; text-align: center; font-size: 1.9cqh; font-style: italic; color: #f1e3b8; text-shadow: 2px 2px 0 #000; }
+  #lockHint { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-size: 1.9cqh; font-style: italic; color: #f1e3b8; text-shadow: 2px 2px 0 #000; }
   #hold { position: absolute; left: 42%; right: 42%; top: 65.5%; height: 1cqh; border: 2px solid rgba(232,220,192,0.6); border-radius: 4px; overflow: hidden; }
   #hold > i { display: block; height: 100%; width: 0; background: #e9b44c; }
-  #msg { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-size: 3cqh; font-style: italic; color: #f1e3b8; text-shadow: 2px 2px 0 #000; transition: opacity 0.4s; }
+  #msg { position: absolute; left: 27cqw; right: 27cqw; bottom: 5cqh; text-align: center; font-size: 2.7cqh; line-height: 1.35; font-style: italic; color: #f1e3b8; text-shadow: 2px 2px 0 #000, 0 0 6px #000; }
+  #msg.speech { padding: 1.1cqh 1.6cqw; background: #0b0d10c4; border-radius: 2px 12px 3px 9px; font-style: normal; color: #f3ead2; }
+  #msg p { margin: 0.2cqh 0; } #msg b { display: block; font-size: 1.8cqh; font-weight: normal; letter-spacing: 0.14em; text-transform: uppercase; color: #e9b44c; }
+  body.touch #msg { bottom: 17cqh; }
+  #feed { position: absolute; right: 2.5cqw; bottom: 22cqh; display: grid; justify-items: end; gap: 0.6cqh; }
+  #feed div { padding: 0.5cqh 1cqw; font-size: 2.1cqh; font-style: italic; background: #0b0d10b8; border-right: 0.35cqh solid #e9b44c; animation: feedIn 0.18s ease-out; }
+  #feed .save { font-size: 1.7cqh; opacity: 0.7; border-color: #7d8f52; }
+  body.touch #feed { right: auto; left: 2.5cqw; bottom: auto; top: 30cqh; }
+  @keyframes feedIn { from { opacity: 0; transform: translateX(2cqw); } }
+  @media (prefers-reduced-motion: reduce) { #feed div { animation: none; } }
+  #bag { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; background: #06070acc; pointer-events: auto; }
+  #bag h3 { margin: 0 0 2cqh; font-size: 4.4cqh; font-weight: normal; font-style: italic; }
+  #bagGrid { display: grid; grid-template-columns: repeat(4, 17cqw); gap: 1cqw; }
+  .slot { position: relative; min-height: 17cqh; padding: 1.4cqh 1cqw; box-sizing: border-box; background: #14181bf0; border: 1px solid #e8dcc040; border-radius: 3px 10px 4px 8px; }
+  .slot.on { border-color: #e9b44c; }
+  .slot svg { display: block; width: 7cqh; height: 7cqh; margin-bottom: 0.6cqh; fill: none; stroke: var(--bone); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .slot b { display: block; font-size: 2.1cqh; font-weight: normal; color: #e9b44c; } .slot span { font-size: 1.7cqh; line-height: 1.3; opacity: 0.85; }
+  .slot i { position: absolute; right: 1cqw; top: 1.4cqh; font-size: 2.4cqh; }
+  #bagClose { margin-top: 2cqh; font-size: 1.9cqh; font-style: italic; opacity: 0.7; }
   #card { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; background: #06070a; opacity: 0; visibility: hidden; transition: opacity .7s, visibility 0s .7s; }
   #card.show { opacity: 1; visibility: visible; transition: opacity .12s; }
   #cardAct { font-size: 2.6cqh; letter-spacing: .35em; text-transform: uppercase; color: #b8ab8c; } #cardName { font-size: 8cqh; } #cardWhen { font-size: 2.8cqh; font-style: italic; color: #b8ab8c; }
@@ -120,6 +138,7 @@
   #tBottle { right: 12.4cqw; bottom: 37cqh; width: 9.5cqh; height: 9.5cqh; font-size: 1.9cqh; }
   #tBandage { right: 19.4cqw; bottom: 32.5cqh; width: 9.5cqh; height: 9.5cqh; font-size: 1.7cqh; }
   .tb.none { opacity: 0.4; }
+  #tBag { right: 9cqw; top: 9cqh; width: 8cqh; height: 8cqh; font-size: 1.8cqh; }
   #tPause { right: 2cqw; top: 9cqh; width: 8cqh; height: 8cqh; font-size: 1.8cqh; }
   #rotate { display: none; position: fixed; inset: 0; z-index: 9; background: #0b0d10; color: var(--bone); align-items: center; justify-content: center; text-align: center; font-style: italic; font-size: 20px; padding: 24px; }
   @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
@@ -165,8 +184,10 @@
     <div id="inv"></div>
     <div id="boss" class="hidden"><span class="rough">Something big</span><div class="bar"><i id="bossFill"></i></div></div>
     <div id="msg" class="rough"></div>
+    <div id="feed"></div>
     <div id="prompt"></div>
     <div id="card"><div id="cardAct"></div><div id="cardName" class="rough"></div><div id="cardWhen"></div></div>
+    <div id="bag" class="hidden"><h3>Inventory</h3><div id="bagGrid"></div><div id="bagClose"></div></div>
     <div id="note" class="hidden"><div id="noteSheet"><h3 id="noteTitle"></h3><div id="noteText"></div><div id="noteClose"></div></div></div>
     <div id="lockHint" class="hidden">Click the game to capture the mouse. Without capture: drag to look, arrow keys turn, Space attacks.</div>
     <div id="hold" class="hidden"><i id="holdFill"></i></div>
@@ -179,7 +200,7 @@
   <div id="touch" class="layer hidden">
     <div id="stickBase" class="hidden"><div id="stickKnob"></div></div>
     <div class="tb" id="tFire">Fire</div><div class="tb" id="tUse">Use</div><div class="tb" id="tReload">Reload</div>
-    <div class="tb" id="tSwap">Swap</div><div class="tb on" id="tLight">Light</div><div class="tb" id="tPause">II</div>
+    <div class="tb" id="tSwap">Swap</div><div class="tb on" id="tLight">Light</div><div class="tb" id="tPause">II</div><div class="tb" id="tBag">Bag</div>
     <div class="tb" id="tKick">Kick</div><div class="tb" id="tDodge">Dodge</div><div class="tb none" id="tBottle">Bottle</div><div class="tb none" id="tBandage">Bandage</div>
   </div>
   <div id="talk" class="hidden"><div id="talkBox"><div id="talkName"></div><p id="talkLine"></p><div id="talkReplies"></div><div id="talkMore"></div></div></div>
@@ -196,13 +217,13 @@
     <div><button id="continueBtn" class="hidden">Continue</button><button id="startBtn">Play</button><button id="titleSettings">Settings</button><button id="showCredits">Credits</button></div>
     <div id="titleBest"></div>
     <p class="keys touchOnly">Left thumb: move (push to the rim to sprint) &middot; Right thumb: drag to look &middot; Fire, Use (hold at a door to barricade), Reload, Swap weapon, Light, Kick, Dodge, Bottle (throw), Bandage</p>
-    <p class="keys deskOnly controls">WASD move &middot; Mouse look (or drag / arrow keys) &middot; Shift sprint &middot; Click or Space attack &middot; R reload &middot; 1/2/3/4 weapons &middot; V kick &middot; Q dodge &middot; G fire bottle &middot; H bandage &middot; E interact (hold at a door to barricade) &middot; F flashlight &middot; Esc pause &middot; F2 plain render &middot; F3 benchmark</p>
+    <p class="keys deskOnly controls">WASD move &middot; Mouse look (or drag / arrow keys) &middot; Shift sprint &middot; Click or Space attack &middot; R reload &middot; 1/2/3/4 weapons &middot; V kick &middot; Q dodge &middot; G fire bottle &middot; H bandage &middot; E interact (hold at a door to barricade) &middot; F flashlight &middot; I inventory &middot; Esc pause &middot; F2 plain render &middot; F3 benchmark</p>
   </div>
   <div id="pause" class="screen hidden">
     <h2 class="rough">Paused</h2>
     <p id="pauseObj"></p>
     <div><button id="resumeBtn" class="rough">Resume</button><button id="pauseSettings">Settings</button><button id="pauseCheckpoint" class="hidden">Last checkpoint</button><button id="quitBtn">Quit to title</button><button id="restartBtn" class="rough">Restart</button></div>
-    <p class="keys deskOnly controls">WASD move &middot; Mouse look &middot; Shift sprint &middot; Click/Space attack &middot; R reload &middot; 1/2/3/4 weapons &middot; V kick &middot; Q dodge &middot; G fire bottle &middot; H bandage &middot; E interact &middot; F flashlight</p>
+    <p class="keys deskOnly controls">WASD move &middot; Mouse look &middot; Shift sprint &middot; Click/Space attack &middot; R reload &middot; 1/2/3/4 weapons &middot; V kick &middot; Q dodge &middot; G fire bottle &middot; H bandage &middot; E interact &middot; F flashlight &middot; I inventory</p>
     <p class="keys deskOnly">F3 runs a benchmark and picks the best paint quality for this machine.</p>
   </div>
   <dialog id="credits" aria-labelledby="creditsHeading">

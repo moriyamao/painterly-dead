@@ -189,7 +189,7 @@ export class Moves {
   private healed() {
     const { g } = this, p = g.player, was = p.health;
     p.bandages--; p.health = Math.min(p.maxHealth, p.health + BANDAGE.heal);
-    g.say(`Bandaged  +${Math.round(p.health - was)}`);
+    g.got(`Health +${Math.round(p.health - was)}`);
   }
 
   /** Keep the two of them together, turn the view to the back of the neck, and finish it. */

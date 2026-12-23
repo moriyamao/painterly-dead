@@ -13,8 +13,6 @@ export interface Reply {
   to?: string;
   when?: (g: Game) => boolean;
   run?: (g: Game) => void;
-  /** Can be asked again, and then leads here. */
-  again?: string;
 }
 export interface Node {
   say: string[] | ((g: Game) => string[]);
@@ -32,9 +30,9 @@ export interface Script {
   remarks: Remark[];
   /** Plain greetings, for when there is nothing new. */
   hello: string[];
-  /** Offered one at a time, each only once (unless it has `again`), before the lasting topics. */
+  /** Offered one at a time, before the topics. */
   asides: Reply[];
-  /** Always there: the Super, themselves, what to do next. */
+  /** The big thing, themselves, what to do next. Each can be asked once. */
   topics: Reply[];
   bye: string;
   nodes: Record<string, Node>;
@@ -76,9 +74,9 @@ export const TALKS: Record<PersonId, Script> = {
       { text: 'Do you know Dom, from the kiosk?', to: 'dom', when: (g) => g.read.has('shopbook') },
     ],
     topics: [
-      { text: 'So what do we do now?', to: 'plan', again: 'planAgain' },
-      { text: 'What is that big thing?', to: 'super', again: 'superAgain' },
-      { text: 'Are you okay?', to: 'self', again: 'selfAgain' },
+      { text: 'So what do we do now?', to: 'plan' },
+      { text: 'What is that big thing?', to: 'super' },
+      { text: 'Are you okay?', to: 'self' },
     ],
     bye: 'I gotta go.',
     nodes: {
@@ -108,7 +106,6 @@ export const TALKS: Record<PersonId, Script> = {
           g.said.has('groundskeeper:plan') ? 'And grab that shotgun if you haven\'t.' : 'Ask Mr. Okafor about the gun, too. He knows where it is.',
         ],
       },
-      planAgain: { say: ['Same as before. Get the shotgun, help Theo with the radio, don\'t get bitten.'] },
       super: {
         say: (g) => [
           ...bySuper({
@@ -120,14 +117,7 @@ export const TALKS: Record<PersonId, Script> = {
           ...(g.read.has('super') ? ['You saw the note downstairs? So it could still write a few days ago. That\'s horrible.'] : []),
         ],
       },
-      superAgain: { say: bySuper({
-        dead: ['It\'s dead. Can we not talk about it?'],
-        fled: ['It\'s upstairs and it\'s hurt. That\'s all I know.'],
-        loose: ['It\'s big and it\'s got keys on it. Really, that\'s all I know.'],
-        shut: ['It\'s big and it\'s got keys on it. Really, that\'s all I know.'],
-      }) },
       self: { say: ['Me? I\'m fine. I haven\'t slept since Monday, but I\'m fine.', 'My flat\'s downstairs. I keep thinking I left the stove on.'] },
-      selfAgain: { say: ['I\'m okay. Thanks for asking, though.'] },
     },
   },
 
@@ -155,9 +145,9 @@ export const TALKS: Record<PersonId, Script> = {
       { text: 'It\'s quieter out there now.', to: 'quiet', when: (g) => g.kills >= 20 },
     ],
     topics: [
-      { text: 'What\'s the plan with the radio?', to: 'plan', again: 'planAgain' },
-      { text: 'Have you seen that big thing?', to: 'super', again: 'superAgain' },
-      { text: 'What did you do before this?', to: 'self', again: 'selfAgain' },
+      { text: 'What\'s the plan with the radio?', to: 'plan' },
+      { text: 'Have you seen that big thing?', to: 'super' },
+      { text: 'What did you do before this?', to: 'self' },
     ],
     bye: 'Okay, see you.',
     nodes: {
@@ -177,21 +167,13 @@ export const TALKS: Record<PersonId, Script> = {
         }),
         run: (g) => g.askForBattery(),
       },
-      planAgain: { say: byRadio({
-        used: ['Transit office, past the park. They said they\'ve got a bus.'],
-        battery: ['Take the battery up to 4A and hook it up to the big radio.'],
-        key: ['Get the battery from 2C, it\'s by the fish tank. Then go up to 4A.'],
-        none: ['Key\'s in 2B, battery\'s in 2C, radio\'s in 4A. You want me to write it down?'],
-      }) },
       super: { say: bySuper({
         dead: ['I saw it once, through the peephole. It had to bend down to look in.', 'I\'m so glad it\'s dead.'],
         fled: ['Not this time, I just heard it. It went up past our floor.', 'So it\'s right above us now. Great.'],
         loose: ['Once, through the peephole. It had to bend down to look in.', 'It stood there for like an hour. I didn\'t breathe.'],
         shut: ['Once, through the peephole. It had to bend down to look in.', 'It stood there for like an hour. I didn\'t breathe.'],
       }) },
-      superAgain: { say: ['I already told you. Can we not? I still have dreams about it.'] },
       self: { say: ['I\'m in college. Sound engineering, second year.', 'I had an exam on Tuesday. I didn\'t study, so, you know. Bright side.'] },
-      selfAgain: { say: ['I\'m a student. I miss being bored in class, I can\'t believe I\'m saying that.'] },
     },
   },
 
@@ -217,9 +199,9 @@ export const TALKS: Record<PersonId, Script> = {
       { text: 'Theo\'s sorry about your bolt cutters.', to: 'theo', when: (g) => g.said.has('student:met') && (g.read.has('student') || g.items.has('cutters')) },
     ],
     topics: [
-      { text: 'Is there anything here I can use?', to: 'plan', again: 'planAgain' },
-      { text: 'How do I stop that big thing?', to: 'super', again: 'superAgain' },
-      { text: 'Do you have family out there?', to: 'self', again: 'selfAgain' },
+      { text: 'Is there anything here I can use?', to: 'plan' },
+      { text: 'How do I stop that big thing?', to: 'super' },
+      { text: 'Do you have family out there?', to: 'self' },
     ],
     bye: 'I\'ll be back.',
     nodes: {
@@ -230,18 +212,13 @@ export const TALKS: Record<PersonId, Script> = {
         say: ['There\'s a shotgun in 3C, just across the hall. It\'s by the broken cabinet.', 'I should have taken it, but I\'ve never fired one. I\'m better with this spade.', 'Here, take these as well. Six bullets, they\'re for a pistol like yours.'],
         run: (g) => g.giveRounds(6),
       },
-      planAgain: { say: (g) => [radio(g) === 'used'
-        ? 'When we go to the bus, stay on the park path. It\'s all mud on the sides.'
-        : 'The shotgun is in 3C, across the hall. I don\'t have any more bullets, sorry.'] },
       super: { say: bySuper({
         dead: ['You already did, my friend. You already did.'],
         fled: ['Do what you did last time. It ran, no?', 'When it puts its head down it\'s going to charge. Move to the side. It can\'t turn.'],
         loose: ['When it puts its head down it\'s going to charge. Move to the side. It can\'t turn.', 'After that it needs a moment to breathe. That\'s when you shoot.'],
         shut: ['When it puts its head down it\'s going to charge. Move to the side. It can\'t turn.', 'And don\'t hide behind a door. It goes straight through them.'],
       }) },
-      superAgain: { say: (g) => [superState(g) === 'dead' ? 'It\'s finished. Forget about it now.' : 'When it charges, move to the side, then shoot. That\'s the only thing I know.'] },
       self: { say: ['My wife. She went to see her sister last week, so she wasn\'t here for this.', 'I try to call every night. There\'s no signal, but I still try.'] },
-      selfAgain: { say: ['My wife, yes. She\'s with her sister. I\'m sure they\'re fine.'] },
     },
   },
 };
@@ -300,13 +277,12 @@ export class Conversation {
     this.person.speak();
   }
 
-  /** At most one aside, then the lasting topics with the new ones first, then a way out. What to do next is never left out. */
+  /** One aside at most, then the topics, then a way out. Whatever has been asked is gone, and with nothing left to ask the talk just ends. */
   private menu(): Reply[] {
     const t = this.script, seen = (r: Reply) => this.g.said.has(flagOf(this.who, r.to!));
     const aside = t.asides.filter((r) => (r.to === 'treat' || !seen(r)) && r.when!(this.g)).slice(0, 1);
-    const [plan, ...rest] = t.topics, fresh = (a: Reply, b: Reply) => Number(seen(a)) - Number(seen(b));
-    const topics = [plan, ...rest.sort(fresh).slice(0, 2 - aside.length)].sort(fresh);
-    return [...aside, ...topics, { text: t.bye }];
+    const open = [...aside, ...t.topics.filter((r) => !seen(r)).slice(0, 3 - aside.length)];
+    return open.length ? [...open, { text: t.bye }] : [];
   }
 
   /** Are the replies on screen, waiting for a choice? */
@@ -328,9 +304,9 @@ export class Conversation {
     if (!r) return false;
     r.run?.(this.g);
     if (!r.to) { this.done = true; return true; }
-    const flag = flagOf(this.who, r.to), to = r.again && this.g.said.has(flag) ? r.again : r.to;
+    const flag = flagOf(this.who, r.to);
     if (knownFlag(flag)) this.g.said.add(flag);
-    this.show(to, this.script.nodes[to]);
+    this.show(r.to, this.script.nodes[r.to]);
     return true;
   }
 }

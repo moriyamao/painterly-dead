@@ -21,6 +21,7 @@ import { Conversation, nameOf } from './talk';
 import { Moves, FIRE, BANDAGE, AXE } from './moves';
 import { CHOP, flask, fireAxe } from './hands';
 import type { Pt, Box } from './nav';
+import { bagItems, NAMES } from './bag';
 import { bring, heightAt, floorAt, inCondo, outdoors, DEPOT, HARBOUR, OFFSET, CORE } from './floors';
 
 export type Phase = 'title' | 'playing' | 'paused' | 'dead' | 'won';
@@ -93,7 +94,11 @@ export class Game {
   kills = 0; winT = -1; shots = 0; hits = 0; headshots = 0;
   /** seconds left on the crosshair hit marker; headshot marks it red */
   hitT = 0; hitHead = false; killT = 0;
-  message = ''; messageT = 0; prompt = ''; holdFrac = 0;
+  message = ''; messageT = 0; prompt = '';
+  /** What was just picked up, for the side of the screen. The newest is last. */
+  feed: { id: number; text: string; t: number }[] = []; private feedId = 0;
+  /** The inventory is open. The world waits. */
+  bag = false; holdFrac = 0;
   wantFire = false;
   onPhase: ((p: Phase) => void) | null = null;
   items = new Set<Item>(); read = new Set<string>();
@@ -202,9 +207,11 @@ export class Game {
 
   setPhase(p: Phase) { this.phase = p; this.onPhase?.(p); }
   start() { this.audio.init(); if (this.phase === 'title') this.setPhase('playing'); }
-  pause() { if (this.phase === 'playing') this.setPhase('paused'); }
+  pause() { if (this.phase === 'playing') { this.bag = false; this.setPhase('paused'); } }
+  toggleBag() { if (this.bag) this.bag = false; else if (this.phase === 'playing' && !this.talk && !this.note && !this.acts.card) { this.bag = true; this.wantFire = false; this.player.keys = {}; } }
+  bagItems() { return bagItems(this); }
   resume() { if (this.phase === 'paused') this.setPhase('playing'); }
-  /** Story things still of use, for the corner of the screen. */
+  /** Story things still of use, by name. */
   carried(): string[] {
     const has = (i: Item) => this.items.has(i), out: string[] = [], away = STEPS.findIndex((k) => k.id === 'depot') <= this.step;
     if (!away) { if (has('key')) out.push('Kiosk key'); if (has('cutters')) out.push('Bolt cutters'); if (has('flatkey')) out.push('Flat 2C key'); }
@@ -214,6 +221,8 @@ export class Game {
     return out;
   }
   say(text: string, t = 3) { this.message = text; this.messageT = t; }
+  /** A short line at the side: the name of a thing, never what it is for. */
+  got(text: string) { this.feed.push({ id: ++this.feedId, text, t: 3.2 }); if (this.feed.length > 5) this.feed.shift(); }
 
   private addPickup(type: PickType, x: number, z: number, y = type === 'board' ? 0.45 : 0.5) {
     const g = new THREE.Group();
@@ -612,6 +621,7 @@ export class Game {
   }
 
   interactPress() {
+    if (this.bag) { this.bag = false; this.eHeld = this.eUsed = true; return; }
     if (this.talk) { this.talk.press(); this.endTalk(); this.eHeld = this.eUsed = true; return; }
     if (this.note) { this.note = null; this.eHeld = this.eUsed = true; return; }
     if (!this.eHeld) { this.eHeld = true; this.eT = 0; this.eUsed = false; }
@@ -665,9 +675,9 @@ export class Game {
     const p = this.player, was = p.health;
     p.health = Math.min(p.maxHealth, p.health + 50);
     this.audio.pickup();
-    this.say(`Patched up  +${Math.round(p.health - was)}`);
+    this.got(`Health +${Math.round(p.health - was)}`);
   }
-  giveRounds(n: number) { this.player.reserve += n; this.audio.pickup(); this.say(`Pistol ammo  +${n}`); }
+  giveRounds(n: number) { this.player.reserve += n; this.audio.pickup(); this.got(`Pistol ammo +${n}`); }
 
   /** Open a story lock. Cutting the chain is loud, and the park answers. */
   private unlock(d: Door) {
@@ -705,7 +715,7 @@ export class Game {
     if (this.fuelDelivered >= FUEL_NEEDED) this.turnPowerOn();
     else {
       this.saveCheckpoint();
-      this.say(`Fuel ${this.fuelDelivered}/${FUEL_NEEDED}   Checkpoint reached`);
+      this.got(`Fuel ${this.fuelDelivered}/${FUEL_NEEDED}`);
     }
   }
 
@@ -718,7 +728,7 @@ export class Game {
     // The lights wake the building: rooms the player has cleared fill up again.
     this.rouse([['walker', 6.5, 26], ['walker', 15.5, 26], ['walker', 24.5, 26], ['walker', 6, 14], ['walker', 14, 14], ['runner', 22, 14], ['brute', 5, 20]]);
     this.player.shake = Math.max(this.player.shake, 0.5);
-    this.say('Power restored. Something heavy is moving in the stairwell.   Checkpoint reached', 6);
+    this.say('Power restored. Something heavy is moving in the stairwell.', 6);
     this.advanceStory();
   }
 
@@ -775,7 +785,7 @@ export class Game {
     if (this.boss) this.boss.removed = true;
     this.boss = null; this.superStage = stage; this.huntT = 0;
     this.audio.setBoss(false);
-    if (stage === 1) { this.openStairs(); this.populateFloors(); this.say('It smashed right through. The whole building heard that.   Checkpoint reached', 6); }
+    if (stage === 1) { this.openStairs(); this.populateFloors(); this.say('It smashed right through. The whole building heard that.', 6); }
     else this.say('It\'s gone. For now.', 4);
   }
 
@@ -1009,6 +1019,7 @@ export class Game {
       zombies: this.zombies.filter((z) => z.state !== 'dead' && !z.giant).map((z) => ({ type: z.type, x: z.x, z: z.z, hp: z.hp, ...(z.pink && { pink: true as const }), ...(z.was && { was: z.was }) })),
     };
     this.onCheckpoint?.(this.checkpoint);
+    this.feed = this.feed.filter((f) => f.text !== 'Checkpoint'); this.got('Checkpoint');
   }
 
   /** Put a freshly started story run back to a checkpoint. */
@@ -1144,20 +1155,19 @@ export class Game {
       k.mesh.rotation.y = this.time * 1.2 + k.phase;
       k.mesh.position.y = k.y + Math.sin(this.time * 2 + k.phase) * 0.06;
       if (Math.hypot(k.x - p.x, k.z - p.z) > 1.15) continue;
-      if (k.type === 'health') { if (p.health >= p.maxHealth) continue; p.health = Math.min(p.maxHealth, p.health + 40); this.say('Health kit  +40'); }
-      else if (k.type === 'ammo') { const n = k.drop ?? 6; p.reserve += n; this.say(`Pistol ammo  +${n}`); }
-      else if (k.type === 'shells') { const n = k.drop ?? 4; p.shells += n; this.say(`Shotgun shells  +${n}`); }
+      if (k.type === 'health') { if (p.health >= p.maxHealth) continue; p.health = Math.min(p.maxHealth, p.health + 40); this.got('Health kit'); }
+      else if (k.type === 'ammo') { const n = k.drop ?? 6; p.reserve += n; this.got(`Pistol ammo +${n}`); }
+      else if (k.type === 'shells') { const n = k.drop ?? 4; p.shells += n; this.got(`Shotgun shells +${n}`); }
       else if (k.type === 'shotgun') this.takeShotgun();
-      else if (k.type === 'bottle') { if (p.bottles >= FIRE.max) continue; p.bottles++; this.say('Fire bottle. Press G to throw it.'); }
-      else if (k.type === 'bandage') { if (p.bandages >= BANDAGE.max) continue; p.bandages++; this.say('Bandage. Press H to use it.'); }
+      else if (k.type === 'bottle') { if (p.bottles >= FIRE.max) continue; p.bottles++; this.got('Fire bottle'); }
+      else if (k.type === 'bandage') { if (p.bandages >= BANDAGE.max) continue; p.bandages++; this.got('Bandage'); }
       else if (k.type === 'axe') this.takeAxe();
-      else if (k.type === 'board') { p.boards++; this.say('Board. Hold E at a door to barricade it.'); }
-      else if (k.type === 'fuel') { p.fuel++; this.say('Fuel can. Carry it to the generator.'); }
+      else if (k.type === 'board') { p.boards++; this.got('Board'); }
+      else if (k.type === 'fuel') { p.fuel++; this.got('Fuel can'); }
       else this.items.add(k.type as Item);
       k.taken = true; k.mesh.visible = false;
       if (ITEMS.includes(k.type as Item)) {
-        this.saveCheckpoint();
-        this.say({ key: 'Kiosk key, on a red tag.', cutters: 'Bolt cutters. They belong in the park shed.', flatkey: 'A key on a blue tag: 2C, FISH.', battery: 'The pump battery. Still charged.', fuse: 'A big fuse. This should fit the gate.', flare: 'A flare gun. One shot.' }[k.type as Item] + '   Checkpoint reached', 5);
+        this.got(NAMES[k.type as Item]); this.saveCheckpoint();
       }
       if (k.type === 'battery' && this.superStage === 1) {
         // Wherever he has been, he comes down the stairs now.
@@ -1167,12 +1177,10 @@ export class Game {
         this.audio.speak(b, 'roar');
       }
       if (k.type === 'shotgun') {
-        this.saveCheckpoint();
-        this.say('Pump shotgun. Five in the tube, five to spare.   Checkpoint reached', 5);
+        this.got('Shotgun'); this.saveCheckpoint();
       }
       if (k.type === 'axe') {
-        this.saveCheckpoint();
-        this.say('Fire axe. It is slow, but it hits hard.   Checkpoint reached', 5);
+        this.got('Fire axe'); this.saveCheckpoint();
       }
       if (k.type === 'fuel') this.vfx.sparkle(k.x, 0.6, k.z, 3, 0.9, 0.5);
       else if (k.type === 'health') this.vfx.sparkle(k.x, 0.6, k.z, 2.6, 2.6, 2.3);
@@ -1205,6 +1213,9 @@ export class Game {
   update(dt: number) {
     if (this.phase !== 'playing') return;
     if (this.acts.card) { this.wantFire = false; if ((this.acts.card.t -= dt) <= 0) this.acts.card = null; return; }
+    for (const f of this.feed) f.t -= dt;
+    if (this.feed.length && this.feed[0].t <= 0) this.feed.shift();
+    if (this.bag) { this.wantFire = false; return; }
     if (this.note) { if (this.wantFire) { this.wantFire = false; this.note = null; } return; }
     if (this.talk) {
       if (this.wantFire) { this.wantFire = false; this.talk.press(); this.endTalk(); }
@@ -1371,7 +1382,7 @@ export class Game {
       generator: { ...this.level.generator },
       storey: this.storey, kills: this.kills, note: this.note?.id ?? null, read: [...this.read],
       people: this.people.map((k) => ({ id: k.id, x: k.x, z: k.z, state: k.state, turning: k.turning, bitten: k.bitten })),
-      card: this.acts.card?.name ?? null,
+      card: this.acts.card?.name ?? null, bag: this.bag, feed: this.feed.map((f) => f.text),
       said: [...this.said],
       talk: this.talk && { who: this.talk.who, node: this.talk.node, line: this.talk.lines[this.talk.line], replies: this.talk.asking ? this.talk.replies.map((r) => r.text) : [] },
     };

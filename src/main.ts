@@ -186,6 +186,7 @@ $('talk').addEventListener('click', (e) => {
   if (reply) game.choose(Number(reply.value));
   else if (!game.talk?.asking) { game.interactPress(); game.interactRelease(); }
 });
+$('bag').addEventListener('click', () => { if (game.bag) game.toggleBag(); });
 $('quitBtn').onclick = () => resetRun(false);
 for (const id of ['restartBtn', 'retryBtn', 'againBtn']) $(id).onclick = () => resetRun(true);
 $('continueBtn').onclick = () => resetRun(true, loadSave());
@@ -241,6 +242,8 @@ addEventListener('keydown', (e) => {
     else if (code === 'Enter' && (game.phase === 'dead' || game.phase === 'won')) resetRun(true, game.phase === 'dead' ? game.checkpoint : null);
     return;
   }
+  if (code === 'KeyI') { game.toggleBag(); return; }
+  if (game.bag) { if (code === 'KeyE') game.interactPress(); return; }
   if (game.talk) {
     e.preventDefault();
     if (/^(Digit|Numpad)[1-4]$/.test(e.code)) game.choose(Number(e.code.slice(-1)) - 1);
@@ -326,6 +329,7 @@ tbtn('tDodge', () => { game.moves.dodge(); });
 tbtn('tBottle', () => { game.moves.throwBottle(); });
 tbtn('tBandage', () => { game.moves.bandage(); });
 tbtn('tLight', () => { game.player.flashlightOn = !game.player.flashlightOn; $('tLight').classList.toggle('on', game.player.flashlightOn); });
+tbtn('tBag', () => { resetStick(); lookId = -1; game.toggleBag(); });
 tbtn('tPause', () => { resetStick(); lookId = -1; game.pause(); });
 
 // ---- F3 benchmark ------------------------------------------------------------------------
