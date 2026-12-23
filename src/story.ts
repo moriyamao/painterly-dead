@@ -38,7 +38,7 @@ export const STEPS: Step[] = [
   { id: 'fuel', act: 'Blackout', text: g => g.fuelText(), target: g => g.fuelTarget(), done: g => g.powerOn },
   {
     id: 'boss', act: 'The caretaker', checkpoint: true,
-    text: g => g.boss?.loose ? '<b>Mr. Pruitt</b> got out of the stairwell. Stop him.' : 'The caretaker, <b>Mr. Pruitt</b>, is in the stairwell lobby, behind the red door at the far end of the corridor. Kill him.',
+    text: g => g.boss?.loose ? '<b>Mr. Pruitt</b> got out of the stairwell. Stop him.' : 'The caretaker, <b>Mr. Pruitt</b>, is in the stairwell lobby, behind the red door at the far end of the corridor. Fight him off.',
     target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, BIG) : null,
     done: g => g.superStage > 0,
   },
@@ -79,7 +79,7 @@ export const STEPS: Step[] = [
   },
   {
     id: 'siege', act: 'The last bus', checkpoint: true,
-    text: g => g.siegeT < SIEGE.ready ? `They heard you. Board up the lobby door: <b>${Math.ceil(SIEGE.ready - g.siegeT)} s</b>` : `Hold the lobby until the bus is running: <b>${Math.max(0, Math.ceil(SIEGE.end - g.siegeT))} s</b>`,
+    text: g => g.siegeT < SIEGE.ready ? `Watch the corridor and the stairs: <b>${Math.ceil(SIEGE.ready - g.siegeT)} s</b>` : `Hold the lobby until the bus is running: <b>${Math.max(0, Math.ceil(SIEGE.end - g.siegeT))} s</b>`,
     target: () => null, done: g => g.siegeT >= SIEGE.end,
   },
   {
@@ -215,7 +215,7 @@ export const NOTES: Note[] = [
     'The shotgun stays in 3C with whoever is on watch. Nobody has been in 3C since Tuesday.',
     'If Mr. Pruitt comes up: lights off, no talking. He tries every door.'] },
   { id: 'log', ...up(3, 10, 33.4), y: 0.83, title: 'Radio log', text: [
-    'Mon  Fire station. No answer.', 'Tue  Hospital. A recording.', 'Wed  Transit office at the end of the park walk. A voice! They still have a bus and a driver.',
+    'Mon  Fire station. No answer.', 'Tue  Hospital. A recording.', 'Wed  Transit office at the end of the park walk. A voice! Bus outside the office. Driver at the depot.',
     'Thu  Battery flat before I could say how many of us there are.'] },
   { id: 'ledger', ...up(3, 20.55, 25.9), y: 0.85, title: 'Keys', text: [
     '1 to 6, returned. 2A, returned. 2B, returned. 2D, returned.', '3B, not returned. 3B not returned. 3B 3B 3B',

@@ -49,7 +49,7 @@ test('the Undertow takes more than two dozen shells, goes under twice and comes 
     const { Game } = await import('/src/game.ts' as string), g = new Game(); g.cinema.enabled = false; g.start(); g.setGodMode(true);
     for (let i = 0; i < 60 && g.getState().objective.step !== 'hulk'; i++) { g.completeObjectiveStep(); g.advance(0.05); }
     g.acts.card = null; g.addPickup('shotgun', g.player.x, g.player.z); g.advance(0.1);
-    const z = g.boss, out: any = { hp: z.maxHp, ups: [], dark: [], spot: [], ammo: [g.player.reserve, g.player.shells] };
+    const z = g.boss, out: any = { hp: z.maxHp, ups: [], dark: [], spot: [], warnings: [], ammo: [g.player.reserve, g.player.shells] };
     for (const q of g.zombies) if (q !== z) q.removed = true;
     // Point blank with every pellet, and never on the open arm.
     g.teleportPlayer(223, 0, -20); z.x = 223; z.z = -17.5; z.state = 'chase'; g.lookAt(z.x, z.z, 1.4); g.advance(0.02);
@@ -58,6 +58,7 @@ test('the Undertow takes more than two dozen shells, goes under twice and comes 
     for (const share of [0.74, 0.49, 0.24]) {
       z.x = 223; z.z = -14; z.state = 'chase'; z.sink = 0; g.lookAt(223, 0); g.hurtZombie(z, z.hp - z.maxHp * share);
       if (z.state !== 'under') { out.ups.push(z.state); g.advance(2.2); continue; }
+      out.warnings.push(g.message.split(':')[0]);
       let hid = false, dark = 1; for (let i = 0; i < 400 && z.state === 'under'; i++) { g.advance(1 / 60); hid ||= z.hidden; dark = Math.min(dark, g.dread.light); }
       const p = g.player, d = Math.hypot(z.x - p.x, z.z - p.z), ahead = ((z.x - p.x) * -Math.sin(p.yaw) + (z.z - p.z) * -Math.cos(p.yaw)) / d;
       out.ups.push(z.state); out.dark.push(dark); out.spot.push({ hid, d, ahead, sink: z.sink });
@@ -65,6 +66,7 @@ test('the Undertow takes more than two dozen shells, goes under twice and comes 
     out.after = [g.player.reserve, g.player.shells]; out.dives = z.dives; return out;
   });
   expect(r.hp / r.most).toBeGreaterThan(24);
+  expect(r.warnings).toEqual(['Theo', 'Nena']);
   expect(r.ups).toEqual(['slam', 'tear', 'slam']); expect(r.dives).toBe(2); expect(r.dark).toEqual([0, 0]);
   for (const s of r.spot) { expect(s.hid).toBe(true); expect(s.d).toBeGreaterThan(2.5); expect(s.d).toBeLessThan(6.5); expect(s.ahead).toBeLessThan(0.2); expect(s.sink).toBe(0); }
   expect(r.after[0] - r.ammo[0]).toBe(36); expect(r.after[1] - r.ammo[1]).toBeGreaterThanOrEqual(12);
