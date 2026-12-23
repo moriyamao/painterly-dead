@@ -17,7 +17,7 @@ export const PLACES = { refuge: up(2, 29, 25), theo: up(2, 29, 29.8), radio: up(
 export const POSTS: Record<string, [number, number]> = { nurse: [27.6, 7.2], student: [29.2, 6.2], groundskeeper: [30.2, 9.6] };
 /** The floor each of them holds during the siege and the last fight: x0, x1, z0, z1. */
 export const GUARD: Record<string, [number, number, number, number]> = { nurse: [27, 33, 5.2, 10], student: [27.2, 33.6, 4.8, 9], groundskeeper: [27.4, 34, 8.2, 14.6] };
-export const SIEGE = { ready: 15, pushes: [15, 38, 61], end: 88 };
+export const SIEGE = { ready: 15, pushes: [15, 32, 50, 68, 86], end: 110, crowd: 22 };
 
 export interface Mark { x: number; z: number; label: string }
 export interface Step {

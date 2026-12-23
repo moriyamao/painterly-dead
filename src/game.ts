@@ -820,7 +820,7 @@ export class Game {
     else if (id === 'siege') this.updateSiege(dt);
     else if (id === 'final' && !this.boss) this.lastFight();
     else if (id === 'run') this.updateRun(dt);
-    else if (id === 'done' && this.winT < 0 && this.phase === 'playing') this.winT = 1.8;
+    else if (id === 'done' && this.winT < 0 && this.phase === 'playing') this.winT = this.cinema.enabled ? 0.2 : 1.8;
   }
 
   // ---- the survivors fight ----------------------------------------------------------
@@ -905,19 +905,30 @@ export class Game {
   }
   private escort(follow: boolean) { for (const k of this.people) if (follow) k.follow(); else k.walkTo(...POSTS[k.id], this); }
 
-  /** Three pushes, from the corridor and down the stairs. Whoever is left alive keeps coming. */
+  /** Five pushes, from the corridor and down the stairs. Whoever is left alive keeps coming. */
   private updateSiege(dt: number) {
     const p = this.player, before = this.siegeT;
     this.siegeT += dt;
     if (!before) this.say('Glass breaks at the far end of the corridor. Here they come.', 5);
     if (this.pushes < SIEGE.pushes.length && this.siegeT >= SIEGE.pushes[this.pushes]) {
-      const n = this.pushes++, stairs = up(1, 32, 14);
-      const crowd: [ZType, number, number][] = [['walker', 6, 20], ['walker', 9, 20.6], ['walker', 12, 19.4], ['walker', stairs.x, stairs.z], ['walker', stairs.x - 2, stairs.z + 1]];
-      if (n > 0) crowd.push(['runner', 5, 20], ['runner', stairs.x + 1, stairs.z + 2]);
-      if (n > 1) crowd.push(['brute', 8, 20], ['runner', 4, 19.5]);
-      for (const [type, x, z] of crowd) if (this.living() < 16) { const at = this.level.nav.randomNear(x, z, 1.5, this.rnd) ?? { x, z }; this.spawnZombie(type, at.x, at.z); }
+const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
+      // The corridor fills from the street door, the stairs from the floor above. Each push brings something the last one did not.
+      const crowds: [ZType[], ZType[]][] = [
+        [['walker', 'walker', 'walker', 'walker'], ['walker', 'walker']],
+        [['walker', 'walker', 'walker', 'dog', 'dog'], ['walker', 'walker', 'runner']],
+        [['walker', 'walker', 'walker', 'brute', 'runner'], ['walker', 'walker', 'runner', 'listener']],
+        [['walker', 'walker', 'walker', 'walker', 'dog', 'dog'], ['walker', 'walker', 'screamer']],
+        [['walker', 'walker', 'walker', 'brute', 'runner', 'runner'], ['walker', 'walker', 'walker', 'brute', 'runner']],
+      ];
+      crowds[n].forEach((types, side) => types.forEach((type, i) => {
+        if (this.living() >= SIEGE.crowd) return;
+        const c = side ? stairs : door, x = c.x + ((i * 5) % 7 - 3) * 0.9, z = c.z + (i % 3 - 1) * 0.8;
+        const at = this.level.nav.randomNear(x, z, 1.2, this.rnd) ?? c;
+        this.spawnZombie(type, at.x, at.z).investigate(p.x, p.z);
+      }));
       this.audio.crash(5, 20);
-      if (this.people.length) this.say(['Theo: "They\'re coming from the corridor! And the stairs!"', 'Theo: "Runners! Watch out!"', 'Theo: "Oh no. There\'s a really big one."'][n], 4);
+      if (n === 2) { this.giveRounds(12); if (p.hasShotgun) { p.shells += 4; this.got('Shotgun shells +4'); } }
+      if (this.people.length) this.say(['Theo: "They\'re coming from the corridor! And the stairs!"', 'Theo: "Dogs! They\'ve got dogs now?!"', 'Mr. Okafor: "Here, take these. I found them behind the desk."', 'Ines: "Get the one that screams! Quick!"', 'Theo: "That\'s all of them, right? Please tell me that\'s all of them!"'][n], 4);
       for (const k of this.people) if (k.id === 'student') k.speak();
     }
     // They know where the noise is.
@@ -943,10 +954,10 @@ export class Game {
       this.say('You can hear the bus, out past the park. Go!', 5);
       // A crowd along the way, never on the line itself, so there is always a way through.
       const path = nav.findPath(-8, 20, PLACES.bus.x, PLACES.bus.z, () => 1) ?? [];
-      for (let i = 0; i < 14; i++) {
-        const q = path[Math.floor((0.08 + 0.8 * i / 14) * path.length)];
+      for (let i = 0; i < 18; i++) {
+        const q = path[Math.floor((0.08 + 0.8 * i / 18) * path.length)];
         const at = q && nav.randomNear(q.x, q.z, 7, this.rnd);
-        if (at && Math.hypot(at.x - p.x, at.z - p.z) > 9 && path.every((k) => Math.hypot(k.x - at.x, k.z - at.z) > 1.6)) this.spawnZombie(i % 5 === 3 ? 'runner' : 'walker', at.x, at.z);
+        if (at && Math.hypot(at.x - p.x, at.z - p.z) > 9 && path.every((k) => Math.hypot(k.x - at.x, k.z - at.z) > 1.6)) this.spawnZombie(i % 5 === 3 ? 'runner' : i % 7 === 5 ? 'dog' : 'walker', at.x, at.z);
       }
     }
     // They get on as they arrive.
@@ -991,6 +1002,7 @@ export class Game {
   /** The upper storeys stay empty until the stairs are open. */
   private populateFloors() {
     for (const f of PLANS) for (const z of f.zombies) { const at = up(f.level - 1, z.x, z.z); this.spawnZombie(z.type, at.x, at.z); }
+    const q = up(3, 9, 20); this.spawnZombie('listener', q.x, q.z);
   }
 
   /** Theo's request. Called from the conversation. */

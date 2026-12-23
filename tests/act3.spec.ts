@@ -35,7 +35,7 @@ test('fetch the others, reach the lobby, and hold it through three pushes', asyn
     out.people = g.getState().people.map((k: any) => k.x > 25 && k.x < 38 && k.z < 18);
     g.killAllZombies(); g.advance(2.5);
     const t0 = g.getState().time;
-    for (let t = 0; t < 120 && g.getState().objective.step === 'siege'; t += 0.5) {
+    for (let t = 0; t < 140 && g.getState().objective.step === 'siege'; t += 0.5) {
       g.advance(0.5);
       const s = g.getState(), here = s.zombies.filter((z: any) => z.state !== 'dead' && z.x < 85);
       if (s.objective.siege < 14.5) out.early = Math.max(out.early, here.length);
@@ -49,10 +49,10 @@ test('fetch the others, reach the lobby, and hold it through three pushes', asyn
   expect(r.wait).toBeLessThan(12);
   expect(r.people).toEqual([true, true, true]);
   expect(r.early).toBe(0);
-  expect(r.peak).toBeGreaterThanOrEqual(8);
-  expect(r.peak).toBeLessThanOrEqual(16);
+  expect(r.peak).toBeGreaterThanOrEqual(10);
+  expect(r.peak).toBeLessThanOrEqual(22);
   expect(r.near).toBeLessThan(2);
-  expect(r.took).toBeGreaterThan(80); expect(r.took).toBeLessThan(90);
+  expect(r.took).toBeGreaterThan(100); expect(r.took).toBeLessThan(112);
   expect(r.s.objective).toMatchObject({ step: 'final', superStage: 6 });
   expect(r.s.zombies.filter((z: any) => z.type === 'boss').length).toBe(1);
   expect(errors).toEqual([]);

@@ -80,7 +80,7 @@ test('the boss checkpoint survives a page reload with doors and power intact', a
   expect(before.objective.step).toBe('boss');
   await page.reload();
   await page.waitForFunction(() => !!window.__game);
-  await expect(page.locator('#continueBtn')).toContainText('Something big');
+  await expect(page.locator('#continueBtn')).toContainText('The caretaker');
   await page.click('#continueBtn');
   const s = await state(page);
   expect(s.objective).toMatchObject({ fuelDelivered: 3, powerOn: true, bossSpawned: true, bossDead: false, step: 'boss' });

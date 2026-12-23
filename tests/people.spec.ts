@@ -28,7 +28,7 @@ const reply = (page: Page, text: string) => page.evaluate((text) => {
   const i = g.getState().talk.replies.findIndex((r: string) => r.includes(text));
   return i >= 0 && g.choose(i);
 }, text);
-const leave = (page: Page) => page.evaluate(() => { const g = window.__game; g.choose(-1); const t = g.getState().talk; g.choose(t.replies.length - 1); return g.getState().talk; });
+const leave = (page: Page) => page.evaluate(() => { const g = window.__game; g.choose(-1); const t = g.getState().talk; if (t?.replies.length) g.choose(t.replies.length - 1); for (let i = 0; i < 9 && g.getState().talk; i++) g.interact(); return g.getState().talk; });
 
 test('talk opens with E, holds the world, takes keys and clicks, and closes without acting', async ({ page }) => {
   const errors = await boot(page);
@@ -53,12 +53,14 @@ test('talk opens with E, holds the world, takes keys and clicks, and closes with
   await draw(page);
   await page.locator('#talkBox').click();                     // a click goes on
   await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowUp');
+  expect((await state(page)).talk.replies).toHaveLength(3);    // what was asked is gone
+  expect((await state(page)).talk.replies.join()).not.toContain('big thing');
   await page.keyboard.press('Digit2');
   expect((await state(page)).talk.node).toBe('self');
   await page.keyboard.press('KeyP');
   expect((await state(page)).phase).toBe('paused');
   await page.keyboard.press('KeyP');
-  await page.keyboard.press('KeyE'); await page.keyboard.press('Digit4');
+  await page.keyboard.press('KeyE'); await page.keyboard.press('Digit2');
   let s = await state(page);
   expect(s.talk).toBeNull();
   await page.evaluate(() => window.__game.advance(0.3)); await draw(page);
@@ -84,8 +86,7 @@ test('what people say follows the run, and gifts are given once', async ({ page 
   expect(await first('groundskeeper')).toContain('Good evening');
   await reply(page, 'anything here I can use');
   expect((await state(page)).player.reserve).toBe(30);
-  await reply(page, 'anything here I can use');
-  expect((await state(page)).talk.node).toBe('planAgain');
+  expect(await reply(page, 'anything here I can use')).toBe(false);
   expect((await state(page)).player.reserve).toBe(30);
   await leave(page);
   await page.evaluate(() => {
@@ -114,8 +115,7 @@ test('what people say follows the run, and gifts are given once', async ({ page 
   await leave(page);
   await page.evaluate(() => window.__game.giveItem('battery'));
   expect(await first('student')).toContain('aquarium');
-  expect(await reply(page, 'plan with the radio')).toBe(true);
-  expect((await state(page)).talk.line).toContain('4A');
+  expect(await reply(page, 'plan with the radio')).toBe(false);
   await leave(page);
 
   // The Super on the run.
@@ -132,8 +132,7 @@ test('what people say follows the run, and gifts are given once', async ({ page 
   expect((await state(page)).objective).toMatchObject({ superStage: 5, bossDead: false });
   await first('nurse');
   expect(await reply(page, 'look at this')).toBe(true);   // a new step, so she sees to the wound first
-  expect(await reply(page, 'big thing')).toBe(true);
-  expect((await state(page)).talk.node).toContain('super');
+  expect(await reply(page, 'big thing')).toBe(false);     // asked before
   await leave(page);
 
   // Once he is dead everybody runs for the bus, and nobody stops for a chat.
@@ -154,7 +153,7 @@ test('every line can be reached in the script, is short, and leads somewhere', a
     const states = [{}, { powerOn: true, superStage: 1, kills: 40 }, { powerOn: true, superStage: 4 }, { bossDead: true, radioUsed: true, powerOn: true }];
     for (const [who, t] of Object.entries<any>(TALKS)) {
       const lines = new Set<string>([...t.hello, t.bye, ...t.remarks.map((r: any) => r.say)]), used = new Set<string>();
-      for (const r of [...t.asides, ...t.topics]) { lines.add(r.text); for (const to of [r.to, r.again]) if (to) { used.add(to); if (!t.nodes[to]) out.push(`${who}: no node ${to}`); } if (!knownFlag(`${who}:${r.to}`)) out.push(`${who}: flag ${r.to}`); }
+      for (const r of [...t.asides, ...t.topics]) { lines.add(r.text); for (const to of [r.to]) if (to) { used.add(to); if (!t.nodes[to]) out.push(`${who}: no node ${to}`); } if (!knownFlag(`${who}:${r.to}`)) out.push(`${who}: flag ${r.to}`); }
       for (const n of Object.keys(t.nodes)) if (!used.has(n)) out.push(`${who}: nothing leads to ${n}`);
       for (const s of states) for (const item of ['', 'flatkey', 'battery']) {
         Object.assign(g, { powerOn: false, superStage: 0, bossDead: false, radioUsed: false }, s); g.items = new Set(item ? [item] : []);

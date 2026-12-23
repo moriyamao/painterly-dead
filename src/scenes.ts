@@ -146,7 +146,7 @@ export const SCENES: Record<string, Shot[]> = {
 
   siege: [
     { // The front door does not hold.
-      secs: 6.4, place: 0, night: 0, fadeIn: 0.5, light: 3, from: [15.4, 1.6, 20], to: [16.6, 1.5, 20], look: [2.4, 1.2, 20], fov: 46, fadeOut: 0.5,
+      secs: 6.4, place: 0, night: 0, fadeIn: 0.5, light: 3, from: [11.8, 1.5, 20], to: [12.8, 1.45, 20], look: [2.4, 1.2, 20], fov: 46, fadeOut: 0.5,
       start: (s) => { swing(s, 0); for (let i = 0; i < 11; i++) { const a = s.zombie(i === 7 ? 'brute' : i % 4 === 2 ? 'runner' : 'walker', -0.6 - i * 0.75, 20 + ((i * 3) % 5 - 2) * 0.3, E); a.act = 'idle'; } },
       tick: (s, t) => {
         for (const k of [0.4, 0.9, 1.3, 1.7, 2]) if (s.cue(k)) { const q = s.at(2, 20); s.g.audio.pound(q.x, q.z); s.g.vfx.dust(q.x + 0.2, 1.4, q.z, 4); s.shake(0.35); }
@@ -201,7 +201,7 @@ export const SCENES: Record<string, Shot[]> = {
       end: gateShut,
     },
     { // Quiet, for once.
-      secs: 7, place: DEPOT, night: 0, light: 5.5, from: [22.4, 1.65, 17.6], to: [21.4, 1.6, 17.3], look: [17.6, 1.25, 14.2], fov: 52, fadeOut: 0.8,
+      secs: 7, place: DEPOT, night: 0, light: 5.5, from: [22.6, 1.65, 15.4], to: [21.7, 1.6, 15.3], look: [17, 1.25, 14.4], fov: 52, fadeOut: 0.8,
       title: { act: 'Act 4', name: 'The depot', when: 'Later that night' }, titleAt: 3.2,
       start: (s) => { const a = s.person('nurse', 16.8, 14.6, E), b = s.person('student', 17.4, 15.9, E), c = s.person('groundskeeper', 15.8, 15.5, E), d = s.person('driver', 20.2, 14.2, W); for (const k of [a, b, c]) k.face = Math.atan2(d.x - k.x, d.z - k.z); d.face = W; },
       tick: (s) => { if (s.cue(0.5)) { s.g.say('Nena: "You\'re safe in here. For now. Sit down, get your breath back."', 4.6); s.people[3].speak(); s.actors[3].mood = 'talk'; } },
