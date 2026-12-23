@@ -204,6 +204,15 @@ export class Game {
   start() { this.audio.init(); if (this.phase === 'title') this.setPhase('playing'); }
   pause() { if (this.phase === 'playing') this.setPhase('paused'); }
   resume() { if (this.phase === 'paused') this.setPhase('playing'); }
+  /** Story things still of use, for the corner of the screen. */
+  carried(): string[] {
+    const has = (i: Item) => this.items.has(i), out: string[] = [], away = STEPS.findIndex((k) => k.id === 'depot') <= this.step;
+    if (!away) { if (has('key')) out.push('Kiosk key'); if (has('cutters')) out.push('Bolt cutters'); if (has('flatkey')) out.push('Flat 2C key'); }
+    if (has('battery') && !this.radioUsed) out.push('Battery');
+    if (has('fuse') && !this.acts.gateOn) out.push('Fuse');
+    if (has('flare') && !this.acts.lit) out.push('Flare gun');
+    return out;
+  }
   say(text: string, t = 3) { this.message = text; this.messageT = t; }
 
   private addPickup(type: PickType, x: number, z: number, y = type === 'board' ? 0.45 : 0.5) {

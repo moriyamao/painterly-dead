@@ -38,7 +38,9 @@ const DEAD_SKIN = new THREE.Color(0x53684a), GRIME = new THREE.Color(0x2a2619), 
 /** Room for eight people and what they have dropped. */
 const SLOTS = 8 * 60;
 /** Everybody on the player's storey in three draws: cloth, smooth blocks and small square things. */
+const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0);
 export class PeopleBatch {
+  private warm = 3;
   private cloth = new THREE.InstancedMesh(taper, markFigure(uniqueMat(0xffffff, 'grunge')), SLOTS);
   private smooth = new THREE.InstancedMesh(taper, markFigure(uniqueMat(0xffffff)), SLOTS);
   private small = new THREE.InstancedMesh(cube, this.smooth.material, SLOTS);
@@ -60,6 +62,8 @@ export class PeopleBatch {
     for (const mesh of this.meshes) mesh.count = 0;
     for (const p of people) this.add(p, eye);
     for (const p of litter) this.add(p, eye);
+    // Drawn at no size during the first frames, so that meeting somebody later does not wait for the shader.
+    if (this.warm > 0 && !this.cloth.count) { this.warm--; for (const mesh of this.meshes) { mesh.setMatrixAt(0, NOWHERE); mesh.count = 1; } }
     for (const mesh of this.meshes) {
       mesh.visible = mesh.count > 0;
       if (!mesh.visible) continue;

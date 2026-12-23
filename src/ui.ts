@@ -128,7 +128,7 @@ export class UI {
     this.set('kit', [p.bottles && `${key('KeyG')}Bottles ${p.bottles}`, p.bandages && `${key('KeyH')}Bandages ${p.bandages}`].filter(Boolean).join('   ·   '), (v) => { $('kit').textContent = v; });
     this.set('kitTouch', `${p.bottles}|${p.bandages}`, () => { $('tBottle').classList.toggle('none', !p.bottles); $('tBandage').classList.toggle('none', !p.bandages); });
     this.set('obj', g.objectiveText(), (v) => { e.objective.innerHTML = v; });
-    this.set('inv', g.waveMode ? `Wave ${g.director.wave}/10 · ${g.director.remaining} incoming · ${g.progress.credits} credits` : `${g.items.has('key') ? 'Kiosk key  ·  ' : ''}${g.items.has('cutters') ? 'Bolt cutters  ·  ' : ''}${g.items.has('flatkey') ? 'Flat 2C key  ·  ' : ''}${g.items.has('battery') ? 'Battery  ·  ' : ''}${p.shells && !p.hasShotgun ? `Shells ${p.shells}  ·  ` : ''}Boards ${p.boards}  ·  Fuel ${p.fuel}`, (v) => { e.inv.textContent = v; });
+    this.set('inv', g.waveMode ? `Wave ${g.director.wave}/10 · ${g.director.remaining} incoming · ${g.progress.credits} credits` : `${g.carried().map((n) => n + '  ·  ').join('')}${p.shells && !p.hasShotgun ? `Shells ${p.shells}  ·  ` : ''}Boards ${p.boards}${g.powerOn ? '' : `  ·  Fuel ${p.fuel}`}`, (v) => { e.inv.textContent = v; });
     this.set('prompt', g.prompt, (v) => { e.prompt.textContent = v.replace(/\bE\b/g, binding('KeyE')); });
     this.set('note', g.note && g.phase === 'playing' ? g.note.id : '', (v) => {
       $('note').classList.toggle('hidden', !v);

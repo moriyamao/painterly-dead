@@ -41,7 +41,7 @@ test('Act 4 on foot: the driver, the fuse, two people who turn, the gate and the
   expect(s.player.items).toContain('fuse');
   expect(s.objective.step).toBe('turned');
   // Ben turns in front of the player, then Carlo.
-  expect(await walk(page, ...D(9, 18), 1)).toBeLessThan(30);
+  expect(await walk(page, ...D(18, 17.6), 1)).toBeLessThan(30);
   const turned = await page.evaluate(() => {
     const g = window.__game; let seen = 0, t = 0;
     for (; t < 40; t += 0.25) { g.advance(0.25); seen = Math.max(seen, g.getState().people.filter((p: any) => p.turning > 0).length); if (g.getState().people.length === 5) break; }

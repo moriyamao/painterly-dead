@@ -72,6 +72,7 @@ export class Acts {
     const okafor = this.person('groundskeeper'); if (okafor && at(id) >= at('leave')) okafor.bitten = true;
     const ben = this.person('mechanic'); if (ben) ben.bitten = true;
     if (!fresh) return;
+    g.messageT = 0;
     g.clearZombies();
     for (const [type, x, z] of place === DEPOT ? DEPOT_ZOMBIES : HARBOUR_ZOMBIES) { const q = up(place, x, z); g.spawnZombie(type, q.x, q.z); }
     const [x, z] = place === DEPOT ? DEPOT_AT.arrive : HARBOUR_AT.arrive, q = up(place, x, z);
@@ -134,7 +135,7 @@ export class Acts {
     // A run continued here does the whole thing again, so whoever had turned already is taken away first.
     for (const z of g.zombies) if (z.was) z.removed = true;
     g.people = g.people.filter((k) => k.id !== 'mechanic' && k.id !== 'conductor');
-    for (const [id, x, z] of [['mechanic', 9, 15.6], ['conductor', 11, 16.4]] as const) { const q = up(DEPOT, x, z); g.people.push(new Person(id, q.x, q.z, FACE_SOUTH)); }
+    for (const [id, x, z] of [['mechanic', 13.4, 16.8], ['conductor', 14.9, 17.7]] as const) { const q = up(DEPOT, x, z); g.people.push(new Person(id, q.x, q.z, FACE_SOUTH)); }
     this.person('mechanic')!.bitten = true;
     g.say('Carlo: "Ben? Ben, sit down, man. Somebody help him!"', 5);
   }

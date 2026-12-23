@@ -17,7 +17,7 @@ const to = (page: Page, step: string) => page.evaluate((step) => {
 const walk = (page: Page, x: number, z: number) => page.evaluate(([x, z]) => {
   const g = window.__game; let t = 0;
   if (!g.botWalkTo(x, z)) return 999;
-  for (; t < 90 && g.getState().phase === 'playing' && Math.hypot(g.getState().player.x - x, g.getState().player.z - z) > 0.5; t += 0.1) g.advance(0.1);
+  for (; t < 90 && g.getState().objective.step !== 'depot' && Math.hypot(g.getState().player.x - x, g.getState().player.z - z) > 0.5; t += 0.1) g.advance(0.1);
   return t;
 }, [x, z]);
 

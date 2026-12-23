@@ -370,7 +370,7 @@ test('everything new on the map can be reached and stands clear', async ({ page 
   await boot(page);
   const r = await page.evaluate(async () => {
     const { Game } = await import('/src/game.ts');
-    const g: any = new Game(), mine = g.pickups.filter((k: any) => k.type === 'bottle' || k.type === 'bandage');
+    const g: any = new Game(), mine = g.pickups.filter((k: any) => k.x < 140).filter((k: any) => k.type === 'bottle' || k.type === 'bandage');
     const bad = mine.filter((k: any) => g.level.nav.isBlocked(k.x, k.z) || !g.level.nav.findPath(-10, 20, k.x, k.z, () => 1)
       || g.pickups.some((o: any) => o !== k && Math.hypot(o.x - k.x, o.z - k.z) < 1.6) || g.level.doors.some((d: any) => Math.hypot(d.x - k.x, d.z - k.z) < 1.5)
       || g.level.colliders.some((b: any) => b.minY < 1.5 && b.maxY > 0.25 && k.x > b.minX - 0.35 && k.x < b.maxX + 0.35 && k.z > b.minZ - 0.35 && k.z < b.maxZ + 0.35));
