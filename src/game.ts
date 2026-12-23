@@ -15,7 +15,7 @@ import { STEPS, LOCKS, NOTES, ITEMS, PLACES, SIEGE, POSTS, GUARD, up, type Save,
 import { PeopleBatch, spawnPeople, type Person } from './people';
 import { Conversation, nameOf } from './talk';
 import type { Pt, Box } from './nav';
-import { bring, heightAt, floorAt, inCondo, OFFSET, CORE } from './floors';
+import { bring, heightAt, floorAt, inCondo, outdoors, OFFSET, CORE } from './floors';
 
 export type Phase = 'title' | 'playing' | 'paused' | 'dead' | 'won';
 export type PickType = 'fuel' | 'health' | 'ammo' | 'board' | 'shotgun' | 'shells' | Item;
@@ -175,8 +175,8 @@ export class Game {
     if (f === this.storey) return;
     this.storey = f;
     this.level.show(f);
-    this.moon.intensity = f ? 0 : 0.75 + 0.55 * this.dawn;       // no moonlight through the floors above
-    this.vfx.rainOn = !f;
+    this.moon.intensity = outdoors(f) ? 0.75 + 0.55 * this.dawn : 0;       // no moonlight through the floors above
+    this.vfx.rainOn = outdoors(f);
     this.scene.userData.storey = f;
     for (const k of this.pickups) k.mesh.visible = !k.taken && floorAt(k.x, k.z) === f;
   }

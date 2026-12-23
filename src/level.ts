@@ -17,7 +17,9 @@ import { PLANS } from './condo/plan';
 import { furnishFloor2 } from './condo/floor2';
 import { furnishFloor3 } from './condo/floor3';
 import { furnishFloor4 } from './condo/floor4';
-import { CORE, OFFSET, TOP, floorAt } from './floors';
+import { CORE, DEPOT, HARBOUR, OFFSET, TOP, floorAt } from './floors';
+import { buildDepot } from './areas/depot';
+import { buildHarbour } from './areas/harbour';
 
 export const WALL_H = 3;
 export const DOOR_H = 2.2;
@@ -54,6 +56,8 @@ export class Level {
   colliders: Box[] = [];
   doors: Door[] = [];
   emergency: EmergencyLight[] = [];
+  /** Moving parts of the depot and the harbour: the roller gates, the ferry, and the beacon's lit lamp. Set by the builders. */
+  gates: { west: THREE.Group; east: THREE.Group } | null = null; ferry: THREE.Group | null = null; beacon: THREE.Group | null = null;
   /** Lamps and cabin of the minibus outside the transit office. */
   busLights: THREE.Group | null = null;
   sky!: THREE.MeshLambertMaterial;
@@ -78,6 +82,8 @@ export class Level {
     this.kit.finish();
     this.batchProps();
     for (let f = 1; f <= TOP; f++) this.buildStorey(f);
+    this.buildArea(DEPOT, buildDepot); this.buildArea(HARBOUR, buildHarbour);
+    this.homes = this.rig.children.map((l) => l.position.clone());
     this.group = world;
     world.add(...this.storeys, this.rig, this.fireLights);
     this.show(0);
@@ -88,6 +94,26 @@ export class Level {
   show(floor: number) {
     this.storeys.forEach((g, i) => { g.visible = i === floor; });
     this.rig.position.set(OFFSET[floor].x, 0, OFFSET[floor].z);
+    // The same lamps serve every place: away from the condo they hang where that place wants them, and the rest are put out of reach.
+    const lamps = this.lamps[floor], homes = this.homes;
+    this.rig.children.forEach((l, i) => { if (lamps) l.position.set(0, -900, 0); else if (homes[i]) l.position.copy(homes[i]); });
+    if (!lamps) return;
+    lamps.warm.slice(0, this.ceiling.length).forEach(([x, y, z], i) => this.ceiling[i].light.position.set(x, y, z));
+    lamps.red.slice(0, this.emergency.length).forEach(([x, y, z], i) => this.emergency[i].light.position.set(x, y, z));
+  }
+  /** Where the condo's lamps go while the player is somewhere else, in that place's coordinates. At most 11 warm ones and 5 red ones. */
+  lamps: Record<number, { warm: [number, number, number][]; red: [number, number, number][] }> = {};
+  private homes: THREE.Vector3[] = [];
+
+  /** A place away from the condo, built in its own coordinates and then moved to its patch of the map, as the storeys are. */
+  private buildArea(f: number, build: (L: Level) => void) {
+    const ground = this.colliders, firstDoor = this.doors.length;
+    this.storeys.push(this.group = new THREE.Group());
+    this.group.position.set(OFFSET[f].x, 0, OFFSET[f].z);
+    this.colliders = []; this.kit = new Kit(this);
+    build(this);
+    this.papers(f);
+    this.settle(f, ground, firstDoor);
   }
 
   /** An upper storey is built in the ground floor's coordinates, then its hit boxes and doors move to its own patch of the map. */
@@ -120,6 +146,10 @@ export class Level {
     [furnishFloor2, furnishFloor3, furnishFloor4][f - 1](this, plan);
     buildStairs(this, f);
     this.papers(f);
+    this.settle(f, ground, firstDoor);
+  }
+  private settle(f: number, ground: Box[], firstDoor: number) {
+    const o = OFFSET[f];
     this.kit.finish(); this.batchProps();
     for (const b of this.colliders) ground.push({ minX: b.minX + o.x, maxX: b.maxX + o.x, minY: b.minY, maxY: b.maxY, minZ: b.minZ + o.z, maxZ: b.maxZ + o.z });
     this.colliders = ground;
@@ -165,7 +195,7 @@ export class Level {
     this.colliders.push({ minX: x0, maxX: x1, minY: 0, maxY: y1, minZ: z0, maxZ: z1 });
   }
 
-  private wall(axis: 'x' | 'z', c: number, a0: number, a1: number, gaps: [number, number][], m: THREE.Material) {
+  wall(axis: 'x' | 'z', c: number, a0: number, a1: number, gaps: [number, number][], m: THREE.Material, high = WALL_H) {
     const T = 0.1;
     const seg = (s: number, e: number, y0: number, y1: number) => {
       if (e - s < 0.01) return;
@@ -174,14 +204,14 @@ export class Level {
     };
     let cur = a0;
     for (const [gc, gw] of [...gaps].sort((p, q) => p[0] - q[0])) {
-      seg(cur, gc - gw / 2, 0, WALL_H);
-      seg(gc - gw / 2, gc + gw / 2, DOOR_H, WALL_H);
+      seg(cur, gc - gw / 2, 0, high);
+      seg(gc - gw / 2, gc + gw / 2, DOOR_H, high);
       cur = gc + gw / 2;
     }
-    seg(cur, a1, 0, WALL_H);
+    seg(cur, a1, 0, high);
   }
 
-  private door(name: string, axis: 'x' | 'z', x: number, z: number, width: number, open: boolean, isExit = false, lock?: 'glass' | 'chain' | 'pile') {
+  door(name: string, axis: 'x' | 'z', x: number, z: number, width: number, open: boolean, isExit = false, lock?: 'glass' | 'chain' | 'pile') {
     const id = this.doors.length;
     const pivot = new THREE.Group();
     const baseRot = axis === 'x' ? 0 : -Math.PI / 2;
@@ -389,7 +419,7 @@ export class Level {
   }
 
   // ---- open world ----------------------------------------------------------
-  private car(x: number, z: number, alongX: boolean, color: number, kind: 'sedan' | 'wagon' | 'pickup' | 'taxi' | 'wreck' = 'sedan', flip = false) {
+  car(x: number, z: number, alongX: boolean, color: number, kind: 'sedan' | 'wagon' | 'pickup' | 'taxi' | 'wreck' = 'sedan', flip = false) {
     const L = 4.2, W = 1.8;
     const lx = alongX ? L : W, lz = alongX ? W : L;
     const x0 = x - lx / 2, x1 = x + lx / 2, z0 = z - lz / 2, z1 = z + lz / 2;
@@ -489,7 +519,7 @@ export class Level {
       this.group.add(tank, lid);
     }
   }
-  private lamp(x: number, z: number, armX: number, armZ = 0) {
+  lamp(x: number, z: number, armX: number, armZ = 0) {
     this.box(x - 0.08, x + 0.08, 0, 5, z - 0.08, z + 0.08, mat(C.metal));
     if (armX) this.box(Math.min(x, x + armX), Math.max(x, x + armX), 4.9, 5.0, z - 0.06, z + 0.06, mat(C.metal), false);
     if (armZ) this.box(x - 0.06, x + 0.06, 4.9, 5.0, Math.min(z, z + armZ), Math.max(z, z + armZ), mat(C.metal), false);

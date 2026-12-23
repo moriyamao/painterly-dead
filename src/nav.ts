@@ -2,10 +2,10 @@ export interface Box { minX: number; maxX: number; minY: number; maxY: number; m
 export interface NavDoor { id: number; box: Box }
 export interface Pt { x: number; z: number }
 
-import { CORE, OFFSET, TOP, floorAt } from './floors';
+import { CORE, GROUNDS, OFFSET, TOP, floorAt } from './floors';
 
-const N = 340, H = 240;
-const ORIGIN = -40;            // the grid covers x in [-40, 130] and z in [-40, 80]; the upper storeys lie beyond x 90
+const N = 580, H = 240;
+const ORIGIN = -40;            // the grid covers x in [-40, 250] and z in [-40, 80]; the upper storeys lie beyond x 90, the depot and the harbour beyond 150
 export const WORLD_MIN = -38.5, WORLD_MAX = 78.5;
 const CS = 0.5;
 const INFLATE = 0.3;
@@ -44,7 +44,8 @@ export class NavGrid {
     for (const b of colliders) if (b.minY <= 1.5 && b.maxY >= 0.3) paint(b, INFLATE, (i) => { this.blocked[i] = 1; });
     // beyond the perimeter fence, and around the upper storeys
     for (let i = 0; i < N * H; i++) {
-      const { x, z } = this.center(i), o = OFFSET[floorAt(x, z)], lx = x - o.x, lz = z - o.z;
+      const { x, z } = this.center(i), f = floorAt(x, z), o = OFFSET[f], lx = x - o.x, lz = z - o.z, q = GROUNDS[f];
+      if (q) { if (lx < q[0] || lx > q[1] || lz < q[2] || lz > q[3]) this.blocked[i] = 1; continue; }
       if (o.x ? lx < 2 || lx > 38 || lz < (lx > 26 ? 4 : 8) || lz > 34 : x < WORLD_MIN || x > WORLD_MAX || z < WORLD_MIN || z > WORLD_MAX) this.blocked[i] = 1;
     }
     this.stair.fill(0);
@@ -119,7 +120,8 @@ export class NavGrid {
     const { g, f, came, mark, closed, blocked, doorAt, stair } = this;
     this.heap.length = 0;
     const gx = goal % N, gz = Math.floor(goal / N);
-    const goalFloor = this.floorOf(goal);
+    const goalFloor = this.floorOf(goal), from = this.floorOf(start);
+    if (from !== goalFloor && (from > TOP || goalFloor > TOP)) return null;   // no way on foot
     const hfn = (i: number) => {
       const f = this.floorOf(i), cx = i % N, cz = Math.floor(i / N);
       let tx = gx, tz = gz, rest = 0;
