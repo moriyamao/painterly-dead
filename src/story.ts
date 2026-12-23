@@ -2,8 +2,11 @@ import type { Game } from './game';
 import type { ZType } from './zombies';
 import { difficulty } from './progression';
 import { SHOTGUN, type WeaponId } from './player';
-import { knownFlag } from './talk';
-import { OFFSET } from './floors';
+import type { Person } from './people';
+import { knownFlag, nameOf } from './talk';
+import { DEPOT, HARBOUR, OFFSET } from './floors';
+import { DEPOT_AT, HARBOUR_AT } from './areas/spots';
+import { HOLD, SIGNAL } from './acts';
 
 /** A place on an upper storey: 1 is the second floor. Coordinates are those of the plan. */
 export const up = (storey: number, x: number, z: number) => ({ x: x + OFFSET[storey].x, z: z + OFFSET[storey].z });
@@ -27,7 +30,7 @@ export interface Step {
 }
 
 /** What people call the thing with the keys. */
-export const BIG = 'Something big';
+export const BIG = 'Something big', BIGGER = 'Even bigger';
 
 /** The story in order. New objectives are entries here; the rules they check live in Game. */
 export const STEPS: Step[] = [
@@ -88,11 +91,73 @@ export const STEPS: Step[] = [
     text: () => 'The street is full of them. Do not fight. <b>Run for the bus.</b>',
     target: g => g.pointAt(PLACES.bus, 'Bus'), done: g => Math.hypot(g.player.x - PLACES.bus.x, g.player.z - PLACES.bus.z) < 3.2,
   },
-  { id: 'done', act: 'The last bus', text: () => 'Get in. Get in!', target: () => null, done: () => false },
+  {
+    id: 'depot', act: 'The depot', checkpoint: true,
+    text: () => 'The bus is stuck in the depot. Talk to <b>Nena</b>, the driver.',
+    target: g => g.pointAt(up(DEPOT, ...DEPOT_AT.driver), 'Nena'), done: g => g.said.has('driver:gate'),
+  },
+  {
+    id: 'fuse', act: 'The depot', checkpoint: true,
+    text: () => 'The gate has no power. Get a <b>fuse</b> from the workshop.',
+    target: g => g.pointAt(up(DEPOT, ...DEPOT_AT.fuse), 'Fuse'), done: g => g.items.has('fuse'),
+  },
+  {
+    id: 'turned', act: 'The depot', checkpoint: true,
+    text: () => 'Something is wrong with Ben. Go and see. If they turn, <b>stop them</b>.',
+    target: g => { const k = g.people.find(p => p.id === 'mechanic') ?? g.zombies.find(z => z.was && z.state !== 'dead') ?? g.people.find(p => p.id === 'conductor'); return k ? g.pointAt(k, nameOf('was' in k && k.was ? k.was : (k as Person).id)) : null; },
+    done: g => g.acts.bothDown,
+  },
+  {
+    id: 'gate', act: 'The depot', checkpoint: true,
+    text: () => 'Put the fuse in the panel in the <b>control room</b>.',
+    target: g => g.pointAt(up(DEPOT, ...DEPOT_AT.panel), 'Gate panel'), done: g => g.acts.gateOn,
+  },
+  {
+    id: 'hold', act: 'The depot', checkpoint: true,
+    text: g => `The gate is opening. Keep them off the bus: <b>${Math.max(0, Math.ceil(HOLD.end - g.acts.holdT))} s</b>`,
+    target: () => null, done: g => g.acts.holdT >= HOLD.end,
+  },
+  {
+    id: 'leave', act: 'The depot', checkpoint: true,
+    text: () => 'The gate is open. <b>Get on the bus.</b>',
+    target: g => g.pointAt(up(DEPOT, ...DEPOT_AT.board), 'Bus'), done: g => g.acts.boarded,
+  },
+  {
+    id: 'harbour', act: 'The harbour', checkpoint: true,
+    text: () => 'The road ends here. There is a ferry, but it needs a signal. Find a <b>flare</b> in the customs shed.',
+    target: g => g.pointAt(up(HARBOUR, ...HARBOUR_AT.flare), 'Flare'), done: g => g.items.has('flare'),
+  },
+  {
+    id: 'goodbye', act: 'The harbour', checkpoint: true,
+    text: g => g.people.some(k => k.id === 'groundskeeper' && !k.turning) ? 'Mr. Okafor does not look good. <b>Talk to him.</b>' : 'Mr. Okafor has turned. <b>Stop him.</b>',
+    target: g => { const k = g.people.find(p => p.id === 'groundskeeper') ?? g.zombies.find(z => z.was === 'groundskeeper' && z.state !== 'dead'); return k ? g.pointAt(k, 'Mr. Okafor') : null; },
+    done: g => g.acts.okaforGone,
+  },
+  {
+    id: 'beacon', act: 'The harbour', checkpoint: true,
+    text: () => 'Fire the flare from the <b>tower on the jetty</b>.',
+    target: g => g.pointAt(up(HARBOUR, ...HARBOUR_AT.beacon), 'Tower'), done: g => g.acts.lit,
+  },
+  {
+    id: 'signal', act: 'The harbour', checkpoint: true,
+    text: g => `The ferry saw it. Hold the jetty: <b>${Math.max(0, Math.ceil(SIGNAL.end - g.acts.holdT))} s</b>`,
+    target: () => null, done: g => g.acts.holdT >= SIGNAL.end,
+  },
+  {
+    id: 'hulk', act: 'The harbour', checkpoint: true,
+    text: () => 'Something <b>even bigger</b> came out of the water. Kill it.',
+    target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, BIGGER) : null, done: g => g.acts.hulkDead,
+  },
+  {
+    id: 'ferry', act: 'The harbour', checkpoint: true,
+    text: () => 'The ferry is here. <b>Get on it.</b>',
+    target: g => g.pointAt(up(HARBOUR, ...HARBOUR_AT.board), 'Ferry'), done: g => g.acts.aboard,
+  },
+  { id: 'done', act: 'The harbour', text: () => 'Get in. Get in!', target: () => null, done: () => false },
 ];
 
 /** Things carried for a lock. Never used up, so nothing can be wasted. */
-export const ITEMS = ['key', 'cutters', 'flatkey', 'battery'] as const;
+export const ITEMS = ['key', 'cutters', 'flatkey', 'battery', 'fuse', 'flare'] as const;
 export type Item = typeof ITEMS[number];
 export interface Lock { item: Item; place: string; tried: string; hint: string; prompt: string; opened: string; hold: number }
 /** Story locks by door name. The item is never behind its own lock. */

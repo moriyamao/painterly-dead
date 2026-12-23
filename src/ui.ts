@@ -1,7 +1,7 @@
 import type { Game, Phase } from './game';
 import type { Painter } from './painter';
 import { settings, binding } from './settings';
-import { loadSave, BIG, STEPS, NOTES } from './story';
+import { loadSave, BIG, BIGGER, STEPS, NOTES } from './story';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -103,7 +103,7 @@ export class UI {
       e.deathStats.innerHTML = cell(st.clock, 'Survived') + cell(st.kills, 'Put to rest') + (g.waveMode ? cell(waves, 'Waves survived') : cell(`${st.fuel}/3`, 'Fuel poured')) + cell(st.accuracy + '%', 'Accuracy');
     }
     if (p === 'won') {
-      $('winText').textContent = g.waveMode ? 'The tenth wave has fallen. Marrow Court stands.' : 'You made it onto the bus. The doors close and it starts moving.';
+      $('winText').textContent = g.waveMode ? 'The tenth wave has fallen. Marrow Court stands.' : 'You made it onto the ferry. The others are all here, and it\'s getting light.';
       e.winStats.innerHTML = cell(st.clock, 'Time') + cell(st.kills, 'Put to rest') + cell(st.accuracy + '%', 'Accuracy') + (g.waveMode ? cell(waves, 'Waves survived') : cell(st.health, 'Health left') + cell(st.notes, 'Notes read'));
       if (g.waveMode) return;
       const r = loadRecord();
@@ -155,8 +155,14 @@ export class UI {
     const hold = Math.round(Math.min(1, g.holdFrac) * 50) * 2;
     this.set('hold', hold, (v) => { e.hold.classList.toggle('hidden', v <= 0); e.holdFill.style.width = v + '%'; });
     this.set('msg', g.messageT > 0 ? g.message : '', (v) => { e.msg.textContent = v.replace(/\bE\b/g, binding('KeyE')); });
-    const boss = g.boss && !g.bossDead ? Math.max(1, Math.round((g.boss.hp / g.boss.maxHp) * 100)) : 0;
+    const boss = g.boss && g.boss.state !== 'dead' && (!g.bossDead || g.boss.type === 'hulk') ? Math.max(1, Math.round((g.boss.hp / g.boss.maxHp) * 100)) : 0;
     this.set('boss', boss, (v) => { e.boss.classList.toggle('hidden', v <= 0); e.bossFill.style.width = v + '%'; });
+    this.set('bossName', g.boss?.type === 'hulk' ? BIGGER : BIG, (v) => { e.boss.firstElementChild!.textContent = v; });
+    const card = g.acts.card;
+    this.set('card', card ? card.name : '', (v) => {
+      const c = $('card'); c.classList.toggle('show', !!v);
+      if (card) { $('cardAct').textContent = card.act; $('cardName').textContent = card.name; $('cardWhen').textContent = card.when; }
+    });
     const strength = settings.feedback;
     const arrow = $('damageDirection');
     this.set('direction', p.damageFlash > 0 ? p.damageAngle : '', v => { if (v !== '') arrow.style.transform = `rotate(${v}rad)`; });
@@ -185,7 +191,7 @@ export class UI {
         e.way.classList.remove('hidden');
         e.wayMark.style.left = pos + '%';
         e.wayMark.classList.toggle('edge', edge !== 0);
-        e.wayMark.classList.toggle('boss', t.label === BIG);
+        e.wayMark.classList.toggle('boss', t.label === BIG || t.label === BIGGER);
         (e.wayMark.firstElementChild as HTMLElement).textContent = edge < 0 ? '‹' : edge > 0 ? '›' : '';
         e.wayTxt.textContent = `${t.label}  ${dist} m`;
       });

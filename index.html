@@ -58,6 +58,9 @@
   #hold { position: absolute; left: 42%; right: 42%; top: 65.5%; height: 1cqh; border: 2px solid rgba(232,220,192,0.6); border-radius: 4px; overflow: hidden; }
   #hold > i { display: block; height: 100%; width: 0; background: #e9b44c; }
   #msg { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-size: 3cqh; font-style: italic; color: #f1e3b8; text-shadow: 2px 2px 0 #000; transition: opacity 0.4s; }
+  #card { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; background: #06070a; opacity: 0; visibility: hidden; transition: opacity .7s, visibility 0s .7s; }
+  #card.show { opacity: 1; visibility: visible; transition: opacity .12s; }
+  #cardAct { font-size: 2.6cqh; letter-spacing: .35em; text-transform: uppercase; color: #b8ab8c; } #cardName { font-size: 8cqh; } #cardWhen { font-size: 2.8cqh; font-style: italic; color: #b8ab8c; }
   #boss { position: absolute; left: 25%; right: 25%; top: 5cqh; text-align: center; }
   #boss .bar { height: 2cqh; }
   #boss .bar > i { background: linear-gradient(90deg, #4a0b08, #d1361f); }
@@ -156,6 +159,7 @@
     <div id="boss" class="hidden"><span class="rough">Something big</span><div class="bar"><i id="bossFill"></i></div></div>
     <div id="msg" class="rough"></div>
     <div id="prompt"></div>
+    <div id="card"><div id="cardAct"></div><div id="cardName" class="rough"></div><div id="cardWhen"></div></div>
     <div id="note" class="hidden"><div id="noteSheet"><h3 id="noteTitle"></h3><div id="noteText"></div><div id="noteClose"></div></div></div>
     <div id="lockHint" class="hidden">Click the game to capture the mouse. Without capture: drag to look, arrow keys turn, Space attacks.</div>
     <div id="hold" class="hidden"><i id="holdFill"></i></div>
@@ -224,7 +228,7 @@
   </div>
   <div id="win" class="screen hidden">
     <h2 class="rough">You Made It Out</h2>
-    <p id="winText" class="rough">You made it onto the bus. The doors close and it starts moving.</p>
+    <p id="winText" class="rough">You made it onto the ferry.</p>
     <div class="stats" id="winStats"></div>
     <p class="record" id="winBest"></p>
     <button id="againBtn" class="rough">Play again</button>

@@ -1,6 +1,7 @@
 import type { Game } from './game';
 import type { Person, PersonId } from './people';
 import { STEPS } from './story';
+import { LATER, NEWCOMERS } from './talk-later';
 
 /**
  * Conversations. Everything a survivor can say is data in TALKS; Conversation only walks through it.
@@ -25,7 +26,7 @@ export interface Node {
 }
 /** Something noticed when the talk opens, said once. */
 interface Remark { id: string; when: (g: Game) => boolean; say: string; /** The introduction already covers it. */ met?: true }
-interface Script {
+export interface Script {
   name: string;
   meet: (g: Game) => string[];
   remarks: Remark[];
@@ -52,6 +53,7 @@ export function superState(g: Game): 'dead' | 'fled' | 'loose' | 'shut' {
 const bySuper = (lines: Record<ReturnType<typeof superState>, string[]>) => (g: Game) => lines[superState(g)];
 
 export const TALKS: Record<PersonId, Script> = {
+  ...NEWCOMERS,
   nurse: {
     name: 'Ines',
     meet: (g) => [
@@ -244,6 +246,9 @@ export const TALKS: Record<PersonId, Script> = {
   },
 };
 
+/** After the bus the three have other things on their minds. */
+const scriptOf = (who: PersonId, g: Game) => (g.step >= STEPS.findIndex((k) => k.id === 'depot') && LATER[who]) || TALKS[who];
+
 /** The flag set by something with a memory: a topic, an aside or a remark. */
 const flagOf = (who: PersonId, key: string) => `${who}:${key}`;
 const seenRemark = (id: string) => `saw-${id}`;
@@ -253,8 +258,7 @@ export function knownFlag(f: unknown): f is string {
   const [who, key, step, more] = f.split(':');
   if (!Object.hasOwn(TALKS, who) || more !== undefined) return false;
   if (step !== undefined) return who === 'nurse' && key === 'treated' && STEPS.some((k) => k.id === step);
-  const t = TALKS[who as PersonId];
-  return key === 'met' || [...t.asides, ...t.topics].some((r) => r.to === key) || t.remarks.some((r) => seenRemark(r.id) === key);
+  return key === 'met' || [TALKS[who as PersonId], LATER[who as PersonId]].some((t) => t && ([...t.asides, ...t.topics].some((r) => r.to === key) || t.remarks.some((r) => seenRemark(r.id) === key)));
 }
 export const nameOf = (id: PersonId) => TALKS[id].name;
 
@@ -268,9 +272,10 @@ export class Conversation {
   readonly who: PersonId;
   readonly name: string;
   private next?: string;
+  private script: Script;
 
   constructor(private g: Game, readonly person: Person) {
-    const who = this.who = person.id, t = TALKS[who], said = g.said;
+    const who = this.who = person.id, t = this.script = scriptOf(who, g), said = g.said;
     this.name = t.name;
     if (!said.has(flagOf(who, 'met'))) {
       said.add(flagOf(who, 'met'));
@@ -282,7 +287,7 @@ export class Conversation {
     }
     const news = t.remarks.find((r) => !said.has(flagOf(who, seenRemark(r.id))) && r.when(g));
     if (news) said.add(flagOf(who, seenRemark(news.id)));
-    const hello = person.startled ? 'Was that you, with the gun? Warn a person.' : news?.say ?? t.hello[person.talks++ % t.hello.length];
+    const hello = person.startled ? 'Was that you shooting? You scared me!' : news?.say ?? t.hello[person.talks++ % t.hello.length];
     this.show('hello', { say: [hello] });
   }
 
@@ -297,7 +302,7 @@ export class Conversation {
 
   /** At most one aside, then the lasting topics with the new ones first, then a way out. What to do next is never left out. */
   private menu(): Reply[] {
-    const t = TALKS[this.who], seen = (r: Reply) => this.g.said.has(flagOf(this.who, r.to!));
+    const t = this.script, seen = (r: Reply) => this.g.said.has(flagOf(this.who, r.to!));
     const aside = t.asides.filter((r) => (r.to === 'treat' || !seen(r)) && r.when!(this.g)).slice(0, 1);
     const [plan, ...rest] = t.topics, fresh = (a: Reply, b: Reply) => Number(seen(a)) - Number(seen(b));
     const topics = [plan, ...rest.sort(fresh).slice(0, 2 - aside.length)].sort(fresh);
@@ -312,7 +317,7 @@ export class Conversation {
     if (this.done) return;
     if (this.line < this.lines.length - 1) { this.line++; this.person.speak(); }
     else if (this.replies.length) this.choose(this.picked);
-    else if (this.next) this.show(this.next, TALKS[this.who].nodes[this.next]);
+    else if (this.next) this.show(this.next, this.script.nodes[this.next]);
     else this.done = true;
   }
   move(by: number) { if (this.asking) this.picked = (this.picked + by + this.replies.length) % this.replies.length; }
@@ -325,7 +330,7 @@ export class Conversation {
     if (!r.to) { this.done = true; return true; }
     const flag = flagOf(this.who, r.to), to = r.again && this.g.said.has(flag) ? r.again : r.to;
     if (knownFlag(flag)) this.g.said.add(flag);
-    this.show(to, TALKS[this.who].nodes[to]);
+    this.show(to, this.script.nodes[to]);
     return true;
   }
 }
