@@ -8,7 +8,7 @@ sound is synthesised with WebAudio, and everything is built from boxes and cylin
 
 ![Corridor](docs/shot-2-corridor.png)
 ![Zombies in the flashlight](docs/shot-3-zombies.png)
-![The Super in the stairwell lobby](docs/shot-5-boss-lobby.png)
+![Something big in the stairwell lobby](docs/shot-5-boss-lobby.png)
 ![Blood spray on a kill](docs/vfx-2-kill.png)
 
 ## Run
@@ -36,9 +36,9 @@ npm test           # Playwright suite (first time: npx playwright install chromi
 The power is out at Marrow Court Condominiums. You start on the street in a small open block (120 x 120 m): the condo tower,
 its parking lot, a gas station across the road and a park behind. Find **3 fuel cans** (one in a condo unit, one in the gas
 station kiosk, one in the park shed; the kiosk is locked and the shed is chained, so look for what opens them), carry them to the **generator** inside the condo (last door on the left of the corridor),
-then face **The Super** in the stairwell lobby behind the red door at the far end of the corridor. Hurt him enough and he breaks
+then face **something big** in the stairwell lobby behind the red door at the far end of the corridor. Hurt it enough and it breaks
 through the blocked stairs. Follow him up through three more floors, find the **survivors in flat 3B** and talk to them, and get the
-radio on the fourth floor working. Then bring everybody down, hold the lobby until the bus is ready, finish The Super and run for it.
+radio on the fourth floor working. Then bring everybody down, hold the lobby until the bus is ready, finish it and run for it.
 
 | Key | Action |
 |---|---|
@@ -62,7 +62,7 @@ radio on the fourth floor working. Then bring everybody down, hold the lobby unt
 right thumb drags to look, and on-screen buttons fire, use (hold at a door to barricade), reload, swap weapon, toggle the light and pause.
 
 Health kits, ammo, boards and fuel cans are picked up by walking over them. In the story, zombies sometimes drop ammo. A waypoint strip under the boss bar points at the
-nearest fuel can, then the generator, then The Super, with the distance in metres. Your best escape time is kept in this browser
+nearest fuel can, then the generator, then something big, with the distance in metres. Your best escape time is kept in this browser
 (`localStorage`, key `pd.best`), with separate wave records in `pd.bestWaves`, settings in `pd.settings` and tier in `pd.preset`.
 
 ## Effects
@@ -73,9 +73,9 @@ All effects are scene geometry, so they go through the G-buffer and come out as 
 - **Blood**: streaked sprays thrown along the bullet or the pipe swing, a short mist, drops that land and leave small pools, a big
   burst and a spreading pool when something dies, and drips off zombies below half health. Pools persist (ring buffer of 140).
 - **Gunfire**: a hot muzzle star at the barrel, a tracer to the hit point, and sparks plus grit where a round hits a wall.
-- **Camera shake** (trauma-style, squared): gunshots, pipe hits, taking damage, barricades crashing in, The Super's charge and death.
+- **Camera shake** (trauma-style, squared): gunshots, pipe hits, taking damage, barricades crashing in, the boss's charge and death.
 - **World**: rain around the player outdoors (none under the condo roof), embers rising from the barrel fires, splinters off
-  barricades being pounded, dust when The Super slams into a wall, sparks when the generator catches, glints on pickups.
+  barricades being pounded, dust when the boss slams into a wall, sparks when the generator catches, glints on pickups.
 - **Screen**: painted blood splats at the screen edges on each hit, on top of the existing red vignette; a hit marker on the
   crosshair (red for headshots) and a pulse on kills.
 

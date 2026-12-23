@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mat, uniqueMat, boxGeo, markFigure } from './materials';
+import { mat, uniqueMat, boxGeo, markFigure, mulberry32 } from './materials';
 import { attach, stepFoot, lerpAngle, smooth, unit, taper, type Foot, type Legs } from './zombies';
 import { bring, floorAt, heightAt, inCore, warp, OFFSET } from './floors';
 import { PLANS, type Dir } from './condo/plan';
@@ -7,7 +7,7 @@ import type { Game } from './game';
 import type { Pt } from './nav';
 
 export type PersonId = 'nurse' | 'student' | 'groundskeeper';
-export type PersonState = 'idle' | 'walk' | 'follow' | 'talk';
+export type PersonState = 'idle' | 'walk' | 'follow' | 'guard' | 'talk';
 
 export const PERSON_R = 0.35;
 /** How near the player must be to be looked at, to be spoken to, and where a follower stops. */
@@ -271,6 +271,42 @@ export class Person {
   /** Come along behind the player, up and down the stairs too, until told to stay. */
   follow() { this.state = 'follow'; this.path = null; this.thinkT = 0; this.waiting = this.sidestep = false; }
   stay() { this.state = 'idle'; this.path = null; this.homeYaw = this.yaw; }
+  /** Hold a stretch of floor: keep moving about in it, make room when crowded, close in with a spade. */
+  guard(x0: number, x1: number, z0: number, z1: number) {
+    if (this.state === 'guard') return;
+    this.state = 'guard'; this.path = null; this.zone = [x0, x1, z0, z1]; this.pauseT = 0.3 + this.dice();
+  }
+  private zone = [0, 0, 0, 0]; private pauseT = 0;
+  private dice = mulberry32(11);
+  private guardStep(dt: number, g: Game) {
+    const foe = this.foe, melee = this.id === 'groundskeeper', d = foe ? Math.hypot(foe.x - this.x, foe.z - this.z) : Infinity;
+    this.pauseT -= dt;
+    if (melee && foe) {
+      // Step in, plant the feet, strike.
+      if (d < 1.9) { this.path = null; return; }
+      if (this.pauseT <= 0 && this.inZone(foe.x, foe.z)) { this.pauseT = 0.4; this.plan(foe.x, foe.z, g); }
+    } else if (this.pauseT <= 0 && (!this.path || d < 2.6)) {
+      this.pauseT = foe ? 0.8 : 1; this.wander(foe, g);
+    }
+    if (!this.path) return;
+    if (this.step(dt, foe ? 2.7 : 1.7, g) || this.stuck > 0.6) {
+      this.path = null; this.stuck = 0; this.homeYaw = this.yaw;
+      this.pauseT = foe ? 1 + this.dice() * 0.9 : 1.2 + this.dice() * 2;
+    }
+  }
+  private inZone(x: number, z: number) { const q = this.zone; return x > q[0] && x < q[1] && z > q[2] && z < q[3]; }
+  /** Another place in the zone: a few steps off, and as far as can be from whoever is too close. */
+  private wander(foe: Pt | null, g: Game) {
+    const q = this.zone, nav = g.level.nav;
+    let best = -Infinity, bx = 0, bz = 0;
+    for (let i = 0; i < 14; i++) {
+      const x = q[0] + (q[1] - q[0]) * this.dice(), z = q[2] + (q[3] - q[2]) * this.dice(), far = Math.hypot(x - this.x, z - this.z);
+      if (far < 1.2 || nav.isBlocked(x, z) || !this.clear(x, z, g) || Math.hypot(x - g.player.x, z - g.player.z) < 1.2) continue;
+      const s = (foe ? Math.min(5, Math.hypot(x - foe.x, z - foe.z)) : 0) - far * 0.3 + this.dice();
+      if (s > best) { best = s; bx = x; bz = z; }
+    }
+    if (best > -Infinity) this.plan(bx, bz, g);
+  }
   /** A shot nearby. */
   startle(x: number, z: number) {
     // Somebody in the middle of a fight has no time to duck.
@@ -424,16 +460,17 @@ export class Person {
     const p = g.player;
     if (this.state === 'talk') this.state = this.before;
     if (this.state === 'follow') this.followStep(dt, g);
+    else if (this.state === 'guard') this.guardStep(dt, g);
     else if (this.state === 'walk') {
       if (this.step(dt, this.hurry || 2.6, g)) this.stay();
       else if (this.stuck > 1) { this.stuck = 0; if (!this.plan(this.goalX, this.goalZ, g)) this.stay(); }
     }
     if (floorAt(p.x, p.z) !== floorAt(this.x, this.z) && !bring(p, this).y) return; // nobody is there to see it
-    const d = Math.hypot(p.x - this.x, p.z - this.z), standing = this.state === 'idle' || (this.state === 'follow' && this.waiting);
+    const d = Math.hypot(p.x - this.x, p.z - this.z), standing = this.state === 'idle' || (this.state === 'guard' && !this.path) || (this.state === 'follow' && this.waiting);
     const seen = d < NOTICE && !g.sightBlocked(this.x, this.z, p.x, p.z);
     this.aim = Math.max(0, Math.min(1, this.aim + dt * (this.foe ? 4 : -2))); this.kick = Math.max(0, this.kick - dt * 4);
     if (standing && this.foe) this.face(dt * 2, Math.atan2(this.foe.x - this.x, this.foe.z - this.z));
-    else if (standing) this.face(dt, seen ? Math.atan2(p.x - this.x, p.z - this.z) : this.state === 'idle' ? this.homeYaw : this.yaw);
+    else if (standing) this.face(dt, seen ? Math.atan2(p.x - this.x, p.z - this.z) : this.state !== 'follow' ? this.homeYaw : this.yaw);
     else this.turning = 0;
     this.animate(dt, g, seen, false);
   }

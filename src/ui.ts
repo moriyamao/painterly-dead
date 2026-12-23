@@ -1,7 +1,7 @@
 import type { Game, Phase } from './game';
 import type { Painter } from './painter';
 import { settings, binding } from './settings';
-import { loadSave, STEPS, NOTES } from './story';
+import { loadSave, BIG, STEPS, NOTES } from './story';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -103,7 +103,7 @@ export class UI {
       e.deathStats.innerHTML = cell(st.clock, 'Survived') + cell(st.kills, 'Put to rest') + (g.waveMode ? cell(waves, 'Waves survived') : cell(`${st.fuel}/3`, 'Fuel poured')) + cell(st.accuracy + '%', 'Accuracy');
     }
     if (p === 'won') {
-      $('winText').textContent = g.waveMode ? 'The tenth wave has fallen. Marrow Court stands.' : 'The doors fold shut behind you. Nobody on the bus says anything until the park is out of sight.';
+      $('winText').textContent = g.waveMode ? 'The tenth wave has fallen. Marrow Court stands.' : 'You made it onto the bus. The doors close and it starts moving.';
       e.winStats.innerHTML = cell(st.clock, 'Time') + cell(st.kills, 'Put to rest') + cell(st.accuracy + '%', 'Accuracy') + (g.waveMode ? cell(waves, 'Waves survived') : cell(st.health, 'Health left') + cell(st.notes, 'Notes read'));
       if (g.waveMode) return;
       const r = loadRecord();
@@ -185,7 +185,7 @@ export class UI {
         e.way.classList.remove('hidden');
         e.wayMark.style.left = pos + '%';
         e.wayMark.classList.toggle('edge', edge !== 0);
-        e.wayMark.classList.toggle('boss', t.label === 'The Super');
+        e.wayMark.classList.toggle('boss', t.label === BIG);
         (e.wayMark.firstElementChild as HTMLElement).textContent = edge < 0 ? '‹' : edge > 0 ? '›' : '';
         e.wayTxt.textContent = `${t.label}  ${dist} m`;
       });

@@ -83,3 +83,25 @@ test('the dead drop ammunition now and then, more when the player is nearly out,
   expect(r.reserve).toBeGreaterThanOrEqual(14); expect((r.reserve - 10) % 4).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('they keep moving in the lobby, and stay in it', async ({ page }) => {
+  const errors = await boot(page);
+  const r = await page.evaluate(() => {
+    const g = window.__game as any;
+    for (let i = 0; i < 20 && g.getState().objective.step !== 'siege'; i++) { g.completeObjectiveStep(); g.advance(0.1); }
+    g.teleportPlayer(31, 0, 11);
+    const walked: any = {}, last: any = {}; let outside = 0;
+    for (let t = 0; t < 40; t += 0.25) {
+      g.advance(0.25);
+      for (const k of g.getState().people) {
+        if (last[k.id]) walked[k.id] = (walked[k.id] ?? 0) + Math.hypot(k.x - last[k.id].x, k.z - last[k.id].z);
+        if (k.x < 26 || k.x > 38 || k.z < 4 || k.z > 18) outside++;
+        last[k.id] = k;
+      }
+    }
+    return { walked, outside };
+  });
+  for (const id of ['nurse', 'student', 'groundskeeper']) expect(r.walked[id], id).toBeGreaterThan(8);
+  expect(r.outside).toBe(0);
+  expect(errors).toEqual([]);
+});

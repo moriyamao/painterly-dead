@@ -11,10 +11,10 @@ export type ZState = 'wander' | 'investigate' | 'chase' | 'attack' | 'stagger' |
 export const HEAR_RANGE = 15, SIGHT_RANGE = 12, SIGHT_COS = Math.cos((35 * Math.PI) / 180);
 export const BARRICADE_BREAK_T = 8;
 export const Z_STATS = {
-  walker: { hp: 100, speed: 1.4, dps: 10, scale: 1, radius: 0.35, windup: 0.4, period: 0.5, accent: 0x685539 },
-  runner: { hp: 60, speed: 4.0, dps: 8, scale: 0.9, radius: 0.3, windup: 0.4, period: 0.5, accent: 0xa32d22 },
-  brute: { hp: 205, speed: 1.1, dps: 20, scale: 1.19, radius: 0.36, windup: 0.6, period: 1.2, accent: 0xc25b20 },
-  boss: { hp: 600, speed: 2.5, dps: 15, scale: 1.55, radius: 0.6, windup: 0.5, period: 0.7, accent: 0x2f4257 },
+  walker: { hp: 100, speed: 1.4, dps: 12.5, scale: 1, radius: 0.35, windup: 0.4, period: 0.5, accent: 0x685539 },
+  runner: { hp: 60, speed: 4.0, dps: 10, scale: 0.9, radius: 0.3, windup: 0.4, period: 0.5, accent: 0xa32d22 },
+  brute: { hp: 205, speed: 1.1, dps: 25, scale: 1.19, radius: 0.36, windup: 0.6, period: 1.2, accent: 0xc25b20 },
+  boss: { hp: 600, speed: 2.5, dps: 18, scale: 1.55, radius: 0.6, windup: 0.5, period: 0.7, accent: 0x2f4257 },
 };
 const CHARGE_TELEGRAPH = 1.2, CHARGE_DMG = 35, CHARGE_SPEED = 11;
 /** The Super waits in the stairwell lobby until he sees or hears the player. After that nothing holds him. */

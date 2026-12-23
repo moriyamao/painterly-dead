@@ -93,9 +93,9 @@ test('what people say follows the run, and gifts are given once', async ({ page 
     g.giveItem('cutters'); g.teleportPlayer(d.x - 1.2, 0, d.z); g.lookAt(d.x, d.z); g.advance(0.05); g.holdInteract(2.2); g.killAllZombies(); g.advance(2);
   });
   expect(await first('groundskeeper')).toContain('chain');
-  expect(await reply(page, 'sorry about the chain')).toBe(true);
+  expect(await reply(page, 'orry about the chain')).toBe(true);
   await page.evaluate(() => window.__game.choose(-1));
-  expect((await state(page)).talk.replies.join()).not.toContain('sorry about the chain');
+  expect((await state(page)).talk.replies.join()).not.toContain('orry about the chain');
   await leave(page);
 
   // Wounds are dressed once per story step.
@@ -122,7 +122,7 @@ test('what people say follows the run, and gifts are given once', async ({ page 
   await page.evaluate(() => { const g = window.__game; g.teleportPlayer(10, 0, 20); for (let i = 0; i < 9 && g.getState().objective.superStage !== 1; i++) { g.completeObjectiveStep(); g.advance(0.1); } });
   expect((await state(page)).objective.superStage).toBe(1);
   await first('nurse');
-  expect(await reply(page, 'the Super')).toBe(true);
+  expect(await reply(page, 'big thing')).toBe(true);
   const alive = (await state(page)).talk.line;
   await leave(page);
   expect(alive).toBeTruthy();
@@ -132,7 +132,7 @@ test('what people say follows the run, and gifts are given once', async ({ page 
   expect((await state(page)).objective).toMatchObject({ superStage: 5, bossDead: false });
   await first('nurse');
   expect(await reply(page, 'look at this')).toBe(true);   // a new step, so she sees to the wound first
-  expect(await reply(page, 'the Super')).toBe(true);
+  expect(await reply(page, 'big thing')).toBe(true);
   expect((await state(page)).talk.node).toContain('super');
   await leave(page);
 

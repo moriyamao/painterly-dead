@@ -8,8 +8,8 @@ pull request and is played before the next one starts.
 |---|---|---|
 | 0. Foundations | Story step list (`src/story.ts`), checkpoints, continue after death | done |
 | 1. Blackout | Chained park shed (needs the bolt cutters missing from its pegboard), locked kiosk (needs a key from the laundry room), six notes to read | done |
-| 2. The building wakes up | Power-on repopulates cleared rooms, Brutes in the story, The Super hunts and then retreats, floors 2 to 4, survivors to talk to, shotgun | this change |
-| 3. Last night | Radio call, lobby siege, final Super fight, run across the changed street to the transit office | |
+| 2. The building wakes up | Power-on repopulates cleared rooms, Brutes in the story, The boss hunts and then retreats, floors 2 to 4, survivors to talk to, shotgun | this change |
+| 3. Last night | Radio call, lobby siege, final boss fight, run across the changed street to the transit office | |
 | Waves | Endless option after wave 10 | |
 
 ## Rules for every stage
@@ -32,24 +32,24 @@ pull request and is played before the next one starts.
 - Notes: `NOTES` in `src/story.ts`. The world waits while one is up. Waves mode has no locks or notes.
 
 ## Act 2
-- **Power on:** Walkers, a Runner and a Brute return to the ground floor, always out of sight. The Super backs off at
+- **Power on:** Walkers, a Runner and a Brute return to the ground floor, always out of sight. The boss backs off at
   60 % health and breaks the barricade on the stairs. Enemies upstairs appear only then.
 - **Floors:** the plan is `docs/design/condo-floors.json`; `src/level.ts` builds walls, doors and hit boxes from it and
   `src/condo/floor2.ts` to `floor4.ts` draw the furniture. Each storey has its own patch of the map
   (`src/floors.ts`), and crossing the middle of a stair landing moves the walker to the next one.
-- **Errand:** survivors in 3B, spare key in 2B, battery in 2C, radio in 4A. Taking the battery brings The Super down:
+- **Errand:** survivors in 3B, spare key in 2B, battery in 2C, radio in 4A. Taking the battery brings The boss down:
   he hunts for up to a minute, or until he is at 40 %. Using the radio starts the fight on his own floor.
-- One Super exists at a time. `superStage` says where he is in the story, and `least` is the health at which he leaves.
+- One boss exists at a time. `superStage` says where he is in the story, and `least` is the health at which he leaves.
 
 ## Act 3
-- **The last bus:** at 25 % health The Super leaves the fourth floor. Walk into 3B and the three survivors come along; they follow over the stairs.
+- **The last bus:** at 25 % health The boss leaves the fourth floor. Walk into 3B and the three survivors come along; they follow over the stairs.
 - **Lobby:** the siege starts when everybody is down, or after 14 seconds at most. 15 seconds to board up, then three
   pushes from the corridor and the stairs, until 88 seconds have passed (`SIEGE` in `src/story.ts`).
 - **The survivors fight** wherever they are, from Act 2 on (`ARMS` in `src/game.ts`): Mr. Okafor with the spade, Ines with a pistol,
-  Theo with a slingshot. They only take on zombies that already know about the player, and leave the last blow at The Super to them.
+  Theo with a slingshot. They only take on zombies that already know about the player, and leave the last blow at The boss to them.
 - **In the lobby** Ines gives 30 health when the player is below 45 (once in
   28 seconds), Theo calls out each push. They cannot be hurt. Nobody talks to the player during this part.
-- **Last fight:** The Super comes down once more and stays until he is dead. Then the sky warms, the street is
+- **Last fight:** The boss comes down once more and stays until he is dead. Then the sky warms, the street is
   open and the survivors run for the bus. Reaching it wins.
 - `superStage` 5 is his flight from the fourth floor and 6 the last fight.
 
