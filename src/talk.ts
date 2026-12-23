@@ -131,7 +131,7 @@ export const TALKS: Record<PersonId, Script> = {
     ],
     remarks: [
       { id: 'dead', when: (g) => g.bossDead, say: 'You killed him? You actually killed him? No way.' },
-      { id: 'radio', when: (g) => radio(g) === 'used', say: 'You got through! I heard the whole thing on my radio. They\'ve got a bus!' },
+      { id: 'radio', when: (g) => radio(g) === 'used', say: 'You got through! I heard the whole thing on my radio. She\'s got a bus!' },
       { id: 'battery', when: (g) => radio(g) === 'battery', say: 'You got the battery? Yes! The aquarium one? Oh man, yes!' },
       { id: 'key', when: (g) => radio(g) === 'key', say: 'Is that the key for 2C? So you went in 2B. Was it bad?' },
       { id: 'fled', when: (g) => superState(g) === 'fled', say: 'Mr. Pruitt ran up the stairs. He ran away. From you! What did you do to him?' },
@@ -156,7 +156,7 @@ export const TALKS: Record<PersonId, Script> = {
       quiet: { say: ['Yeah, I noticed. I could actually sleep for an hour.', 'Thanks, by the way. Seriously.'] },
       plan: {
         say: byRadio({
-          used: ['We get to the transit office. It\'s past the park, at the end of the path.', 'I hope they wait for us.'],
+          used: ['We get to the transit office. It\'s past the park, at the end of the path.', 'I hope she waits for us.'],
           battery: ['Okay, so take it up to 4A. There\'s a real transmitter up there, mine can only listen.', 'Hook the battery up and just start talking. Somebody\'ll hear you.'],
           key: ['So mine can only listen. There\'s a proper one in 4A, upstairs, but it\'s got no power.', 'The guy in 2C has a battery for his fish tank. You\'ve got his key already, so go get it.'],
           none: [

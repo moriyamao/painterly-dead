@@ -126,7 +126,7 @@ export const SCENES: Record<string, Shot[]> = {
       secs: 6, place: 0, night: 0.05, fadeIn: 0.7, from: [63.4, 1.4, 57], to: [62.4, 1.6, 56], look: [56, 1.2, 52.6], fov: 48,
       start: (s) => { s.g.level.busLights!.visible = false; s.go(s.zombie('walker', 50, 56.4, E), 0.9, [57, 56]); },
       tick: (s, t) => {
-        if (s.cue(0.5)) s.g.say('Radio: "The last bus is outside the transit office. It can\'t wait all night. Hurry."', 5);
+        if (s.cue(0.5)) s.g.say('Radio: "It\'s Nena. I\'m right outside the transit office. I can\'t wait all night. Please hurry."', 5);
         const on = t > 2.4 && !(t > 2.6 && t < 2.8) && !(t > 3 && t < 3.1); s.g.level.busLights!.visible = on;
         if (s.cue(2.4)) s.g.audio.powerUp();
       },
@@ -175,7 +175,7 @@ export const SCENES: Record<string, Shot[]> = {
       tick: (s, t) => {
         const b = s.g.scene.getObjectByName('cut-bus'); if (b) { s.put(b, 46 - 7.4 * t - 0.25 * t * t, 49.6 + 0.12 * Math.sin(t * 2), S + 0.02 * Math.sin(t * 2)); }
         if (s.cue(0.5)) s.g.say('Ines: "Is everybody in? Did anybody get bitten?"', 2.8);
-        if (s.cue(3.5)) s.g.say('Theo: "We\'re fine! I have never driven a bus before!"', 3);
+        if (s.cue(3.5)) s.g.say('Nena: "Everybody hold on to something!"', 3);
         if (s.cue(0.1)) s.g.audio.powerUp();
       },
     },
@@ -199,8 +199,8 @@ export const SCENES: Record<string, Shot[]> = {
     { // Quiet, for once.
       secs: 7, place: DEPOT, night: 0, light: 5.5, from: [22.6, 1.65, 15.4], to: [21.7, 1.6, 15.3], look: [17, 1.25, 14.4], fov: 52, fadeOut: 0.8,
       title: { act: 'Act 4', name: 'The depot', when: 'Later that night' }, titleAt: 3.2,
-      start: (s) => { const a = s.person('nurse', 16.8, 14.6, E), b = s.person('student', 17.4, 15.9, E), c = s.person('groundskeeper', 15.8, 15.5, E), d = s.person('driver', 20.2, 14.2, W); for (const k of [a, b, c]) k.face = Math.atan2(d.x - k.x, d.z - k.z); d.face = W; },
-      tick: (s) => { if (s.cue(0.5)) { s.g.say('Nena: "You\'re safe in here. For now. Sit down, get your breath back."', 4.6); s.people[3].speak(); s.actors[3].mood = 'talk'; } },
+      start: (s) => { const a = s.person('nurse', 16.8, 14.6, E), b = s.person('student', 17.4, 15.9, E), c = s.person('groundskeeper', 15.8, 15.5, E), d = s.person('cleaner', 20.2, 14.2, W); s.person('driver', 16.2, 13.6, E); for (const k of [a, b, c]) k.face = Math.atan2(d.x - k.x, d.z - k.z); d.face = W; },
+      tick: (s) => { if (s.cue(0.5)) { s.g.say('Joy: "You\'re safe in here, dears. For now. Sit down, get your breath back."', 4.6); s.people[3].speak(); s.actors[3].mood = 'talk'; } },
     },
   ],
 

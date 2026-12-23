@@ -12,6 +12,8 @@ import { FIRE, BANDAGE } from './moves';
 /** A place on an upper storey: 1 is the second floor. Coordinates are those of the plan. */
 export const up = (storey: number, x: number, z: number) => ({ x: x + OFFSET[storey].x, z: z + OFFSET[storey].z });
 export const PLACES = { refuge: up(2, 29, 25), theo: up(2, 29, 29.8), radio: up(3, 3.1, 24.8), hall: up(3, 20, 13), flatkey: up(1, 26, 25), battery: up(1, 34, 28.3), lobby: up(0, 30, 13), bus: up(0, 57.4, 55.3) };
+/** Beside the door of her bus, outside the transit office. */
+export const NENA_AT = up(0, 56.1, 54.3);
 /** Seconds into the siege: when the first of them arrive, when each push starts, and when the bus is ready. */
 /** Where the three make their stand, on the lobby side away from both ways in. */
 export const POSTS: Record<string, [number, number]> = { nurse: [27.6, 7.2], student: [29.2, 6.2], groundskeeper: [30.2, 9.6] };
@@ -69,7 +71,7 @@ export const STEPS: Step[] = [
   },
   {
     id: 'gather', act: 'The last bus', checkpoint: true,
-    text: () => 'There is a bus at the transit office. Fetch the others from <b>flat 3B</b>.',
+    text: () => '<b>Nena</b> is waiting with her bus at the transit office. Fetch the others from <b>flat 3B</b>.',
     target: g => g.pointAt(PLACES.refuge, 'Survivors'), done: g => g.escorting,
   },
   {
@@ -215,7 +217,7 @@ export const NOTES: Note[] = [
     'The shotgun stays in 3C with whoever is on watch. Nobody has been in 3C since Tuesday.',
     'If you hear keys on the stairs: lights off, no talking. On Monday he tried every door.'] },
   { id: 'log', ...up(3, 10, 33.4), y: 0.83, title: 'Radio log', text: [
-    'Mon  Fire station. No answer.', 'Tue  Hospital. A recording.', 'Wed  Transit office at the end of the park walk. A voice! Bus outside the office. Driver at the depot.',
+    'Mon  Fire station. No answer.', 'Tue  Hospital. A recording.', 'Wed  Transit office at the end of the park walk. A voice! She drives the number 9. She still has the bus.',
     'Thu  Battery flat before I could say how many of us there are.'] },
   { id: 'ledger', ...up(3, 20.55, 25.9), y: 0.85, title: 'Keys', text: [
     '1 to 6, returned. 2A, returned. 2B, returned. 2D, returned.', '3B, not returned. 3B not returned. 3B 3B 3B',

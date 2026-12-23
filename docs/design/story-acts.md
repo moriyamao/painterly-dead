@@ -55,6 +55,7 @@ story could be walked in about 70 seconds without fighting. The table records th
   28 seconds), the three survivors call out the pushes. They cannot be hurt. Nobody talks to the player during this part.
 - **Last fight:** Mr. Pruitt comes down once more and stays until he is dead. Then the sky warms, the street is
   open and the survivors run for the bus. Reaching it leads to Act 4.
+- **Nena** is the voice on the radio. She waited at the transit office with her bus, stands at its door during the run (`NENA_AT`), and drives to the depot, her base.
 - `superStage` 5 is his flight from the fourth floor and 6 the last fight.
 
 ## Acts 4 and 5

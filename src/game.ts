@@ -16,8 +16,8 @@ import { Acts, type Use } from './acts';
 import { DEPOT_PICKUPS, DEPOT_Y, DEPOT_ZOMBIES } from './areas/depot';
 import { HARBOUR_FLARE_Y, HARBOUR_PICKUPS, HARBOUR_ZOMBIES } from './areas/harbour';
 import { DEPOT_AT, HARBOUR_AT } from './areas/spots';
-import { STEPS, LOCKS, NOTES, ITEMS, PLACES, SIEGE, POSTS, GUARD, up, type Save, type Item, type Note } from './story';
-import { PeopleBatch, spawnPeople, type Person, type PersonId } from './people';
+import { STEPS, LOCKS, NOTES, ITEMS, PLACES, NENA_AT, SIEGE, POSTS, GUARD, up, type Save, type Item, type Note } from './story';
+import { PeopleBatch, spawnPeople, Person, type PersonId } from './people';
 import { Conversation, nameOf } from './talk';
 import { Moves, FIRE, BANDAGE, AXE } from './moves';
 import { CHOP, flask, fireAxe } from './hands';
@@ -94,7 +94,7 @@ export class Game {
   /** The Super: 0 in the stairwell, 1 fled upstairs, 2 hunting on the second floor, 3 fled again, 4 on his own floor, 5 fled a third time, 6 the last fight. */
   superStage = 0; private huntT = 0;
   reachedRefuge = false; batteryAsked = false; radioUsed = false;
-  escorting = false; inLobby = false; siegeT = 0; private pushes = 0; private runT = 0; private dawn = 0; private downT = 0;
+  escorting = false; inLobby = false; siegeT = 0; private pushes = 0; private runT = 0; private called = false; private dawn = 0; private downT = 0;
   kills = 0; winT = -1; shots = 0; hits = 0; headshots = 0;
   /** seconds left on the crosshair hit marker; headshot marks it red */
   hitT = 0; hitHead = false; killT = 0;
@@ -824,7 +824,7 @@ export class Game {
     if (id === 'siege' || id === 'final') for (const k of this.people) if (k.state === 'idle') k.guard(...GUARD[k.id]);
     if (id === 'gather' && this.storey === 2 && p.x > OFFSET[2].x + 20 && p.z > OFFSET[2].z + 22.3) {
       this.escorting = true; this.escort(true);
-      this.say('Theo: "There\'s a bus? Okay, let\'s go, let\'s go!"', 5);
+      this.say('Theo: "I heard her! She\'s got a bus! Okay, let\'s go, let\'s go!"', 5);
     } else if (id === 'down' && this.storey === 0 && p.x > 26 && p.z < 17.5) {
       this.downT += dt;
       // Wait for the slowest, but not for ever.
@@ -965,7 +965,9 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     if (!this.runT) {
       const exit = this.level.doors.find((d) => d.isExit)!;
       exit.barricaded = false; exit.open = true; this.level.setDoorVisual(exit);
-      for (const k of this.people) { k.hurry = 4.4; k.walkTo(PLACES.bus.x, PLACES.bus.z, this); }
+      for (const k of this.people) if (k.id !== 'driver') { k.hurry = 4.4; k.walkTo(PLACES.bus.x, PLACES.bus.z, this); }
+      // Nena stands at the door of her bus until the last of them is in.
+      const nena = new Person('driver', NENA_AT.x, NENA_AT.z, -Math.PI / 3); this.people.push(nena); this.called = false;
       this.say('You can hear the bus, out past the park. Go!', 5);
       // A crowd along the way, never on the line itself, so there is always a way through.
       const path = nav.findPath(-8, 20, PLACES.bus.x, PLACES.bus.z, () => 1) ?? [];
@@ -977,6 +979,11 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     }
     // They get on as they arrive.
     this.people = this.people.filter((k) => Math.hypot(k.x - PLACES.bus.x, k.z - PLACES.bus.z) > 1.1);
+    if (this.people.length === 1 && this.people[0].id === 'driver') this.people.length = 0;
+    if (!this.called && Math.hypot(p.x - PLACES.bus.x, p.z - PLACES.bus.z) < 20) {
+      this.called = true; this.people.find((k) => k.id === 'driver')?.speak();
+      this.say('Nena: "Over here! Come on, come on!"', 4);
+    }
     const before = this.runT; this.runT += dt; this.level.busLights!.visible = true;
     if (this.dawn < 1) { this.dawn = Math.min(1, this.dawn + dt / 25); this.setDawn(this.dawn); }
     // More follow out of the building behind the player.
@@ -1035,7 +1042,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     this.superStage = 4;
     this.callSuper(PLACES.hall.x, PLACES.hall.z, 0.6, 0.25).investigate(this.player.x, this.player.z);
     this.advanceStory();
-    this.say('"Hello? Yes, we hear you! We have a bus, get here if you can!" Then keys, out in the corridor.', 7);
+    this.say('Radio: "Hello? Oh my god, hello! I\'m Nena, I drive the number 9. I\'ve still got my bus. Get here and I\'ll take you!"', 7);
   }
 
   // ---- story steps and checkpoints ------------------------------------------------

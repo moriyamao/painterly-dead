@@ -12,7 +12,7 @@ const treated = (g: Game) => `nurse:treated:${step(g)}`;
 export const NEWCOMERS: Record<'driver' | 'mechanic' | 'conductor' | 'cleaner', Script> = {
   driver: {
     name: 'Nena',
-    meet: () => ['Nena. I drive the number 9. Theo, give me the keys. I\'ll take it from here.'],
+    meet: () => ['You made it. I\'m Nena, from the radio. Sorry about the driving, there was a guy on the windshield for half of it.'],
     remarks: [
       { id: 'fuse', when: (g) => g.items.has('fuse') && !from(g, 'hold'), say: 'You found one? Great. The panel\'s in the control room, that\'s the door next to the gate that\'s stuck.' },
       { id: 'water', when: (g) => from(g, 'harbour'), say: 'So this is as far as the bus goes. The bridge is blocked, I can see it from here.' },
@@ -28,10 +28,10 @@ export const NEWCOMERS: Record<'driver' | 'mechanic' | 'conductor' | 'cleaner', 
     nodes: {
       gate: { say: (g) => from(g, 'harbour')
         ? ['There\'s a ferry that still runs. My cousin works on it. He only comes in if somebody gives him a signal.', 'We need a flare. They keep them in the customs shed, straight up through the containers.']
-        : ['You came in through the back, and the front gate won\'t open. No power on it, the fuse is gone.', 'There should be spare ones in the workshop. That\'s the last door, by the gate you came in. I\'d go, but I heard something in there.'] },
+        : ['We drove in the back, and the front gate won\'t open. No power on it, the fuse is gone.', 'There should be spare ones in the workshop. That\'s the last door, by the gate we came in. I\'d go, but I heard something in there.'] },
       who: { say: (g) => from(g, 'gate') ? ['Ben was the mechanic. Carlo sold the tickets. I worked with them for six years.', 'I don\'t want to talk about it right now.']
-        : ['They all work here. Ben fixes the buses, Carlo does tickets, and Joy cleans.', 'Ben\'s been acting weird all day. He says he\'s just tired.'] },
-      self: { say: ['Eleven years on the number 9. I used to complain about the traffic.'] },
+        : ['This is my depot. Ben fixes the buses, Carlo does tickets, and Joy cleans. They\'ve been hiding here since Monday.', 'Ben\'s acting weird, though. He says he\'s just tired.'] },
+      self: { say: ['Eleven years on the number 9. I used to complain about the traffic.', 'I was on my route when it started. I stopped at the transit office and stayed on the radio. You\'re the first ones who made it.'] },
     },
   },
   mechanic: {
