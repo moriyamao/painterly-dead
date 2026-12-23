@@ -228,12 +228,14 @@ export class Acts {
         : ([['walker', 'walker', 'walker', 'walker', 'drowned', 'drowned'], ['walker', 'walker', 'dog', 'dog', 'runner', 'drowned', 'drowned'], ['walker', 'walker', 'walker', 'bilge', 'screamer', 'drowned', 'drowned', 'drowned'], ['walker', 'walker', 'brute', 'runner', 'runner', 'bilge', 'drowned', 'drowned', 'drowned']] as ZType[][])[n];
       crowd.sort((a, b) => Number(b === 'drowned') - Number(a === 'drowned')).forEach((type, i) => {
         // The ones from the water always get their turn, even when the yard is still full.
-        if (type === 'drowned') { if (this.living() < 25) this.surface(i + n * 2); return; }
-        if (this.living() >= (depot ? 14 : 19)) return;
+        if (type === 'drowned') { if (this.living() < 17) this.surface(i + n * 2); return; }
+        if (this.living() >= 14) return;
         const [x, z] = depot ? DEPOT_AT.breach : HARBOUR_WAVES[(i + n) % HARBOUR_WAVES.length], q = up(place, x, z);
         const p = g.level.nav.randomNear(q.x, q.z, depot ? 2 : 1.5, g.rnd) ?? q;
         g.spawnZombie(type, p.x, p.z).investigate(g.player.x, g.player.z);
       });
+      // The jetty is long: somebody passes ammunition along twice.
+      if (!depot && n % 2) { g.giveRounds(12); if (g.player.hasShotgun) { g.player.shells += 4; g.got('Shotgun shells +4'); } }
       if (depot && n === 0) { const q = up(DEPOT, 2.4, 11); g.audio.crash(q.x, q.z); g.vfx.dust(q.x, 1, q.z, 20); g.player.shake = Math.max(g.player.shake, 0.6); }
       const lines = depot
         ? ['Nena: "They broke the other gate! Keep them off the bus!"', 'Theo: "Dogs! Watch your legs!"', 'Theo: "There\'s a screaming one! Shoot that one first!"', 'Theo: "More! And a big one!"']

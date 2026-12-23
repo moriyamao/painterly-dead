@@ -6,7 +6,7 @@ import type { Kind } from './kind';
 /** They have been in the water for a while. One arm has swollen to twice its size, and it reaches a long way. */
 export const SWEEP = { damage: 24, windup: 0.85, reach: 2.2, near: 1.85, rest: 1, every: 0.4 };
 /** Hand over hand over the edge. Kicked, it falls back in, and tries again after `again` seconds. */
-export const CLIMB = { time: 1.5, deep: 2.2, out: 0.8, again: 4 };
+export const CLIMB = { time: 1.5, deep: 2.2, out: 1.45, again: 4 };
 
 export function climbing(z: Zombie, dt: number, g: Game) {
   const was = z.stateT; z.stateT += dt;
