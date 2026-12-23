@@ -18,11 +18,13 @@ import { DEPOT_AT, HARBOUR_AT } from './areas/spots';
 import { STEPS, LOCKS, NOTES, ITEMS, PLACES, SIEGE, POSTS, GUARD, up, type Save, type Item, type Note } from './story';
 import { PeopleBatch, spawnPeople, type Person, type PersonId } from './people';
 import { Conversation, nameOf } from './talk';
+import { Moves, FIRE, BANDAGE, AXE } from './moves';
+import { CHOP, flask, fireAxe } from './hands';
 import type { Pt, Box } from './nav';
 import { bring, heightAt, floorAt, inCondo, outdoors, DEPOT, HARBOUR, OFFSET, CORE } from './floors';
 
 export type Phase = 'title' | 'playing' | 'paused' | 'dead' | 'won';
-export type PickType = 'fuel' | 'health' | 'ammo' | 'board' | 'shotgun' | 'shells' | Item;
+export type PickType = 'fuel' | 'health' | 'ammo' | 'board' | 'shotgun' | 'shells' | 'bottle' | 'bandage' | 'axe' | Item;
 interface Pickup { type: PickType; x: number; z: number; mesh: THREE.Group; taken: boolean; phase: number; y: number; /** Left by a zombie: how many rounds. Not kept in a save. */ drop?: number }
 /** What the survivors fight with: seen from, reach, seconds between, damage, damage to The Super, chance to hit. */
 const ARMS: Record<string, { see: number; reach: number; every: number; damage: number; boss: number; aim: number; shot?: 'pop' | 'twang' }> = {
@@ -34,7 +36,7 @@ const ARMS: Record<string, { see: number; reach: number; every: number; damage: 
 const DROPS: Record<string, number> = { walker: 0.12, runner: 0.16, brute: 0.5, screamer: 0.2 };
 /** Where a bullet or pellet stopped. `z` is null for a wall or for nothing at all. */
 interface Shot { z: Zombie | null; t: number; head: boolean; x: number; y: number; z3: number }
-type Target = { kind: 'use'; use: Use } | { kind: 'door'; door: Door } | { kind: 'gen' } | { kind: 'radio' } | { kind: 'note'; note: Note } | { kind: 'person'; person: Person } | null;
+type Target = { kind: 'use'; use: Use } | { kind: 'door'; door: Door } | { kind: 'gen' } | { kind: 'radio' } | { kind: 'note'; note: Note } | { kind: 'person'; person: Person } | { kind: 'sneak'; z: Zombie } | null;
 
 export const PISTOL_DMG = weapons.pistol.damage, PIPE_DMG = weapons.pipe.damage, GUNSHOT_RADIUS = 25, BARRICADE_HOLD = 3, UNBARRICADE_HOLD = 1.5;
 export const FUEL_NEEDED = 3;
@@ -50,6 +52,8 @@ export class Game {
   time = 0;
   level = new Level();
   player = new Player();
+  /** Kick, dodge, fire bottles, bandages, the axe and the silent takedown. */
+  moves = new Moves(this);
   zombies: Zombie[] = [];
   pickups: Pickup[] = [];
   scene = new THREE.Scene();
@@ -145,6 +149,7 @@ export class Game {
     for (const [x, z] of SPAWNS.health) this.addPickup('health', x, z);
     for (const [x, z] of SPAWNS.ammo) this.addPickup('ammo', x, z);
     for (const [x, z] of SPAWNS.board) this.addPickup('board', x, z);
+    for (const type of ['bottle', 'bandage'] as const) for (const [x, z] of SPAWNS[type]) if (!waveMode || x < 80) this.addPickup(type, x, z);
     if (waveMode) {
       this.level.genLamp.emissive.setHex(0xffcc55);
       for (const d of this.level.doors) if (LOCKS[d.name]) { d.locked = false; d.open = true; d.openAmt = 1; this.level.setDoorVisual(d); }
@@ -227,6 +232,9 @@ export class Game {
       add(0.24, 0.13, 0.15, 0xb02a1c, 0, -0.03, 0, 0.55); add(0.245, 0.035, 0.155, 0xe6dfcf, 0, -0.03, 0, 0.5);
       for (const px of [-0.075, 0, 0.075]) for (const pz of [-0.035, 0.035]) { add(0.045, 0.05, 0.045, 0xc0261c, px, 0.055, pz, 0.6); add(0.048, 0.022, 0.048, 0xd9b84a, px, 0.088, pz, 1.2); }
     }
+    else if (type === 'bottle') { const b = flask(); b.scale.setScalar(1.8); b.position.y = -0.24; b.rotation.z = 0.16; g.add(b); }
+    else if (type === 'bandage') { for (const turn of [0, Math.PI / 4]) add(0.15, 0.15, 0.13, 0xb5aa90, 0, 0, 0, 0.2).rotation.z = turn; add(0.15, 0.018, 0.26, 0xa89d84, 0.04, -0.1, 0.05, 0.2); for (const [w, h] of [[0.1, 0.035], [0.035, 0.1]]) add(w, h, 0.14, 0xc0261c, 0, 0, 0, 1); }
+    else if (type === 'axe') { const a = fireAxe(); a.scale.setScalar(1.1); a.position.set(0.2, -0.22, 0); a.rotation.set(0, Math.PI / 2, 0.75); g.add(a); }
     else { const b = add(0.95, 0.05, 0.18, 0xa87a44, 0, 0, 0, 0.3); b.rotation.z = 0.5; const c = add(0.95, 0.05, 0.18, 0x8f6636, 0.05, -0.02, 0.05, 0.3); c.rotation.z = 0.35; }
     g.traverse((o) => { o.receiveShadow = true; });
     g.position.set(x, y, z);
@@ -305,31 +313,34 @@ export class Game {
     }
   }
 
-  damagePlayer(n: number, x = this.player.x, z = this.player.z - 1) {
+  damagePlayer(n: number, x = this.player.x, z = this.player.z - 1, burn = false) {
     const p = this.player;
-    if (p.god || p.dead || this.phase !== 'playing') return;
+    if (p.god || p.dead || this.phase !== 'playing' || p.evading) return;
+    this.moves.interrupt();
     p.damageAngle = Math.atan2(x - p.x, p.z - z) + p.yaw;
     n *= this.progress.damage;
     p.health = Math.max(0, p.health - n);
     p.damageFlash = 1;
-    p.shake = Math.min(1.2, p.shake + 0.35 + n / 40);
+    p.shake = Math.min(1.2, p.shake + (burn ? 0.15 : 0.35) + n / 40);
     this.audio.hurt();
-    this.audio.clawed(x, z);
+    if (!burn) this.audio.clawed(x, z);
     if (p.health <= 0) {
-      p.dead = true; p.auto = null;
+      p.dead = true; p.auto = null; this.moves.stop();
       p.syncCamera(0);
       this.audio.setBoss(false);
       this.setPhase('dead');
     }
   }
 
-  hurtZombie(zb: Zombie, dmg: number, head = false) {
-    const died = zb.hit(dmg, this);
-    this.hitT = 0.18; this.hitHead = head;
-    this.audio.wound(zb, this.player.weapon, head, died);
+  /** `how` says what did it, when it was not the weapon in hand. */
+  hurtZombie(zb: Zombie, dmg: number, head = false, how: WeaponId | 'kick' | 'burn' | 'quiet' = this.player.weapon) {
+    const died = zb.hit(dmg, this, how === 'burn');
+    if (how !== 'burn') { this.hitT = 0.18; this.hitHead = head; }
+    if (how !== 'burn' || died) this.audio.wound(zb, how, head, died);
     if (!died) return;
     this.kills++; this.progress.credits++; this.killT = 0.35;
-    this.vfx.death(zb.x, zb.z, zb.scale); this.maybeDrop(zb);
+    if (how !== 'quiet') this.vfx.death(zb.x, zb.z, zb.scale);
+    this.maybeDrop(zb);
     if (zb.type === 'hulk') this.hulkFalls(zb); else if (zb === this.boss) this.superFalls(zb);
   }
   private hulkFalls(zb: Zombie) {
@@ -349,6 +360,7 @@ export class Game {
   // ---- combat ---------------------------------------------------------------
   reload(): boolean {
     const p = this.player;
+    if (p.act && p.act !== 'kick') return false;
     if (p.weapon === 'shotgun') {
       if (p.reloadT > 0 || p.tube >= SHOTGUN.tube || p.shells <= 0) return false;
       p.reloadT = p.fireCd + p.shellTime;   // the pump is worked first
@@ -361,13 +373,20 @@ export class Game {
   }
   switchWeapon(w: WeaponId) {
     const p = this.player;
-    if (p.weapon === w || p.swingT > 0 || (w === 'shotgun' && !p.hasShotgun)) return;
+    if (p.weapon === w || p.swingT > 0 || (w === 'shotgun' && !p.hasShotgun) || (w === 'axe' && !p.hasAxe)) return;
     p.weapon = w; p.reloadT = 0;
   }
   /** The next weapon that is owned, for the single swap button of touch and gamepad. */
   cycleWeapon() {
     const p = this.player;
-    this.switchWeapon(p.weapon === 'pipe' ? 'pistol' : p.weapon === 'pistol' && p.hasShotgun ? 'shotgun' : 'pipe');
+    const own = (['pipe', 'pistol', 'shotgun', 'axe'] as const).filter((w) => w === 'shotgun' ? p.hasShotgun : w === 'axe' ? p.hasAxe : true);
+    this.switchWeapon(own[(own.indexOf(p.weapon) + 1) % own.length]);
+  }
+  /** The fire axe goes straight into the hands. */
+  takeAxe() {
+    const p = this.player;
+    if (p.hasAxe) return;
+    p.hasAxe = true; p.weapon = 'axe'; p.reloadT = p.swingT = 0; p.swingHit = true;
   }
   /** Hand over the shotgun, loaded, with five spare. A second one is only worth its shells. */
   private takeShotgun() {
@@ -380,7 +399,15 @@ export class Game {
 
   attack(): boolean {
     const p = this.player;
-    if (p.dead || this.phase !== 'playing') return false;
+    if (p.dead || this.phase !== 'playing' || this.moves.busy) return false;
+    this.moves.interrupt();
+    if (p.weapon === 'axe') {
+      if (p.swingT > 0 || p.stamina < AXE.cost) return false;
+      p.swingT = CHOP.time; p.swingHit = false;
+      p.useStamina(AXE.cost);
+      this.audio.axeSwing();
+      return true;
+    }
     if (p.weapon === 'pipe') {
       if (p.swingT > 0 || p.stamina < SWING_COST) return false;
       p.swingT = SWING_T; p.swingHit = false;
@@ -537,7 +564,14 @@ export class Game {
   }
 
   // ---- interaction ------------------------------------------------------------
+  private sneak = { kind: 'sneak' as const, z: null as unknown as Zombie };
   private findTarget(): Target {
+    const t = this.facing(), z = this.moves.sneakTarget(!t ? null : t.kind === 'door' ? t.door : t.kind === 'note' ? t.note : t.kind === 'person' ? t.person : t.kind === 'radio' ? PLACES.radio : t.kind === 'use' ? t.use : this.level.generator);
+    if (!z) return t;
+    this.sneak.z = z;
+    return this.sneak;
+  }
+  private facing(): Target {
     const p = this.player, g = this.level.generator;
     if (Math.hypot(g.x - p.x, g.z - p.z) < 2.6) return this.generatorTarget;
     const use = this.waveMode ? null : this.acts.near(); if (use) return { kind: 'use', use };
@@ -580,7 +614,7 @@ export class Game {
   /** Tap E: toggle a door or feed the generator. */
   tap() {
     const t = this.findTarget();
-    if (!t) return;
+    if (!t || t.kind === 'sneak') { if (t) this.moves.takedown(t.z); return; }
     if (t.kind === 'gen') { this.deposit(); return; }
     if (t.kind === 'use') { t.use.run(); return; }
     if (t.kind === 'radio') { this.useRadio(); return; }
@@ -603,7 +637,7 @@ export class Game {
     this.prompt = ''; this.wantFire = false;
     this.talk = new Conversation(this, person);
     person.talking(0, this);
-    this.player.vmPistol.visible = this.player.vmPipe.visible = false;   // the weapon goes down
+    this.moves.stop(); this.player.lowerHands();   // the weapon goes down
     this.onTalk?.(true);
   }
   /** Give reply `i`, by key, click or tap. */
@@ -652,7 +686,8 @@ export class Game {
       p.health = Math.min(p.maxHealth, p.health + 30);
       this.audio.pickup();
       if (p.hasShotgun) p.shells += 4;
-      return this.say(`Supplies   +12 ammo   ${p.hasShotgun ? '+4 shells   ' : ''}+30 health`);
+      p.bottles = Math.min(FIRE.max, p.bottles + 1); p.bandages = Math.min(BANDAGE.max, p.bandages + 1);
+      return this.say(`Supplies   +12 ammo   ${p.hasShotgun ? '+4 shells   ' : ''}+30 health   +1 fire bottle   +1 bandage`);
     }
     if (this.powerOn) return;
     if (p.fuel <= 0) { this.say(`The generator is dry. Fuel ${this.fuelDelivered}/${FUEL_NEEDED}`); return; }
@@ -958,7 +993,8 @@ export class Game {
       time: this.time, kills: this.kills, shots: this.shots, hits: this.hits, headshots: this.headshots,
       fuel: this.fuelDelivered, power: this.powerOn,
       player: { x: p.x, z: p.z, yaw: p.yaw, health: p.health, mag: p.mag, reserve: p.reserve, boards: p.boards, fuel: p.fuel, weapon: p.weapon, light: p.flashlightOn,
-        ...(p.hasShotgun ? { shotgun: { mag: p.tube, reserve: p.shells } } : p.shells ? { shells: p.shells } : {}) },
+        ...(p.hasShotgun ? { shotgun: { mag: p.tube, reserve: p.shells } } : p.shells ? { shells: p.shells } : {}),
+        ...(p.bottles && { bottles: p.bottles }), ...(p.bandages && { bandages: p.bandages }), ...(p.hasAxe && { axe: true as const }) },
       taken: this.pickups.filter((k) => k.taken && !k.drop).map(pickKey), items: [...this.items], read: [...this.read], said: [...this.said], asked: this.batteryAsked, stage: this.superStage,
       doors: this.level.doors.map((d) => ({ name: d.name, open: d.open, barricaded: d.barricaded, locked: d.locked, tried: d.tried })),
       zombies: this.zombies.filter((z) => z.state !== 'dead' && !z.giant).map((z) => ({ type: z.type, x: z.x, z: z.z, hp: z.hp, ...(z.pink && { pink: true as const }), ...(z.was && { was: z.was }) })),
@@ -978,6 +1014,7 @@ export class Game {
     p.mag = Math.min(p.magSize, q.mag); p.reserve = Math.max(q.reserve, SAFE_ROUNDS - p.mag);
     p.boards = q.boards; p.fuel = q.fuel; p.weapon = q.weapon;
     p.hasShotgun = !!q.shotgun; p.tube = q.shotgun?.mag ?? 0; p.shells = q.shotgun?.reserve ?? q.shells ?? 0;
+    p.hasAxe = !!q.axe; p.bottles = q.bottles ?? 0; p.bandages = q.bandages ?? 0;
     p.flashlightOn = q.light;
     for (const k of this.pickups) if (s.taken.includes(pickKey(k))) { k.taken = true; k.mesh.visible = false; }
     this.items = new Set(s.items); this.read = new Set(s.read); this.said = new Set(s.said);
@@ -1029,9 +1066,10 @@ export class Game {
     if (door !== this.heldDoor) { this.heldDoor = door; this.eT = 0; }
     if (!t) return;
     if (t.kind === 'gen') {
-      if (this.waveMode) this.prompt = 'E   Supplies • 3 credits for 12 rounds' + (p.hasShotgun ? ', 4 shells' : '') + ' and 30 health';
+      if (this.waveMode) this.prompt = 'E   Supplies • 3 credits for 12 rounds' + (p.hasShotgun ? ', 4 shells' : '') + ', 30 health, a fire bottle and a bandage';
       else if (!this.powerOn) this.prompt = p.fuel > 0 ? 'E   Pour fuel into the generator' : `Generator needs fuel (${this.fuelDelivered}/${FUEL_NEEDED})`;
     } else if (t.kind === 'use') this.prompt = t.use.prompt;
+    else if (t.kind === 'sneak') this.prompt = 'E   Take it down quietly';
     else if (t.kind === 'note') this.prompt = 'E   Read';
     else if (t.kind === 'person') this.prompt = this.said.has(`${t.person.id}:met`) ? `E   Talk to ${nameOf(t.person.id)}` : 'E   Talk';
     else if (t.kind === 'radio') this.prompt = this.radioUsed ? '' : this.items.has('battery') ? 'E   Connect the battery and call' : 'The radio is dead. It needs a battery';
@@ -1101,6 +1139,9 @@ export class Game {
       else if (k.type === 'ammo') { const n = k.drop ?? 6; p.reserve += n; this.say(`Pistol ammo  +${n}`); }
       else if (k.type === 'shells') { const n = k.drop ?? 4; p.shells += n; this.say(`Shotgun shells  +${n}`); }
       else if (k.type === 'shotgun') this.takeShotgun();
+      else if (k.type === 'bottle') { if (p.bottles >= FIRE.max) continue; p.bottles++; this.say('Fire bottle. Press G to throw it.'); }
+      else if (k.type === 'bandage') { if (p.bandages >= BANDAGE.max) continue; p.bandages++; this.say('Bandage. Press H to use it.'); }
+      else if (k.type === 'axe') this.takeAxe();
       else if (k.type === 'board') { p.boards++; this.say('Board. Hold E at a door to barricade it.'); }
       else if (k.type === 'fuel') { p.fuel++; this.say('Fuel can. Carry it to the generator.'); }
       else this.items.add(k.type as Item);
@@ -1119,6 +1160,10 @@ export class Game {
       if (k.type === 'shotgun') {
         this.saveCheckpoint();
         this.say('Pump shotgun. Five in the tube, five to spare.   Checkpoint reached', 5);
+      }
+      if (k.type === 'axe') {
+        this.saveCheckpoint();
+        this.say('Fire axe. It is slow, but it hits hard.   Checkpoint reached', 5);
       }
       if (k.type === 'fuel') this.vfx.sparkle(k.x, 0.6, k.z, 3, 0.9, 0.5);
       else if (k.type === 'health') this.vfx.sparkle(k.x, 0.6, k.z, 2.6, 2.6, 2.3);
@@ -1183,7 +1228,9 @@ export class Game {
     p.update(dt, this.collidePlayer);
     if (p.weapon === 'shotgun' && cd > 0.59 && p.fireCd <= 0.59) this.audio.pump();
     this.syncStorey();
-    if (p.stepped) { this.audio.step(p.sprinting, !inCondo(p.x, p.z)); this.emitNoise(p.x, p.z, p.sprinting ? 9 : 3.5); }
+    if (p.stepped) { this.audio.step(p.sprinting, !inCondo(p.x, p.z)); if (!p.crouching) this.emitNoise(p.x, p.z, p.sprinting ? 9 : 3.5); }
+    this.moves.update(dt);
+    if (p.dead) return;
 
     if (p.reloadT > 0) {
       p.reloadT -= dt;
@@ -1195,9 +1242,10 @@ export class Game {
     }
     if (p.swingT > 0) {
       p.swingT -= dt;
-      if (!p.swingHit && p.swingT <= SWING_T - weapons.pipe.impact) { p.swingHit = true; this.meleeHit(); }
+      if (p.weapon === 'axe') { if (!p.swingHit && p.swingT <= CHOP.time - CHOP.at) { p.swingHit = true; this.moves.chop(); } }
+      else if (!p.swingHit && p.swingT <= SWING_T - weapons.pipe.impact) { p.swingHit = true; this.meleeHit(); }
     }
-    if (this.wantFire) { this.wantFire = false; this.attack(); }
+    if (this.wantFire && !this.moves.busy) { this.wantFire = false; this.attack(); }
     this.interaction(dt);
     // Nobody likes a torch in the face, and it washes them out.
     this.torch += ((this.prompt.startsWith('E   Talk') ? 0.3 : 1) - this.torch) * Math.min(1, dt * 6);
@@ -1304,8 +1352,10 @@ export class Game {
     return {
       phase: this.phase, time: this.time,
       wave: this.director.wave, completed: this.director.completed, credits: this.progress.credits,
-      player: { x: p.x, y: p.eyeY, z: p.z, yaw: p.yaw, pitch: p.pitch, health: p.health, stamina: p.stamina, weapon: p.weapon, ammo: p.mag, reserve: p.reserve, boards: p.boards, fuelCarried: p.fuel, items: [...this.items], god: p.god, dead: p.dead, reloading: p.reloadT > 0, shotgun: p.hasShotgun ? { mag: p.tube, reserve: p.shells } : null, shells: p.shells },
-      zombies: this.zombies.map((z) => ({ id: z.id, type: z.type, state: z.state, hp: z.hp, x: z.x, z: z.z, pink: z.pink, was: z.was })),
+      player: { x: p.x, y: p.eyeY, z: p.z, yaw: p.yaw, pitch: p.pitch, health: p.health, stamina: p.stamina, weapon: p.weapon, ammo: p.mag, reserve: p.reserve, boards: p.boards, fuelCarried: p.fuel, items: [...this.items], god: p.god, dead: p.dead, reloading: p.reloadT > 0, shotgun: p.hasShotgun ? { mag: p.tube, reserve: p.shells } : null, shells: p.shells,
+        axe: p.hasAxe, bottles: p.bottles, bandages: p.bandages, act: p.act, dodging: p.dodgeT > 0 },
+      fires: this.moves.fires.map((f) => ({ x: f.x, z: f.z, t: f.t })), flying: this.moves.flasks.length,
+      zombies: this.zombies.map((z) => ({ id: z.id, type: z.type, state: z.state, hp: z.hp, x: z.x, z: z.z, pink: z.pink, was: z.was, burning: z.burnT > 0 })),
       objective: { fuelDelivered: this.fuelDelivered, fuelNeeded: FUEL_NEEDED, powerOn: this.powerOn, bossSpawned: this.bossSpawned, bossDead: this.bossDead, superStage: this.superStage, siege: this.siegeT, step: STEPS[this.step].id },
       doors: this.level.doors.map((d) => ({ id: d.id, name: d.name, x: d.x, z: d.z, open: d.open, locked: d.locked, tried: d.tried, barricaded: d.barricaded, breakTimer: d.breakTimer })),
       pickups: this.pickups.filter((k) => !k.taken).map((k) => ({ type: k.type, x: k.x, z: k.z })),
@@ -1335,6 +1385,9 @@ export class Game {
       case 'pipe': case 'pistol': p.weapon = name; return true;
       case 'shells': p.shells += 4; return true;
       case 'shotgun': this.takeShotgun(); return true;
+      case 'bottle': p.bottles = Math.min(FIRE.max, p.bottles + 1); return true;
+      case 'bandage': p.bandages = Math.min(BANDAGE.max, p.bandages + 1); return true;
+      case 'axe': this.takeAxe(); return true;
     }
     return false;
   }

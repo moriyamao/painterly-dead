@@ -28,6 +28,22 @@ export function glowMat(color = 0xffffff, params: THREE.MeshBasicMaterialParamet
   return m;
 }
 
+/** One tongue of flame, a metre high on the origin: fat near the foot, drawn out to a point. */
+export const tongue = new THREE.LatheGeometry([[0.001, 0], [0.62, 0.05], [1, 0.22], [0.7, 0.5], [0.3, 0.8], [0.001, 1]].map(([x, y]) => new THREE.Vector2(x, y)), 6);
+{
+  // It bends as it rises, and goes from yellow at the foot through orange to a dull red tip.
+  const p = tongue.attributes.position, c = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i), a = Math.min(1, y / 0.45), b = Math.max(0, (y - 0.45) / 0.55);
+    p.setX(i, p.getX(i) + Math.sin(y * 4.2) * 0.5 - y * 0.2);
+    c.set([1.5 - 0.45 * a - 0.4 * b, 0.8 - 0.5 * a - 0.22 * b, 0.13 - 0.1 * a - 0.02 * b], i * 3);
+  }
+  tongue.setAttribute('color', new THREE.BufferAttribute(c, 3));
+}
+/** A flame, and the glow of what burns on the floor. */
+const FLAMES = [[1, 1, 1], [0.5, 0.24, 0.2]];
+const MAX_FLAMES = 640;
+
 const FX = {
   blood: { stretch: 0.09, stick: true, drag: 1.2 },
   mist: { grav: 0.5, drag: 3 },
@@ -76,6 +92,8 @@ export class Vfx {
   private rainP: Float32Array;
   private static RAIN = 480;
   private emberT = 0;
+  // ---- flames: put up again every frame by whatever is burning ------------------------------
+  private fm: THREE.InstancedMesh; private fn = 0;
   rainOn = true;
 
   constructor(private scene: THREE.Scene, camera: THREE.Camera, private fires: FireLight[]) {
@@ -93,6 +111,13 @@ export class Vfx {
     this.lm.instanceColor.setUsage(THREE.DynamicDrawUsage);
     this.lm.frustumCulled = false; this.lm.count = 0;
     scene.add(this.lm);
+
+    this.fm = new THREE.InstancedMesh(tongue, glowMat(0xffffff, { vertexColors: true }), MAX_FLAMES);
+    this.fm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.fm.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_FLAMES * 3), 3);
+    this.fm.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    this.fm.frustumCulled = false; this.fm.count = 0;
+    scene.add(this.fm);
 
     const disc = new THREE.CylinderGeometry(1, 1, 0.012, 9);
     this.pools = new THREE.InstancedMesh(disc, uniqueMat(0x5c0905, 'none', 0x1a0000, 0.4), Vfx.POOLS);
@@ -236,6 +261,24 @@ export class Vfx {
     }
   }
 
+  /** One flame for this frame, `r` wide and `h` high, leaning `lean` radians towards `turn`. */
+  flame(x: number, y: number, z: number, r: number, h: number, lean: number, turn: number, kind: number) {
+    if (this.fn >= MAX_FLAMES) return;
+    const d = this.dummy, c = FLAMES[kind];
+    d.position.set(x, y, z); d.rotation.set(lean, turn, 0, 'YXZ'); d.scale.set(r, h, r); d.updateMatrix(); d.rotation.order = 'XYZ';
+    this.fm.setMatrixAt(this.fn, d.matrix);
+    this.fm.setColorAt(this.fn++, this.col.setRGB(c[0], c[1], c[2]));
+  }
+  /** Sparks carried up by a fire. */
+  embers(x: number, y: number, z: number, n: number) {
+    for (let i = 0; i < n; i++) this.spawn(x + rnd(-0.2, 0.2), y, z + rnd(-0.2, 0.2), rnd(-0.4, 0.4), rnd(0.8, 2), rnd(-0.4, 0.4), rnd(0.6, 1.3), rnd(0.025, 0.05), 3, rnd(1, 1.7), 0.25, FX.ember);
+  }
+  /** A bottle bursting: green glass, and burning drops. */
+  glass(x: number, y: number, z: number) {
+    for (let i = 0; i < 16 * quality.density; i++) this.spawn(x, y + 0.05, z, rnd(-3, 3), rnd(0.5, 3.5), rnd(-3, 3), rnd(0.8, 1.6), rnd(0.02, 0.05), 0.24, 0.32, 0.15, FX.chunk);
+    for (let i = 0; i < 24 * quality.density; i++) this.spawn(x, y + 0.1, z, rnd(-3.5, 3.5), rnd(1, 4.5), rnd(-3.5, 3.5), rnd(0.35, 0.8), rnd(0.035, 0.07), 3, rnd(1, 1.8), 0.3, FX.spark);
+  }
+
   /** Little golden glints when something is picked up. */
   sparkle(x: number, y: number, z: number, r = 2.6, g = 2.0, b = 0.9) {
     for (let i = 0; i < 16 * quality.density; i++) {
@@ -311,11 +354,16 @@ export class Vfx {
     }
     for (let i = 0; i < 2; i++) {
       const m = i ? this.lm : this.pm;
-      m.count = i ? nl : ng;
-      if (!m.count) continue;
+      // An empty pool still draws one speck of no size: the first real draw costs about 150 ms, better at the title than at the first hit.
+      m.count = Math.max(1, i ? nl : ng);
+      if (!(i ? nl : ng)) m.setMatrixAt(0, ZERO);
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
+
+    if (!this.fn) this.fm.setMatrixAt(0, ZERO);
+    this.fm.count = Math.max(1, this.fn); this.fn = 0;
+    for (const data of [this.fm.instanceMatrix, this.fm.instanceColor!]) { data.clearUpdateRanges(); data.addUpdateRange(0, this.fm.count * data.itemSize); data.needsUpdate = true; }
 
     // pools grow over half a second, then stay
     let growing = false;

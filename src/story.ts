@@ -7,6 +7,7 @@ import { knownFlag, nameOf } from './talk';
 import { DEPOT, HARBOUR, OFFSET } from './floors';
 import { DEPOT_AT, HARBOUR_AT } from './areas/spots';
 import { HOLD, SIGNAL } from './acts';
+import { FIRE, BANDAGE } from './moves';
 
 /** A place on an upper storey: 1 is the second floor. Coordinates are those of the plan. */
 export const up = (storey: number, x: number, z: number) => ({ x: x + OFFSET[storey].x, z: z + OFFSET[storey].z });
@@ -226,7 +227,9 @@ export interface Save {
   time: number; kills: number; shots: number; hits: number; headshots: number; fuel: number; power: boolean;
   player: { x: number; z: number; yaw: number; health: number; mag: number; reserve: number; boards: number; fuel: number; weapon: WeaponId; light: boolean;
     /** Only once the gun is owned. `shells` are loose ones picked up before that. */
-    shotgun?: { mag: number; reserve: number }; shells?: number };
+    shotgun?: { mag: number; reserve: number }; shells?: number;
+    /** Left out of a save made before there were any. */
+    bottles?: number; bandages?: number; axe?: true };
   taken: string[]; items: Item[]; read: string[]; asked: boolean; stage: number;
   /** What has been talked about, as flags of src/talk.ts. */
   said: string[];
@@ -242,6 +245,8 @@ function armed(p: any): boolean {
   const s = p.shotgun;
   if (s !== undefined && !(s && typeof s === 'object' && count(s.mag, s.reserve) && s.mag <= SHOTGUN.tube && p.shells === undefined)) return false;
   if (p.shells !== undefined && !count(p.shells)) return false;
+  if ((p.bottles !== undefined && !(count(p.bottles) && p.bottles <= FIRE.max)) || (p.bandages !== undefined && !(count(p.bandages) && p.bandages <= BANDAGE.max)) || (p.axe !== undefined && p.axe !== true)) return false;
+  if (p.weapon === 'axe') return p.axe === true;
   return p.weapon === 'pipe' || p.weapon === 'pistol' || (p.weapon === 'shotgun' && s !== undefined);
 }
 

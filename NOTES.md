@@ -48,6 +48,11 @@
   - Shells load after the pump, one by one, and firing breaks off loading. An empty tube loads itself. The reload upgrade speeds shells up too; Magazine +4 is for the pistol only.
   - Shells can be collected before the gun. Saves hold `player.shotgun` once it is owned, and `player.shells` for loose shells before that. Both are optional.
   - Waves: given once when wave 3 is cleared; the supply trade then adds 4 shells.
+- **Kick, dodge, fire bottles, bandages, fire axe, quiet takedown**: rules in `src/moves.ts`, arms and poses in `src/hands.ts`. The numbers are the constants at the top of each.
+  - The leg and the axe are drawn at about 0.6 of full size and nearer the eye: past the flashlight, which sits 0.75 m ahead, they would burn white.
+  - A fire adds no light. The muzzle flash's lamp stands in the flames while nobody is firing.
+  - Zombies no longer sense the player right behind their backs at close range, and crouched steps make no noise. Otherwise nobody could be taken down quietly.
+  - Saves hold `player.bottles`, `player.bandages` and `player.axe` only when there are any. The axe has no place on the map yet: `game.addPickup('axe', x, z)`.
 
 ## Tests
 - In `?test=1` the simulation only advances through `__game.advance(seconds)` at a fixed 60 Hz, so game tests are deterministic
