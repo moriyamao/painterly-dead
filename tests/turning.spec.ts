@@ -125,16 +125,16 @@ test('the hulk hits hard, and each blow can be avoided', async ({ page }) => {
     const w = window as any, g = w.own;
     /** One blow from `state`. `move` runs every frame. Gives the health lost. */
     const blow = (state: string, d: number, seconds: number, move?: (p: any, t: number, z: any) => void) => {
-      w.clear(); g.setGodMode(false); g.player.dodging = false; g.teleportPlayer(-10, 0, 14);
+      w.clear(); g.setGodMode(false); g.teleportPlayer(-10, 0, 14);
       const z = g.spawnZombie('hulk', -10, 14 + d); z.yaw = Math.PI; z.state = state; z.stateT = 0; z.speed = 0; z.slamCd = z.chargeCd = 99;
       const h = g.player.health;
       if (state === 'telegraph') z.speed = 1.9;
       for (let t = 0; t < seconds; t += 1 / 60) { move?.(g.player, t, z); g.advance(1 / 60); if (z.state === 'chase') { z.speed = 0; z.state = 'recover'; z.stateT = -9; } }
-      const lost = h - g.player.health; g.setGodMode(true); g.player.dodging = false; return lost;
+      const lost = h - g.player.health; g.setGodMode(true); return lost;
     };
     const out: any = {
       swing: blow('swing', 2.2, 1), swingBack: blow('swing', 2.2, 1, (p) => { p.z -= 5 / 60; }), swingSide: blow('swing', 2.2, 1, (p, t) => { if (t > 0.45) p.x += 5 / 60; }),
-      slam: blow('slam', 4, 2.4), slamFar: blow('slam', 6.6, 2.4), slamDodge: blow('slam', 4, 2.4, (p, t) => { p.dodging = t > 1.3 && t < 1.9; }), slamRun: blow('slam', 3, 2.4, (p) => { p.z -= 5 / 60; }),
+      slam: blow('slam', 4, 2.4), slamFar: blow('slam', 6.6, 2.4), slamDodge: blow('slam', 4, 2.4, (p, t) => { if (t >= 1.48 && t < 1.48 + 1 / 60) p.startDodge(); }), slamRun: blow('slam', 3, 2.4, (p) => { p.z -= 5 / 60; }),
       charge: blow('telegraph', 6, 2.2), chargeSide: blow('telegraph', 6, 2.2, (p, t) => { if (t > 0.6 && t < 1.4) p.x += 5 / 60; }),
     };
     // by himself: finds the player, uses his blows, calls help at half health, dies
