@@ -27,7 +27,7 @@ export class Bile {
   }
   puddle(x: number, z: number) {
     if (this.pools.length > 7) this.free(this.pools.shift()!);
-    const mesh = this.mesh(this.sparePools, disc, mat(0x6e7630, 'grunge', 0x171b05));
+    const mesh = this.mesh(this.sparePools, disc, mat(0x4c5220, 'grunge', 0x0c0e02));
     mesh.position.set(x, heightAt(x, z) + 0.02, z); mesh.rotation.y = x * 7 + z; mesh.scale.set(0.01, 1, 0.01);
     this.pools.push({ x, z, t: 0, mesh });
   }

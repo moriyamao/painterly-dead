@@ -32,8 +32,8 @@ export const BILGE: Kind = {
     attach(belly, pale, 0.84, 0.56, 0.62, 0, 0.02, 0.1, Math.PI); attach(belly, skin, 0.72, 0.42, 0.5, 0, 0.2, 0.06); attach(belly, pale, 0.6, 0.34, 0.42, 0, -0.2, 0.17, Math.PI + 0.25);
     attach(belly, sore, 0.09, 0.3, 0.03, 0.03, -0.02, 0.415, 0, 0, 0.1); for (const [x, y] of [[-0.24, 0.1], [0.27, 0.0], [-0.17, -0.2]]) attach(belly, sore, 0.11, 0.09, 0.04, x, y, 0.37, 0, x * 1.4, 0);
     // a torn net over one shoulder and round the belly, with its rope and floats
-    for (let i = 0; i < 4; i++) attach(belly, net, 0.026, 0.78, 0.026, -0.3 + i * 0.2, 0.06, 0.405 - Math.abs(i - 1.5) * 0.05, 0, 0, -0.5, cube);
-    for (let i = 0; i < 3; i++) attach(belly, net, 0.026, 0.7, 0.026, -0.18 + i * 0.2, 0.03, 0.42 - Math.abs(i - 1) * 0.05, 0, 0, 0.6, cube);
+    for (let i = 0; i < 4; i++) attach(belly, net, 0.026, 0.56, 0.026, -0.27 + i * 0.18, 0.06, 0.4 - Math.abs(i - 1.5) * 0.055, 0, 0, -0.5, cube);
+    for (let i = 0; i < 3; i++) attach(belly, net, 0.026, 0.54, 0.026, -0.18 + i * 0.18, 0.03, 0.41 - Math.abs(i - 1) * 0.055, 0, 0, 0.6, cube);
     attach(up, rope, 0.09, 0.86, 0.07, -0.05, 0.42, 0.24, -0.22, 0, 0.75); for (const [x, y, zz] of [[-0.31, 0.66, 0.15], [0.2, 0.2, 0.5], [-0.4, 0.12, 0.28]]) attach(up, cork, 0.12, 0.1, 0.12, x, y, zz, 0.4, 0, 0.6);
     for (const [x, h, a] of [[-0.3, 0.6, 0.12], [-0.12, 0.44, -0.05], [0.28, 0.52, -0.1]]) attach(up, net, 0.15, h, 0.03, x, 0.3, -0.27, 0.06, 0, a);
     z.head.position.set(0, 0.82, 0.08); z.shapeSkull(0.18, 0.2, 0.19); (z.skull as THREE.Mesh).material = pale;
