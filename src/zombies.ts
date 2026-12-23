@@ -490,7 +490,7 @@ export class Zombie {
 
   investigate(x: number, z: number) {
     if (this.type === 'listener') { this.hear(x, z); return; }
-    if (this.state === 'dead' || this.state === 'flee' || this.state === 'down' || this.state === 'climb' || this.state === 'rise' || this.alerted) return;
+    if (this.state === 'dead' || this.state === 'flee' || this.state === 'down' || this.state === 'climb' || this.state === 'rise' || this.state === 'under' || this.alerted) return;
     if (this.state === 'lie') { this.lastX = x; this.lastZ = z; this.getUp(); return; }
     this.loose = true;
     this.tx = x; this.tz = z;
@@ -592,7 +592,7 @@ export class Zombie {
       this.spawnedAdds = true;
       g.bossHalfHealth(this);
     }
-    if (this.type === 'hulk' && !this.spawnedAdds && this.hp <= this.maxHp / 2 && this.hp > 0) { this.spawnedAdds = true; this.dives = 1; g.hulkHalfHealth(this); this.tearOpen(g); }
+    if (this.type === 'hulk' && !this.spawnedAdds && this.hp <= this.maxHp / 2 && this.hp > 0 && this.state !== 'under') { this.spawnedAdds = true; this.dives = 1; g.hulkHalfHealth(this); this.tearOpen(g); }
     else if (this.type === 'hulk' && this.hp > 0 && this.dives < HULK.dive.at.length && this.hp <= this.maxHp * HULK.dive.at[this.dives] && this.state !== 'tear' && this.state !== 'under') { this.dives++; this.goUnder(g); }
     if (this.state === 'scream') { g.audio.cut(this); this.screamCd = 2.5; }   // the call is broken off
     if (this.hp <= 0) {

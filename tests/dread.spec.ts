@@ -157,3 +157,31 @@ test('the screen goes dark as you run out of breath, and clears again', async ({
   await page.evaluate(() => (window.__game as any).advance(12)); expect((await dark()).dark).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('gunshots do not call the Undertow off his dive, so he always comes back up', async ({ page }) => {
+  const errors = await boot(page);
+  const r = await page.evaluate(async () => {
+    const { Game } = await import('/src/game.ts' as string), g = new Game(); g.cinema.enabled = false; g.start(); g.setGodMode(true);
+    for (let i = 0; i < 60 && g.getState().objective.step !== 'hulk'; i++) { g.completeObjectiveStep(); g.advance(0.05); }
+    const z = g.boss, out: any[] = [];
+    for (const share of [0.74, 0.49, 0.24]) {
+      g.teleportPlayer(223, 0, -20); z.x = 223; z.z = -14; z.state = 'chase'; z.sink = 0; g.lookAt(223, 0);
+      z.hp = z.maxHp * (share + 0.02); z.dives = share < 0.5 ? 1 : 0; z.spawnedAdds = share < 0.3;
+      g.hurtZombie(z, z.hp - z.maxHp * share);
+      const under = z.state === 'under'; let shots = 0, t = 0, buried = 0, seen = 0;
+      // Blind fire the whole time, with everybody else in the fight.
+      for (; t < 12; t += 1 / 60) {
+        g.player.mag = 12; g.player.weapon = 'pistol'; if (Math.floor(t * 3) !== Math.floor((t - 1 / 60) * 3) && g.attack()) shots++;
+        g.advance(1 / 60); if (z.state !== 'under' && z.sink < -1) buried++; if (t > 5.2 && z.sink > -0.5 && !z.hidden) seen++;
+      }
+      out.push({ under, shots, buried, seen: seen / 60 });
+    }
+    // Hurt past the half while he is still going down: the arm waits until he is up again.
+    z.hp = z.maxHp * 0.76; z.dives = 0; z.spawnedAdds = false; z.state = 'chase'; z.sink = 0; g.hurtZombie(z, z.maxHp * 0.02); g.advance(0.3); g.hurtZombie(z, z.maxHp * 0.3);
+    const still = z.state; g.advance(7); return { out, still, sink: z.sink };
+  });
+  expect(r.out.map((k) => k.under)).toEqual([true, false, true]);
+  for (const k of r.out) { expect(k.shots).toBeGreaterThan(8); expect(k.buried).toBe(0); expect(k.seen).toBeGreaterThan(1.5); }
+  expect(r.still).toBe('under'); expect(r.sink).toBeGreaterThan(-1);
+  expect(errors).toEqual([]);
+});
