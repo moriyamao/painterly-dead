@@ -10,6 +10,7 @@ import { mat, boxGeo, mulberry32 } from './materials';
 import { separate, WaveDirector } from './director';
 import { quality } from './quality';
 import { PLANS } from './condo/plan';
+import { Dread } from './dread';
 import { newRun, upgrades, type difficulty } from './progression';
 import { Acts, type Use } from './acts';
 import { DEPOT_PICKUPS, DEPOT_Y, DEPOT_ZOMBIES } from './areas/depot';
@@ -40,6 +41,8 @@ const DROPS: Record<string, number> = { walker: 0.12, runner: 0.16, brute: 0.5, 
 interface Shot { z: Zombie | null; t: number; head: boolean; /** The open arm of the last one. */ core?: boolean; x: number; y: number; z3: number }
 type Target = { kind: 'use'; use: Use } | { kind: 'door'; door: Door } | { kind: 'gen' } | { kind: 'radio' } | { kind: 'note'; note: Note } | { kind: 'person'; person: Person } | { kind: 'sneak'; z: Zombie } | null;
 
+/** What light there is without any lamp. */
+const DARK = 0.68;
 export const PISTOL_DMG = weapons.pistol.damage, PIPE_DMG = weapons.pipe.damage, GUNSHOT_RADIUS = 25, BARRICADE_HOLD = 3, UNBARRICADE_HOLD = 1.5;
 export const FUEL_NEEDED = 3;
 /** What a checkpoint guarantees, so a save can never be a dead end. */
@@ -195,16 +198,17 @@ export class Game {
   syncBodies() {
     const c = this.cinema;
     if (c.on) { this.batch.sync(c.stage.zombies, c.at, c.stage.people); this.crowd.sync(c.stage.people, c.at); return; }
-    this.batch.sync(this.zombies, this.player, this.people); this.crowd.sync(this.people, this.player, this.litter);
+    const who = this.dread.figure;
+    this.batch.sync(who ? [...this.zombies, who] : this.zombies, this.player, this.people); this.crowd.sync(this.people, this.player, this.litter);
   }
   /** What a cutscene still needs of the world: fire, rain, dust and flickering lamps. */
   sceneTick(dt: number, clock: number, at: Pt) { this.vfx.update(dt, at.x, at.z, false); this.updateLights(dt, clock); this.audio.update(dt, 100, false); }
   /** Show the storey the camera is on. */
   lookFrom() { this.syncStorey(); }
   get night() { return this.dawn; }
-  private ambient = new THREE.HemisphereLight(0x33405a, 0x14100c, 0.85);
+  private ambient = new THREE.HemisphereLight(0x33405a, 0x14100c, DARK);
   /** Film light: scenes have no torch, so they are lit a little brighter than the game. 1 is the game's own. */
-  sceneLight(k: number) { this.ambient.intensity = 0.85 * k; if (outdoors(this.storey)) this.moon.intensity = (0.75 + 0.55 * this.dawn) * (1 + (k - 1) * 0.7); }
+  sceneLight(k: number) { this.ambient.intensity = (k === 1 ? DARK : 0.85) * k; if (outdoors(this.storey)) this.moon.intensity = (0.75 + 0.55 * this.dawn) * (1 + (k - 1) * 0.7); }
 
   /** Show and light the storey the player is on. */
   private syncStorey() {
@@ -219,7 +223,7 @@ export class Game {
   }
 
   setPhase(p: Phase) { this.phase = p; this.onPhase?.(p); }
-  start() { this.audio.init(); if (this.phase === 'title') this.setPhase('playing'); }
+  start() { this.audio.init(); this.audio.quieten(1, 1); if (this.phase === 'title') this.setPhase('playing'); }
   pause() { if (this.phase === 'playing') { this.bag = false; this.setPhase('paused'); } }
   toggleBag() { if (this.bag) this.bag = false; else if (this.phase === 'playing' && !this.cinema.on && !this.talk && !this.note && !this.acts.card) { this.bag = true; this.wantFire = false; this.player.keys = {}; } }
   bagItems() { return bagItems(this); }
@@ -292,6 +296,13 @@ export class Game {
       if (p) this.spawnZombie('walker', p.x, p.z).state = 'chase';
     }
     this.say('It\'s calling the others...');
+  }
+
+  onHulkUnder: ((z: Zombie, down: boolean) => void) | null = null;
+  /** He goes under, or comes up again. The torch dies with him. */
+  hulkUnder(hulk: Zombie, down: boolean) {
+    this.dread.blackout(down ? HULK.dive.down + HULK.dive.under : 0.25); this.audio.quieten(down ? 0.05 : 1, down ? 0.3 : 0.15); this.audio.setBoss(!down);
+    this.onHulkUnder?.(hulk, down);
   }
 
   /** Somebody bitten begins to turn. About five seconds later a zombie stands there in their clothes, and it wants the player. */
@@ -373,7 +384,7 @@ export class Game {
     if (zb.type === 'hulk') this.hulkFalls(zb); else if (zb === this.boss) this.superFalls(zb);
   }
   private hulkFalls(zb: Zombie) {
-    this.audio.setBoss(false);
+    this.audio.setBoss(false); this.audio.quieten(1, 1);
     this.player.shake = 1.3; this.vfx.dust(zb.x, 0.2, zb.z, 34); this.audio.chain(zb.x, zb.z);
     this.onHulkDown?.(zb);
   }
@@ -531,7 +542,7 @@ export class Game {
       const head = w.heads * 2 > w.n;
       heads ||= head;
       let dmg = w.dmg * p.damageScale * (z.type === 'brute' ? SHOTGUN.brute : 1);
-      if (z.giant) dmg = Math.min(z.exposed ? HULK.cap : SHOTGUN.bossCap, dmg);
+      if (z.giant) dmg = Math.min(z.exposed ? HULK.cap : z.type === 'hulk' ? HULK.thick : SHOTGUN.bossCap, dmg);
       this.hurtZombie(z, dmg, head);
       if (z.hp > 0 && !z.giant && w.t < SHOTGUN.pushRange) z.shove(-sy * SHOTGUN.push, -cy * SHOTGUN.push, this);
     }
@@ -894,6 +905,8 @@ export class Game {
   // ---- the three survivors in Act 3 ------------------------------------------------
   /** Acts 4 and 5. */
   acts = new Acts(this);
+  /** What the dark does while nothing else is going on. */
+  dread = new Dread(this);
   readonly cinema: Cinema = new Cinema(this);
   private healT = 0;
   private helpOut(dt: number) {
@@ -1222,18 +1235,23 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     }
   }
 
+  private lampsWere = 1;
   private updateLights(dt: number, t = this.time) {
     waterTime.value = t;
     for (const e of this.level.emergency) {
       const fl = this.powerOn ? 0.12 : (0.65 + 0.35 * Math.sin(t * 5 + e.phase)) * (Math.sin(t * 17.3 + e.phase * 3) > 0.9 ? 0.25 : 1);
-      e.light.intensity = e.base * fl;
-      e.mat.emissiveIntensity = 1.5 * fl + 0.1;
+      const on = fl * this.dread.lamps;
+      e.light.intensity = e.base * on;
+      e.mat.emissiveIntensity = 1.5 * on + 0.1;
     }
     for (const f of this.level.fires) {
       const fl = 0.75 + 0.2 * Math.sin(t * 11 + f.phase) + 0.12 * Math.sin(t * 23.7 + f.phase * 2);
       f.light.intensity = 14 * fl;
       f.mat.emissiveIntensity = 2.2 * fl;
     }
+    const lamps = this.dread.lamps;
+    if (this.powerOn && this.powerT >= 2 && lamps !== this.lampsWere) for (const c of this.level.ceiling) { c.light.intensity = c.base * lamps; c.mat.emissiveIntensity = 1.6 * lamps; }
+    this.lampsWere = lamps;
     if (this.powerOn && this.powerT < 2) {
       this.powerT += dt;
       const k = Math.min(1, this.powerT / 1.5);
@@ -1298,11 +1316,13 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
       if (p.weapon === 'axe') { if (!p.swingHit && p.swingT <= CHOP.time - CHOP.at) { p.swingHit = true; this.moves.chop(); } }
       else if (!p.swingHit && p.swingT <= SWING_T - weapons.pipe.impact) { p.swingHit = true; this.meleeHit(); }
     }
+    if (p.back > 0.3) this.wantFire = false;   // nobody aims over a shoulder
     if (this.wantFire && !this.moves.busy) { this.wantFire = false; this.attack(); }
     this.interaction(dt);
     // Nobody likes a torch in the face, and it washes them out.
     this.torch += ((this.prompt.startsWith('E   Talk') ? 0.3 : 1) - this.torch) * Math.min(1, dt * 6);
-    p.flashlight.intensity *= this.torch;
+    this.dread.update(dt);
+    p.flashlight.intensity *= this.torch * this.dread.light;
 
     const zs = this.zombies;
     for (let i = 0; i < zs.length; i++) {
@@ -1329,7 +1349,8 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     if (this.killT > 0) this.killT -= dt;
     let chasing = 0;
     for (const z of zs) if (z.state === 'chase') chasing++;
-    this.audio.setListener(p.x, p.z, p.yaw);
+    this.audio.setPlace(this.boss ? 'deep' : floorAt(p.x, p.z) === DEPOT ? 'depot' : inCondo(p.x, p.z) ? 'condo' : 'street');
+    this.audio.setListener(p.x, p.z, p.viewYaw);
     this.audio.update(dt, p.health, !p.dead, p.stamina, chasing);
     if (!p.dead && this.winT >= 0) { this.winT -= dt; if (this.winT < 0) this.setPhase('won'); }
   }

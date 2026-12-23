@@ -33,6 +33,7 @@ export interface Use { x: number; z: number; prompt: string; run: () => void }
 export class Acts {
   /** Black screen with a title between two places. The world waits. */
   card: { act: string; name: string; when: string; t: number } | null = null;
+  private unders = 0;
   gateOn = false; lit = false; hulkDead = false;
   /** Seconds into the present stand, for the gate and for the flare. */
   holdT = 0; private pushes = 0; private bitten = false;
@@ -150,12 +151,19 @@ export class Acts {
     g.say('Ines: "I can\'t... Okay. Okay. We have to go. The tower, come on."', 6);
   }
 
+  /** Whenever he shows himself again, somebody has found a few more rounds. There is no end to him otherwise. */
+  private hulkBack() {
+    const g = this.g, p = g.player; g.giveRounds(12);
+    if (p.hasShotgun) { p.shells += 6; g.got('Shotgun shells +6'); }
+  }
   private hulkComes() {
     const g = this.g, q = up(HARBOUR, ...HARBOUR_AT.hulk);
     // He is trouble enough: of the crowd still standing only the three furthest off stay. The scene hides it.
     const rest = g.zombies.filter((z) => z.state !== 'dead' && floorAt(z.x, z.z) === HARBOUR).sort((a, b) => Math.hypot(b.x - g.player.x, b.z - g.player.z) - Math.hypot(a.x - g.player.x, a.z - g.player.z));
     for (const z of rest.slice(3)) z.removed = true;
-    g.giveRounds(12);
+    this.hulkBack();
+    g.onHulkUnder = (_z, down) => { if (down) g.say(['Theo: "Where did he go? Where did he GO?"', 'Carlo: "He\'s under us. He\'s right under us."'][this.unders++ % 2], 3.2); else this.hulkBack(); };
+    g.onHulkCall = (z) => { g.onHulkCall = null; g.hulkHalfHealth(z); this.hulkBack(); };
     g.boss = g.spawnZombie('hulk', q.x, q.z);
     g.boss.investigate(g.player.x, g.player.z);
     g.audio.setBoss(true); g.audio.speak(g.boss, 'roar');

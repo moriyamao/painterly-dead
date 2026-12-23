@@ -13,6 +13,8 @@ export const weapons = {
   pipe: { damage: 25, duration: 0.6, impact: 0.22, cost: 15, reach: 2, ttk: 2.02 },
 };
 /** Pump shotgun: per pellet damage, full to `near` metres and nothing at `far`. */
+/** How far round the head goes, in radians. */
+export const LOOK_BACK = 2.85;
 export const SHOTGUN = {
   pellets: 8, damage: 14, head: 1.6, cone: 3.2 * Math.PI / 180, near: 8, far: 18,
   tube: 5, pump: 0.85, shell: 0.55, noise: 32, push: 0.4, pushRange: 4,
@@ -199,7 +201,7 @@ export class Player {
 
   look(dx: number, dy: number) {
     if (this.act === 'takedown') return;
-    const s = 0.0022 * this.sensitivity * (this.held ? 0.35 : 1);
+    const s = 0.0022 * this.sensitivity * (this.held ? 0.35 : 1 - 0.6 * this.back);
     this.yaw -= dx * s;
     this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - dy * s * (this.invertY ? -1 : 1)));
   }
@@ -275,6 +277,8 @@ export class Player {
     else if (this.staminaDelay > 0) this.staminaDelay -= dt;
     else this.stamina = Math.min(100, this.stamina + this.regen * dt);
 
+    const back = (!!k.KeyX || this.wantBack) && !this.dead && !this.held && busy !== 'takedown' ? 1 : 0;
+    this.back += (back - this.back) * (1 - Math.exp(-(back ? 11 : 14) * dt)); if (Math.abs(back - this.back) < 0.002) this.back = back;
     this.fireCd = Math.max(0, this.fireCd - dt);
     this.recoil = Math.max(0, this.recoil - dt * 5);
     this.damageFlash = Math.max(0, this.damageFlash - dt * 1.6);
@@ -287,6 +291,13 @@ export class Player {
     this.flashlight.intensity = this.flashlightOn ? 120 * (1 - 0.96 * Math.min(1, this.close * 1.5)) : 0;
     this.syncCamera(dt);
   }
+
+  /** How far the head is turned to look behind: 0 ahead, 1 over the shoulder. The legs go on as they were. */
+  back = 0;
+  /** Held on a gamepad or on the screen. The key is read from `keys`. */
+  wantBack = false;
+  /** Where the eyes point, as against `yaw`, where the body goes. */
+  get viewYaw() { return this.yaw - this.back * LOOK_BACK; }
 
   useStamina(n: number) { this.stamina = Math.max(0, this.stamina - n); this.staminaDelay = 1; }
 
@@ -302,7 +313,13 @@ export class Player {
     const bobY = this.bobEnabled ? Math.sin(this.bob) * 0.035 : 0;
     const bobX = this.bobEnabled ? Math.cos(this.bob * 0.5) * 0.02 : 0;
     cam.position.set(this.x, this.floorY + (this.dead ? 0.5 : this.eye) + bobY, this.z);
-    cam.rotation.set(this.pitch + this.recoil * 0.05, this.yaw, this.dead ? 0.9 : 0);
+    cam.rotation.set(this.pitch * (1 - this.back * 0.7) + this.recoil * 0.05, this.viewYaw, this.dead ? 0.9 : 0);
+    if (this.back > 0) {
+      // Over the right shoulder, so the head moves out a little and tips.
+      const s = Math.sin(this.back * Math.PI), out = this.back * 0.1;
+      cam.position.x += Math.cos(this.yaw) * out; cam.position.z -= Math.sin(this.yaw) * out;
+      cam.rotation.x -= this.back * 0.05; if (this.tiltEnabled) cam.rotation.z -= s * 0.09 + this.back * 0.035;
+    }
     if (this.tiltEnabled && !this.dead) {
       const u = 1 - this.dodgeT / DODGE.time, s = this.dodgeT > 0 ? Math.sin(u * Math.PI) : 0, kick = this.act === 'kick' ? Math.sin(Math.min(1, this.actT / 0.5) * Math.PI) : 0;
       cam.position.y -= s * 0.17 + kick * 0.03;
@@ -333,7 +350,9 @@ export class Player {
       this.vmPipe.position.set(0.3 + bobX - sw * 0.35, -0.42 + bobY * 0.6 + sw * 0.12, -0.5 - sw * 0.15);
       this.vmPipe.rotation.set(-0.35 - sw * 1.0, 0, -0.25 + sw * 1.3);
     }
-    if (!axe) this.hands.dip(shotgun ? this.vmShotgun : pistol ? this.vmPistol : this.vmPipe);
+    const inHand = axe ? this.hands.axe : shotgun ? this.vmShotgun : pistol ? this.vmPistol : this.vmPipe;
+    if (!axe) this.hands.dip(inHand);
+    if (this.back > 0) inHand.position.y -= Math.min(1, this.back * 2.2) * 0.75;
   }
   /** Everything goes down for a talk. */
   lowerHands() {

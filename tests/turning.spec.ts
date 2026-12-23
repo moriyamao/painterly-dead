@@ -142,8 +142,8 @@ test('the hulk hits hard, and each blow can be avoided', async ({ page }) => {
     const z = g.spawnZombie('hulk', -10, 28), seen = new Set<string>(); let called = 0, down = 0; g.onHulkCall = () => called++; g.onHulkDown = () => down++; g.boss = z; z.investigate(-10, 12);
     for (let i = 0; i < 60 * 25; i++) { g.advance(1 / 60); seen.add(z.state); }
     out.lost = 1e5 - g.player.health; out.seen = [...seen];
-    g.hurtZombie(z, 460); out.called = called; g.onHulkCall = null;
-    w.clear(); const y = g.spawnZombie('hulk', -10, 28); g.hurtZombie(y, 460); out.helpers = g.zombies.filter((q: any) => q !== y).map((q: any) => q.type);
+    g.hurtZombie(z, z.maxHp / 2 + 5); out.called = called; g.onHulkCall = null;
+    w.clear(); const y = g.spawnZombie('hulk', -10, 28); g.hurtZombie(y, y.maxHp / 2 + 5); out.helpers = g.zombies.filter((q: any) => q !== y).map((q: any) => q.type);
     g.boss = y; g.hurtZombie(y, 1e9); out.down = down; out.state = g.boss?.state; out.phase = g.phase; out.super = g.bossDead; g.player.maxHealth = 100; g.advance(4); out.left = g.zombies.includes(y); g.onHulkDown = null; g.boss = null;
     return out;
   });

@@ -154,7 +154,7 @@ void main() {
       dir = vec2(dir.x * ca - dir.y * sa * 0.4, dir.x * sa * 0.4 + dir.y * ca);
       col = col * 0.3 + vec3(0.0, 0.004, 0.012);
       if (nd.b > 0.5) {
-        col = mix(vec3(0.85, 0.16, 0.08), vec3(1., 0.85, 0.49), uContrast);
+        col = mix(vec3(0.21, 0.05, 0.035), vec3(1., 0.85, 0.49), uContrast);
         wid *= 1.1 + uContrast * 0.6;
       } else wid *= 0.6;
       len *= 1.7; alpha *= 0.9;
@@ -175,7 +175,7 @@ void main() {
     float thr = 0.1 * depth + 0.06;
     float delta = abs(unpackDepth(textureLod(tND, uv + e, 0.0).a) - depth);
     along *= 1.0 - 0.75 * smoothstep(thr * 0.75, thr * 1.25, delta);
-    if (nd.b > 0.5) col += vec3(0.09, 0.025, 0.015) * (1. + uContrast);
+    if (nd.b > 0.5) col += vec3(0.09, 0.025, 0.015) * (0.45 + 1.55 * uContrast);
     if (uLayer == 0) col = mix(vec3(lum(col)), col, 0.85) * 0.93;
   }
 

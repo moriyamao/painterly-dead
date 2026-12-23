@@ -51,7 +51,7 @@ export class UI {
   private el = {
     hud: $('hud'), title: $('title'), pause: $('pause'), death: $('death'), win: $('win'),
     hp: $('hpFill'), st: $('stFill'), ammoMain: $('ammoMain'), ammoSub: $('ammoSub'), objective: $('objective'), inv: $('inv'),
-    prompt: $('prompt'), hold: $('hold'), holdFill: $('holdFill'), msg: $('msg'), boss: $('boss'), bossFill: $('bossFill'),
+    prompt: $('prompt'), hold: $('hold'), holdFill: $('holdFill'), msg: $('msg'),
     vignette: $('vignette'), fps: $('fps'), winStats: $('winStats'), bench: $('bench'),
     crosshair: $('crosshair'), way: $('way'), wayMark: $('wayMark'), wayTxt: $('wayTxt'), winBest: $('winBest'),
     splat: $('splat'), splatG: $('splatG'), deathStats: $('deathStats'), deathLine: $('deathLine'), titleBest: $('titleBest'), pauseObj: $('pauseObj'), touch: $('touch'),
@@ -191,9 +191,6 @@ export class UI {
       $('feed').replaceChildren(...g.feed.map((f) => { const d = document.createElement('div'); d.textContent = f.text; if (f.text === 'Checkpoint') d.className = 'save'; return d; }));
     });
     this.set('bag', g.bag && g.phase === 'playing' ? 1 : 0, (v) => { $('bag').classList.toggle('hidden', !v); if (v) this.fillBag(g); });
-    const boss = g.boss && g.boss.state !== 'dead' && (!g.bossDead || g.boss.type === 'hulk') ? Math.max(1, Math.round((g.boss.hp / g.boss.maxHp) * 100)) : 0;
-    this.set('boss', boss, (v) => { e.boss.classList.toggle('hidden', v <= 0); e.bossFill.style.width = v + '%'; });
-    this.set('bossName', g.boss?.type === 'hulk' ? BIGGER : BIG, (v) => { e.boss.firstElementChild!.textContent = v; });
     const card = g.acts.card;
     this.set('card', card ? card.name : '', (v) => {
       const c = $('card'); c.classList.toggle('show', !!v);
@@ -210,6 +207,9 @@ export class UI {
     const low = p.health < 30 && !p.dead ? (1 - p.health / 30) * (0.35 + (settings.reducedMotion ? 0 : 0.15 * Math.sin(g.time * 6))) : 0;
     const vig = strength * Math.round(Math.min(1, p.damageFlash * 0.9 + low + (p.dead ? 0.8 : 0)) * 20) / 20;
     this.set('vig', vig, (v) => { e.vignette.style.opacity = String(v); });
+    // Out of breath: the dark closes in from the edges, and lets go as the breath comes back.
+    const spent = p.dead ? 0 : Math.max(0, 1 - p.stamina / 50);
+    this.set('tired', Math.round(spent * (2 - spent) * 20) / 20, (v) => { $('tired').style.opacity = String(v); });
     this.set('hit', g.hitT > 0 ? (g.hitHead ? 2 : 1) : 0, (v) => { e.crosshair.classList.toggle('hit', v > 0); e.crosshair.classList.toggle('head', v === 2); });
     this.set('kill', g.killT > 0 ? 1 : 0, (v) => { e.crosshair.classList.toggle('kill', v > 0); });
     // objective waypoint on a strip across the top: bearing relative to where you look

@@ -33,9 +33,9 @@ async function boot(page: Page) {
   return errors;
 }
 
-test('the two frights that hang on dice are off in a test until it asks for them', async ({ page }) => {
+test('the frights that hang on dice are off in a test until it asks for them', async ({ page }) => {
   await boot(page);
-  expect(await page.evaluate(() => (window as any).HORROR)).toEqual({ feign: 0, grab: 0 });
+  expect(await page.evaluate(() => (window as any).HORROR)).toEqual({ feign: 0, grab: 0, dread: 0 });
 });
 
 test('a Walker brought down may only be lying there, and is counted once', async ({ page }) => {
