@@ -162,7 +162,7 @@ export class Acts {
     const rest = g.zombies.filter((z) => z.state !== 'dead' && floorAt(z.x, z.z) === HARBOUR).sort((a, b) => Math.hypot(b.x - g.player.x, b.z - g.player.z) - Math.hypot(a.x - g.player.x, a.z - g.player.z));
     for (const z of rest.slice(3)) z.removed = true;
     this.hulkBack();
-    g.onHulkUnder = (_z, down) => { if (down) g.say(['Theo: "Where did he go? Where did he GO?"', 'Carlo: "He\'s under us. He\'s right under us."'][this.unders++ % 2], 3.2); else this.hulkBack(); };
+    g.onHulkUnder = (_z, down) => { if (down) g.say(['Theo: "Where did he go? Where did he GO?"', 'Nena: "He\'s under us. He\'s right under us."'][this.unders++ % 2], 3.2); else this.hulkBack(); };
     g.onHulkCall = (z) => { g.onHulkCall = null; g.hulkHalfHealth(z); this.hulkBack(); };
     g.boss = g.spawnZombie('hulk', q.x, q.z);
     g.boss.investigate(g.player.x, g.player.z);
