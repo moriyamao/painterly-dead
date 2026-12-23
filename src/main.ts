@@ -4,6 +4,7 @@ import { pollPad } from './pad';
 import * as THREE from 'three';
 import { Game } from './game';
 import type { WeaponId } from './player';
+import type { ZType } from './zombies';
 import { loadSave, storeSave, clearSave, type Save } from './story';
 import { Painter, PRESETS, PRESET_ORDER, MIN_STROKES, OUT_W, OUT_H, adaptStep, strokeTotal, recommendPreset, type PresetName } from './painter';
 import { UI } from './ui';
@@ -73,7 +74,7 @@ if (testMode || reviewMode) painter.adaptive = false;
 (window as any).__game = {
   getState: () => game.getState(),
   teleportPlayer: (x: number, y: number, z: number) => game.teleportPlayer(x, y, z),
-  spawnZombie: (type: 'walker' | 'runner' | 'brute' | 'boss', x: number, z: number) => {
+  spawnZombie: (type: ZType, x: number, z: number) => {
     const zb = game.spawnZombie(type, x, z);
     zb.yaw = Math.atan2(game.player.x - x, game.player.z - z); // spawned facing the player
     return zb.id;

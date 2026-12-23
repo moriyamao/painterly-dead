@@ -39,6 +39,7 @@ const FX = {
   dust: { grav: 0.4, drag: 2 },
   glint: { glow: true, grav: 2, drag: 1.5 },
   generator: { glow: true, stretch: 0.05, drag: 0.3 },
+  ring: { glow: true, grav: 5, drag: 1, stretch: 0.03 },
   ember: { glow: true, grav: -0.25, drag: 0.5 },
 };
 const MAX = 1400;
@@ -203,6 +204,20 @@ export class Vfx {
   /** A single drop off a wounded zombie. */
   drip(x: number, y: number, z: number) {
     this.spawn(x + rnd(-0.15, 0.15), y, z + rnd(-0.15, 0.15), 0, -0.5, 0, 1.2, rnd(0.03, 0.05), 0.45, 0.02, 0.015, FX.drop);
+  }
+
+  /** Sea water running off something. */
+  water(x: number, y: number, z: number) {
+    this.spawn(x, y, z, 0, -0.4, 0, 1, rnd(0.03, 0.055), 0.2, 0.3, 0.32, FX.drop);
+  }
+  /** A ring of spray and grit racing out along the floor, drawn anew each frame at its present radius. */
+  ring(x: number, z: number, r: number, open: (x: number, z: number) => boolean) {
+    const n = Math.round((9 + r * 6) * quality.density), a0 = Math.random() * 7;
+    for (let i = 0; i < n; i++) {
+      const a = a0 + i / n * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), px = x + s * r, pz = z + c * r;
+      if (!open(px, pz)) continue;
+      this.spawn(px, heightAt(px, pz) + rnd(0.05, 0.25), pz, s * 4, rnd(0.6, 2), c * 4, rnd(0.16, 0.3), rnd(0.06, 0.13), 0.62, 0.68, 0.62, FX.ring);
+    }
   }
 
   /** Wood splinters off a barricade or a door. */
