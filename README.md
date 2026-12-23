@@ -8,7 +8,7 @@ sound is synthesised with WebAudio, and everything is built from boxes and cylin
 
 ![Corridor](docs/shot-2-corridor.png)
 ![Zombies in the flashlight](docs/shot-3-zombies.png)
-![The Super in the stairwell lobby](docs/shot-5-boss-lobby.png)
+![Something big in the stairwell lobby](docs/shot-5-boss-lobby.png)
 ![Blood spray on a kill](docs/vfx-2-kill.png)
 
 ## Run
@@ -36,9 +36,12 @@ npm test           # Playwright suite (first time: npx playwright install chromi
 The power is out at Marrow Court Condominiums. You start on the street in a small open block (120 x 120 m): the condo tower,
 its parking lot, a gas station across the road and a park behind. Find **3 fuel cans** (one in a condo unit, one in the gas
 station kiosk, one in the park shed; the kiosk is locked and the shed is chained, so look for what opens them), carry them to the **generator** inside the condo (last door on the left of the corridor),
-then face **The Super** in the stairwell lobby behind the red door at the far end of the corridor. Hurt him enough and he breaks
+then face **something big** in the stairwell lobby behind the red door at the far end of the corridor. Hurt it enough and it breaks
 through the blocked stairs. Follow him up through three more floors, find the **survivors in flat 3B** and talk to them, and get the
-radio on the fourth floor working. Then bring everybody down, hold the lobby until the bus is ready, finish The Super and run for it.
+radio on the fourth floor working. Then bring everybody down, hold the lobby until the bus is ready, finish it and run for it.
+
+The bus takes you to the **depot**, where the gate is stuck and one of the people hiding there has a bite they are not telling you about, and
+then to the **harbour**, where a ferry only comes in if somebody gives it a signal.
 
 | Key | Action |
 |---|---|
@@ -46,23 +49,27 @@ radio on the fourth floor working. Then bring everybody down, hold the lobby unt
 | Arrow keys, or drag on the game | turn / look when the mouse is not captured |
 | Shift | sprint (drains stamina) |
 | C | hold to crouch and walk at half speed |
-| Left click or Space | attack: pipe swing, pistol or shotgun shot |
-| 1 / 2 / 3 | pipe / pistol / shotgun (once found) |
+| Left click or Space | attack: pipe or axe swing, pistol or shotgun shot |
+| 1 / 2 / 3 / 4 | pipe / pistol / shotgun / fire axe (the last two once found) |
+| V | kick: throws back whoever is in front, and opens a shut door |
+| Q | dodge the way you are moving, or backwards |
+| G | throw a fire bottle (carry up to 4) |
+| H | put on a bandage: 2.2 s, +35 health, a hit breaks it off (carry up to 3) |
 | R | reload. Shotgun shells go in one at a time; firing breaks off loading |
-| E | talk to a survivor (then 1 to 4, or a click, to answer), open or close a door, pour fuel, read a note, use the kiosk key. Hold E to cut the shed chain. **Hold E for 3 s** at a door to barricade it (needs a board) |
+| E | talk to a survivor (then 1 to 4, or a click, to answer), open or close a door, pour fuel, read a note, use the kiosk key. Hold E to cut the shed chain. **Hold E for 3 s** at a door to barricade it (needs a board). Behind a Walker or Runner that has not noticed you, E takes it down quietly |
 | F | flashlight |
 | Esc / P | pause and settings |
 | Backtick | toggle fps, frame time, draw calls, triangles, textures, enemies and JS heap when available |\n| F2 | toggle the plain (un-painted) renderer |
 | F3 | benchmark: 5 s per paint preset, then picks the best one for this machine |
 | Enter | start; continue from the checkpoint (or restart) on the death screen; restart on the win screen |
 
-**Standard gamepad** uses the left stick to move (full forward sprints) and right stick to look. Use RT to attack, A to interact, X to reload, Y to swap, Start to pause. Settings include keyboard remapping, sensitivity, Y inversion, motion, shake, hit strength, outlines, volume buses and mute.
+**Standard gamepad** uses the left stick to move (full forward sprints) and right stick to look. Use RT to attack, A to interact, X to reload, Y to swap, B to dodge, RB to kick, LB to throw a bottle, D-pad down for a bandage, Start to pause. Settings include keyboard remapping, sensitivity, Y inversion, motion, shake, hit strength, outlines, volume buses and mute.
 
 **Touch (phones and tablets, landscape):** left thumb anywhere on the left side is a floating move stick (push it to the rim to sprint),
-right thumb drags to look, and on-screen buttons fire, use (hold at a door to barricade), reload, swap weapon, toggle the light and pause.
+right thumb drags to look, and on-screen buttons fire, use (hold at a door to barricade), reload, swap weapon, kick, dodge, throw a bottle, put on a bandage, toggle the light and pause.
 
 Health kits, ammo, boards and fuel cans are picked up by walking over them. In the story, zombies sometimes drop ammo. A waypoint strip under the boss bar points at the
-nearest fuel can, then the generator, then The Super, with the distance in metres. Your best escape time is kept in this browser
+nearest fuel can, then the generator, then something big, with the distance in metres. Your best escape time is kept in this browser
 (`localStorage`, key `pd.best`), with separate wave records in `pd.bestWaves`, settings in `pd.settings` and tier in `pd.preset`.
 
 ## Effects
@@ -73,9 +80,9 @@ All effects are scene geometry, so they go through the G-buffer and come out as 
 - **Blood**: streaked sprays thrown along the bullet or the pipe swing, a short mist, drops that land and leave small pools, a big
   burst and a spreading pool when something dies, and drips off zombies below half health. Pools persist (ring buffer of 140).
 - **Gunfire**: a hot muzzle star at the barrel, a tracer to the hit point, and sparks plus grit where a round hits a wall.
-- **Camera shake** (trauma-style, squared): gunshots, pipe hits, taking damage, barricades crashing in, The Super's charge and death.
+- **Camera shake** (trauma-style, squared): gunshots, pipe hits, taking damage, barricades crashing in, the boss's charge and death.
 - **World**: rain around the player outdoors (none under the condo roof), embers rising from the barrel fires, splinters off
-  barricades being pounded, dust when The Super slams into a wall, sparks when the generator catches, glints on pickups.
+  barricades being pounded, dust when the boss slams into a wall, sparks when the generator catches, glints on pickups.
 - **Screen**: painted blood splats at the screen edges on each hit, on top of the existing red vignette; a hit marker on the
   crosshair (red for headshots) and a pulse on kills.
 

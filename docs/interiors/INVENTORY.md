@@ -114,3 +114,15 @@ The kiosk (x=-33, z=20, 1.6 wide) and park shed (x=66, z=32, 1.4 wide) have open
 Seven closed shop fronts on sealed blocks, with no way in: laundry (-30, 32), dispensary (-29, 58), arcade (14, 58), transit office (60, 58), taxi garage (12, -29), delivery bays (-22, -18), depot (60, -14).
 Base courses, condo window frames, entrance and canopy, pump islands, kiosk trim, pond bank, hedges, barriers and a bus shelter. Ground traces (park turn, return trail, drain, departure marks, high-water silt) are faint on purpose.
 The plan they follow is in [docs/design](../design/world-layout.md). Arcade, transit office, depot and garage moved a few metres to line up with the building, paths and parking bays behind them.
+
+## The depot (`areas/depot*.ts`, map patch at x 150)
+
+- **Hall** x 2..38, z 2..20: two buses, tyre stacks, benches, route map, gates at both ends. The drive lane between the gates stays clear.
+- **Workshop** x 2..11: bench with the fuse, tool wall, engine on a stand. **Canteen** x 11..22: tables, counter with fire bottles, camp beds.
+- **Lockers** x 22..30: the fire axe, first-aid couch with a bandage. **Control room** x 30..38: desk, screens, gate panel. All z 20..34, each opening only onto the hall.
+
+## The harbour (`areas/harbour*.ts`, map patch at x 200)
+
+- **Road end and container yard** z 7..36: parked cars, two rows of containers with four routes north, yard crane.
+- **Customs shed** x 4..18, z -6..6: one room, one door to the south, the flare on the bench at the back.
+- **Quay and jetty**: three low concrete blocks on the open quay, signal tower halfway along the jetty, ferry berth at the end.

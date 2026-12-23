@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { mat, boxGeo, GB_NEAR, GB_FAR } from './materials';
 import { SPAWNS } from './level';
 import type { Pt } from './nav';
+import { ACTS, CHOP, Hands, type Act } from './hands';
+import { DODGE } from './moves';
 import { heightAt, warp } from './floors';
 
 export const WALK = 5, SPRINT = 8, EYE = 1.65, PLAYER_R = 0.35;
@@ -17,7 +19,7 @@ export const SHOTGUN = {
   /** Brutes are thick enough to soak up most of the shot, and one blast never takes more than `bossCap` off The Super. */
   brute: 0.45, bossCap: 90,
 };
-export type WeaponId = 'pipe' | 'pistol' | 'shotgun';
+export type WeaponId = 'pipe' | 'pistol' | 'shotgun' | 'axe';
 export const MAG = weapons.pistol.magazine, RELOAD_T = weapons.pistol.reload, SWING_T = weapons.pipe.duration, SWING_COST = weapons.pipe.cost;
 
 export type Collide = (x: number, z: number, r: number, out: Pt) => void;
@@ -34,11 +36,16 @@ export class Player {
   health = 100; stamina = 100; staminaDelay = 0; exhausted = false;
   weapon: WeaponId = 'pistol';
   /** Shells can be carried before the gun is found. */
-  hasShotgun = false; tube = 0; shells = 0; private loadK = 0;
+  hasShotgun = false; tube = 0; shells = 0; private loadK = 0; private close = 0;
   mag = MAG; reserve = 24; reloadT = 0; fireCd = 0; swingT = 0; swingHit = true;
+  hasAxe = false; bottles = 0; bandages = 0;
+  /** What the arms or a leg are doing, and for how long. The rules are in src/moves.ts. */
+  act: Act | null = null; actT = 0; dodgeT = 0; dodgeCd = 0; private dodgeX = 0; private dodgeZ = 0; private dodgeRoll = 0; private dodgePitch = 0;
+  /** Off with reduced motion: the camera then stays level through a dodge. */
+  tiltEnabled = true;
   boards = 0; fuel = 0; god = false; dead = false;
   damageFlash = 0; shake = 0; bob = 0; stepAcc = 0; recoil = 0; muzzleT = 0;
-  moving = false; sprinting = false; stepped = false;
+  moving = false; sprinting = false; stepped = false; crouching = false;
   sensitivity = 1; flashlightOn = true;
   keys: Record<string, boolean> = {};
   /** analog move from the touch stick: x strafe, y forward, each -1..1 */
@@ -51,6 +58,7 @@ export class Player {
   vmPistol = new THREE.Group();
   vmPipe = new THREE.Group();
   vmShotgun = new THREE.Group();
+  hands = new Hands();
   barrelTip = new THREE.Vector3();
   private pump = new THREE.Group(); private loadHand = new THREE.Group(); private casing!: THREE.Mesh;
   private tmp: Pt = { x: 0, z: 0 };
@@ -85,7 +93,7 @@ export class Player {
     this.vmPipe.add(pipe, joint, hand2, arm2);
     cam.add(this.vmPipe);
     this.buildShotgun();
-    cam.add(this.vmShotgun);
+    cam.add(this.vmShotgun, this.hands.root, this.hands.axe);
     this.syncCamera(0);
   }
 
@@ -158,7 +166,32 @@ export class Player {
     }
   }
 
+  begin(act: Act) { this.act = act; this.actT = 0; }
+  /** No harm comes to the player for most of a dodge. */
+  get evading() { return this.dodgeT > DODGE.time - DODGE.safe; }
+  /** Step aside the way the keys or the stick point, or straight back. */
+  startDodge() {
+    const k = this.keys, stick = Math.hypot(this.stick.x, this.stick.y) > 0.15;
+    let ix = stick ? this.stick.x : (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0), iz = stick ? this.stick.y : (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
+    const len = Math.hypot(ix, iz);
+    if (len) { ix /= len; iz /= len; } else iz = -1;
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
+    this.dodgeX = c * ix - s * iz; this.dodgeZ = -s * ix - c * iz;
+    this.dodgeRoll = -ix * 0.055; this.dodgePitch = -iz * 0.03;
+    this.dodgeT = DODGE.time; this.dodgeCd = DODGE.again;
+  }
+  /** One step on foot, stopped by walls and carried over a stair landing. Returns the metres covered. */
+  private go(dx: number, dz: number, collide: Collide): number {
+    const ox = this.x, oz = this.z;
+    collide(ox + dx, oz + dz, PLAYER_R, this.tmp);
+    const moved = Math.hypot(this.tmp.x - ox, this.tmp.z - oz);
+    if (warp(this.tmp, ox) && this.auto) { const a = this.auto; while (a.i < a.path.length - 1 && Math.hypot(a.path[a.i].x - this.tmp.x, a.path[a.i].z - this.tmp.z) > 20) a.i++; }
+    this.x = this.tmp.x; this.z = this.tmp.z;
+    return moved;
+  }
+
   look(dx: number, dy: number) {
+    if (this.act === 'takedown') return;
     const s = 0.0022 * this.sensitivity;
     this.yaw -= dx * s;
     this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - dy * s * (this.invertY ? -1 : 1)));
@@ -197,16 +230,27 @@ export class Player {
       ix = this.stick.x; iz = this.stick.y; amp = Math.min(1, sm);
       if (sm > 0.92 && iz > 0.5) wantSprint = true;
     }
+    const busy = this.act;
+    if (busy === 'takedown') ix = iz = 0;
     const len = Math.hypot(ix, iz);
     this.moving = len > 0;
     if (this.stamina <= 0) this.exhausted = true;
     if (this.stamina > 20) this.exhausted = false;
-    const crouching = !!k.KeyC && !this.auto;
+    const crouching = this.crouching = !!k.KeyC && !this.auto && busy !== 'takedown';
     this.eye += ((crouching ? 1.1 : EYE) - this.eye) * (1 - Math.exp(-18 * dt));
-    this.sprinting = !crouching && wantSprint && this.moving && iz > 0 && !this.exhausted;
+    this.sprinting = !crouching && busy !== 'wrap' && wantSprint && this.moving && iz > 0 && !this.exhausted;
     this.stepped = false;
-    if (this.moving || this.vx || this.vz) {
-      const sp = (this.sprinting ? SPRINT : crouching ? WALK * 0.5 : WALK) * this.speedScale;
+    this.dodgeCd = Math.max(0, this.dodgeCd - dt);
+    if (this.dodgeT > 0) {
+      // Off the mark at once and settling at the end, in steps too short to skip a wall or the middle of a landing.
+      const a = this.dodgeT / DODGE.time, b = Math.max(0, a - dt / DODGE.time), d = (a * a - b * b) * DODGE.dist;
+      for (let i = 0; i < 3; i++) this.go(this.dodgeX * d / 3, this.dodgeZ * d / 3, collide);
+      this.dodgeT = Math.max(0, this.dodgeT - dt); if (this.dodgeT < 1e-6) this.dodgeT = 0;
+      this.vx = this.dodgeX * 2; this.vz = this.dodgeZ * 2;
+    } else if (busy === 'takedown') this.vx = this.vz = 0;
+    else if (this.moving || this.vx || this.vz) {
+      const slow = busy === 'wrap' ? 0.45 : busy === 'kick' ? 0.6 : 1;
+      const sp = (this.sprinting ? SPRINT : crouching ? WALK * 0.5 : WALK) * this.speedScale * slow;
       const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
       const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
       const vx = (fx * iz + rx * ix) / (len || 1) * sp * amp, vz = (fz * iz + rz * ix) / (len || 1) * sp * amp;
@@ -214,11 +258,7 @@ export class Player {
       this.vx += (vx - this.vx) * blend;
       this.vz += (vz - this.vz) * blend;
       if (!this.moving && Math.hypot(this.vx, this.vz) < 0.01) this.vx = this.vz = 0;
-      const ox = this.x, oz = this.z;
-      collide(this.x + this.vx * dt, this.z + this.vz * dt, PLAYER_R, this.tmp);
-      const moved = Math.hypot(this.tmp.x - ox, this.tmp.z - oz);
-      if (warp(this.tmp, ox) && this.auto) { const a = this.auto; while (a.i < a.path.length - 1 && Math.hypot(a.path[a.i].x - this.tmp.x, a.path[a.i].z - this.tmp.z) > 20) a.i++; }
-      this.x = this.tmp.x; this.z = this.tmp.z;
+      const moved = this.go(this.vx * dt, this.vz * dt, collide);
       this.bob += moved * 1.9;
       this.stepAcc += moved;
       const stride = this.sprinting ? 2.3 : 1.7;
@@ -234,7 +274,10 @@ export class Player {
     this.shake = Math.max(0, this.shake - dt * 2.8);
     this.muzzleT = Math.max(0, this.muzzleT - dt);
     this.muzzle.intensity = this.muzzleT > 0 ? 60 : 0;
-    this.flashlight.intensity = this.flashlightOn ? 120 : 0;
+    // With somebody held close the torch would be inside them, so it is drawn back and dimmed.
+    this.close += ((busy === 'takedown' && this.actT < ACTS.takedown.time - 0.2 ? 1 : 0) - this.close) * (1 - Math.exp(-16 * dt));
+    this.flashlight.position.z = -0.75 + this.close;
+    this.flashlight.intensity = this.flashlightOn ? 120 * (1 - 0.96 * Math.min(1, this.close * 1.5)) : 0;
     this.syncCamera(dt);
   }
 
@@ -253,6 +296,11 @@ export class Player {
     const bobX = this.bobEnabled ? Math.cos(this.bob * 0.5) * 0.02 : 0;
     cam.position.set(this.x, this.floorY + (this.dead ? 0.5 : this.eye) + bobY, this.z);
     cam.rotation.set(this.pitch + this.recoil * 0.05, this.yaw, this.dead ? 0.9 : 0);
+    if (this.tiltEnabled && !this.dead) {
+      const u = 1 - this.dodgeT / DODGE.time, s = this.dodgeT > 0 ? Math.sin(u * Math.PI) : 0, kick = this.act === 'kick' ? Math.sin(Math.min(1, this.actT / 0.5) * Math.PI) : 0;
+      cam.position.y -= s * 0.17 + kick * 0.03;
+      cam.rotation.x += s * this.dodgePitch + kick * 0.022; cam.rotation.z += s * this.dodgeRoll + kick * 0.018;
+    }
     if (this.shake > 0) {
       // trauma-style shake: squared, so small knocks stay subtle and big ones really jolt
       const k = Math.min(1, this.shake) ** 2 * this.shakeScale;
@@ -264,17 +312,25 @@ export class Player {
 
     const pistol = this.weapon === 'pistol', shotgun = this.weapon === 'shotgun';
     this.vmPistol.visible = pistol; this.vmPipe.visible = this.weapon === 'pipe'; this.vmShotgun.visible = shotgun;
+    const axe = this.weapon === 'axe';
+    this.hands.update(_dt, this.dead ? null : this.act, this.actT, axe, axe && this.swingT > 0 ? CHOP.time - this.swingT : -1, bobX, bobY);
     if (shotgun) this.poseShotgun(_dt, bobX, bobY);
     else if (pistol) {
       const rl = this.reloadT > 0 ? Math.sin(Math.min(1, (this.reloadTime - this.reloadT) / this.reloadTime) * Math.PI) : 0;
       this.vmPistol.position.set(0.2 + bobX, -0.19 + bobY * 0.6 - rl * 0.25, -0.45 + this.recoil * 0.06);
       this.vmPistol.rotation.set(this.recoil * 0.35 - rl * 0.9, 0.04, rl * 0.5);
-    } else {
+    } else if (!axe) {
       // swing: wind up, then sweep right-to-left across the view
       const t = this.swingT > 0 ? 1 - this.swingT / SWING_T : 0;
       const sw = this.swingT > 0 ? Math.sin(t * Math.PI) : 0;
       this.vmPipe.position.set(0.3 + bobX - sw * 0.35, -0.42 + bobY * 0.6 + sw * 0.12, -0.5 - sw * 0.15);
       this.vmPipe.rotation.set(-0.35 - sw * 1.0, 0, -0.25 + sw * 1.3);
     }
+    if (!axe) this.hands.dip(shotgun ? this.vmShotgun : pistol ? this.vmPistol : this.vmPipe);
+  }
+  /** Everything goes down for a talk. */
+  lowerHands() {
+    this.hands.root.visible = true;
+    for (const g of [this.vmPistol, this.vmPipe, this.vmShotgun, this.hands.axe, ...this.hands.root.children]) g.visible = false;
   }
 }

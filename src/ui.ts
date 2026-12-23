@@ -1,7 +1,8 @@
 import type { Game, Phase } from './game';
 import type { Painter } from './painter';
 import { settings, binding } from './settings';
-import { loadSave, STEPS, NOTES } from './story';
+import { loadSave, BIG, BIGGER, STEPS, NOTES } from './story';
+import { AXE } from './moves';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -103,7 +104,7 @@ export class UI {
       e.deathStats.innerHTML = cell(st.clock, 'Survived') + cell(st.kills, 'Put to rest') + (g.waveMode ? cell(waves, 'Waves survived') : cell(`${st.fuel}/3`, 'Fuel poured')) + cell(st.accuracy + '%', 'Accuracy');
     }
     if (p === 'won') {
-      $('winText').textContent = g.waveMode ? 'The tenth wave has fallen. Marrow Court stands.' : 'The doors fold shut behind you. Nobody on the bus says anything until the park is out of sight.';
+      $('winText').textContent = g.waveMode ? 'The tenth wave has fallen. Marrow Court stands.' : 'You made it onto the ferry. The others are all here, and it\'s getting light.';
       e.winStats.innerHTML = cell(st.clock, 'Time') + cell(st.kills, 'Put to rest') + cell(st.accuracy + '%', 'Accuracy') + (g.waveMode ? cell(waves, 'Waves survived') : cell(st.health, 'Health left') + cell(st.notes, 'Notes read'));
       if (g.waveMode) return;
       const r = loadRecord();
@@ -120,11 +121,14 @@ export class UI {
     const e = this.el, p = g.player;
     this.set('hp', Math.round(100 * p.health / p.maxHealth), (v) => { e.hp.style.width = v + '%'; });
     this.set('st', Math.round(p.stamina), (v) => { e.st.style.width = v + '%'; });
-    const pistol = p.weapon === 'pistol', shotgun = p.weapon === 'shotgun';
-    this.set('ammo', shotgun ? `${p.tube} / ${p.shells}` : pistol ? `${p.mag} / ${p.reserve}` : 'Pipe', (v) => { e.ammoMain.textContent = v; });
-    this.set('ammoSub', shotgun ? (p.reloadT > 0 ? 'Loading shells...' : p.tube === 0 ? (p.shells ? `Empty. ${binding('KeyR')} to load` : 'Out of shells') : 'Shotgun') : pistol ? (p.reloadT > 0 ? 'Reloading...' : p.mag === 0 ? `Empty. ${binding('KeyR')} to reload` : `Pistol  ${p.magSize}-round`) : (p.stamina < 15 ? 'Too tired to swing' : 'Lead pipe'), (v) => { e.ammoSub.textContent = v; });
+    const pistol = p.weapon === 'pistol', shotgun = p.weapon === 'shotgun', axe = p.weapon === 'axe';
+    this.set('ammo', shotgun ? `${p.tube} / ${p.shells}` : pistol ? `${p.mag} / ${p.reserve}` : axe ? 'Axe' : 'Pipe', (v) => { e.ammoMain.textContent = v; });
+    this.set('ammoSub', shotgun ? (p.reloadT > 0 ? 'Loading shells...' : p.tube === 0 ? (p.shells ? `Empty. ${binding('KeyR')} to load` : 'Out of shells') : 'Shotgun') : pistol ? (p.reloadT > 0 ? 'Reloading...' : p.mag === 0 ? `Empty. ${binding('KeyR')} to reload` : `Pistol  ${p.magSize}-round`) : axe ? (p.stamina < AXE.cost && p.swingT <= 0 ? 'Too tired to swing' : 'Fire axe') : (p.stamina < 15 ? 'Too tired to swing' : 'Lead pipe'), (v) => { e.ammoSub.textContent = v; });
+    const touch = document.body.classList.contains('touch'), key = (k: string) => touch ? '' : `${binding(k)}  `;
+    this.set('kit', [p.bottles && `${key('KeyG')}Bottles ${p.bottles}`, p.bandages && `${key('KeyH')}Bandages ${p.bandages}`].filter(Boolean).join('   ·   '), (v) => { $('kit').textContent = v; });
+    this.set('kitTouch', `${p.bottles}|${p.bandages}`, () => { $('tBottle').classList.toggle('none', !p.bottles); $('tBandage').classList.toggle('none', !p.bandages); });
     this.set('obj', g.objectiveText(), (v) => { e.objective.innerHTML = v; });
-    this.set('inv', g.waveMode ? `Wave ${g.director.wave}/10 · ${g.director.remaining} incoming · ${g.progress.credits} credits` : `${g.items.has('key') ? 'Kiosk key  ·  ' : ''}${g.items.has('cutters') ? 'Bolt cutters  ·  ' : ''}${g.items.has('flatkey') ? 'Flat 2C key  ·  ' : ''}${g.items.has('battery') ? 'Battery  ·  ' : ''}${p.shells && !p.hasShotgun ? `Shells ${p.shells}  ·  ` : ''}Boards ${p.boards}  ·  Fuel ${p.fuel}`, (v) => { e.inv.textContent = v; });
+    this.set('inv', g.waveMode ? `Wave ${g.director.wave}/10 · ${g.director.remaining} incoming · ${g.progress.credits} credits` : `${g.carried().map((n) => n + '  ·  ').join('')}${p.shells && !p.hasShotgun ? `Shells ${p.shells}  ·  ` : ''}Boards ${p.boards}${g.powerOn ? '' : `  ·  Fuel ${p.fuel}`}`, (v) => { e.inv.textContent = v; });
     this.set('prompt', g.prompt, (v) => { e.prompt.textContent = v.replace(/\bE\b/g, binding('KeyE')); });
     this.set('note', g.note && g.phase === 'playing' ? g.note.id : '', (v) => {
       $('note').classList.toggle('hidden', !v);
@@ -154,9 +158,15 @@ export class UI {
     if (talk?.asking) this.set('reply', talk.picked, (v) => { [...$('talkReplies').children].forEach((b, i) => b.classList.toggle('picked', i === v)); });
     const hold = Math.round(Math.min(1, g.holdFrac) * 50) * 2;
     this.set('hold', hold, (v) => { e.hold.classList.toggle('hidden', v <= 0); e.holdFill.style.width = v + '%'; });
-    this.set('msg', g.messageT > 0 ? g.message : '', (v) => { e.msg.textContent = v.replace(/\bE\b/g, binding('KeyE')); });
-    const boss = g.boss && !g.bossDead ? Math.max(1, Math.round((g.boss.hp / g.boss.maxHp) * 100)) : 0;
+    this.set('msg', g.messageT > 0 ? g.message : '', (v) => { e.msg.textContent = v.replace(/\bE\b/g, binding('KeyE')).replace(/Press (G|H) to/, (_: string, k: string) => document.body.classList.contains('touch') ? `Tap ${k === 'G' ? 'Bottle' : 'Bandage'} to` : `Press ${binding('Key' + k)} to`); });
+    const boss = g.boss && g.boss.state !== 'dead' && (!g.bossDead || g.boss.type === 'hulk') ? Math.max(1, Math.round((g.boss.hp / g.boss.maxHp) * 100)) : 0;
     this.set('boss', boss, (v) => { e.boss.classList.toggle('hidden', v <= 0); e.bossFill.style.width = v + '%'; });
+    this.set('bossName', g.boss?.type === 'hulk' ? BIGGER : BIG, (v) => { e.boss.firstElementChild!.textContent = v; });
+    const card = g.acts.card;
+    this.set('card', card ? card.name : '', (v) => {
+      const c = $('card'); c.classList.toggle('show', !!v);
+      if (card) { $('cardAct').textContent = card.act; $('cardName').textContent = card.name; $('cardWhen').textContent = card.when; }
+    });
     const strength = settings.feedback;
     const arrow = $('damageDirection');
     this.set('direction', p.damageFlash > 0 ? p.damageAngle : '', v => { if (v !== '') arrow.style.transform = `rotate(${v}rad)`; });
@@ -185,7 +195,7 @@ export class UI {
         e.way.classList.remove('hidden');
         e.wayMark.style.left = pos + '%';
         e.wayMark.classList.toggle('edge', edge !== 0);
-        e.wayMark.classList.toggle('boss', t.label === 'The Super');
+        e.wayMark.classList.toggle('boss', t.label === BIG || t.label === BIGGER);
         (e.wayMark.firstElementChild as HTMLElement).textContent = edge < 0 ? '‹' : edge > 0 ? '›' : '';
         e.wayTxt.textContent = `${t.label}  ${dist} m`;
       });

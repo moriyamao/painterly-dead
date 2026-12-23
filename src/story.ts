@@ -1,9 +1,13 @@
 import type { Game } from './game';
-import type { ZType } from './zombies';
+import { WORN, type ZType } from './zombies';
 import { difficulty } from './progression';
 import { SHOTGUN, type WeaponId } from './player';
-import { knownFlag } from './talk';
-import { OFFSET } from './floors';
+import type { Person, PersonId } from './people';
+import { knownFlag, nameOf } from './talk';
+import { DEPOT, HARBOUR, OFFSET } from './floors';
+import { DEPOT_AT, HARBOUR_AT } from './areas/spots';
+import { HOLD, SIGNAL } from './acts';
+import { FIRE, BANDAGE } from './moves';
 
 /** A place on an upper storey: 1 is the second floor. Coordinates are those of the plan. */
 export const up = (storey: number, x: number, z: number) => ({ x: x + OFFSET[storey].x, z: z + OFFSET[storey].z });
@@ -11,6 +15,8 @@ export const PLACES = { refuge: up(2, 29, 25), theo: up(2, 29, 29.8), radio: up(
 /** Seconds into the siege: when the first of them arrive, when each push starts, and when the bus is ready. */
 /** Where the three make their stand, on the lobby side away from both ways in. */
 export const POSTS: Record<string, [number, number]> = { nurse: [27.6, 7.2], student: [29.2, 6.2], groundskeeper: [30.2, 9.6] };
+/** The floor each of them holds during the siege and the last fight: x0, x1, z0, z1. */
+export const GUARD: Record<string, [number, number, number, number]> = { nurse: [27, 33, 5.2, 10], student: [27.2, 33.6, 4.8, 9], groundskeeper: [27.4, 34, 8.2, 14.6] };
 export const SIEGE = { ready: 15, pushes: [15, 38, 61], end: 88 };
 
 export interface Mark { x: number; z: number; label: string }
@@ -24,18 +30,21 @@ export interface Step {
   checkpoint?: boolean;
 }
 
+/** What people call the thing with the keys. */
+export const BIG = 'Something big', BIGGER = 'Even bigger';
+
 /** The story in order. New objectives are entries here; the rules they check live in Game. */
 export const STEPS: Step[] = [
   { id: 'fuel', act: 'Blackout', text: g => g.fuelText(), target: g => g.fuelTarget(), done: g => g.powerOn },
   {
-    id: 'boss', act: 'The Super', checkpoint: true,
-    text: g => g.boss?.loose ? 'He is out of the stairwell. Kill <b>The Super</b>.' : 'Kill <b>The Super</b> in the condo stairwell lobby (red door at the far end of the corridor).',
-    target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, 'The Super') : null,
+    id: 'boss', act: 'Something big', checkpoint: true,
+    text: g => g.boss?.loose ? 'It got out of the stairwell. Kill <b>something big</b>.' : 'Kill <b>something big</b> in the stairwell lobby. It\'s behind the red door at the far end of the corridor.',
+    target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, BIG) : null,
     done: g => g.superStage > 0,
   },
   {
     id: 'climb', act: 'The building wakes up', checkpoint: true,
-    text: () => 'The Super broke through the barricade on the stairs. Go up after him.',
+    text: () => 'It broke through the barricade on the stairs. Go up after it.',
     target: g => g.pointAt(PLACES.refuge, 'Upstairs'), done: g => g.reachedRefuge,
   },
   {
@@ -50,13 +59,13 @@ export const STEPS: Step[] = [
   },
   {
     id: 'radio', act: 'The building wakes up', checkpoint: true,
-    text: g => g.superStage === 2 ? 'He heard you. Get away from <b>The Super</b>, or hurt him until he backs off. Then take the battery to the <b>radio room, 4A</b>.' : 'Take the battery to the <b>radio room, 4A</b>, on the fourth floor.',
+    text: g => g.superStage === 2 ? '<b>Something big</b> heard you. Get away from it, or hurt it until it backs off. Then take the battery to the <b>radio room, 4A</b>.' : 'Take the battery to the <b>radio room, 4A</b>, on the fourth floor.',
     target: g => g.pointAt(PLACES.radio, 'Radio'), done: g => g.radioUsed,
   },
   {
     id: 'hunt', act: 'The building wakes up', checkpoint: true,
-    text: () => 'The Super is on this floor. Drive him off.',
-    target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, 'The Super') : null, done: g => g.superStage > 4,
+    text: () => '<b>Something big</b> is on this floor. Fight it off.',
+    target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, BIG) : null, done: g => g.superStage > 4,
   },
   {
     id: 'gather', act: 'The last bus', checkpoint: true,
@@ -75,19 +84,81 @@ export const STEPS: Step[] = [
   },
   {
     id: 'final', act: 'The last bus', checkpoint: true,
-    text: () => 'He is between you and the street. Put <b>The Super</b> down for good.',
-    target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, 'The Super') : null, done: g => g.bossDead,
+    text: () => '<b>Something big</b> is between you and the street. Finish it.',
+    target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, BIG) : null, done: g => g.bossDead,
   },
   {
     id: 'run', act: 'The last bus', checkpoint: true,
     text: () => 'The street is full of them. Do not fight. <b>Run for the bus.</b>',
     target: g => g.pointAt(PLACES.bus, 'Bus'), done: g => Math.hypot(g.player.x - PLACES.bus.x, g.player.z - PLACES.bus.z) < 3.2,
   },
-  { id: 'done', act: 'The last bus', text: () => 'Get in. Get in!', target: () => null, done: () => false },
+  {
+    id: 'depot', act: 'The depot', checkpoint: true,
+    text: () => 'The bus is stuck in the depot. Talk to <b>Nena</b>, the driver.',
+    target: g => g.pointAt(up(DEPOT, ...DEPOT_AT.driver), 'Nena'), done: g => g.said.has('driver:gate'),
+  },
+  {
+    id: 'fuse', act: 'The depot', checkpoint: true,
+    text: () => 'The gate has no power. Get a <b>fuse</b> from the workshop.',
+    target: g => g.pointAt(up(DEPOT, ...DEPOT_AT.fuse), 'Fuse'), done: g => g.items.has('fuse'),
+  },
+  {
+    id: 'turned', act: 'The depot', checkpoint: true,
+    text: () => 'Something is wrong with Ben. Go and see. If they turn, <b>stop them</b>.',
+    target: g => { const k = g.people.find(p => p.id === 'mechanic') ?? g.zombies.find(z => z.was && z.state !== 'dead') ?? g.people.find(p => p.id === 'conductor'); return k ? g.pointAt(k, nameOf('was' in k && k.was ? k.was : (k as Person).id)) : null; },
+    done: g => g.acts.bothDown,
+  },
+  {
+    id: 'gate', act: 'The depot', checkpoint: true,
+    text: () => 'Put the fuse in the panel in the <b>control room</b>.',
+    target: g => g.pointAt(up(DEPOT, ...DEPOT_AT.panel), 'Gate panel'), done: g => g.acts.gateOn,
+  },
+  {
+    id: 'hold', act: 'The depot', checkpoint: true,
+    text: g => `The gate is opening. Keep them off the bus: <b>${Math.max(0, Math.ceil(HOLD.end - g.acts.holdT))} s</b>`,
+    target: () => null, done: g => g.acts.holdT >= HOLD.end,
+  },
+  {
+    id: 'leave', act: 'The depot', checkpoint: true,
+    text: () => 'The gate is open. <b>Get on the bus.</b>',
+    target: g => g.pointAt(up(DEPOT, ...DEPOT_AT.board), 'Bus'), done: g => g.acts.boarded,
+  },
+  {
+    id: 'harbour', act: 'The harbour', checkpoint: true,
+    text: () => 'The road ends here. There is a ferry, but it needs a signal. Find a <b>flare</b> in the customs shed.',
+    target: g => g.pointAt(up(HARBOUR, ...HARBOUR_AT.flare), 'Flare'), done: g => g.items.has('flare'),
+  },
+  {
+    id: 'goodbye', act: 'The harbour', checkpoint: true,
+    text: g => g.people.some(k => k.id === 'groundskeeper' && !k.turning) ? 'Mr. Okafor does not look good. <b>Talk to him.</b>' : 'Mr. Okafor has turned. <b>Stop him.</b>',
+    target: g => { const k = g.people.find(p => p.id === 'groundskeeper') ?? g.zombies.find(z => z.was === 'groundskeeper' && z.state !== 'dead'); return k ? g.pointAt(k, 'Mr. Okafor') : null; },
+    done: g => g.acts.okaforGone,
+  },
+  {
+    id: 'beacon', act: 'The harbour', checkpoint: true,
+    text: () => 'Fire the flare from the <b>tower on the jetty</b>.',
+    target: g => g.pointAt(up(HARBOUR, ...HARBOUR_AT.beacon), 'Tower'), done: g => g.acts.lit,
+  },
+  {
+    id: 'signal', act: 'The harbour', checkpoint: true,
+    text: g => `The ferry saw it. Hold the jetty: <b>${Math.max(0, Math.ceil(SIGNAL.end - g.acts.holdT))} s</b>`,
+    target: () => null, done: g => g.acts.holdT >= SIGNAL.end,
+  },
+  {
+    id: 'hulk', act: 'The harbour', checkpoint: true,
+    text: () => 'Something <b>even bigger</b> came out of the water. Kill it.',
+    target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, BIGGER) : null, done: g => g.acts.hulkDead,
+  },
+  {
+    id: 'ferry', act: 'The harbour', checkpoint: true,
+    text: () => 'The ferry is here. <b>Get on it.</b>',
+    target: g => g.pointAt(up(HARBOUR, ...HARBOUR_AT.board), 'Ferry'), done: g => g.acts.aboard,
+  },
+  { id: 'done', act: 'The harbour', text: () => 'Get in. Get in!', target: () => null, done: () => false },
 ];
 
 /** Things carried for a lock. Never used up, so nothing can be wasted. */
-export const ITEMS = ['key', 'cutters', 'flatkey', 'battery'] as const;
+export const ITEMS = ['key', 'cutters', 'flatkey', 'battery', 'fuse', 'flare'] as const;
 export type Item = typeof ITEMS[number];
 export interface Lock { item: Item; place: string; tried: string; hint: string; prompt: string; opened: string; hold: number }
 /** Story locks by door name. The item is never behind its own lock. */
@@ -130,25 +201,25 @@ export const NOTES: Note[] = [
     '10:05  A man by the pumps. Not buying. Just standing there.', '10:20  Four of them now.',
     'Key is still in my work shirt, down in the laundry. Pulled the door shut behind me. Back in ten.'] },
   { id: 'groundskeeper', x: 69.32, y: 1.5, z: 30.6, wall: '-x', title: 'Third night', text: [
-    'The big fellow from the condo came through again, keys jangling, straight over the flower beds.',
-    'That is our superintendent. I said good evening. He did not know me.', 'I am chaining this door and going home.'] },
+    'That big thing came through the park again last night. I could hear keys. It walked right over the flower beds.',
+    'I shouted at it. It turned around and looked at me.', 'I\'m putting a chain on this door and going home.'] },
   { id: 'super', x: 29.14, y: 1.45, z: 28.83, wall: '+x', title: 'Whoever fixes the power', text: [
-    'The stairwell lock fails shut when the lights go. I will wait in there until somebody gets them back on.',
-    'My arm is worse where the tenant from the second floor bit me.',
-    'If I do not answer, do not come in.', 'The Super'] },
+    'The stairwell door locks when the power is out. I\'m going in there so I can\'t get to anybody.',
+    'I got bitten on the arm and it\'s getting worse. I feel really big. I know how that sounds.',
+    'If you turn the power on that door will open. Please be careful.'] },
   { id: 'fishkey', ...up(1, 26.2, 22.4), y: 0.56, title: 'For the twins\u2019 party', text: [
     'I am sorry to miss the cake. I have to sit with the tank until the power is back. The little pump battery will not last them the week.',
     'You have my spare key. If I do not come down by Sunday, please feed them.', 'Your neighbour in 2C'] },
   { id: 'watch', ...up(2, 28.1, 28.3), y: 0.83, title: 'Watch list', text: [
     'Ines, ten to two. Theo, two to six. Okafor, whenever he likes, he does not sleep.',
     'The shotgun stays in 3C with whoever is on watch. Nobody has been in 3C since Tuesday.',
-    'If he comes up the stairs, no lights and no talking. He counts the doors.'] },
+    'If the big one comes up: lights off, no talking. It tries every door.'] },
   { id: 'log', ...up(3, 10, 33.4), y: 0.83, title: 'Radio log', text: [
     'Mon  Fire station. No answer.', 'Tue  Hospital. A recording.', 'Wed  Transit office at the end of the park walk. A voice! They still have a bus and a driver.',
     'Thu  Battery flat before I could say how many of us there are.'] },
   { id: 'ledger', ...up(3, 20.55, 25.9), y: 0.85, title: 'Keys', text: [
-    '1 to 6, returned. 2A, returned. 2B, returned. 2D, returned.', '3B, not returned. 3B, not returned. 3B, not returned.',
-    'They have moved furniture onto my stairs. I will have to charge them for that.'] },
+    '1 to 6, returned. 2A, returned. 2B, returned. 2D, returned.', '3B, not returned. 3B not returned. 3B 3B 3B',
+    'why is there furniture on my stairs'] },
 ];
 
 export interface Save {
@@ -156,15 +227,17 @@ export interface Save {
   time: number; kills: number; shots: number; hits: number; headshots: number; fuel: number; power: boolean;
   player: { x: number; z: number; yaw: number; health: number; mag: number; reserve: number; boards: number; fuel: number; weapon: WeaponId; light: boolean;
     /** Only once the gun is owned. `shells` are loose ones picked up before that. */
-    shotgun?: { mag: number; reserve: number }; shells?: number };
+    shotgun?: { mag: number; reserve: number }; shells?: number;
+    /** Left out of a save made before there were any. */
+    bottles?: number; bandages?: number; axe?: true };
   taken: string[]; items: Item[]; read: string[]; asked: boolean; stage: number;
   /** What has been talked about, as flags of src/talk.ts. */
   said: string[];
   doors: { name: string; open: boolean; barricaded: boolean; locked: boolean; tried: boolean }[];
-  zombies: { type: ZType; x: number; z: number; hp: number; pink?: true }[];
+  zombies: { type: ZType; x: number; z: number; hp: number; pink?: true; /** Who it used to be. */ was?: PersonId }[];
 }
 
-const KEY = 'pd.save', TYPES = ['walker', 'runner', 'brute'];
+const KEY = 'pd.save', TYPES = ['walker', 'runner', 'brute', 'screamer'];
 const num = (...n: unknown[]) => n.every(v => typeof v === 'number' && Number.isFinite(v));
 const count = (...n: unknown[]) => n.every(v => Number.isSafeInteger(v) && (v as number) >= 0);
 
@@ -172,6 +245,8 @@ function armed(p: any): boolean {
   const s = p.shotgun;
   if (s !== undefined && !(s && typeof s === 'object' && count(s.mag, s.reserve) && s.mag <= SHOTGUN.tube && p.shells === undefined)) return false;
   if (p.shells !== undefined && !count(p.shells)) return false;
+  if ((p.bottles !== undefined && !(count(p.bottles) && p.bottles <= FIRE.max)) || (p.bandages !== undefined && !(count(p.bandages) && p.bandages <= BANDAGE.max)) || (p.axe !== undefined && p.axe !== true)) return false;
+  if (p.weapon === 'axe') return p.axe === true;
   return p.weapon === 'pipe' || p.weapon === 'pistol' || (p.weapon === 'shotgun' && s !== undefined);
 }
 
@@ -188,7 +263,8 @@ export function loadSave(): Save | null {
       && s.read.every((k: unknown) => NOTES.some(n => n.id === k))
       && Array.isArray(s.said) && s.said.every(knownFlag) && new Set(s.said).size === s.said.length
       && s.doors.every((d: any) => typeof d.name === 'string' && [d.open, d.barricaded, d.locked, d.tried].every(b => typeof b === 'boolean'))
-      && s.zombies.length <= 60 && s.zombies.every((z: any) => TYPES.includes(z.type) && num(z.x, z.z, z.hp) && z.hp > 0 && (z.pink === undefined || z.pink === true));
+      && s.zombies.length <= 60 && s.zombies.every((z: any) => TYPES.includes(z.type) && num(z.x, z.z, z.hp) && z.hp > 0 && (z.pink === undefined || z.pink === true)
+        && (z.was === undefined || (typeof z.was === 'string' && Object.hasOwn(WORN, z.was) && WORN[z.was as PersonId].type === z.type)));
     return ok ? s : null;
   } catch { return null; }
 }

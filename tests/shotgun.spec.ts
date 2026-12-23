@@ -258,7 +258,7 @@ test('the plan puts the shotgun in 3C and shells upstairs', async ({ page }) => 
   const r = await page.evaluate(() => {
     const g = window.__game;
     g.start(); g.setGodMode(true);
-    const of = (type: string) => g.getState().pickups.filter((k: any) => k.type === type).map((k: any) => [k.x, k.z]);
+    const of = (type: string) => g.getState().pickups.filter((k: any) => k.type === type && k.x < 140).map((k: any) => [k.x, k.z]);
     const guns = of('shotgun'), shells = of('shells'), blocked = [];
     for (const [x, z] of [...shells, ...guns]) { g.teleportPlayer(x, 0, z); g.advance(0.05); }
     if (of('shotgun').length || of('shells').length) blocked.push('left behind');
@@ -323,5 +323,5 @@ test('key bindings saved before the shotgun are kept', async ({ page }) => {
     const { settings, mapCode } = await import('/src/settings.ts');
     return [settings.keys[0], settings.keys.length, mapCode('Digit3'), mapCode('Digit4')];
   });
-  expect(r).toEqual(['KeyI', 13, 'Digit2', 'Digit3']);
+  expect(r).toEqual(['KeyI', 18, 'Digit2', 'Digit3']);
 });

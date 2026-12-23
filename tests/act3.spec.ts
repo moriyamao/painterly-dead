@@ -11,13 +11,13 @@ async function boot(page: Page) {
 }
 const to = (page: Page, step: string) => page.evaluate((step) => {
   const g = window.__game;
-  for (let i = 0; i < 20 && g.getState().objective.step !== step; i++) { g.completeObjectiveStep(); g.advance(0.1); }
+  for (let i = 0; i < 40 && g.getState().objective.step !== step; i++) { g.completeObjectiveStep(); g.advance(0.1); }
   return g.getState();
 }, step);
 const walk = (page: Page, x: number, z: number) => page.evaluate(([x, z]) => {
   const g = window.__game; let t = 0;
   if (!g.botWalkTo(x, z)) return 999;
-  for (; t < 90 && g.getState().phase === 'playing' && Math.hypot(g.getState().player.x - x, g.getState().player.z - z) > 0.5; t += 0.1) g.advance(0.1);
+  for (; t < 90 && g.getState().objective.step !== 'depot' && Math.hypot(g.getState().player.x - x, g.getState().player.z - z) > 0.5; t += 0.1) g.advance(0.1);
   return t;
 }, [x, z]);
 
@@ -78,10 +78,9 @@ test('the last fight ends him, the street fills, and the bus is a real way out',
   expect(back.objective).toMatchObject({ step: 'run', bossDead: true });
   expect(back.zombies.some((z: any) => z.type === 'boss')).toBe(false);
   expect(await walk(page, 57.4, 55.3)).toBeLessThan(60);
-  await page.evaluate(() => window.__game.advance(3));
-  expect(await page.evaluate(() => window.__game.getState().phase)).toBe('won');
-  await expect(page.locator('#winText')).toContainText('bus');
-  expect(await page.evaluate(() => localStorage.getItem('pd.save'))).toBeNull();
+  // The bus is not the end any more: it drives to the depot.
+  const next = await page.evaluate(() => { const g = window.__game; g.advance(0.2); return g.getState(); });
+  expect(next).toMatchObject({ phase: 'playing', storey: 4, card: 'The depot', objective: { step: 'depot' } });
   expect(errors).toEqual([]);
 });
 

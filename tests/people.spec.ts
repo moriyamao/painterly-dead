@@ -93,9 +93,9 @@ test('what people say follows the run, and gifts are given once', async ({ page 
     g.giveItem('cutters'); g.teleportPlayer(d.x - 1.2, 0, d.z); g.lookAt(d.x, d.z); g.advance(0.05); g.holdInteract(2.2); g.killAllZombies(); g.advance(2);
   });
   expect(await first('groundskeeper')).toContain('chain');
-  expect(await reply(page, 'sorry about the chain')).toBe(true);
+  expect(await reply(page, 'orry about the chain')).toBe(true);
   await page.evaluate(() => window.__game.choose(-1));
-  expect((await state(page)).talk.replies.join()).not.toContain('sorry about the chain');
+  expect((await state(page)).talk.replies.join()).not.toContain('orry about the chain');
   await leave(page);
 
   // Wounds are dressed once per story step.
@@ -122,7 +122,7 @@ test('what people say follows the run, and gifts are given once', async ({ page 
   await page.evaluate(() => { const g = window.__game; g.teleportPlayer(10, 0, 20); for (let i = 0; i < 9 && g.getState().objective.superStage !== 1; i++) { g.completeObjectiveStep(); g.advance(0.1); } });
   expect((await state(page)).objective.superStage).toBe(1);
   await first('nurse');
-  expect(await reply(page, 'the Super')).toBe(true);
+  expect(await reply(page, 'big thing')).toBe(true);
   const alive = (await state(page)).talk.line;
   await leave(page);
   expect(alive).toBeTruthy();
@@ -132,7 +132,7 @@ test('what people say follows the run, and gifts are given once', async ({ page 
   expect((await state(page)).objective).toMatchObject({ superStage: 5, bossDead: false });
   await first('nurse');
   expect(await reply(page, 'look at this')).toBe(true);   // a new step, so she sees to the wound first
-  expect(await reply(page, 'the Super')).toBe(true);
+  expect(await reply(page, 'big thing')).toBe(true);
   expect((await state(page)).talk.node).toContain('super');
   await leave(page);
 
@@ -170,7 +170,7 @@ test('every line can be reached in the script, is short, and leads somewhere', a
 
 test('what was talked about survives a checkpoint, and made-up flags are refused', async ({ page }) => {
   const errors = await boot(page);
-  for (const id of ['nurse', 'student']) { await visit(page, id); await page.evaluate(() => window.__game.interact()); await reply(page, id === 'nurse' ? 'holding up' : 'radio'); await leave(page); }
+  for (const id of ['nurse', 'student']) { await visit(page, id); await page.evaluate(() => window.__game.interact()); await reply(page, id === 'nurse' ? 'you okay' : 'radio'); await leave(page); }
   await page.evaluate(() => { const g = window.__game, k = g.getState().pickups.find((p: any) => p.type === 'key'); g.teleportPlayer(k.x, 0, k.z + 0.7); g.advance(0.1); });
   const said = (await state(page)).said;
   expect(said).toEqual(expect.arrayContaining(['nurse:met', 'nurse:self', 'student:met', 'student:plan']));
@@ -221,7 +221,7 @@ test('a follower keeps up over the stairs and back, opens doors, and never pins 
     out.walk = k.walkTo(...at(2, 24, 20), g); g.advance(6); out.there = k.state === 'idle' && Math.hypot(k.x - at(2, 24, 20)[0], k.z - at(2, 24, 20)[1]) < 0.4;
     // Bullets and the dead leave people alone.
     g.teleportPlayer(k.x - 2, 0, k.z); g.lookAt(k.x, k.z); g.attack(); g.advance(0.2); out.flinch = k.fright > 0.5; g.advance(2); out.unhurt = g.people.length === 3 && g.hits === 0;
-    g.syncBodies(); out.drawn = g.crowd.meshes.filter((m: any) => m.visible).length; g.teleportPlayer(...([90 + 20, 0, 20] as const)); g.syncBodies(); out.elsewhere = g.crowd.meshes.filter((m: any) => m.visible).length;
+    g.syncBodies(); out.drawn = g.crowd.meshes.filter((m: any) => m.visible).length; g.teleportPlayer(...([90 + 20, 0, 20] as const)); for (let i = 0; i < 4; i++) g.syncBodies(); out.elsewhere = g.crowd.meshes.filter((m: any) => m.visible).length;
     // All three at once: nobody stands in anybody else.
     g.teleportPlayer(...([at(2, 14, 20)[0], 0, at(2, 14, 20)[1]] as const)); g.people.forEach((q: any) => q.follow()); g.advance(25);
     out.crowd = g.people.every((q: any) => q.waiting && Math.hypot(q.x - p.x, q.z - p.z) < 3.5 && g.people.every((o: any) => o === q || Math.hypot(o.x - q.x, o.z - q.z) > 0.7));

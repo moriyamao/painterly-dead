@@ -69,7 +69,7 @@ test('a spawned walker reaches the player and reduces health', async ({ page }) 
   expect(errors).toEqual([]);
 });
 
-test('walker melee is 10 damage per second', async ({ page }) => {
+test('walker melee is 12.5 damage per second', async ({ page }) => {
   await boot(page);
   await sandbox(page, false);
   const r = await page.evaluate(() => {
@@ -82,8 +82,8 @@ test('walker melee is 10 damage per second', async ({ page }) => {
     g.advance(4);
     return { h0, h1: g.getState().player.health };
   });
-  expect(r.h0 - r.h1).toBeGreaterThanOrEqual(35);
-  expect(r.h0 - r.h1).toBeLessThanOrEqual(45);
+  expect(r.h0 - r.h1).toBeGreaterThanOrEqual(43);
+  expect(r.h0 - r.h1).toBeLessThanOrEqual(57);
 });
 
 test('pistol and melee both reduce zombie hp; dead zombies are removed', async ({ page }) => {
@@ -311,7 +311,7 @@ test('scripted bot delivers 3 fuel cans, the boss spawns, killing it wins', asyn
   expect(boss.hp).toBe(600);
   expect(boss.x).toBeGreaterThan(26);   // in the stairwell lobby
   expect(boss.z).toBeLessThan(18);
-  const s2 = await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 20 && g.getState().objective.step !== 'done'; i++) { g.completeObjectiveStep(); g.advance(0.1); } g.advance(3); return g.getState(); });
+  const s2 = await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 40 && g.getState().objective.step !== 'done'; i++) { g.completeObjectiveStep(); g.advance(0.1); } g.advance(3); return g.getState(); });
   expect(s2.objective.bossDead).toBe(true);
   expect(s2.phase).toBe('won');
   await expect(page.locator('#win')).toBeVisible();

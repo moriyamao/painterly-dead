@@ -7,17 +7,25 @@ import type { Pt } from './nav';
  */
 export const RISE = 3, TOP = 3;
 /** Where storey 0 (ground) to 3 (the fourth floor) lie. Whole metres, so the nav grids line up. */
-export const OFFSET: readonly Pt[] = [{ x: 0, z: 0 }, { x: 90, z: 0 }, { x: 90, z: 40 }, { x: 90, z: -40 }];
+export const OFFSET: readonly Pt[] = [{ x: 0, z: 0 }, { x: 90, z: 0 }, { x: 90, z: 40 }, { x: 90, z: -40 }, { x: 150, z: 0 }, { x: 200, z: 0 }];
+/** Places away from Marrow Court. Each is a patch of its own, like a storey, but no stairs lead there. */
+export const DEPOT = 4, HARBOUR = 5;
+/** Ground that can be walked on in those places, in their own coordinates: x0, x1, z0, z1. */
+export const GROUNDS: Record<number, [number, number, number, number]> = { [DEPOT]: [2, 38, 4, 34], [HARBOUR]: [0, 44, -36, 36] };
+/** Under the open sky: moonlight, rain and wet steps. */
+export const outdoors = (floor: number) => floor === 0 || floor === HARBOUR;
 /** Stair core, inner faces: the west lane climbs to the landing, the east lane comes up from below. */
 export const CORE = { x0: 34.3, x1: 37.8, z0: 4.1, z1: 11.2, mid: 36, landing: 5.9, foot: 10.4 };
 
-export function floorAt(x: number, z: number): number { return x < 80 ? 0 : z > 40 ? 2 : z < 0 ? 3 : 1; }
+export function floorAt(x: number, z: number): number { return x < 80 ? 0 : x > 195 ? HARBOUR : x > 140 ? DEPOT : z > 40 ? 2 : z < 0 ? 3 : 1; }
 /** Is this world point inside the condo's outline, on any storey? */
 export function inCondo(x: number, z: number): boolean {
+  if (x > 140) return x < 195;   // the depot has a roof too
   const o = OFFSET[floorAt(x, z)], lx = x - o.x, lz = z - o.z;
   return lx > 2 && lx < 38 && lz < 34 && lz > (lx > 26 ? 4 : 8);
 }
 export function inCore(x: number, z: number): boolean {
+  if (x > 140) return false;
   const o = OFFSET[floorAt(x, z)], lx = x - o.x, lz = z - o.z;
   return lx > CORE.x0 && lx < CORE.x1 && lz > CORE.z0 && lz < CORE.z1;
 }
@@ -32,7 +40,7 @@ export function heightAt(x: number, z: number): number {
 }
 /** Carry a walker over the middle of a landing to the next storey. `fromX` is where the step began. */
 export function warp(p: Pt, fromX: number): boolean {
-  if (p.x < 80 && (p.x < 35 || p.x > 38)) return false;
+  if (p.x > 140 || (p.x < 80 && (p.x < 35 || p.x > 38))) return false;
   const f = floorAt(p.x, p.z), o = OFFSET[f], line = o.x + CORE.mid;
   const lz = p.z - o.z;
   if (lz < CORE.z0 || lz > CORE.landing + 0.2) return false;

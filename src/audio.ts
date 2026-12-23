@@ -1,4 +1,4 @@
-export type Creature = 'walker' | 'runner' | 'brute' | 'boss';
+export type Creature = 'walker' | 'runner' | 'brute' | 'boss' | 'screamer' | 'hulk';
 export type Mood = 'idle' | 'chase' | 'alert' | 'attack' | 'charge' | 'hurt' | 'roar' | 'death';
 /** Anything that can make a noise with its throat. A Zombie fits. */
 export interface Speaker { id: number; type: Creature; x: number; z: number }
@@ -163,9 +163,9 @@ function* strike(layers: Layer[], seed: number, opts: { room?: number; level?: n
 
 // Mouth shapes, before scaling to the size of the throat.
 const MM = [360, 900, 2200], UH = [560, 1050, 2350], AH = [760, 1180, 2500], OH = [500, 830, 2350], EH = [610, 1720, 2550], AE = [820, 1650, 2700], EE = [420, 2100, 2950];
-const size = { walker: 0.94, runner: 1.2, brute: 0.74, boss: 0.6 };
+const size = { walker: 0.94, runner: 1.2, brute: 0.74, boss: 0.6, screamer: 1.28, hulk: 0.56, person: 1.02 };
 /** Several takes of one line: the same shape with the pitch, length and mouth nudged. */
-function takes(type: Creature, count: number, make: (r: (a: number, b: number) => number, i: number) => Throat): ((seed: number) => Render)[] {
+function takes(type: keyof typeof size, count: number, make: (r: (a: number, b: number) => number, i: number) => Throat): ((seed: number) => Render)[] {
   return Array.from({ length: count }, (_, i) => (seed: number) => {
     const rnd = dice(seed * 7 + 3);
     rnd();
@@ -218,6 +218,28 @@ const recipes: Record<string, ((seed: number) => Render)[]> = {
   'boss.hurt': takes('boss', 3, r => ({ dur: r(0.42, 0.52), pitch: [82, 74, 54, 42], amp: [0.7, 1, 0.5, 0], vowels: [AH, OH, MM], breath: [0.6, 0.9], rough: 0.08, fry: [0.3, 0.6], wet: [8], drive: 7, dark: 520, body: 0.35, sub: 0.07 })),
   'boss.death': takes('boss', 1, () => ({ dur: 3.3, pitch: [84, 90, 78, 62, 52, 42, 34, 28, 25], amp: [0.8, 1, 0.95, 0.8, 0.7, 0.55, 0.4, 0.25, 0.1, 0], vowels: [AH, AH, AH, OH, UH, OH, OH], breath: [0.6, 0.9, 1.1, 1.2], rough: 0.11, fry: [0.4, 0.7, 0.9, 0.95], flutter: [14, 0.65], wet: [6, 22, 44], drive: 9, dark: 520, body: 0.35, sub: 0.07, tail: 0.7 })),
 
+  // Screamer: a thin breath in the throat, until she uses all of it
+  'screamer.roar': takes('screamer', 2, () => ({ dur: 1.3, pitch: [260, 300, 620, 980, 1040, 1010, 1060, 980, 760], amp: [0.12, 0.2, 0.75, 1, 1, 0.95, 1, 0.8, 0], vowels: [EE, EH, AE, AE, AE, AE, EE], breath: [1.4, 1.3, 0.3, 0.25, 0.3, 0.4, 0.8], voiced: [0.1, 0.3, 1, 1, 1, 1, 0.8], rough: 0.05, fry: [0.3, 0.1, 0.12, 0.2, 0.35], flutter: [78, 0.35], wet: [2], drive: 8, body: 0.05, tail: 0.5 })),
+  'screamer.chase': takes('screamer', 4, r => ({ dur: r(0.9, 1.3), pitch: [340, 380, 330, 410, 300], amp: [0, 0.5, 0.15, 0.9, 0.3, 0.7, 0], vowels: [EE, EH, EE, UH], breath: [1.3, 1, 1.5], voiced: [0.3, 0.7, 0.2, 0.8, 0.2], rough: 0.05, fry: [0.6, 0.8], flutter: [19, 0.7], wet: [3], drive: 2.6, body: 0.05 })),
+  'screamer.idle': takes('screamer', 3, r => ({ dur: r(1.5, 2), pitch: [300, 340, 320, 280, 250], amp: [0, 0.7, 1, 0.8, 0.5, 0], vowels: [MM, EE, MM, UH], breath: [0.5, 0.4, 0.8], voiced: [0.8, 1, 0.8, 0.4], rough: 0.025, fry: [0.1, 0.3], flutter: [6, 0.4], wet: [2], drive: 1.6, body: 0.1 })),
+  'screamer.alert': takes('screamer', 2, r => ({ dur: r(0.45, 0.55), pitch: [420, 560, 500], amp: [0.1, 1, 0.8, 0], vowels: [EH, EE, EE], breath: [1.2, 0.9, 1.4], voiced: [0.3, 0.8, 0.3], rough: 0.08, fry: [0.4], flutter: [40, 0.4], wet: [2], drive: 4, body: 0.05 })),
+  'screamer.attack': takes('screamer', 2, r => ({ dur: r(0.36, 0.44), pitch: [380, 640, 700, 460], amp: [0.1, 0.9, 1, 0], vowels: [EH, AE, EE], breath: [0.5, 0.8], rough: 0.09, fry: [0.2, 0.4], flutter: [66, 0.4], wet: [3], drive: 6, body: 0.05 })),
+  'screamer.hurt': takes('screamer', 2, r => ({ dur: r(0.24, 0.32), pitch: [820, 900, 640], amp: [0.8, 1, 0], vowels: [AE, EE, EE], breath: [0.3, 0.9], rough: 0.06, fry: [0.1, 0.4], wet: [3], drive: 5, body: 0.05 })),
+  'screamer.death': takes('screamer', 2, r => ({ dur: r(1.2, 1.4), pitch: [900, 700, 420, 300, 220], amp: [0.8, 1, 0.6, 0.35, 0.15, 0], vowels: [AE, EE, EH, UH], breath: [0.3, 0.8, 1.4], voiced: [1, 0.8, 0.3], rough: 0.1, fry: [0.2, 0.7], flutter: [30, 0.6], wet: [4, 18], drive: 4, body: 0.1 })),
+  // Hulk: a drain that has learned to growl
+  'hulk.roar': takes('hulk', 2, r => ({ dur: r(1.7, 1.9), pitch: [30, 44, 58, 54, 46, 30], amp: [0.1, 0.6, 1, 1, 0.8, 0.5, 0], vowels: [MM, OH, AH, OH, UH], breath: [0.8, 1, 1.3, 1.2], rough: 0.12, fry: [0.5, 0.7, 0.85], flutter: [11, 0.75], wet: [60, 40, 90], drive: 7, dark: 640, body: 0.4, sub: 0.06, tail: 0.6 })),
+  'hulk.charge': takes('hulk', 2, () => ({ dur: 1.2, pitch: [32, 40, 50, 62], amp: [0.2, 0.7, 1, 1, 0], vowels: [OH, UH, AH], breath: [1, 1.4], rough: 0.13, fry: [0.6, 0.8], flutter: [14, 0.8], wet: [70, 90], drive: 7, dark: 640, body: 0.4, sub: 0.06 })),
+  'hulk.chase': takes('hulk', 3, r => ({ dur: r(1.5, 2), pitch: [30, 37, 33, 38, 28], amp: [0, 0.8, 0.35, 1, 0.4, 0], vowels: [OH, MM, UH, OH], breath: [0.9, 1.2, 1.4], rough: 0.11, fry: [0.6, 0.85], flutter: [8, 0.8], wet: [45, 75], drive: 4.5, dark: 640, body: 0.4, sub: 0.06, tail: 0.35 })),
+  'hulk.idle': takes('hulk', 2, r => ({ dur: r(1.8, 2.2), pitch: [28, 32, 27], amp: [0, 0.8, 0.4, 0.9, 0], vowels: [MM, OH, MM], breath: [1, 1.3], rough: 0.1, fry: [0.7, 0.9], flutter: [6, 0.8], wet: [35, 60], drive: 3, dark: 640, body: 0.4, sub: 0.06, tail: 0.35 })),
+  'hulk.alert': takes('hulk', 1, () => ({ dur: 1.3, pitch: [30, 46, 54, 40], amp: [0, 0.8, 1, 0.6, 0], vowels: [OH, AH, OH], breath: [0.9, 1.2], rough: 0.12, fry: [0.6, 0.8], flutter: [12, 0.75], wet: [60, 80], drive: 6, dark: 640, body: 0.4, sub: 0.06 })),
+  'hulk.attack': takes('hulk', 3, r => ({ dur: r(0.75, 0.85), pitch: [34, 52, 68, 40], amp: [0.1, 0.7, 1, 0.5, 0], vowels: [OH, AH, OH], breath: [0.9, 1.4], rough: 0.12, fry: [0.5, 0.8], flutter: [16, 0.75], wet: [50, 90], drive: 7, dark: 640, body: 0.4, sub: 0.06 })),
+  'hulk.hurt': takes('hulk', 2, r => ({ dur: r(0.45, 0.55), pitch: [66, 56, 38], amp: [0.8, 1, 0.4, 0], vowels: [AH, OH, MM], breath: [0.9, 1.2], rough: 0.11, fry: [0.5, 0.8], wet: [80], drive: 5, dark: 640, body: 0.4, sub: 0.06 })),
+  'hulk.death': takes('hulk', 1, () => ({ dur: 3.6, pitch: [66, 72, 56, 42, 34, 28, 25], amp: [0.8, 1, 0.85, 0.7, 0.5, 0.35, 0.2, 0], vowels: [AH, AH, OH, UH, OH, MM], breath: [0.9, 1.2, 1.4], rough: 0.14, fry: [0.6, 0.85, 0.95], flutter: [9, 0.8], wet: [50, 90, 130], drive: 6, dark: 640, body: 0.4, sub: 0.06, tail: 0.7 })),
+  // Somebody who is ill, and then no longer somebody
+  'person.cough': takes('person', 3, r => ({ dur: r(0.85, 1), pitch: [190, 150, 180, 140, 160, 120], amp: [0, 1, 0.05, 0.02, 0.85, 0.05, 0.02, 0.6, 0.05, 0], vowels: [UH, AH, UH, UH], breath: [1.4, 1.1, 1.5], voiced: [0.4, 0.5, 0.2, 0.45, 0.2], rough: 0.12, fry: [0.3, 0.5], wet: [10, 20], drive: 3, body: 0.3 })),
+  'person.choke': takes('person', 2, r => ({ dur: r(0.8, 0.95), pitch: [170, 220, 180, 240, 150], amp: [0, 0.8, 0.1, 1, 0.15, 0.7, 0], vowels: [UH, EH, UH, OH], breath: [1.1, 0.8, 1.4], voiced: [0.4, 0.8, 0.3, 0.9, 0.3], rough: 0.13, fry: [0.4, 0.7], flutter: [27, 0.6], wet: [14, 26], drive: 3.4, body: 0.3 })),
+  'person.turn': takes('person', 2, () => ({ dur: 1.7, pitch: [210, 330, 360, 280, 190, 120, 92, 80], amp: [0.3, 0.9, 1, 0.9, 0.8, 0.75, 0.6, 0.3, 0], vowels: [EH, AH, AH, UH, OH, UH], breath: [0.5, 0.4, 0.7, 0.9, 0.8], rough: 0.09, fry: [0.1, 0.25, 0.55, 0.75, 0.8], flutter: [31, 0.55], wet: [6, 14, 26], drive: 5, body: 0.4, tail: 0.35 })),
+
   // Feet
   'step.walker': hits(4, r => [{ dur: 0.13, gain: 0.6, tone: [r(105, 120), 52] }, { dur: 0.1, gain: 1.1, noise: [r(420, 520), 220] }, { dur: 0.04, gain: 0.7, noise: [r(1300, 1700), 900] }]),
   'step.drag': hits(4, r => [{ dur: r(0.52, 0.6), gain: 0.7, noise: [r(700, 900), r(1200, 1600)], q: 0.7, attack: 0.45, grit: 0.85 }, { dur: 0.5, gain: 0.5, noise: [260, 320], attack: 0.5, grit: 0.5 }, { at: 0.5, dur: 0.09, gain: 0.35, tone: [90, 55] }], { level: 0.16, fadeIn: 0.02 }),
@@ -240,6 +262,14 @@ const recipes: Record<string, ((seed: number) => Render)[]> = {
     { at, dur: 0.008, gain: g * 0.6, noise: [4600, 3800] as [number, number], q: 1.5 },
     ...[[1720, 1, 0.075], [2610, 0.75, 0.06], [3380, 0.55, 0.05], [4890, 0.3, 0.035]].map(([f, a, d]) => ({ at, dur: d, gain: g * a * 0.5, tone: [f * k, f * k * 0.998] as [number, number] })),
   ]), { level: 0.2, tail: 0.01 }),
+  /** Wet, heavy and with water in the boots. */
+  'step.hulk': hits(3, r => [{ dur: 0.36, gain: 0.9, tone: [r(70, 80), 28] }, { dur: 0.2, gain: 1.1, noise: [r(300, 360), 110] }, { at: 0.05, dur: 0.24, gain: 0.7, noise: [r(1300, 1700), 420], q: 2.4, grit: 0.9 }, { at: 0.16, dur: 0.14, gain: 0.4, noise: [900, 1500], q: 3, grit: 1 }], { room: 0.14, tail: 0.18 }),
+  /** Iron links running over one another. */
+  chain: hits(3, r => [0, 1, 2, 3, 4, 5, 6].flatMap(i => { const at = i * r(0.05, 0.075), k = r(0.85, 1.2), g = 1 - i * 0.1; return [{ at, dur: 0.01, gain: g * 0.7, noise: [r(3000, 4200), 2400] as [number, number], q: 1.6 }, { at, dur: 0.07, gain: g * 0.4, tone: [930 * k, 925 * k] as [number, number] }, { at, dur: 0.05, gain: g * 0.3, tone: [2210 * k, 2200 * k] as [number, number] }]; }), { level: 0.18, tail: 0.03, room: 0.08 }),
+  /** Both fists on the ground, and the water that jumps out of it. */
+  slam: hits(2, r => [{ dur: 0.6, gain: 1.1, tone: [r(82, 92), 26] }, { dur: 0.36, gain: 1.5, noise: [r(420, 520), 90] }, { dur: 0.03, gain: 1, noise: [2400, 1500] }, { at: 0.07, dur: 0.5, gain: 0.6, noise: [r(1500, 1900), 500], attack: 0.15, grit: 0.7 }], { room: 0.16, tail: 0.35, level: 0.24 }),
+  /** A joint giving way. */
+  crack: hits(4, r => [{ dur: 0.012, gain: 1.6, noise: [r(2300, 3300), 1700], q: 2 }, { at: r(0.02, 0.035), dur: 0.016, gain: 1.1, noise: [r(1500, 2100), 1200], q: 2.4 }, { at: r(0.05, 0.075), dur: 0.02, gain: 0.8, noise: [r(1900, 2600), 1300], q: 2.4 }, { dur: 0.05, gain: 0.6, tone: [r(230, 300), 120] }], { level: 0.18 }),
 };
 export const soundNames = Object.keys(recipes);
 
@@ -281,7 +311,7 @@ function hurry(name: string): AudioBuffer[] | undefined {
   const i = jobs.findIndex(j => j.name === name);
   if (i < 0) return;
   const [job] = jobs.splice(i, 1);
-  if (/^(walker|runner|brute|boss)/.test(name)) { jobs.unshift(job); return; }
+  if (/^(walker|runner|brute|boss|screamer|hulk|person)/.test(name)) { jobs.unshift(job); return; }
   let r = job.render.next();
   while (!r.done) r = job.render.next();
   store(name, r.value);
@@ -291,6 +321,7 @@ function hurry(name: string): AudioBuffer[] | undefined {
 const RANK: Record<Mood, number> = { idle: 0, chase: 1, alert: 2, attack: 3, hurt: 4, roar: 5, charge: 6, death: 7 };
 const LOUD: Record<Mood, number> = { idle: 0.6, chase: 0.8, alert: 0.95, attack: 0.9, charge: 1.05, hurt: 0.8, roar: 1.3, death: 0.85 };
 interface Mouth { who: Speaker | null; rank: number; end: number; level: number; max: number; src: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode }
+const heavy = (z: Speaker) => z.type === 'boss' || z.type === 'hulk';
 /** Full at arm's length, about a third at 10 m, gone at max. */
 const falloff = (d: number, max: number) => (1 - (d / max) ** 4) / (1 + (d / 6.2) ** 1.6);
 
@@ -504,6 +535,38 @@ export class AudioSys {
   reload() { this.placeholderBurst(0.05, 1800, 0.2, 'bandpass', 3); this.placeholderTone(700, 500, 0.04, 0.08, 'square', undefined, 0.25); }
   swing() { this.placeholderBurst(0.22, 500, 0.25, 'bandpass', 1.2, undefined, 1800); }
   thud() { this.placeholderTone(110, 45, 0.16, 0.6); this.placeholderBurst(0.09, 700, 0.3); }
+  /** Trousers snapping through the air, then the sole: a low thump with a slap on it. */
+  kickSwing() { this.placeholderBurst(0.2, 260, 0.3, 'bandpass', 0.9, undefined, 1100, 0.06); }
+  kickLand() { this.placeholderTone(95, 38, 0.2, 0.8); this.placeholderBurst(0.07, 1100, 0.4, 'lowpass', 1, undefined, 300); this.placeholderBurst(0.16, 240, 0.4); }
+  /** Air past the ears, and both feet setting down. */
+  dodge() {
+    this.placeholderBurst(0.26, 380, 0.34, 'bandpass', 0.8, undefined, 1500);
+    this.placeholderBurst(0.08, 420, 0.2, 'lowpass', 1, undefined, undefined, 0.2); this.placeholderBurst(0.07, 340, 0.16, 'lowpass', 1, undefined, undefined, 0.27);
+  }
+  /** A lighter, and the rag taking. */
+  lightRag() { this.placeholderBurst(0.03, 3600, 0.22, 'bandpass', 3); this.placeholderBurst(0.03, 3200, 0.2, 'bandpass', 3, undefined, undefined, 0.09); this.placeholderBurst(0.4, 500, 0.24, 'lowpass', 0.8, undefined, 1500, 0.13); }
+  toss() { this.placeholderBurst(0.24, 600, 0.28, 'bandpass', 1, undefined, 1700); }
+  /** Glass in a dozen pieces, then the whole puddle going up at once. */
+  smash(x: number, z: number) {
+    const g = this.spatial(x, z, 1.2, 40); if (!g) return;
+    this.placeholderBurst(0.12, 3400, 0.7, 'highpass', 0.8, g);
+    for (let i = 0; i < 5; i++) this.placeholderTone(2300 + i * 640 + Math.random() * 300, 1900 + i * 500, 0.09 + 0.03 * i, 0.12, 'triangle', g, 0.01 + i * 0.028);
+    this.placeholderBurst(0.9, 260, 1, 'lowpass', 0.7, g, 1300, 0.05); this.placeholderTone(70, 38, 0.5, 0.5, 'sine', g, 0.05);
+  }
+  private rumble = 0;
+  /** Called again and again while something burns: small dry snaps over a low flutter. */
+  crackle(x: number, z: number) {
+    const c = this.ctx, g = this.spatial(x, z, 0.75, 24); if (!c || !g) return;
+    this.placeholderBurst(0.02 + Math.random() * 0.03, 1400 + Math.random() * 2600, 0.25 + Math.random() * 0.4, 'bandpass', 2.5, g);
+    if (c.currentTime < this.rumble) return;
+    this.rumble = c.currentTime + 0.28; this.placeholderBurst(0.65, 260 + Math.random() * 160, 0.4, 'lowpass', 0.6, g);
+  }
+  /** Cloth pulled round, or torn off at the end. */
+  cloth(tear = false) { this.placeholderBurst(tear ? 0.24 : 0.2, tear ? 2600 : 1500, tear ? 0.2 : 0.13, 'bandpass', 1.3, undefined, tear ? 1200 : 2300); }
+  axeSwing() { this.placeholderBurst(0.12, 300, 0.1, 'bandpass', 1, undefined, 700, 0.06); this.placeholderBurst(0.2, 320, 0.42, 'bandpass', 0.9, undefined, 1500, 0.32); }
+  axeHit() { this.placeholderTone(120, 42, 0.2, 0.75); this.placeholderBurst(0.06, 1900, 0.5, 'bandpass', 1.4); this.placeholderBurst(0.14, 620, 0.45, 'lowpass', 1, undefined, 180, 0.02); }
+  /** Two dull clicks, close together. */
+  snap() { this.placeholderBurst(0.03, 900, 0.32, 'bandpass', 2.2); this.placeholderTone(190, 80, 0.06, 0.25, 'square'); this.placeholderBurst(0.035, 1300, 0.26, 'bandpass', 2.4, undefined, undefined, 0.045); }
   step(sprint: boolean, outdoors = false) {
     this.placeholderBurst(outdoors ? 0.13 : 0.07, (sprint ? 420 : 300) * (outdoors ? 2 : 1), sprint ? 0.16 : 0.1);
   }
@@ -576,7 +639,7 @@ export class AudioSys {
     const c = this.ctx; if (!c) return false;
     const now = c.currentTime, rank = RANK[mood], small = rank < 2;
     if (small && (now < this.nextGroan || now < (this.quiet.get(z.id) ?? 0))) return false;
-    const big = z.type === 'boss' ? 1.4 : z.type === 'brute' ? 1.1 : z.type === 'runner' ? 0.85 : 1, max = (small ? 26 : 32) * Math.max(1, big);
+    const big = heavy(z) || (z.type === 'screamer' && mood === 'roar') ? 1.4 : z.type === 'brute' ? 1.1 : z.type === 'runner' ? 0.85 : 1, max = (small ? 26 : 32) * Math.max(1, big);
     const near = (s: { x: number; z: number }) => Math.hypot(s.x - this.lx, s.z - this.lz);
     const d = near(z); if (d >= max) return false;
     for (let i = this.mouths.length; i--;) if (this.mouths[i].end <= now) this.mouths.splice(i, 1);
@@ -604,16 +667,17 @@ export class AudioSys {
     // Whatever arrives already hunting still announces itself once.
     const said = this.speak(z, mood === 'chase' && !this.roused.has(z.id) ? 'alert' : mood), angry = mood !== 'idle', r = Math.random();
     if (!said) return 0.4 + r * 0.8;
+    if (z.type === 'hulk' && r < 0.6) this.chain(z.x, z.z);
     return z.type === 'runner' ? (angry ? 1.2 + r * 0.7 : 3 + r * 3) : angry ? 2.4 + r * 2 : 5 + r * 5;
   }
   /** A foot lands. `drag` is the length in seconds of the Walker's scrape, 0 for a plain step. */
   footfall(z: Speaker, left: boolean, drag = 0) {
-    const d = Math.hypot(z.x - this.lx, z.z - this.lz), big = z.type === 'boss' || z.type === 'brute';
+    const d = Math.hypot(z.x - this.lx, z.z - this.lz), big = heavy(z) || z.type === 'brute';
     // In a crowd only the closest feet are worth a voice.
     if (this.feet >= (big ? 6 : d < 4 ? 5 : d < 8 ? 3 : 2)) return;
-    const name = z.type === 'walker' ? (drag ? 'step.drag' : 'step.walker') : z.type === 'runner' ? (left ? 'step.soleA' : 'step.soleB') : `step.${z.type}`;
+    const name = z.type === 'walker' ? (drag ? 'step.drag' : 'step.walker') : z.type === 'runner' || z.type === 'screamer' ? (left ? 'step.soleA' : 'step.soleB') : `step.${z.type}`;
     const m = this.play(name, z.x, z.z, {
-      gain: z.type === 'boss' ? 1 : z.type === 'brute' ? 0.8 : drag ? 0.32 : z.type === 'runner' ? 0.72 : 0.62,
+      gain: heavy(z) ? 1 : z.type === 'brute' ? 0.8 : drag ? 0.32 : z.type === 'screamer' ? 0.35 : z.type === 'runner' ? 0.72 : 0.62,
       max: big ? 26 : 15, spare: 11, rate: drag ? Math.min(1.25, Math.max(0.6, 0.56 / drag)) : 1, done: () => { this.feet--; },
     });
     if (m) this.feet++;
@@ -625,13 +689,18 @@ export class AudioSys {
   /** Claws that found the player. */
   clawed(x: number, z: number) { this.play('claw', x, z, { gain: 0.8, spare: 0, clear: true }); }
   /** A bullet or the pipe lands. Head shots crack; the dead rattle and drop. */
-  wound(z: Speaker, weapon: 'pipe' | 'pistol' | 'shotgun', head: boolean, died: boolean) {
-    const boss = z.type === 'boss', late = weapon === 'pipe' ? 0 : 0.03;
-    this.play(head ? 'head' : weapon === 'pipe' ? 'pipe' : 'flesh', z.x, z.z, { gain: head ? 1.1 : 0.85, max: 60, at: late, clear: true });
-    this.speak(z, died ? 'death' : 'hurt', late + (head ? 0.07 : 0.02));
+  wound(z: Speaker, weapon: 'pipe' | 'pistol' | 'shotgun' | 'axe' | 'kick' | 'burn' | 'quiet', head: boolean, died: boolean) {
+    const quiet = weapon === 'quiet', gun = weapon === 'pistol' || weapon === 'shotgun';
+    const boss = heavy(z), late = gun ? 0.03 : 0;
+    if (!quiet && weapon !== 'burn') this.play(head ? 'head' : gun ? 'flesh' : 'pipe', z.x, z.z, { gain: head ? 1.1 : 0.85, max: 60, at: late, clear: true });
+    if (!quiet) this.speak(z, died ? 'death' : 'hurt', late + (head ? 0.07 : 0.02));
     // The body meets the floor as the falling pose does.
     if (died) this.play(boss ? 'crumple' : 'fall', z.x, z.z, { gain: boss ? 1.1 : z.type === 'brute' ? 0.95 : 0.7, max: 30, at: 0.5, spare: 5, rate: z.type === 'brute' ? 0.82 : 1 });
   }
+  /** Break off whatever this one is saying. */
+  cut(z: Speaker) { const m = this.mouths.find(m => m.who!.id === z.id); if (m) this.hush(m); }
+  chain(x: number, z: number) { this.play('chain', x, z, { gain: 0.6, max: 26, spare: 6 }); }
+  slam(x: number, z: number) { this.play('slam', x, z, { gain: 1.2, max: 40, clear: true }); }
   /** The Super winds up a charge: his keys jump once over the roar. */
   windUp(z: Speaker) {
     this.speak(z, 'roar');

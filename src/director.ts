@@ -4,8 +4,8 @@ import { PLAYER_R } from './player';
 
 export const LAST_WAVE = 10;
 
-// Two-metre buckets span the whole map, upper storeys included, with a one-cell border.
-const COLS = 88, first = new Int32Array(COLS * 64);
+// Two-metre buckets span the whole map, upper storeys, depot and harbour included, with a one-cell border.
+const COLS = 148, first = new Int32Array(COLS * 64);
 let next = new Int32Array(64);
 const contact = { x: 0, z: 0 };
 export function separate(g: Game) {

@@ -58,7 +58,7 @@ test('dying after a pour continues from the checkpoint, and the run can still be
     for (const k of g.getState().pickups.filter((k: any) => k.type === 'fuel')) { g.teleportPlayer(k.x, 0, k.z); g.advance(0.1); }
     const at = g.getState().generator;
     g.teleportPlayer(at.x - 1.5, 0, at.z); g.interact(); g.advance(0.1);
-    for (let i = 0; i < 20 && g.getState().objective.step !== 'done'; i++) { g.completeObjectiveStep(); g.advance(0.1); }
+    for (let i = 0; i < 40 && g.getState().objective.step !== 'done'; i++) { g.completeObjectiveStep(); g.advance(0.1); }
     g.advance(3);
   });
   expect((await state(page)).phase).toBe('won');
@@ -80,14 +80,14 @@ test('the boss checkpoint survives a page reload with doors and power intact', a
   expect(before.objective.step).toBe('boss');
   await page.reload();
   await page.waitForFunction(() => !!window.__game);
-  await expect(page.locator('#continueBtn')).toContainText('The Super');
+  await expect(page.locator('#continueBtn')).toContainText('Something big');
   await page.click('#continueBtn');
   const s = await state(page);
   expect(s.objective).toMatchObject({ fuelDelivered: 3, powerOn: true, bossSpawned: true, bossDead: false, step: 'boss' });
   const doors = (g: any) => g.doors.map((d: any) => [d.name, d.open, d.locked, d.barricaded]);
   expect(doors(s)).toEqual(doors(before));
   expect(s.zombies.filter((z: any) => z.type === 'boss').map((z: any) => z.hp)).toEqual([600]);
-  await page.evaluate(() => { const g = window.__game; g.setGodMode(true); for (let i = 0; i < 20 && g.getState().objective.step !== 'done'; i++) { g.completeObjectiveStep(); g.advance(0.1); } g.advance(3); });
+  await page.evaluate(() => { const g = window.__game; g.setGodMode(true); for (let i = 0; i < 40 && g.getState().objective.step !== 'done'; i++) { g.completeObjectiveStep(); g.advance(0.1); } g.advance(3); });
   expect((await state(page)).phase).toBe('won');
   expect(errors).toEqual([]);
 });

@@ -11,14 +11,20 @@ import { separate, WaveDirector } from './director';
 import { quality } from './quality';
 import { PLANS } from './condo/plan';
 import { newRun, upgrades, type difficulty } from './progression';
-import { STEPS, LOCKS, NOTES, ITEMS, PLACES, SIEGE, POSTS, up, type Save, type Item, type Note } from './story';
-import { PeopleBatch, spawnPeople, type Person } from './people';
+import { Acts, type Use } from './acts';
+import { DEPOT_PICKUPS, DEPOT_Y, DEPOT_ZOMBIES } from './areas/depot';
+import { HARBOUR_FLARE_Y, HARBOUR_PICKUPS, HARBOUR_ZOMBIES } from './areas/harbour';
+import { DEPOT_AT, HARBOUR_AT } from './areas/spots';
+import { STEPS, LOCKS, NOTES, ITEMS, PLACES, SIEGE, POSTS, GUARD, up, type Save, type Item, type Note } from './story';
+import { PeopleBatch, spawnPeople, type Person, type PersonId } from './people';
 import { Conversation, nameOf } from './talk';
+import { Moves, FIRE, BANDAGE, AXE } from './moves';
+import { CHOP, flask, fireAxe } from './hands';
 import type { Pt, Box } from './nav';
-import { bring, heightAt, floorAt, inCondo, OFFSET, CORE } from './floors';
+import { bring, heightAt, floorAt, inCondo, outdoors, DEPOT, HARBOUR, OFFSET, CORE } from './floors';
 
 export type Phase = 'title' | 'playing' | 'paused' | 'dead' | 'won';
-export type PickType = 'fuel' | 'health' | 'ammo' | 'board' | 'shotgun' | 'shells' | Item;
+export type PickType = 'fuel' | 'health' | 'ammo' | 'board' | 'shotgun' | 'shells' | 'bottle' | 'bandage' | 'axe' | Item;
 interface Pickup { type: PickType; x: number; z: number; mesh: THREE.Group; taken: boolean; phase: number; y: number; /** Left by a zombie: how many rounds. Not kept in a save. */ drop?: number }
 /** What the survivors fight with: seen from, reach, seconds between, damage, damage to The Super, chance to hit. */
 const ARMS: Record<string, { see: number; reach: number; every: number; damage: number; boss: number; aim: number; shot?: 'pop' | 'twang' }> = {
@@ -27,10 +33,10 @@ const ARMS: Record<string, { see: number; reach: number; every: number; damage: 
   groundskeeper: { see: 4, reach: 2.1, every: 1.7, damage: 40, boss: 12, aim: 1 },
 };
 /** Chance that a dead one leaves ammunition. */
-const DROPS: Record<string, number> = { walker: 0.12, runner: 0.16, brute: 0.5 };
+const DROPS: Record<string, number> = { walker: 0.12, runner: 0.16, brute: 0.5, screamer: 0.2 };
 /** Where a bullet or pellet stopped. `z` is null for a wall or for nothing at all. */
 interface Shot { z: Zombie | null; t: number; head: boolean; x: number; y: number; z3: number }
-type Target = { kind: 'door'; door: Door } | { kind: 'gen' } | { kind: 'radio' } | { kind: 'note'; note: Note } | { kind: 'person'; person: Person } | null;
+type Target = { kind: 'use'; use: Use } | { kind: 'door'; door: Door } | { kind: 'gen' } | { kind: 'radio' } | { kind: 'note'; note: Note } | { kind: 'person'; person: Person } | { kind: 'sneak'; z: Zombie } | null;
 
 export const PISTOL_DMG = weapons.pistol.damage, PIPE_DMG = weapons.pipe.damage, GUNSHOT_RADIUS = 25, BARRICADE_HOLD = 3, UNBARRICADE_HOLD = 1.5;
 export const FUEL_NEEDED = 3;
@@ -46,6 +52,8 @@ export class Game {
   time = 0;
   level = new Level();
   player = new Player();
+  /** Kick, dodge, fire bottles, bandages, the axe and the silent takedown. */
+  moves = new Moves(this);
   zombies: Zombie[] = [];
   pickups: Pickup[] = [];
   scene = new THREE.Scene();
@@ -56,6 +64,13 @@ export class Game {
   /** The survivors of the third floor. */
   people: Person[] = [];
   crowd = new PeopleBatch(this.scene);
+  /** What people had in their hands when they turned. It stays on the floor. */
+  private litter: Person[] = [];
+  /** Somebody has finished turning, and this is the zombie they became. */
+  onTurned: ((z: Zombie, was: PersonId) => void) | null = null;
+  /** The thing from the harbour at half health. Without a handler it calls three walkers. */
+  onHulkCall: ((z: Zombie) => void) | null = null;
+  onHulkDown: ((z: Zombie) => void) | null = null;
   director = new WaveDirector();
   progress: ReturnType<typeof newRun>;
   upgradePending = false;
@@ -134,6 +149,7 @@ export class Game {
     for (const [x, z] of SPAWNS.health) this.addPickup('health', x, z);
     for (const [x, z] of SPAWNS.ammo) this.addPickup('ammo', x, z);
     for (const [x, z] of SPAWNS.board) this.addPickup('board', x, z);
+    for (const type of ['bottle', 'bandage'] as const) for (const [x, z] of SPAWNS[type]) if (!waveMode || x < 80) this.addPickup(type, x, z);
     if (waveMode) {
       this.level.genLamp.emissive.setHex(0xffcc55);
       for (const d of this.level.doors) if (LOCKS[d.name]) { d.locked = false; d.open = true; d.openAmt = 1; this.level.setDoorVisual(d); }
@@ -149,6 +165,9 @@ export class Game {
       this.addPickup(type as PickType, at.x, at.z);
     }
     this.addPickup('battery', PLACES.battery.x, PLACES.battery.z, 0.4);
+    const put = (place: number, list: readonly (readonly [string, number, number, number])[]) => { for (const [type, x, z, y] of list) { const q = up(place, x, z); this.addPickup(type as PickType, q.x, q.z, y); } };
+    put(DEPOT, [...DEPOT_PICKUPS, ['fuse', ...DEPOT_AT.fuse, DEPOT_Y.fuse + 0.15], ['axe', ...DEPOT_AT.axe, 1.3], ['bottle', ...DEPOT_AT.bottles, DEPOT_Y.bottles + 0.2], ['bandage', ...DEPOT_AT.bandages, DEPOT_Y.bandages + 0.12]]);
+    put(HARBOUR, [...HARBOUR_PICKUPS, ['flare', ...HARBOUR_AT.flare, HARBOUR_FLARE_Y + 0.12]]);
   }
 
   // ---- callbacks shared with zombies / player ------------------------------
@@ -167,7 +186,7 @@ export class Game {
   sightBlocked(x0: number, z0: number, x1: number, z1: number): boolean { return sightBlocked(x0, z0, x1, z1, this.level.colliders, this.level.doors); }
 
   /** Place every drawn body for this frame. */
-  syncBodies() { this.batch.sync(this.zombies, this.player); this.crowd.sync(this.people, this.player); }
+  syncBodies() { this.batch.sync(this.zombies, this.player, this.people); this.crowd.sync(this.people, this.player, this.litter); }
 
   /** Show and light the storey the player is on. */
   private syncStorey() {
@@ -175,8 +194,8 @@ export class Game {
     if (f === this.storey) return;
     this.storey = f;
     this.level.show(f);
-    this.moon.intensity = f ? 0 : 0.75 + 0.55 * this.dawn;       // no moonlight through the floors above
-    this.vfx.rainOn = !f;
+    this.moon.intensity = outdoors(f) ? 0.75 + 0.55 * this.dawn : 0;       // no moonlight through the floors above
+    this.vfx.rainOn = outdoors(f);
     this.scene.userData.storey = f;
     for (const k of this.pickups) k.mesh.visible = !k.taken && floorAt(k.x, k.z) === f;
   }
@@ -185,6 +204,15 @@ export class Game {
   start() { this.audio.init(); if (this.phase === 'title') this.setPhase('playing'); }
   pause() { if (this.phase === 'playing') this.setPhase('paused'); }
   resume() { if (this.phase === 'paused') this.setPhase('playing'); }
+  /** Story things still of use, for the corner of the screen. */
+  carried(): string[] {
+    const has = (i: Item) => this.items.has(i), out: string[] = [], away = STEPS.findIndex((k) => k.id === 'depot') <= this.step;
+    if (!away) { if (has('key')) out.push('Kiosk key'); if (has('cutters')) out.push('Bolt cutters'); if (has('flatkey')) out.push('Flat 2C key'); }
+    if (has('battery') && !this.radioUsed) out.push('Battery');
+    if (has('fuse') && !this.acts.gateOn) out.push('Fuse');
+    if (has('flare') && !this.acts.lit) out.push('Flare gun');
+    return out;
+  }
   say(text: string, t = 3) { this.message = text; this.messageT = t; }
 
   private addPickup(type: PickType, x: number, z: number, y = type === 'board' ? 0.45 : 0.5) {
@@ -198,6 +226,8 @@ export class Game {
     if (type === 'fuel') { add(0.3, 0.38, 0.17, 0xc0261c, 0, 0, 0, 0.45); add(0.08, 0.1, 0.08, 0xd9cfb4, 0.08, 0.23, 0); add(0.16, 0.04, 0.05, 0x30343a, -0.04, 0.24, 0); }
     else if (type === 'health') { add(0.32, 0.22, 0.24, 0xe6dfcf, 0, 0, 0, 0.4); add(0.2, 0.06, 0.25, 0xc0261c, 0, 0.02, 0, 1.6); add(0.06, 0.18, 0.25, 0xc0261c, 0, 0.02, 0, 1.6); }
     else if (type === 'ammo') { add(0.26, 0.14, 0.16, 0x5a6a3a, 0, 0, 0, 0.6); add(0.27, 0.04, 0.17, 0xd9b84a, 0, 0.03, 0, 1.4); }
+    else if (type === 'fuse') { add(0.1, 0.3, 0.1, 0xe2dac2, 0, 0, 0, 0.45); for (const s of [-0.17, 0.17]) add(0.12, 0.06, 0.12, 0xc79a3c, 0, s, 0, 0.8); }
+    else if (type === 'flare') { add(0.3, 0.08, 0.07, 0xd9561e, 0.04, 0.05, 0, 0.7); add(0.08, 0.17, 0.06, 0x30343a, -0.08, -0.06, 0).rotation.z = -0.25; add(0.06, 0.1, 0.09, 0xd9cfb4, 0.18, 0.05, 0, 0.5); }
     else if (type === 'battery') { add(0.34, 0.24, 0.2, 0x2f4a5a, 0, 0, 0, 0.45); add(0.35, 0.05, 0.21, 0xd9b84a, 0, 0.05, 0, 0.6); for (const s of [-0.1, 0.1]) add(0.05, 0.07, 0.05, 0x9aa4a6, s, 0.15, 0, 0.5); }
     else if (type === 'key' || type === 'flatkey') { add(0.05, 0.2, 0.03, 0xd9b84a, 0, -0.04, 0, 0.35); add(0.14, 0.12, 0.03, 0xd9b84a, 0, 0.11, 0, 0.35); add(0.06, 0.03, 0.03, 0xd9b84a, 0.05, -0.12, 0, 0.35); add(0.06, 0.03, 0.03, 0xd9b84a, 0.05, -0.06, 0, 0.35); add(0.12, 0.14, 0.04, type === 'key' ? 0xc0261c : 0x3f8f8a, 0, 0.23, 0, 0.3); }
     else if (type === 'cutters') { for (const s of [-1, 1]) { add(0.05, 0.5, 0.05, 0xc0261c, s * 0.08, -0.1, 0, 0.6).rotation.z = s * 0.2; add(0.07, 0.2, 0.04, 0x9aa4a6, s * 0.04, 0.27, 0, 0.5).rotation.z = -s * 0.2; } add(0.16, 0.1, 0.06, 0x7f8a8c, 0, 0.16, 0, 0.4); }
@@ -211,6 +241,9 @@ export class Game {
       add(0.24, 0.13, 0.15, 0xb02a1c, 0, -0.03, 0, 0.55); add(0.245, 0.035, 0.155, 0xe6dfcf, 0, -0.03, 0, 0.5);
       for (const px of [-0.075, 0, 0.075]) for (const pz of [-0.035, 0.035]) { add(0.045, 0.05, 0.045, 0xc0261c, px, 0.055, pz, 0.6); add(0.048, 0.022, 0.048, 0xd9b84a, px, 0.088, pz, 1.2); }
     }
+    else if (type === 'bottle') { const b = flask(); b.scale.setScalar(1.8); b.position.y = -0.24; b.rotation.z = 0.16; g.add(b); }
+    else if (type === 'bandage') { for (const turn of [0, Math.PI / 4]) add(0.15, 0.15, 0.13, 0xb5aa90, 0, 0, 0, 0.2).rotation.z = turn; add(0.15, 0.018, 0.26, 0xa89d84, 0.04, -0.1, 0.05, 0.2); for (const [w, h] of [[0.1, 0.035], [0.035, 0.1]]) add(w, h, 0.14, 0xc0261c, 0, 0, 0, 1); }
+    else if (type === 'axe') { const a = fireAxe(); a.scale.setScalar(1.1); a.position.set(0.2, -0.22, 0); a.rotation.set(0, Math.PI / 2, 0.75); g.add(a); }
     else { const b = add(0.95, 0.05, 0.18, 0xa87a44, 0, 0, 0, 0.3); b.rotation.z = 0.5; const c = add(0.95, 0.05, 0.18, 0x8f6636, 0.05, -0.02, 0.05, 0.3); c.rotation.z = 0.35; }
     g.traverse((o) => { o.receiveShadow = true; });
     g.position.set(x, y, z);
@@ -219,8 +252,9 @@ export class Game {
     this.pickups.push({ type, x, z, mesh: g, taken: false, phase: x + z, y });
   }
 
-  spawnZombie(type: ZType, x: number, z: number): Zombie {
-    const zb = new Zombie(type, x, z, this.rnd);
+  /** With `was` it wears that person's clothes: a name for a fresh body, or the person who has just turned. */
+  spawnZombie(type: ZType, x: number, z: number, was?: PersonId | Person): Zombie {
+    const zb = !was ? new Zombie(type, x, z, this.rnd) : typeof was === 'string' ? Zombie.wearing(was, x, z, this.rnd) : Zombie.wearing(was.id, x, z, this.rnd, was);
     zb.group.traverse((o) => { o.receiveShadow = true; });
     this.zombies.push(zb);
     zb.hp = zb.maxHp = Math.round(zb.maxHp * this.progress.health);
@@ -233,8 +267,37 @@ export class Game {
       const w = this.spawnZombie('walker', p.x, p.z);
       w.state = 'chase';
     }
-    this.say('He is calling the others...');
+    this.say('It\'s calling the others...');
     this.audio.speak(boss, 'roar');
+  }
+
+  hulkHalfHealth(hulk: Zombie) {
+    this.audio.speak(hulk, 'roar'); this.audio.chain(hulk.x, hulk.z);
+    if (this.onHulkCall) { this.onHulkCall(hulk); return; }
+    for (let i = 0; i < 3; i++) {
+      const p = this.level.nav.randomNear(hulk.x, hulk.z, 6, this.rnd);
+      if (p) this.spawnZombie('walker', p.x, p.z).state = 'chase';
+    }
+    this.say('It\'s calling the others...');
+  }
+
+  /** Somebody bitten begins to turn. About five seconds later a zombie stands there in their clothes, and it wants the player. */
+  turnPerson(p: Person): boolean {
+    if (p.turning || !this.people.includes(p)) return false;
+    if (this.talk?.person === p) { this.talk = null; this.onTalk?.(false); }
+    p.turn();
+    return true;
+  }
+  private replaceTurned() {
+    for (let i = this.people.length - 1; i >= 0; i--) {
+      const p = this.people[i]; if (!p.turned) continue;
+      this.people.splice(i, 1);
+      const z = this.spawnZombie('walker', p.x, p.z, p);
+      z.state = 'chase'; z.loose = true; z.lastX = this.player.x; z.lastZ = this.player.z;
+      if (p.things.length) { this.litter.push(p); if (this.litter.length > 8) this.litter.shift(); }
+      this.audio.speak(z, 'alert');
+      this.onTurned?.(z, p.id);
+    }
   }
 
   setDoor(d: Door, open: boolean): boolean {
@@ -259,37 +322,45 @@ export class Game {
     }
   }
 
-  damagePlayer(n: number, x = this.player.x, z = this.player.z - 1) {
+  damagePlayer(n: number, x = this.player.x, z = this.player.z - 1, burn = false) {
     const p = this.player;
-    if (p.god || p.dead || this.phase !== 'playing') return;
+    if (p.god || p.dead || this.phase !== 'playing' || p.evading) return;
+    this.moves.interrupt();
     p.damageAngle = Math.atan2(x - p.x, p.z - z) + p.yaw;
     n *= this.progress.damage;
     p.health = Math.max(0, p.health - n);
     p.damageFlash = 1;
-    p.shake = Math.min(1.2, p.shake + 0.35 + n / 40);
+    p.shake = Math.min(1.2, p.shake + (burn ? 0.15 : 0.35) + n / 40);
     this.audio.hurt();
-    this.audio.clawed(x, z);
+    if (!burn) this.audio.clawed(x, z);
     if (p.health <= 0) {
-      p.dead = true; p.auto = null;
+      p.dead = true; p.auto = null; this.moves.stop();
       p.syncCamera(0);
       this.audio.setBoss(false);
       this.setPhase('dead');
     }
   }
 
-  hurtZombie(zb: Zombie, dmg: number, head = false) {
-    const died = zb.hit(dmg, this);
-    this.hitT = 0.18; this.hitHead = head;
-    this.audio.wound(zb, this.player.weapon, head, died);
+  /** `how` says what did it, when it was not the weapon in hand. */
+  hurtZombie(zb: Zombie, dmg: number, head = false, how: WeaponId | 'kick' | 'burn' | 'quiet' = this.player.weapon) {
+    const died = zb.hit(dmg, this, how === 'burn');
+    if (how !== 'burn') { this.hitT = 0.18; this.hitHead = head; }
+    if (how !== 'burn' || died) this.audio.wound(zb, how, head, died);
     if (!died) return;
     this.kills++; this.progress.credits++; this.killT = 0.35;
-    this.vfx.death(zb.x, zb.z, zb.scale); this.maybeDrop(zb);
-    if (zb === this.boss) this.superFalls(zb);
+    if (how !== 'quiet') this.vfx.death(zb.x, zb.z, zb.scale);
+    this.maybeDrop(zb);
+    if (zb.type === 'hulk') this.hulkFalls(zb); else if (zb === this.boss) this.superFalls(zb);
+  }
+  private hulkFalls(zb: Zombie) {
+    this.audio.setBoss(false);
+    this.player.shake = 1.3; this.vfx.dust(zb.x, 0.2, zb.z, 34); this.audio.chain(zb.x, zb.z);
+    this.onHulkDown?.(zb);
   }
   private superFalls(zb: Zombie) {
     this.bossDead = true;
     this.audio.setBoss(false);
-    this.say('The Super is down.', 5);
+    this.say('It\'s dead. It\'s actually dead.', 5);
     this.player.shake = 1.3;
     this.vfx.dust(zb.x, 0.2, zb.z, 30);
     this.vfx.blood(zb.x, 1.9, zb.z, 0, 0, 2.6);
@@ -298,6 +369,7 @@ export class Game {
   // ---- combat ---------------------------------------------------------------
   reload(): boolean {
     const p = this.player;
+    if (p.act && p.act !== 'kick') return false;
     if (p.weapon === 'shotgun') {
       if (p.reloadT > 0 || p.tube >= SHOTGUN.tube || p.shells <= 0) return false;
       p.reloadT = p.fireCd + p.shellTime;   // the pump is worked first
@@ -310,13 +382,20 @@ export class Game {
   }
   switchWeapon(w: WeaponId) {
     const p = this.player;
-    if (p.weapon === w || p.swingT > 0 || (w === 'shotgun' && !p.hasShotgun)) return;
+    if (p.weapon === w || p.swingT > 0 || (w === 'shotgun' && !p.hasShotgun) || (w === 'axe' && !p.hasAxe)) return;
     p.weapon = w; p.reloadT = 0;
   }
   /** The next weapon that is owned, for the single swap button of touch and gamepad. */
   cycleWeapon() {
     const p = this.player;
-    this.switchWeapon(p.weapon === 'pipe' ? 'pistol' : p.weapon === 'pistol' && p.hasShotgun ? 'shotgun' : 'pipe');
+    const own = (['pipe', 'pistol', 'shotgun', 'axe'] as const).filter((w) => w === 'shotgun' ? p.hasShotgun : w === 'axe' ? p.hasAxe : true);
+    this.switchWeapon(own[(own.indexOf(p.weapon) + 1) % own.length]);
+  }
+  /** The fire axe goes straight into the hands. */
+  takeAxe() {
+    const p = this.player;
+    if (p.hasAxe) return;
+    p.hasAxe = true; p.weapon = 'axe'; p.reloadT = p.swingT = 0; p.swingHit = true;
   }
   /** Hand over the shotgun, loaded, with five spare. A second one is only worth its shells. */
   private takeShotgun() {
@@ -329,7 +408,15 @@ export class Game {
 
   attack(): boolean {
     const p = this.player;
-    if (p.dead || this.phase !== 'playing') return false;
+    if (p.dead || this.phase !== 'playing' || this.moves.busy) return false;
+    this.moves.interrupt();
+    if (p.weapon === 'axe') {
+      if (p.swingT > 0 || p.stamina < AXE.cost) return false;
+      p.swingT = CHOP.time; p.swingHit = false;
+      p.useStamina(AXE.cost);
+      this.audio.axeSwing();
+      return true;
+    }
     if (p.weapon === 'pipe') {
       if (p.swingT > 0 || p.stamina < SWING_COST) return false;
       p.swingT = SWING_T; p.swingHit = false;
@@ -424,9 +511,9 @@ export class Game {
       const head = w.heads * 2 > w.n;
       heads ||= head;
       let dmg = w.dmg * p.damageScale * (z.type === 'brute' ? SHOTGUN.brute : 1);
-      if (z.type === 'boss') dmg = Math.min(SHOTGUN.bossCap, dmg);
+      if (z.giant) dmg = Math.min(SHOTGUN.bossCap, dmg);
       this.hurtZombie(z, dmg, head);
-      if (z.hp > 0 && z.type !== 'boss' && w.t < SHOTGUN.pushRange) z.shove(-sy * SHOTGUN.push, -cy * SHOTGUN.push, this);
+      if (z.hp > 0 && !z.giant && w.t < SHOTGUN.pushRange) z.shove(-sy * SHOTGUN.push, -cy * SHOTGUN.push, this);
     }
     this.hitHead = heads;
     if (heads) this.headshots++;
@@ -486,9 +573,17 @@ export class Game {
   }
 
   // ---- interaction ------------------------------------------------------------
+  private sneak = { kind: 'sneak' as const, z: null as unknown as Zombie };
   private findTarget(): Target {
+    const t = this.facing(), z = this.moves.sneakTarget(!t ? null : t.kind === 'door' ? t.door : t.kind === 'note' ? t.note : t.kind === 'person' ? t.person : t.kind === 'radio' ? PLACES.radio : t.kind === 'use' ? t.use : this.level.generator);
+    if (!z) return t;
+    this.sneak.z = z;
+    return this.sneak;
+  }
+  private facing(): Target {
     const p = this.player, g = this.level.generator;
     if (Math.hypot(g.x - p.x, g.z - p.z) < 2.6) return this.generatorTarget;
+    const use = this.waveMode ? null : this.acts.near(); if (use) return { kind: 'use', use };
     if (!this.waveMode && Math.hypot(PLACES.radio.x - p.x, PLACES.radio.z - p.z) < 2) return this.radioTarget;
     const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
     let best: Door | null = null, bd = 2.3;
@@ -508,7 +603,7 @@ export class Game {
     }
     let who: Person | null = null;
     // Nobody has time to talk while the lobby is under attack.
-    if (!this.inLobby) for (const k of this.people) { const d = k.inReach(this); if (d < Math.max(bd, 1.2) && d < Infinity) { who = k; bd = d; } }
+    if (!this.acts.busy) for (const k of this.people) { if (k.turning) continue; const d = k.inReach(this); if (d < Math.max(bd, 1.2) && d < Infinity) { who = k; bd = d; } }
     if (who) return this.personTarget = { kind: 'person', person: who };
     if (sheet) { this.noteTarget.note = sheet; return this.noteTarget; }
     if (!best) return null;
@@ -528,8 +623,9 @@ export class Game {
   /** Tap E: toggle a door or feed the generator. */
   tap() {
     const t = this.findTarget();
-    if (!t) return;
+    if (!t || t.kind === 'sneak') { if (t) this.moves.takedown(t.z); return; }
     if (t.kind === 'gen') { this.deposit(); return; }
+    if (t.kind === 'use') { t.use.run(); return; }
     if (t.kind === 'radio') { this.useRadio(); return; }
     if (t.kind === 'note') { this.note = t.note; this.read.add(t.note.id); return; }
     if (t.kind === 'person') { this.startTalk(t.person); return; }
@@ -538,7 +634,7 @@ export class Game {
       if (!this.items.has(lock.item)) { d.tried = true; this.audio.pound(d.x, d.z); this.say(lock.tried, 5); }
       else if (lock.hold) this.say('Hold E to cut the chain.');
       else this.unlock(d);
-    } else if (d.name === 'stairs') this.say('The stairs are packed solid with furniture. Somebody did not want company.', 4);
+    } else if (d.name === 'stairs') this.say('The stairs are blocked with furniture. No way through.', 4);
     else if (d.locked) this.say(d.isExit ? 'Locked. The mag-lock needs power.' : 'Locked.');
     else if (d.barricaded) this.say('Barricaded. Hold E to pull the boards off.');
     else this.setDoor(d, !d.open);
@@ -546,10 +642,11 @@ export class Game {
 
   // ---- people ---------------------------------------------------------------------
   startTalk(person: Person) {
+    if (person.turning) return;
     this.prompt = ''; this.wantFire = false;
     this.talk = new Conversation(this, person);
     person.talking(0, this);
-    this.player.vmPistol.visible = this.player.vmPipe.visible = false;   // the weapon goes down
+    this.moves.stop(); this.player.lowerHands();   // the weapon goes down
     this.onTalk?.(true);
   }
   /** Give reply `i`, by key, click or tap. */
@@ -598,7 +695,8 @@ export class Game {
       p.health = Math.min(p.maxHealth, p.health + 30);
       this.audio.pickup();
       if (p.hasShotgun) p.shells += 4;
-      return this.say(`Supplies   +12 ammo   ${p.hasShotgun ? '+4 shells   ' : ''}+30 health`);
+      p.bottles = Math.min(FIRE.max, p.bottles + 1); p.bandages = Math.min(BANDAGE.max, p.bandages + 1);
+      return this.say(`Supplies   +12 ammo   ${p.hasShotgun ? '+4 shells   ' : ''}+30 health   +1 fire bottle   +1 bandage`);
     }
     if (this.powerOn) return;
     if (p.fuel <= 0) { this.say(`The generator is dry. Fuel ${this.fuelDelivered}/${FUEL_NEEDED}`); return; }
@@ -650,7 +748,7 @@ export class Game {
     const first = this.superStage === 0, at = first ? { x: 35.1, z: 12.3 } : up(2, 35.1, 9);
     b.tx = at.x; b.tz = at.z;
     this.audio.speak(b, 'roar');
-    this.say(first ? 'He has had enough. He is making for the stairs.' : 'He is backing off.', 4);
+    this.say(first ? 'It\'s running for the stairs!' : 'It\'s backing off.', 4);
   }
 
   private updateSuper(dt: number) {
@@ -677,17 +775,19 @@ export class Game {
     if (this.boss) this.boss.removed = true;
     this.boss = null; this.superStage = stage; this.huntT = 0;
     this.audio.setBoss(false);
-    if (stage === 1) { this.openStairs(); this.populateFloors(); this.say('He tore straight through it. The whole building heard.   Checkpoint reached', 6); }
-    else this.say('He is gone. For now.', 4);
+    if (stage === 1) { this.openStairs(); this.populateFloors(); this.say('It smashed right through. The whole building heard that.   Checkpoint reached', 6); }
+    else this.say('It\'s gone. For now.', 4);
   }
 
   // ---- Act 3: down to the lobby, the siege, the last fight, the bus --------------------
   private updateEscape(dt: number) {
     const p = this.player, id = STEPS[this.step].id;
-    if (id === 'siege' || id === 'final' || id === 'run') this.helpOut(dt);
+    if (this.acts.busy) this.helpOut(dt);
+    this.acts.update(dt);
+    if (id === 'siege' || id === 'final') for (const k of this.people) if (k.state === 'idle') k.guard(...GUARD[k.id]);
     if (id === 'gather' && this.storey === 2 && p.x > OFFSET[2].x + 20 && p.z > OFFSET[2].z + 22.3) {
       this.escorting = true; this.escort(true);
-      this.say('"A bus? An actual bus?" They already have their coats on.', 5);
+      this.say('Theo: "There\'s a bus? Okay, let\'s go, let\'s go!"', 5);
     } else if (id === 'down' && this.storey === 0 && p.x > 26 && p.z < 17.5) {
       this.downT += dt;
       // Wait for the slowest, but not for ever.
@@ -711,6 +811,7 @@ export class Game {
     const seek = this.seekT <= 0; if (seek) this.seekT = 0.2;
     for (const k of this.people) {
       const arm = ARMS[k.id], foe = k.foe as Zombie | null;
+      if (!arm || k.turning) { k.foe = null; continue; }   // the others have nothing to fight with
       this.armT[k.id] = (this.armT[k.id] ?? 0) - dt;
       if (foe && (foe.state === 'dead' || foe.removed)) k.foe = null;
       if (seek) {
@@ -730,15 +831,15 @@ export class Game {
       const t = ((p.x - k.x) * dx + (p.z - k.z) * dz) / (d * d);
       if (arm.shot && t > 0 && t < 1 && Math.hypot(k.x + dx * t - p.x, k.z + dz * t - p.z) < 0.5) continue;
       this.armT[k.id] = arm.every * (0.9 + 0.2 * this.luck());
-      if (!this.fought && k.id === 'nurse') { this.fought = true; this.say('Ines: "Twelve years of nights. You think I came without one?"', 4); }
+      if (!this.fought && k.id === 'nurse') { this.fought = true; this.say('Ines: "What? Yes, I have a gun. Shoot!"', 4); }
       if (arm.shot) {
         k.shoot(); this.audio[arm.shot](k.x, k.z);
         const hit = this.luck() < arm.aim, y = heightAt(k.x, k.z) + 1.4, s = hit ? 0 : 0.5, far = hit ? 1 : 1.3, ux = dx / d, uz = dz / d;
         this.vfx.tracer(k.x + ux * 0.8, y, k.z + uz * 0.8, k.x + dx * far + uz * s, y - 0.1, k.z + dz * far - ux * s);
         if (!hit) continue;
       } else k.strike(z.x, z.z);
-      const dmg = z.type === 'boss' ? arm.boss : arm.damage;
-      if (z.type === 'boss' && z.hp <= dmg && !z.least) continue;
+      const dmg = z.giant ? arm.boss : arm.damage;
+      if (z.giant && z.hp <= dmg && !z.least) continue;
       this.vfx.blood(z.x, heightAt(z.x, z.z) + 1.3, z.z, dx / d, 0, dz / d);
       const died = z.hit(dmg, this);
       this.audio.wound(z, arm.shot ? 'pistol' : 'pipe', false, died);
@@ -751,7 +852,7 @@ export class Game {
   private luck = mulberry32(77); private dry = 0;
   /** Now and then one of them was carrying some: more often when the player is nearly out, and never a long dry spell. */
   private maybeDrop(z: Zombie) {
-    if (this.waveMode || z.type === 'boss') return;
+    if (this.waveMode || z.giant) return;
     const p = this.player, low = p.mag + p.reserve + (p.hasShotgun ? (p.tube + p.shells) * 2 : 0) < 12;
     const odds = DROPS[z.type] * (low ? 2 : 1);
     if (this.luck() >= odds && ++this.dry < 9) return;
@@ -765,13 +866,15 @@ export class Game {
   private forget(k: Pickup) { this.scene.remove(k.mesh); this.pickups.splice(this.pickups.indexOf(k), 1); }
 
   // ---- the three survivors in Act 3 ------------------------------------------------
+  /** Acts 4 and 5. */
+  acts = new Acts(this);
   private healT = 0;
   private helpOut(dt: number) {
     const p = this.player; this.healT -= dt;
     for (const k of this.people) {
-      if (k.id === 'nurse' && this.healT <= 0 && p.health < 45 && Math.hypot(k.x - p.x, k.z - p.z) < 7 && !this.sightBlocked(k.x, k.z, p.x, p.z)) {
+      if (k.id === 'nurse' && !k.turning && this.healT <= 0 && p.health < 45 && Math.hypot(k.x - p.x, k.z - p.z) < 7 && !this.sightBlocked(k.x, k.z, p.x, p.z)) {
         this.healT = 28; k.speak(); p.health = Math.min(p.maxHealth, p.health + 30); this.audio.pickup();
-        this.say('Ines: "Hold still. No, really." +30', 3);
+        this.say('Ines: "Hold on, I got you."   +30', 3);
       }
     }
   }
@@ -789,7 +892,7 @@ export class Game {
       if (n > 1) crowd.push(['brute', 8, 20], ['runner', 4, 19.5]);
       for (const [type, x, z] of crowd) if (this.living() < 16) { const at = this.level.nav.randomNear(x, z, 1.5, this.rnd) ?? { x, z }; this.spawnZombie(type, at.x, at.z); }
       this.audio.crash(5, 20);
-      if (this.people.length) this.say(['Theo: "Corridor! And the stairs! Both! It is both!"', 'Theo: "Fast ones. I can hear them running."', 'Theo: "Something big. The floor is moving."'][n], 4);
+      if (this.people.length) this.say(['Theo: "They\'re coming from the corridor! And the stairs!"', 'Theo: "Runners! Watch out!"', 'Theo: "Oh no. There\'s a really big one."'][n], 4);
       for (const k of this.people) if (k.id === 'student') k.speak();
     }
     // They know where the noise is.
@@ -803,7 +906,7 @@ export class Game {
     const at = up(1, 35.1, 9), b = this.callSuper(at.x, at.z, 0.5, 0);
     b.investigate(this.player.x, this.player.z);
     this.audio.speak(b, 'roar');
-    this.say('Keys on the stairs. Slow. He is not running any more.', 5);
+    this.say('Keys, on the stairs. It\'s coming back.', 5);
   }
 
   private updateRun(dt: number) {
@@ -812,7 +915,7 @@ export class Game {
       const exit = this.level.doors.find((d) => d.isExit)!;
       exit.barricaded = false; exit.open = true; this.level.setDoorVisual(exit);
       for (const k of this.people) { k.hurry = 4.4; k.walkTo(PLACES.bus.x, PLACES.bus.z, this); }
-      this.say('An engine, out past the park. The bus is running.', 5);
+      this.say('You can hear the bus, out past the park. Go!', 5);
       // A crowd along the way, never on the line itself, so there is always a way through.
       const path = nav.findPath(-8, 20, PLACES.bus.x, PLACES.bus.z, () => 1) ?? [];
       for (let i = 0; i < 14; i++) {
@@ -832,13 +935,16 @@ export class Game {
     }
   }
 
+  /** How far the night has gone: 0 is dark, 1 is first light. */
+  setNight(t: number) { this.dawn = t; this.setDawn(t); }
+  clearZombies() { for (const z of this.zombies) this.scene.remove(z.group); this.zombies.length = 0; this.boss = null; }
   /** First light: the cold moon warms and the fog lifts a little. */
   private setDawn(t: number) {
     const fog = this.scene.fog as THREE.FogExp2;
     fog.color.setHex(0x0a0f1a).lerp(DAWN, t); fog.density = 0.017 - 0.004 * t;
     this.moon.color.setHex(0x8fa6d8).lerp(SUN, t);
     this.level.sky.emissive.setHex(0xffffff).lerp(ROSE, t); this.level.sky.emissiveIntensity = 0.55 + 1.5 * t;
-    if (!this.storey) this.moon.intensity = 0.75 + 0.55 * t;
+    if (outdoors(this.storey)) this.moon.intensity = 0.75 + 0.55 * t;
   }
 
   private openStairs() {
@@ -871,18 +977,21 @@ export class Game {
 
   private useRadio() {
     if (this.radioUsed) return;
-    if (!this.items.has('battery')) { this.say('Dead. Not even a hiss. It needs a battery.', 4); return; }
+    if (!this.items.has('battery')) { this.say('No power. It needs a battery.', 4); return; }
     this.radioUsed = true;
     this.audio.powerUp();
     this.superStage = 4;
     this.callSuper(PLACES.hall.x, PLACES.hall.z, 0.6, 0.25).investigate(this.player.x, this.player.z);
     this.advanceStory();
-    this.say('"Marrow Court, this is the transit office. We hear you." Then keys, out in the corridor.', 7);
+    this.say('"Hello? Yes, we hear you! We have a bus, get here if you can!" Then keys, out in the corridor.', 7);
   }
 
   // ---- story steps and checkpoints ------------------------------------------------
   private advanceStory() {
-    while (!this.waveMode && STEPS[this.step].done(this)) if (STEPS[++this.step].checkpoint) this.saveCheckpoint();
+    while (!this.waveMode && STEPS[this.step].done(this)) {
+      this.acts.enter(STEPS[++this.step].id);
+      if (STEPS[this.step].checkpoint) this.saveCheckpoint();
+    }
   }
 
   private saveCheckpoint() {
@@ -893,10 +1002,11 @@ export class Game {
       time: this.time, kills: this.kills, shots: this.shots, hits: this.hits, headshots: this.headshots,
       fuel: this.fuelDelivered, power: this.powerOn,
       player: { x: p.x, z: p.z, yaw: p.yaw, health: p.health, mag: p.mag, reserve: p.reserve, boards: p.boards, fuel: p.fuel, weapon: p.weapon, light: p.flashlightOn,
-        ...(p.hasShotgun ? { shotgun: { mag: p.tube, reserve: p.shells } } : p.shells ? { shells: p.shells } : {}) },
+        ...(p.hasShotgun ? { shotgun: { mag: p.tube, reserve: p.shells } } : p.shells ? { shells: p.shells } : {}),
+        ...(p.bottles && { bottles: p.bottles }), ...(p.bandages && { bandages: p.bandages }), ...(p.hasAxe && { axe: true as const }) },
       taken: this.pickups.filter((k) => k.taken && !k.drop).map(pickKey), items: [...this.items], read: [...this.read], said: [...this.said], asked: this.batteryAsked, stage: this.superStage,
       doors: this.level.doors.map((d) => ({ name: d.name, open: d.open, barricaded: d.barricaded, locked: d.locked, tried: d.tried })),
-      zombies: this.zombies.filter((z) => z.state !== 'dead' && z.type !== 'boss').map((z) => ({ type: z.type, x: z.x, z: z.z, hp: z.hp, ...(z.pink && { pink: true as const }) })),
+      zombies: this.zombies.filter((z) => z.state !== 'dead' && !z.giant).map((z) => ({ type: z.type, x: z.x, z: z.z, hp: z.hp, ...(z.pink && { pink: true as const }), ...(z.was && { was: z.was }) })),
     };
     this.onCheckpoint?.(this.checkpoint);
   }
@@ -913,6 +1023,7 @@ export class Game {
     p.mag = Math.min(p.magSize, q.mag); p.reserve = Math.max(q.reserve, SAFE_ROUNDS - p.mag);
     p.boards = q.boards; p.fuel = q.fuel; p.weapon = q.weapon;
     p.hasShotgun = !!q.shotgun; p.tube = q.shotgun?.mag ?? 0; p.shells = q.shotgun?.reserve ?? q.shells ?? 0;
+    p.hasAxe = !!q.axe; p.bottles = q.bottles ?? 0; p.bandages = q.bandages ?? 0;
     p.flashlightOn = q.light;
     for (const k of this.pickups) if (s.taken.includes(pickKey(k))) { k.taken = true; k.mesh.visible = false; }
     this.items = new Set(s.items); this.read = new Set(s.read); this.said = new Set(s.said);
@@ -928,11 +1039,11 @@ export class Game {
     for (const k of s.zombies) {
       let at: Pt = k;
       if (Math.hypot(k.x - p.x, k.z - p.z) < SAFE_DIST || this.level.nav.isBlocked(k.x, k.z)) {
-        const f = floorAt(k.x, k.z), spots = f ? PLANS[f - 1].zombies.map((q) => { const u = up(f, q.x, q.z); return [u.x, u.z]; }) : [...SPAWNS.walkers, ...SPAWNS.runners];
+        const f = floorAt(k.x, k.z), spots = f === DEPOT || f === HARBOUR ? (f === DEPOT ? DEPOT_ZOMBIES : HARBOUR_ZOMBIES).map(([, x, z]) => { const u = up(f, x, z); return [u.x, u.z]; }) : f ? PLANS[f - 1].zombies.map((q) => { const u = up(f, q.x, q.z); return [u.x, u.z]; }) : [...SPAWNS.walkers, ...SPAWNS.runners];
         const far = spots.sort((a, b) => Math.hypot(b[0] - p.x, b[1] - p.z) - Math.hypot(a[0] - p.x, a[1] - p.z))[this.zombies.length % 3];
         at = this.level.nav.randomNear(far[0], far[1], 3, this.rnd) ?? { x: far[0], z: far[1] };
       }
-      const z = this.spawnZombie(k.type, at.x, at.z);
+      const z = this.spawnZombie(k.type, at.x, at.z, k.was);
       z.hp = Math.min(z.maxHp, k.hp);
       if (k.pink) z.paintPink();
     }
@@ -951,6 +1062,7 @@ export class Game {
     else if (s.step === 'hunt') this.callSuper(PLACES.hall.x, PLACES.hall.z, 0.6, 0.25).investigate(p.x, p.z);
     else if (s.step === 'final') this.lastFight();
     else if (s.stage === 2) this.superStage = 3;            // he does not wait beside a checkpoint
+    this.acts.enter(s.step, true);
     p.syncCamera(0);
     this.say('Back at the last checkpoint.');
   }
@@ -963,9 +1075,11 @@ export class Game {
     if (door !== this.heldDoor) { this.heldDoor = door; this.eT = 0; }
     if (!t) return;
     if (t.kind === 'gen') {
-      if (this.waveMode) this.prompt = 'E   Supplies • 3 credits for 12 rounds' + (p.hasShotgun ? ', 4 shells' : '') + ' and 30 health';
+      if (this.waveMode) this.prompt = 'E   Supplies • 3 credits for 12 rounds' + (p.hasShotgun ? ', 4 shells' : '') + ', 30 health, a fire bottle and a bandage';
       else if (!this.powerOn) this.prompt = p.fuel > 0 ? 'E   Pour fuel into the generator' : `Generator needs fuel (${this.fuelDelivered}/${FUEL_NEEDED})`;
-    } else if (t.kind === 'note') this.prompt = 'E   Read';
+    } else if (t.kind === 'use') this.prompt = t.use.prompt;
+    else if (t.kind === 'sneak') this.prompt = 'E   Take it down quietly';
+    else if (t.kind === 'note') this.prompt = 'E   Read';
     else if (t.kind === 'person') this.prompt = this.said.has(`${t.person.id}:met`) ? `E   Talk to ${nameOf(t.person.id)}` : 'E   Talk';
     else if (t.kind === 'radio') this.prompt = this.radioUsed ? '' : this.items.has('battery') ? 'E   Connect the battery and call' : 'The radio is dead. It needs a battery';
     else {
@@ -1034,13 +1148,16 @@ export class Game {
       else if (k.type === 'ammo') { const n = k.drop ?? 6; p.reserve += n; this.say(`Pistol ammo  +${n}`); }
       else if (k.type === 'shells') { const n = k.drop ?? 4; p.shells += n; this.say(`Shotgun shells  +${n}`); }
       else if (k.type === 'shotgun') this.takeShotgun();
+      else if (k.type === 'bottle') { if (p.bottles >= FIRE.max) continue; p.bottles++; this.say('Fire bottle. Press G to throw it.'); }
+      else if (k.type === 'bandage') { if (p.bandages >= BANDAGE.max) continue; p.bandages++; this.say('Bandage. Press H to use it.'); }
+      else if (k.type === 'axe') this.takeAxe();
       else if (k.type === 'board') { p.boards++; this.say('Board. Hold E at a door to barricade it.'); }
       else if (k.type === 'fuel') { p.fuel++; this.say('Fuel can. Carry it to the generator.'); }
       else this.items.add(k.type as Item);
       k.taken = true; k.mesh.visible = false;
       if (ITEMS.includes(k.type as Item)) {
         this.saveCheckpoint();
-        this.say({ key: 'Kiosk key, on a red tag.', cutters: 'Bolt cutters. They belong in the park shed.', flatkey: 'A key on a blue tag: 2C, FISH.', battery: 'The pump battery. Still charged.' }[k.type as Item] + '   Checkpoint reached', 5);
+        this.say({ key: 'Kiosk key, on a red tag.', cutters: 'Bolt cutters. They belong in the park shed.', flatkey: 'A key on a blue tag: 2C, FISH.', battery: 'The pump battery. Still charged.', fuse: 'A big fuse. This should fit the gate.', flare: 'A flare gun. One shot.' }[k.type as Item] + '   Checkpoint reached', 5);
       }
       if (k.type === 'battery' && this.superStage === 1) {
         // Wherever he has been, he comes down the stairs now.
@@ -1052,6 +1169,10 @@ export class Game {
       if (k.type === 'shotgun') {
         this.saveCheckpoint();
         this.say('Pump shotgun. Five in the tube, five to spare.   Checkpoint reached', 5);
+      }
+      if (k.type === 'axe') {
+        this.saveCheckpoint();
+        this.say('Fire axe. It is slow, but it hits hard.   Checkpoint reached', 5);
       }
       if (k.type === 'fuel') this.vfx.sparkle(k.x, 0.6, k.z, 3, 0.9, 0.5);
       else if (k.type === 'health') this.vfx.sparkle(k.x, 0.6, k.z, 2.6, 2.6, 2.3);
@@ -1083,6 +1204,7 @@ export class Game {
 
   update(dt: number) {
     if (this.phase !== 'playing') return;
+    if (this.acts.card) { this.wantFire = false; if ((this.acts.card.t -= dt) <= 0) this.acts.card = null; return; }
     if (this.note) { if (this.wantFire) { this.wantFire = false; this.note = null; } return; }
     if (this.talk) {
       if (this.wantFire) { this.wantFire = false; this.talk.press(); this.endTalk(); }
@@ -1115,7 +1237,9 @@ export class Game {
     p.update(dt, this.collidePlayer);
     if (p.weapon === 'shotgun' && cd > 0.59 && p.fireCd <= 0.59) this.audio.pump();
     this.syncStorey();
-    if (p.stepped) { this.audio.step(p.sprinting, !inCondo(p.x, p.z)); this.emitNoise(p.x, p.z, p.sprinting ? 9 : 3.5); }
+    if (p.stepped) { this.audio.step(p.sprinting, !inCondo(p.x, p.z)); if (!p.crouching) this.emitNoise(p.x, p.z, p.sprinting ? 9 : 3.5); }
+    this.moves.update(dt);
+    if (p.dead) return;
 
     if (p.reloadT > 0) {
       p.reloadT -= dt;
@@ -1127,9 +1251,10 @@ export class Game {
     }
     if (p.swingT > 0) {
       p.swingT -= dt;
-      if (!p.swingHit && p.swingT <= SWING_T - weapons.pipe.impact) { p.swingHit = true; this.meleeHit(); }
+      if (p.weapon === 'axe') { if (!p.swingHit && p.swingT <= CHOP.time - CHOP.at) { p.swingHit = true; this.moves.chop(); } }
+      else if (!p.swingHit && p.swingT <= SWING_T - weapons.pipe.impact) { p.swingHit = true; this.meleeHit(); }
     }
-    if (this.wantFire) { this.wantFire = false; this.attack(); }
+    if (this.wantFire && !this.moves.busy) { this.wantFire = false; this.attack(); }
     this.interaction(dt);
     // Nobody likes a torch in the face, and it washes them out.
     this.torch += ((this.prompt.startsWith('E   Talk') ? 0.3 : 1) - this.torch) * Math.min(1, dt * 6);
@@ -1143,6 +1268,7 @@ export class Game {
     separate(this);
     if (this.people.length) this.peopleFight(dt);
     for (const k of this.people) k.update(dt, this);
+    this.replaceTurned();
     for (let i = zs.length - 1; i >= 0; i--) if (zs[i].removed) { this.scene.remove(zs[i].group); zs.splice(i, 1); }
 
     for (const z of zs) if (z.state !== 'dead' && z.hp < z.maxHp * 0.5 && this.rnd() < dt * 3) this.vfx.drip(z.x, 1.1 * z.scale, z.z);
@@ -1235,14 +1361,17 @@ export class Game {
     return {
       phase: this.phase, time: this.time,
       wave: this.director.wave, completed: this.director.completed, credits: this.progress.credits,
-      player: { x: p.x, y: p.eyeY, z: p.z, yaw: p.yaw, pitch: p.pitch, health: p.health, stamina: p.stamina, weapon: p.weapon, ammo: p.mag, reserve: p.reserve, boards: p.boards, fuelCarried: p.fuel, items: [...this.items], god: p.god, dead: p.dead, reloading: p.reloadT > 0, shotgun: p.hasShotgun ? { mag: p.tube, reserve: p.shells } : null, shells: p.shells },
-      zombies: this.zombies.map((z) => ({ id: z.id, type: z.type, state: z.state, hp: z.hp, x: z.x, z: z.z, pink: z.pink })),
+      player: { x: p.x, y: p.eyeY, z: p.z, yaw: p.yaw, pitch: p.pitch, health: p.health, stamina: p.stamina, weapon: p.weapon, ammo: p.mag, reserve: p.reserve, boards: p.boards, fuelCarried: p.fuel, items: [...this.items], god: p.god, dead: p.dead, reloading: p.reloadT > 0, shotgun: p.hasShotgun ? { mag: p.tube, reserve: p.shells } : null, shells: p.shells,
+        axe: p.hasAxe, bottles: p.bottles, bandages: p.bandages, act: p.act, dodging: p.dodgeT > 0 },
+      fires: this.moves.fires.map((f) => ({ x: f.x, z: f.z, t: f.t })), flying: this.moves.flasks.length,
+      zombies: this.zombies.map((z) => ({ id: z.id, type: z.type, state: z.state, hp: z.hp, x: z.x, z: z.z, pink: z.pink, was: z.was, burning: z.burnT > 0 })),
       objective: { fuelDelivered: this.fuelDelivered, fuelNeeded: FUEL_NEEDED, powerOn: this.powerOn, bossSpawned: this.bossSpawned, bossDead: this.bossDead, superStage: this.superStage, siege: this.siegeT, step: STEPS[this.step].id },
       doors: this.level.doors.map((d) => ({ id: d.id, name: d.name, x: d.x, z: d.z, open: d.open, locked: d.locked, tried: d.tried, barricaded: d.barricaded, breakTimer: d.breakTimer })),
       pickups: this.pickups.filter((k) => !k.taken).map((k) => ({ type: k.type, x: k.x, z: k.z })),
       generator: { ...this.level.generator },
       storey: this.storey, kills: this.kills, note: this.note?.id ?? null, read: [...this.read],
-      people: this.people.map((k) => ({ id: k.id, x: k.x, z: k.z, state: k.state })),
+      people: this.people.map((k) => ({ id: k.id, x: k.x, z: k.z, state: k.state, turning: k.turning, bitten: k.bitten })),
+      card: this.acts.card?.name ?? null,
       said: [...this.said],
       talk: this.talk && { who: this.talk.who, node: this.talk.node, line: this.talk.lines[this.talk.line], replies: this.talk.asking ? this.talk.replies.map((r) => r.text) : [] },
     };
@@ -1261,10 +1390,13 @@ export class Game {
       case 'health': p.health = Math.min(p.maxHealth, p.health + 40); return true;
       case 'board': p.boards++; return true;
       case 'fuel': p.fuel++; return true;
-      case 'key': case 'cutters': case 'flatkey': case 'battery': this.items.add(name); return true;
+      case 'key': case 'cutters': case 'flatkey': case 'battery': case 'fuse': case 'flare': this.items.add(name); return true;
       case 'pipe': case 'pistol': p.weapon = name; return true;
       case 'shells': p.shells += 4; return true;
       case 'shotgun': this.takeShotgun(); return true;
+      case 'bottle': p.bottles = Math.min(FIRE.max, p.bottles + 1); return true;
+      case 'bandage': p.bandages = Math.min(BANDAGE.max, p.bandages + 1); return true;
+      case 'axe': this.takeAxe(); return true;
     }
     return false;
   }
@@ -1281,7 +1413,8 @@ export class Game {
       case 'down': this.inLobby = true; for (const k of this.people) { k.put(...POSTS[k.id]); k.stay(); } break;
       case 'siege': this.siegeT = SIEGE.end; break;
       case 'final': if (!this.boss) this.lastFight(); this.hurtZombie(this.boss!, 1e9); break;
-      case 'run': this.teleportPlayer(PLACES.bus.x, 0, PLACES.bus.z);
+      case 'run': this.teleportPlayer(PLACES.bus.x, 0, PLACES.bus.z); break;
+      default: this.acts.complete(STEPS[this.step].id);
     }
     this.advanceStory();
     return this.getState().objective;

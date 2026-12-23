@@ -32,6 +32,8 @@
   .lbl { font-size: 1.5cqh; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.8; font-style: italic; }
   #ammo { position: absolute; right: 2.5cqw; bottom: 3.5cqh; text-align: right; font-size: 4.2cqh; font-style: italic; text-shadow: 2px 2px 0 #000; }
   #ammo small { display: block; font-size: 1.7cqh; letter-spacing: 0.2em; opacity: 0.8; text-transform: uppercase; }
+  #ammo #kit { letter-spacing: 0.08em; text-transform: none; margin-top: 0.7cqh; opacity: 0.95; }
+  #ammo #kit:empty { display: none; }
   #objective { position: absolute; left: 2.5cqw; top: 3cqh; font-size: 2.3cqh; font-style: italic; text-shadow: 2px 2px 0 #000; max-width: 45cqw; }
   #objective b { color: #e9b44c; font-weight: normal; }
   #inv { position: absolute; right: 2.5cqw; top: 3cqh; font-size: 1.9cqh; text-align: right; text-shadow: 2px 2px 0 #000; letter-spacing: 0.08em; }
@@ -58,6 +60,9 @@
   #hold { position: absolute; left: 42%; right: 42%; top: 65.5%; height: 1cqh; border: 2px solid rgba(232,220,192,0.6); border-radius: 4px; overflow: hidden; }
   #hold > i { display: block; height: 100%; width: 0; background: #e9b44c; }
   #msg { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-size: 3cqh; font-style: italic; color: #f1e3b8; text-shadow: 2px 2px 0 #000; transition: opacity 0.4s; }
+  #card { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; background: #06070a; opacity: 0; visibility: hidden; transition: opacity .7s, visibility 0s .7s; }
+  #card.show { opacity: 1; visibility: visible; transition: opacity .12s; }
+  #cardAct { font-size: 2.6cqh; letter-spacing: .35em; text-transform: uppercase; color: #b8ab8c; } #cardName { font-size: 8cqh; } #cardWhen { font-size: 2.8cqh; font-style: italic; color: #b8ab8c; }
   #boss { position: absolute; left: 25%; right: 25%; top: 5cqh; text-align: center; }
   #boss .bar { height: 2cqh; }
   #boss .bar > i { background: linear-gradient(90deg, #4a0b08, #d1361f); }
@@ -110,6 +115,11 @@
   #tReload { right: 4cqw; bottom: 30cqh; width: 10cqh; height: 10cqh; }
   #tSwap { right: 13cqw; bottom: 24cqh; width: 10cqh; height: 10cqh; }
   #tLight { right: 4cqw; bottom: 46cqh; width: 9cqh; height: 9cqh; font-size: 1.8cqh; }
+  #tKick { right: 20.6cqw; bottom: 20cqh; width: 9.5cqh; height: 9.5cqh; font-size: 1.9cqh; }
+  #tDodge { right: 24.5cqw; bottom: 7cqh; width: 9.5cqh; height: 9.5cqh; font-size: 1.9cqh; }
+  #tBottle { right: 12.4cqw; bottom: 37cqh; width: 9.5cqh; height: 9.5cqh; font-size: 1.9cqh; }
+  #tBandage { right: 19.4cqw; bottom: 32.5cqh; width: 9.5cqh; height: 9.5cqh; font-size: 1.7cqh; }
+  .tb.none { opacity: 0.4; }
   #tPause { right: 2cqw; top: 9cqh; width: 8cqh; height: 8cqh; font-size: 1.8cqh; }
   #rotate { display: none; position: fixed; inset: 0; z-index: 9; background: #0b0d10; color: var(--bone); align-items: center; justify-content: center; text-align: center; font-style: italic; font-size: 20px; padding: 24px; }
   @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
@@ -153,9 +163,10 @@
     <div id="way"><div id="wayMark"><i></i><span id="wayTxt"></span></div></div>
     <div id="objective" class="rough"></div>
     <div id="inv"></div>
-    <div id="boss" class="hidden"><span class="rough">The Super</span><div class="bar"><i id="bossFill"></i></div></div>
+    <div id="boss" class="hidden"><span class="rough">Something big</span><div class="bar"><i id="bossFill"></i></div></div>
     <div id="msg" class="rough"></div>
     <div id="prompt"></div>
+    <div id="card"><div id="cardAct"></div><div id="cardName" class="rough"></div><div id="cardWhen"></div></div>
     <div id="note" class="hidden"><div id="noteSheet"><h3 id="noteTitle"></h3><div id="noteText"></div><div id="noteClose"></div></div></div>
     <div id="lockHint" class="hidden">Click the game to capture the mouse. Without capture: drag to look, arrow keys turn, Space attacks.</div>
     <div id="hold" class="hidden"><i id="holdFill"></i></div>
@@ -163,12 +174,13 @@
       <div class="lbl">Health</div><div class="bar" id="hp"><i id="hpFill"></i></div>
       <div class="lbl" style="margin-top:1cqh">Stamina</div><div class="bar" id="st"><i id="stFill"></i></div>
     </div>
-    <div id="ammo"><span id="ammoMain">12 / 24</span><small id="ammoSub">Pistol</small></div>
+    <div id="ammo"><span id="ammoMain">12 / 24</span><small id="ammoSub">Pistol</small><small id="kit"></small></div>
   </div>
   <div id="touch" class="layer hidden">
     <div id="stickBase" class="hidden"><div id="stickKnob"></div></div>
     <div class="tb" id="tFire">Fire</div><div class="tb" id="tUse">Use</div><div class="tb" id="tReload">Reload</div>
     <div class="tb" id="tSwap">Swap</div><div class="tb on" id="tLight">Light</div><div class="tb" id="tPause">II</div>
+    <div class="tb" id="tKick">Kick</div><div class="tb" id="tDodge">Dodge</div><div class="tb none" id="tBottle">Bottle</div><div class="tb none" id="tBandage">Bandage</div>
   </div>
   <div id="talk" class="hidden"><div id="talkBox"><div id="talkName"></div><p id="talkLine"></p><div id="talkReplies"></div><div id="talkMore"></div></div></div>
   <div id="bench" class="layer hidden"></div>
@@ -183,14 +195,14 @@
     </div>
     <div><button id="continueBtn" class="hidden">Continue</button><button id="startBtn">Play</button><button id="titleSettings">Settings</button><button id="showCredits">Credits</button></div>
     <div id="titleBest"></div>
-    <p class="keys touchOnly">Left thumb: move (push to the rim to sprint) &middot; Right thumb: drag to look &middot; Fire, Use (hold at a door to barricade), Reload, Swap weapon, Light</p>
-    <p class="keys deskOnly controls">WASD move &middot; Mouse look (or drag / arrow keys) &middot; Shift sprint &middot; Click or Space attack &middot; R reload &middot; 1/2/3 weapons &middot; E interact (hold at a door to barricade) &middot; F flashlight &middot; Esc pause &middot; F2 plain render &middot; F3 benchmark</p>
+    <p class="keys touchOnly">Left thumb: move (push to the rim to sprint) &middot; Right thumb: drag to look &middot; Fire, Use (hold at a door to barricade), Reload, Swap weapon, Light, Kick, Dodge, Bottle (throw), Bandage</p>
+    <p class="keys deskOnly controls">WASD move &middot; Mouse look (or drag / arrow keys) &middot; Shift sprint &middot; Click or Space attack &middot; R reload &middot; 1/2/3/4 weapons &middot; V kick &middot; Q dodge &middot; G fire bottle &middot; H bandage &middot; E interact (hold at a door to barricade) &middot; F flashlight &middot; Esc pause &middot; F2 plain render &middot; F3 benchmark</p>
   </div>
   <div id="pause" class="screen hidden">
     <h2 class="rough">Paused</h2>
     <p id="pauseObj"></p>
     <div><button id="resumeBtn" class="rough">Resume</button><button id="pauseSettings">Settings</button><button id="pauseCheckpoint" class="hidden">Last checkpoint</button><button id="quitBtn">Quit to title</button><button id="restartBtn" class="rough">Restart</button></div>
-    <p class="keys deskOnly controls">WASD move &middot; Mouse look &middot; Shift sprint &middot; Click/Space attack &middot; R reload &middot; 1/2/3 weapons &middot; E interact &middot; F flashlight</p>
+    <p class="keys deskOnly controls">WASD move &middot; Mouse look &middot; Shift sprint &middot; Click/Space attack &middot; R reload &middot; 1/2/3/4 weapons &middot; V kick &middot; Q dodge &middot; G fire bottle &middot; H bandage &middot; E interact &middot; F flashlight</p>
     <p class="keys deskOnly">F3 runs a benchmark and picks the best paint quality for this machine.</p>
   </div>
   <dialog id="credits" aria-labelledby="creditsHeading">
@@ -224,7 +236,7 @@
   </div>
   <div id="win" class="screen hidden">
     <h2 class="rough">You Made It Out</h2>
-    <p id="winText" class="rough">The doors fold shut behind you. Nobody on the bus says anything until the park is out of sight.</p>
+    <p id="winText" class="rough">You made it onto the ferry.</p>
     <div class="stats" id="winStats"></div>
     <p class="record" id="winBest"></p>
     <button id="againBtn" class="rough">Play again</button>

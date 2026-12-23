@@ -4,6 +4,7 @@ import { pollPad } from './pad';
 import * as THREE from 'three';
 import { Game } from './game';
 import type { WeaponId } from './player';
+import type { ZType } from './zombies';
 import { loadSave, storeSave, clearSave, type Save } from './story';
 import { Painter, PRESETS, PRESET_ORDER, MIN_STROKES, OUT_W, OUT_H, adaptStep, strokeTotal, recommendPreset, type PresetName } from './painter';
 import { UI } from './ui';
@@ -73,7 +74,7 @@ if (testMode || reviewMode) painter.adaptive = false;
 (window as any).__game = {
   getState: () => game.getState(),
   teleportPlayer: (x: number, y: number, z: number) => game.teleportPlayer(x, y, z),
-  spawnZombie: (type: 'walker' | 'runner' | 'brute' | 'boss', x: number, z: number) => {
+  spawnZombie: (type: ZType, x: number, z: number) => {
     const zb = game.spawnZombie(type, x, z);
     zb.yaw = Math.atan2(game.player.x - x, game.player.z - z); // spawned facing the player
     return zb.id;
@@ -90,6 +91,10 @@ if (testMode || reviewMode) painter.adaptive = false;
   switchWeapon: (w: WeaponId) => game.switchWeapon(w),
   cycleWeapon: () => game.cycleWeapon(),
   reload: () => game.reload(),
+  kick: () => game.moves.kick(),
+  dodge: () => game.moves.dodge(),
+  throwBottle: () => game.moves.throwBottle(),
+  bandage: () => game.moves.bandage(),
   interact: () => game.tap(),
   /** Hear the person out, then give reply `i`. */
   choose: (i: number) => { while (game.talk && !game.talk.asking) game.interactPress(); game.interactRelease(); return game.choose(i); },
@@ -252,6 +257,11 @@ addEventListener('keydown', (e) => {
   else if (code === 'Digit1') game.switchWeapon('pipe');
   else if (code === 'Digit2') game.switchWeapon('pistol');
   else if (code === 'Digit3') game.switchWeapon('shotgun');
+  else if (code === 'Digit4') game.switchWeapon('axe');
+  else if (code === 'KeyV') game.moves.kick();
+  else if (code === 'KeyQ') game.moves.dodge();
+  else if (code === 'KeyG') game.moves.throwBottle();
+  else if (code === 'KeyH') game.moves.bandage();
   else if (code === 'KeyF') game.player.flashlightOn = !game.player.flashlightOn;
 });
 addEventListener('keyup', (e) => {
@@ -311,6 +321,10 @@ tbtn('tFire', () => { game.wantFire = true; });
 tbtn('tUse', () => game.interactPress(), () => game.interactRelease());
 tbtn('tReload', () => { game.reload(); });
 tbtn('tSwap', () => game.cycleWeapon());
+tbtn('tKick', () => { game.moves.kick(); });
+tbtn('tDodge', () => { game.moves.dodge(); });
+tbtn('tBottle', () => { game.moves.throwBottle(); });
+tbtn('tBandage', () => { game.moves.bandage(); });
 tbtn('tLight', () => { game.player.flashlightOn = !game.player.flashlightOn; $('tLight').classList.toggle('on', game.player.flashlightOn); });
 tbtn('tPause', () => { resetStick(); lookId = -1; game.pause(); });
 
@@ -415,6 +429,7 @@ function frame(now: number) {
   player.invertY = settings.invertY;
   player.bobEnabled = settings.bob && !settings.reducedMotion;
   player.kickEnabled = settings.fov && !settings.reducedMotion;
+  player.tiltEnabled = !settings.reducedMotion;
   player.shakeScale = settings.reducedMotion ? 0 : settings.feedback * (settings.reducedShake ? 0.2 : 1);
   if (!testMode && !reviewMode) {
     pollPad(game, dt);

@@ -1,13 +1,14 @@
 import * as THREE from 'three';
-import { mat, uniqueMat, boxGeo, markFigure } from './materials';
+import { mat, uniqueMat, boxGeo, markFigure, mulberry32 } from './materials';
 import { attach, stepFoot, lerpAngle, smooth, unit, taper, type Foot, type Legs } from './zombies';
 import { bring, floorAt, heightAt, inCore, warp, OFFSET } from './floors';
 import { PLANS, type Dir } from './condo/plan';
 import type { Game } from './game';
 import type { Pt } from './nav';
 
-export type PersonId = 'nurse' | 'student' | 'groundskeeper';
-export type PersonState = 'idle' | 'walk' | 'follow' | 'talk';
+export type PersonId = 'nurse' | 'student' | 'groundskeeper' | 'driver' | 'mechanic' | 'conductor' | 'cleaner';
+export const PERSON_IDS: readonly PersonId[] = ['nurse', 'student', 'groundskeeper', 'driver', 'mechanic', 'conductor', 'cleaner'];
+export type PersonState = 'idle' | 'walk' | 'follow' | 'guard' | 'talk';
 
 export const PERSON_R = 0.35;
 /** How near the player must be to be looked at, to be spoken to, and where a follower stops. */
@@ -24,11 +25,25 @@ const cube = boxGeo(1, 1, 1);
 const SHADE = 0.5, tone = new THREE.Color();
 type Part = THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
 
+/** Seconds into the change: until when they stagger, go down, have fits, lie still on their knees and get up again. */
+const CHANGE = { stagger: 1.1, down: 1.75, fits: 3.4, still: 4.1, rise: 5.2 };
+/** When each fit strikes, and where it throws the head: turned, tilted, nodding. The fourth is the big one, bent over backwards. */
+const FITS = [[1.78, 0.9, 0.45, 0.1], [1.98, -0.8, -0.6, -0.3], [2.22, 1.1, 0.2, 0.3], [2.5, -0.25, 0.3, -0.85], [2.9, -1.1, 0.6, 0], [3.02, 0.9, -0.55, -0.35], [3.2, -0.5, 0.65, 0.3]];
+const BIG_FIT = 3;
+/** From here on the crowd of the dead draws the body, so nothing changes at the moment the zombie takes over. */
+const UNDEAD = 2.5 / CHANGE.rise;
+/** Dead skin, the grime on everything else, and the faint eyes of the other zombies. */
+const DEAD_SKIN = new THREE.Color(0x53684a), GRIME = new THREE.Color(0x2a2619), PALE = new THREE.Color(0xb3aa94), DEAD_EYE = 0x74642a;
+
+/** Room for eight people and what they have dropped. */
+const SLOTS = 8 * 60;
 /** Everybody on the player's storey in three draws: cloth, smooth blocks and small square things. */
+const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0);
 export class PeopleBatch {
-  private cloth = new THREE.InstancedMesh(taper, markFigure(uniqueMat(0xffffff, 'grunge')), 90);
-  private smooth = new THREE.InstancedMesh(taper, markFigure(uniqueMat(0xffffff)), 90);
-  private small = new THREE.InstancedMesh(cube, this.smooth.material, 90);
+  private warm = 3;
+  private cloth = new THREE.InstancedMesh(taper, markFigure(uniqueMat(0xffffff, 'grunge')), SLOTS);
+  private smooth = new THREE.InstancedMesh(taper, markFigure(uniqueMat(0xffffff)), SLOTS);
+  private small = new THREE.InstancedMesh(cube, this.smooth.material, SLOTS);
   private meshes = [this.cloth, this.smooth, this.small];
 
   constructor(scene: THREE.Scene) {
@@ -42,20 +57,13 @@ export class PeopleBatch {
     }
   }
 
-  sync(people: Person[], eye: Pt) {
+  /** `litter` is what lies about of people who are gone. */
+  sync(people: Person[], eye: Pt, litter: Person[] = []) {
     for (const mesh of this.meshes) mesh.count = 0;
-    for (const p of people) {
-      const by = bring(eye, p);
-      if (floorAt(p.x, p.z) !== floorAt(eye.x, eye.z) && !by.y) continue;   // another storey, out of sight
-      p.root.position.set(p.x + by.x, heightAt(p.x, p.z) + by.y, p.z + by.z);
-      p.root.updateMatrixWorld();
-      for (const part of p.parts) {
-        if (!part.parent!.visible) continue;
-        const mesh = part.geometry === cube ? this.small : part.material.map ? this.cloth : this.smooth;
-        mesh.setColorAt(mesh.count, tone.copy(part.material.color).multiplyScalar(SHADE));
-        mesh.setMatrixAt(mesh.count++, part.matrixWorld);
-      }
-    }
+    for (const p of people) this.add(p, eye);
+    for (const p of litter) this.add(p, eye);
+    // Drawn at no size during the first frames, so that meeting somebody later does not wait for the shader.
+    if (this.warm > 0 && !this.cloth.count) { this.warm--; for (const mesh of this.meshes) { mesh.setMatrixAt(0, NOWHERE); mesh.count = 1; } }
     for (const mesh of this.meshes) {
       mesh.visible = mesh.count > 0;
       if (!mesh.visible) continue;
@@ -64,6 +72,21 @@ export class PeopleBatch {
         data.addUpdateRange(0, mesh.count * data.itemSize);
         data.needsUpdate = true;
       }
+    }
+  }
+  private add(p: Person, eye: Pt) {
+    if (!p.settle(eye)) return;
+    if (!p.undead) this.draw(p.parts, p.tones);
+    this.draw(p.things, p.thingTones);
+  }
+  private draw(parts: Part[], tones: THREE.Color[]) {
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+      if (!part.parent!.visible) continue;
+      const mesh = part.geometry === cube ? this.small : part.material.map ? this.cloth : this.smooth;
+      if (mesh.count >= SLOTS) continue;
+      mesh.setColorAt(mesh.count, tones[i]);
+      mesh.setMatrixAt(mesh.count++, part.matrixWorld);
     }
   }
 }
@@ -78,10 +101,26 @@ const LEAN = 0, TWIST = 1, ROLL = 2, DROP = 3, NOD = 4, TURN = 5, TILT = 6;
 const ARM_L = 7, OUT_L = 8, IN_L = 9, ELBOW_L = 10, ARM_R = 11, OUT_R = 12, IN_R = 13, ELBOW_R = 14, SWAY = 15, JOINTS = 16;
 
 const spot: Pt = { x: 0, z: 0 };
+/** How things lie on the floor: on their back, or a long handle on its side. */
+const FLAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0.5)), FLAT_POLE = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.35, Math.PI / 2 - 0.02));
 
 export class Person {
   root = new THREE.Group();
-  parts: Part[] = [];
+  /** The body with its clothes, and apart from it whatever is in the hands. Colours are those drawn. */
+  parts: Part[] = []; tones: THREE.Color[] = [];
+  things: Part[] = []; thingTones: THREE.Color[] = [];
+  /** Bitten: it shows more and more. Nothing happens until `turn` is called. */
+  bitten = false;
+  /** 0 is well, 1 is as ill as anybody still standing gets. */
+  ill = 0;
+  /** The change: 0 before it, then up to 1. */
+  turning = 0;
+  /** The change is over, and a zombie should stand here instead. */
+  get turned() { return this.turning >= 1; }
+  /** Did they turn here, rather than come out of a save? */
+  get awake() { return this.posed; }
+  /** Drawn with the dead by now. */
+  get undead() { return this.turning >= UNDEAD; }
   state: PersonState = 'idle';
   /** Metres per second when running for it; 0 keeps the usual walk. */
   hurry = 0;
@@ -103,9 +142,19 @@ export class Person {
   private footL = new THREE.Group(); private footR = new THREE.Group();
   /** What the hands are busy with: a clipboard, a radio, a spade. */
   private thing = new THREE.Group();
+  /** A rag tied round the bitten arm, the eyes afterwards, and something that swings from the neck. */
+  private wrap = new THREE.Group(); private deadEyes = new THREE.Group(); private dangle = new THREE.Group();
+  private torso!: THREE.Mesh; private skull!: THREE.Mesh; private skin = 0;
+  /** Half the distance between the hips. */
+  private hipW = 0.09;
+  /** Leans on a long handle that stands on the floor: Mr. Okafor's spade, Joy's mop. */
+  private readonly staff: boolean;
+  private turnT = 0; private fits = 0; private coughT = 4; private coughing = 9; private tripT = 5; private painted = -1;
+  private kneel = { l: 0, r: 0 };
+  private dropT = -1; private dropY = 0; private dropQ = new THREE.Quaternion();
 
   private pose = new Float32Array(JOINTS); private goal = new Float32Array(JOINTS); private posed = false;
-  private clock: number; private talkT = 9; private fright = 0; private frightT = 9; private phase = 0; private stride = 0; private span = 0; private carry = 0; private turning = 0;
+  private clock: number; private talkT = 9; private fright = 0; private frightT = 9; private phase = 0; private stride = 0; private span = 0; private carry = 0; private pivot = 0;
   private drawnX = 0; private drawnZ = 0;
 
   private path: Pt[] | null = null; private pathI = 0; private pathBuffer: Pt[] = []; private points: Pt[] = [];
@@ -121,22 +170,26 @@ export class Person {
     this.root.rotation.order = 'YXZ';
     for (const arm of [this.armL, this.armR]) arm.rotation.order = 'XZY'; // the twist runs along the upper arm
     this.upper.position.y = LEGS.hip;
-    this.head.add(this.eyes, this.mouth);
+    this.staff = id === 'groundskeeper' || id === 'cleaner';
+    this.head.add(this.eyes, this.mouth, this.deadEyes); this.upper.add(this.dangle);
     this.armL.add(this.foreL); this.armR.add(this.foreR);
     this.upper.add(this.head, this.armL, this.armR);
     this.root.add(this.upper, this.legL, this.legR);
-    if (id === 'nurse') this.buildNurse(); else if (id === 'student') this.buildStudent(); else this.buildGroundskeeper();
-    this.root.traverse((o) => { if (o instanceof THREE.Mesh) this.parts.push(o as Part); });
+    ({ nurse: this.buildNurse, student: this.buildStudent, groundskeeper: this.buildGroundskeeper, driver: this.buildDriver, mechanic: this.buildMechanic, conductor: this.buildConductor, cleaner: this.buildCleaner })[id].call(this);
+    this.buildSigns();
+    const held = new Set<THREE.Object3D>(); this.thing.traverse((o) => held.add(o));
+    this.root.traverse((o) => { if (o instanceof THREE.Mesh) { const mine = !held.has(o); (mine ? this.parts : this.things).push(o as Part); (mine ? this.tones : this.thingTones).push((o as Part).material.color.clone().multiplyScalar(SHADE)); } });
     this.drawnX = x; this.drawnZ = z;
   }
 
   // ---- bodies ------------------------------------------------------------------
   /** Limbs, neck, skull and face. Everybody has the same bones; `w` is the breadth of the shoulders. */
-  private frame(skin: number, sleeve: number, cuff: number, legs: number, shoe: number, w: number, thick: number) {
-    const flesh = mat(skin), dark = mat(0x1d1512), white = mat(0xd8cdb8), arm = mat(sleeve, 'grunge'), leg = mat(legs, 'grunge');
+  private frame(skin: number, sleeve: number, cuff: number, legs: number, shoe: number, w: number, thick: number, lower = sleeve, hand = skin) {
+    this.skin = skin;
+    const flesh = mat(skin), dark = mat(0x1d1512), white = mat(0xd8cdb8), arm = mat(sleeve, 'grunge'), low = lower === skin ? flesh : mat(lower, 'grunge'), palm = mat(hand), leg = mat(legs, 'grunge');
     attach(this.upper, flesh, 0.13, 0.16, 0.13, 0, 0.61, 0.005);
     this.head.position.set(0, 0.68, 0.015);
-    attach(this.head, flesh, 0.225, 0.29, 0.25, 0, 0.11, 0.005);
+    this.skull = attach(this.head, flesh, 0.225, 0.29, 0.25, 0, 0.11, 0.005);
     attach(this.head, flesh, 0.17, 0.12, 0.17, 0, 0.0, 0.035);
     attach(this.head, flesh, 0.042, 0.075, 0.06, 0, 0.09, 0.135, -0.2);
     for (const s of [-1, 1]) attach(this.head, flesh, 0.035, 0.07, 0.05, s * 0.115, 0.1, 0);
@@ -151,10 +204,10 @@ export class Person {
       a.position.set(s * w / 2, 0.5, 0);
       attach(a, arm, 0.145 * thick, 0.37, 0.155 * thick, 0, -0.13, 0);
       fore.position.y = -0.29;
-      attach(fore, arm, 0.115 * thick, 0.27, 0.125 * thick, 0, -0.11, 0);
-      attach(fore, mat(cuff, 'grunge'), 0.12 * thick, 0.06, 0.13 * thick, 0, -0.23, 0);
-      attach(fore, flesh, 0.085, 0.13, 0.055, 0, -0.31, 0.01);
-      attach(fore, flesh, 0.03, 0.075, 0.035, -s * 0.045, -0.28, 0.03, 0, 0, -s * 0.4);
+      attach(fore, low, 0.115 * thick, 0.27, 0.125 * thick, 0, -0.11, 0);
+      attach(fore, cuff === skin ? flesh : mat(cuff, 'grunge'), 0.12 * thick, 0.06, 0.13 * thick, 0, -0.23, 0);
+      attach(fore, palm, 0.085, 0.13, 0.055, 0, -0.31, 0.01);
+      attach(fore, palm, 0.03, 0.075, 0.035, -s * 0.045, -0.28, 0.03, 0, 0, -s * 0.4);
     }
     for (const [l, knee, foot, s] of [[this.legL, this.kneeL, this.footL, 1], [this.legR, this.kneeR, this.footR, -1]] as const) {
       l.position.x = s * 0.095 * thick;
@@ -171,7 +224,7 @@ export class Person {
   private buildNurse() {
     const wool = mat(0xc28b34, 'grunge'), scrubs = mat(0x4fa39a, 'grunge'), hair = mat(0x2b2220), up = this.upper;
     this.frame(0xa26d4c, 0xc28b34, 0xa9762a, 0x458f87, 0xd9d2c2, 0.36, 0.86);
-    attach(up, scrubs, 0.31, 0.6, 0.2, 0, 0.3, 0.01);
+    this.torso = attach(up, scrubs, 0.31, 0.6, 0.2, 0, 0.3, 0.01);
     attach(up, scrubs, 0.32, 0.26, 0.23, 0, 0, 0);
     // two open fronts, a back panel, and the hem hanging below the hips
     for (const s of [-1, 1]) {
@@ -204,7 +257,7 @@ export class Person {
   private buildStudent() {
     const hood = mat(0x7d6cb0, 'grunge'), rib = mat(0x62539a, 'grunge'), hair = mat(0x4a2c1c), can = mat(0xe3d6b4), up = this.upper;
     this.frame(0xc8946c, 0x7d6cb0, 0x62539a, 0x3a4b66, 0xc9c2b0, 0.4, 0.95);
-    attach(up, hood, 0.41, 0.56, 0.27, 0, 0.32, 0);
+    this.torso = attach(up, hood, 0.41, 0.56, 0.27, 0, 0.32, 0);
     attach(up, rib, 0.36, 0.11, 0.25, 0, 0.045, 0);
     attach(up, mat(0x3a4b66, 'grunge'), 0.3, 0.2, 0.21, 0, -0.03, 0);
     attach(up, rib, 0.24, 0.14, 0.05, 0, 0.17, 0.125);
@@ -238,7 +291,8 @@ export class Person {
   private buildGroundskeeper() {
     const vest = mat(0xd87a26, 'grunge'), band = mat(0xd9d6b8), shirt = mat(0x5a6b4a, 'grunge'), cap = mat(0x2f6a45, 'grunge'), grey = mat(0xb4aca0), up = this.upper;
     this.frame(0x6a4630, 0x5a6b4a, 0x4c5b3e, 0x6f624c, 0x4a3526, 0.47, 1.12);
-    attach(up, shirt, 0.42, 0.58, 0.26, 0, 0.32, 0);
+    this.hipW = 0.107;
+    this.torso = attach(up, shirt, 0.42, 0.58, 0.26, 0, 0.32, 0);
     attach(up, shirt, 0.3, 0.12, 0.2, 0, 0.545, 0);
     attach(up, mat(0x6f624c, 'grunge'), 0.37, 0.24, 0.27, 0, 0, 0);
     for (const s of [-1, 1]) {
@@ -261,6 +315,132 @@ export class Person {
     this.root.add(this.thing);
   }
 
+  /** Nena: stocky, a teal uniform shirt with short sleeves, a peaked navy cap, and the depot keys on a yellow lanyard. */
+  private buildDriver() {
+    const skin = 0xa8714e, teal = mat(0x2a9aa0, 'grunge'), deep = mat(0x1f6f76, 'grunge'), navy = mat(0x232c44, 'grunge'), hair = mat(0x2a1c18), lace = mat(0xf0b62e), up = this.upper, brass = mat(0xe0b050);
+    this.frame(skin, 0x2a9aa0, skin, 0x2b3350, 0x1c1a1c, 0.47, 1.16, skin);
+    this.hipW = 0.11; this.root.scale.setScalar(0.94);
+    this.torso = attach(up, teal, 0.46, 0.58, 0.31, 0, 0.32, 0);
+    attach(up, teal, 0.46, 0.3, 0.35, 0, 0.13, 0.012);
+    attach(up, teal, 0.3, 0.12, 0.2, 0, 0.55, 0);
+    attach(up, navy, 0.42, 0.22, 0.32, 0, -0.02, 0);
+    attach(up, mat(0x171316), 0.43, 0.05, 0.345, 0, 0.045, 0.004, 0, 0, 0, cube); attach(up, mat(0xb9b2a0), 0.06, 0.05, 0.02, 0, 0.045, 0.178, 0, 0, 0, cube);
+    attach(up, deep, 0.025, 0.42, 0.016, 0, 0.32, 0.163, 0, 0, 0, cube);
+    for (const s of [-1, 1]) {
+      attach(up, mat(0xd9d5c6), 0.1, 0.05, 0.05, s * 0.06, 0.575, 0.115, 0.3, 0, s * -0.55, cube);          // open collar
+      attach(up, navy, 0.12, 0.025, 0.13, s * 0.19, 0.592, 0, 0, 0, s * -0.22, cube);                      // epaulettes
+      attach(s > 0 ? this.armL : this.armR, deep, 0.176, 0.045, 0.186, 0, -0.26, 0, 0, 0, 0, cube);          // hem of the short sleeve
+      attach(up, lace, 0.022, 0.31, 0.014, s * 0.05, 0.44, 0.158, 0.06, 0, s * -0.3, cube);
+      attach(this.head, hair, 0.05, 0.21, 0.17, s * 0.112, 0.08, -0.02, 0, 0, s * 0.06);
+      attach(this.head, hair, 0.052, 0.013, 0.02, s * 0.053, 0.158, 0.122, 0, 0, s * -0.1, cube);
+    }
+    attach(up, mat(0xe6dfcf), 0.09, 0.05, 0.014, 0.125, 0.4, 0.158, 0, 0, 0, cube);                          // name plate
+    attach(this.head, hair, 0.235, 0.24, 0.11, 0, 0.09, -0.095);
+    attach(this.head, navy, 0.26, 0.09, 0.28, 0, 0.215, 0, 0, 0, 0);
+    attach(this.head, navy, 0.33, 0.08, 0.33, 0, 0.285, -0.005, 0.1);
+    attach(this.head, mat(0x2a9aa0), 0.255, 0.035, 0.27, 0, 0.215, 0.004, 0, 0, 0, cube);
+    attach(this.head, mat(0x14151b), 0.22, 0.02, 0.13, 0, 0.19, 0.175, 0.28, 0, 0, cube);
+    attach(this.head, brass, 0.05, 0.05, 0.02, 0, 0.25, 0.148, 0, 0, 0, cube);
+    this.dangle.position.set(0, 0.3, 0.172);
+    attach(this.dangle, brass, 0.075, 0.075, 0.02, 0, -0.03, 0, 0, 0, 0.78, cube);
+    for (const [x, turn] of [[-0.035, -0.35], [0.005, 0.05], [0.04, 0.4]]) attach(this.dangle, x < 0.01 && x > 0 ? mat(0xb9c0c2) : brass, 0.026, 0.12, 0.012, x, -0.11, 0.004, 0, 0, turn, cube);
+    attach(this.foreL, mat(0x1c1a1c), 0.13, 0.03, 0.13, 0, -0.225, 0, 0, 0, 0, cube); attach(this.foreL, mat(0xd9d5c6), 0.02, 0.045, 0.05, 0.07, -0.225, 0, 0, 0, 0, cube);
+  }
+
+  /** Ben: oily navy coveralls with the sleeves rolled, a red rag over one shoulder, and a cloth tied round the forearm he keeps out of sight. */
+  private buildMechanic() {
+    const skin = 0xb07f5a, navy = mat(0x2d4779, 'grunge'), dark = mat(0x1e3056, 'grunge'), hair = mat(0x1f1a18), rag = mat(0xc8402c, 'grunge'), oil = mat(0x10131a), steel = mat(0xb4bdc0), up = this.upper;
+    this.frame(skin, 0x2d4779, skin, 0x2d4779, 0x7a5230, 0.46, 1.08, skin);
+    this.hipW = 0.103; this.root.scale.setScalar(1.02);
+    this.torso = attach(up, navy, 0.43, 0.58, 0.27, 0, 0.32, 0);
+    attach(up, navy, 0.38, 0.34, 0.26, 0, 0.06, 0); attach(up, navy, 0.29, 0.12, 0.19, 0, 0.55, 0);
+    attach(up, dark, 0.385, 0.05, 0.27, 0, 0.09, 0, 0, 0, 0, cube);
+    attach(up, steel, 0.016, 0.5, 0.014, 0, 0.33, 0.137, 0, 0, 0, cube);
+    for (const s of [-1, 1]) {
+      attach(up, dark, 0.11, 0.1, 0.05, s * 0.07, 0.56, 0.085, 0.25, 0, s * -0.5);
+      attach(s > 0 ? this.armL : this.armR, dark, 0.18, 0.08, 0.19, 0, -0.29, 0);                             // rolled sleeve
+      attach(this.head, hair, 0.05, 0.018, 0.022, s * 0.053, 0.158, 0.122, 0, 0, s * 0.1, cube);
+      attach(this.head, hair, 0.022, 0.1, 0.07, s * 0.112, 0.13, 0.035);
+    }
+    attach(up, mat(0xe6dfcf), 0.1, 0.05, 0.012, -0.11, 0.41, 0.138, 0, 0, 0, cube);
+    attach(up, dark, 0.11, 0.12, 0.014, 0.11, 0.24, 0.136, 0, 0, 0, cube); attach(up, steel, 0.022, 0.13, 0.014, 0.1, 0.31, 0.142, 0, 0, 0.12, cube);
+    for (const [x, y, w, h] of [[-0.09, 0.2, 0.11, 0.1], [-0.13, 0.12, 0.07, 0.06], [0.06, 0.13, 0.08, 0.05]]) attach(up, oil, w, h, 0.012, x, y, 0.136, 0, 0, x * 4, cube);
+    attach(this.legL, oil, 0.1, 0.13, 0.012, 0, -0.26, 0.108, 0, 0, 0.2, cube); attach(this.kneeR, oil, 0.1, 0.1, 0.012, 0, -0.06, 0.088, 0, 0, -0.3, cube);
+    // the rag: over the left shoulder, a long end in front and a short one behind
+    attach(up, rag, 0.15, 0.06, 0.29, 0.135, 0.605, 0.005, 0, 0, -0.18);
+    attach(up, rag, 0.15, 0.31, 0.035, 0.14, 0.46, 0.15, 0.06, 0, 0.06); attach(up, rag, 0.14, 0.24, 0.035, 0.14, 0.49, -0.145);
+    attach(up, mat(0xe6cfae), 0.13, 0.03, 0.04, 0.147, 0.35, 0.156, 0, 0, 0.06, cube);
+    attach(this.head, hair, 0.235, 0.1, 0.26, 0, 0.235, -0.01); attach(this.head, hair, 0.23, 0.15, 0.08, 0, 0.15, -0.1);
+    attach(this.head, hair, 0.12, 0.038, 0.045, 0, 0.046, 0.132);
+    attach(this.head, oil, 0.05, 0.03, 0.01, 0.075, 0.075, 0.125, 0, 0.3, 0.4, cube);
+  }
+
+  /** Carlo: thin, a maroon waistcoat over a white shirt, a strap from the shoulder to the ticket pouch, hair combed up. */
+  private buildConductor() {
+    const wine = mat(0x9c2440, 'grunge'), back = mat(0x74192e, 'grunge'), white = mat(0xddd5c0, 'grunge'), black = mat(0x1d1d24), hair = mat(0x3a2419), hide = mat(0xb07a3c, 'grunge'), brass = mat(0xe0b050), up = this.upper;
+    this.frame(0xc7946c, 0xddd5c0, 0xc4bba4, 0x26282f, 0x2c1b14, 0.36, 0.8);
+    this.hipW = 0.08; this.root.scale.setScalar(1.03);
+    this.torso = attach(up, white, 0.31, 0.58, 0.19, 0, 0.31, 0);
+    attach(up, mat(0x26282f, 'grunge'), 0.28, 0.22, 0.19, 0, -0.01, 0);
+    attach(up, back, 0.325, 0.5, 0.07, 0, 0.3, -0.08);
+    attach(up, black, 0.045, 0.24, 0.018, 0, 0.43, 0.105, 0.03, 0, 0, cube); attach(up, black, 0.055, 0.045, 0.03, 0, 0.56, 0.095, 0, 0, 0, cube);
+    for (const s of [-1, 1]) {
+      attach(up, wine, 0.14, 0.45, 0.225, s * 0.1, 0.29, 0.005, 0, 0, s * -0.06);
+      attach(up, wine, 0.07, 0.1, 0.18, s * 0.06, 0.05, 0.02, 0, 0, s * 0.5);                                // points of the waistcoat
+      attach(up, white, 0.07, 0.05, 0.04, s * 0.045, 0.585, 0.085, 0.3, 0, s * -0.5, cube);
+      attach(this.head, hair, 0.03, 0.12, 0.11, s * 0.108, 0.15, 0.005);
+      attach(this.head, hair, 0.05, 0.013, 0.02, s * 0.053, 0.16, 0.122, 0, 0, s * 0.08, cube);
+    }
+    for (const y of [0.13, 0.2, 0.27]) attach(up, brass, 0.022, 0.022, 0.014, 0.012, y, 0.122, 0, 0, 0, cube);
+    // the strap runs from the left shoulder to the pouch on the right hip, front and back
+    for (const z of [0.125, -0.122]) attach(up, hide, 0.04, 0.63, 0.014, -0.015, 0.3, z, 0, 0, -0.52, cube);
+    attach(up, hide, 0.045, 0.02, 0.25, 0.14, 0.575, 0, 0, 0, -0.4, cube);
+    attach(up, hide, 0.13, 0.2, 0.2, -0.2, -0.02, 0.03); attach(up, mat(0x7d5226), 0.14, 0.09, 0.21, -0.205, 0.045, 0.03, 0, 0, 0, cube);
+    attach(up, brass, 0.02, 0.03, 0.04, -0.28, 0.01, 0.03, 0, 0, 0, cube); attach(up, mat(0xeee6cb), 0.05, 0.09, 0.09, -0.19, 0.11, 0.03, 0, 0, -0.15, cube);
+    attach(this.head, hair, 0.24, 0.13, 0.25, 0, 0.225, -0.02); attach(this.head, hair, 0.23, 0.17, 0.09, 0, 0.13, -0.095);
+    attach(this.head, hair, 0.2, 0.14, 0.12, 0.01, 0.295, 0.065, -0.45, 0, -0.08); attach(this.head, hair, 0.13, 0.1, 0.1, -0.04, 0.33, 0.02, -0.3, 0, 0.2);
+  }
+
+  /** Joy: a sage apron over a pale blue shirt, yellow rubber gloves to the elbow, a bun on top of her head, and a mop. */
+  private buildCleaner() {
+    const skin = 0xbd8a62, sage = mat(0x93ab78, 'grunge'), seam = mat(0x6f8659, 'grunge'), blue = mat(0x7f9fbd, 'grunge'), hair = mat(0x7b4527), rubber = mat(0xf0c222), up = this.upper;
+    this.frame(skin, 0x7f9fbd, 0xf0c222, 0x565064, 0xd6d0c4, 0.37, 0.92, 0xf0c222, 0xf0c222);
+    this.root.scale.setScalar(0.93);
+    this.torso = attach(up, blue, 0.33, 0.58, 0.22, 0, 0.31, 0);
+    attach(up, mat(0x565064, 'grunge'), 0.32, 0.24, 0.23, 0, -0.01, 0);
+    attach(up, sage, 0.25, 0.32, 0.05, 0, 0.33, 0.105);
+    attach(up, sage, 0.35, 0.26, 0.26, 0, 0.06, 0.006);
+    attach(up, sage, 0.36, 0.42, 0.06, 0, -0.18, 0.115, -0.07); for (const s of [-1, 1]) attach(up, sage, 0.06, 0.38, 0.2, s * 0.165, -0.15, 0.03, 0, 0, s * 0.07);
+    attach(up, seam, 0.355, 0.035, 0.27, 0, 0.14, 0.006, 0, 0, 0, cube); attach(up, seam, 0.22, 0.14, 0.02, 0, -0.1, 0.15, -0.07, 0, 0, cube);
+    attach(up, seam, 0.16, 0.07, 0.04, 0, 0.14, -0.14, 0, 0, 0.1); for (const s of [-1, 1]) attach(up, seam, 0.035, 0.2, 0.02, s * 0.04, 0.03, -0.14, 0, 0, s * 0.2, cube);
+    attach(up, mat(0x3f8fc4), 0.05, 0.11, 0.04, 0.07, -0.03, 0.17); attach(up, mat(0xe6dfcf), 0.03, 0.05, 0.06, 0.07, 0.04, 0.175, 0, 0, 0, cube);  // spray bottle in the pocket
+    for (const s of [-1, 1]) {
+      attach(up, sage, 0.035, 0.2, 0.02, s * 0.09, 0.52, 0.095, -0.35, 0, s * 0.12, cube); attach(up, sage, 0.035, 0.42, 0.02, s * 0.06, 0.38, -0.115, 0.03, 0, s * -0.3, cube);
+      attach(s > 0 ? this.foreL : this.foreR, rubber, 0.135, 0.05, 0.145, 0, 0, 0);                             // flared top of the glove
+      attach(this.head, hair, 0.035, 0.17, 0.1, s * 0.112, 0.12, 0.02);
+      attach(this.head, hair, 0.05, 0.011, 0.02, s * 0.053, 0.162, 0.122, 0, 0, s * -0.12, cube);
+    }
+    attach(this.head, hair, 0.245, 0.15, 0.265, 0, 0.215, -0.015, -0.1); attach(this.head, hair, 0.235, 0.18, 0.1, 0, 0.13, -0.095);
+    attach(this.head, hair, 0.15, 0.14, 0.15, 0, 0.35, -0.03); attach(this.head, rubber, 0.1, 0.03, 0.1, 0, 0.285, -0.03, 0, 0, 0, cube);
+    attach(this.head, sage, 0.25, 0.035, 0.06, 0, 0.275, 0.045, 0.5, 0, 0, cube);                               // hair band
+    const pole = mat(0xd2b27a), yarn = mat(0xd8d3c4), grey = mat(0xaaa698);
+    attach(this.thing, pole, 0.032, 1.16, 0.032, 0, 0.82, 0, 0, 0, 0, cube); attach(this.thing, mat(0x3f8fc4), 0.036, 0.1, 0.036, 0, 1.36, 0, 0, 0, 0, cube);
+    attach(this.thing, mat(0x3f8fc4), 0.12, 0.07, 0.07, 0, 0.25, 0, 0, 0, 0, cube);
+    for (const [x, z, a] of [[-0.075, 0.02, -0.3], [0, 0.045, 0], [0.075, 0.02, 0.3], [0.03, -0.05, 0.12], [-0.04, -0.045, -0.15]]) attach(this.thing, x > 0.05 || z < 0 ? grey : yarn, 0.08, 0.25, 0.075, x, 0.125, z, Math.PI + z * 3, 0, -a);
+    this.root.add(this.thing);
+  }
+
+  /** Signs everybody can show: a stained cloth round the left forearm, and the eyes of the dead under the lids. */
+  private buildSigns() {
+    const cloth = mat(0xcfc3a4), stain = mat(0x6e2a1c);
+    attach(this.wrap, cloth, 0.142, 0.2, 0.15, 0, -0.13, 0); attach(this.wrap, cloth, 0.15, 0.045, 0.158, 0, -0.08, 0, 0, 0, 0.14, cube);
+    attach(this.wrap, stain, 0.02, 0.09, 0.08, 0.066, -0.14, 0.01, 0, 0, 0, cube); attach(this.wrap, stain, 0.07, 0.08, 0.02, 0.02, -0.15, 0.068, 0, 0, 0.3, cube);
+    attach(this.wrap, cloth, 0.03, 0.1, 0.02, -0.05, -0.2, 0.075, 0.2, 0, -0.4, cube);
+    this.foreL.add(this.wrap); this.wrap.visible = this.id === 'mechanic';
+    this.deadEyes.position.copy(this.eyes.position); this.deadEyes.visible = false;
+    for (const s of [-1, 1]) attach(this.deadEyes, mat(0x6b5f2c, 'none', DEAD_EYE), 0.062, 0.036, 0.04, s * 0.052, 0, 0);
+  }
+
   // ---- orders ------------------------------------------------------------------
   /** Go somewhere and stay there. False if there is no way. */
   walkTo(x: number, z: number, g: Game): boolean {
@@ -271,6 +451,42 @@ export class Person {
   /** Come along behind the player, up and down the stairs too, until told to stay. */
   follow() { this.state = 'follow'; this.path = null; this.thinkT = 0; this.waiting = this.sidestep = false; }
   stay() { this.state = 'idle'; this.path = null; this.homeYaw = this.yaw; }
+  /** Hold a stretch of floor: keep moving about in it, make room when crowded, close in with a spade. */
+  guard(x0: number, x1: number, z0: number, z1: number) {
+    if (this.state === 'guard') return;
+    this.state = 'guard'; this.path = null; this.zone = [x0, x1, z0, z1]; this.pauseT = 0.3 + this.dice();
+  }
+  private zone = [0, 0, 0, 0]; private pauseT = 0;
+  private dice = mulberry32(11);
+  private guardStep(dt: number, g: Game) {
+    const foe = this.foe, melee = this.id === 'groundskeeper', d = foe ? Math.hypot(foe.x - this.x, foe.z - this.z) : Infinity;
+    this.pauseT -= dt;
+    if (melee && foe) {
+      // Step in, plant the feet, strike.
+      if (d < 1.9) { this.path = null; return; }
+      if (this.pauseT <= 0 && this.inZone(foe.x, foe.z)) { this.pauseT = 0.4; this.plan(foe.x, foe.z, g); }
+    } else if (this.pauseT <= 0 && (!this.path || d < 2.6)) {
+      this.pauseT = foe ? 0.8 : 1; this.wander(foe, g);
+    }
+    if (!this.path) return;
+    if (this.step(dt, foe ? 2.7 : 1.7, g) || this.stuck > 0.6) {
+      this.path = null; this.stuck = 0; this.homeYaw = this.yaw;
+      this.pauseT = foe ? 1 + this.dice() * 0.9 : 1.2 + this.dice() * 2;
+    }
+  }
+  private inZone(x: number, z: number) { const q = this.zone; return x > q[0] && x < q[1] && z > q[2] && z < q[3]; }
+  /** Another place in the zone: a few steps off, and as far as can be from whoever is too close. */
+  private wander(foe: Pt | null, g: Game) {
+    const q = this.zone, nav = g.level.nav;
+    let best = -Infinity, bx = 0, bz = 0;
+    for (let i = 0; i < 14; i++) {
+      const x = q[0] + (q[1] - q[0]) * this.dice(), z = q[2] + (q[3] - q[2]) * this.dice(), far = Math.hypot(x - this.x, z - this.z);
+      if (far < 1.2 || nav.isBlocked(x, z) || !this.clear(x, z, g) || Math.hypot(x - g.player.x, z - g.player.z) < 1.2) continue;
+      const s = (foe ? Math.min(5, Math.hypot(x - foe.x, z - foe.z)) : 0) - far * 0.3 + this.dice();
+      if (s > best) { best = s; bx = x; bz = z; }
+    }
+    if (best > -Infinity) this.plan(bx, bz, g);
+  }
   /** A shot nearby. */
   startle(x: number, z: number) {
     // Somebody in the middle of a fight has no time to duck.
@@ -420,27 +636,30 @@ export class Person {
   private rest() { this.waiting = true; this.sidestep = false; this.path = null; this.stuck = 0; this.thinkT = 0; }
 
   update(dt: number, g: Game) {
+    if (this.turning) { this.change(dt, g); return; }
     this.pressed = Math.max(0, this.pressed - dt); this.frightT += dt; this.swing += dt;
     const p = g.player;
     if (this.state === 'talk') this.state = this.before;
     if (this.state === 'follow') this.followStep(dt, g);
+    else if (this.state === 'guard') this.guardStep(dt, g);
     else if (this.state === 'walk') {
       if (this.step(dt, this.hurry || 2.6, g)) this.stay();
       else if (this.stuck > 1) { this.stuck = 0; if (!this.plan(this.goalX, this.goalZ, g)) this.stay(); }
     }
     if (floorAt(p.x, p.z) !== floorAt(this.x, this.z) && !bring(p, this).y) return; // nobody is there to see it
-    const d = Math.hypot(p.x - this.x, p.z - this.z), standing = this.state === 'idle' || (this.state === 'follow' && this.waiting);
+    const d = Math.hypot(p.x - this.x, p.z - this.z), standing = this.state === 'idle' || (this.state === 'guard' && !this.path) || (this.state === 'follow' && this.waiting);
     const seen = d < NOTICE && !g.sightBlocked(this.x, this.z, p.x, p.z);
     this.aim = Math.max(0, Math.min(1, this.aim + dt * (this.foe ? 4 : -2))); this.kick = Math.max(0, this.kick - dt * 4);
     if (standing && this.foe) this.face(dt * 2, Math.atan2(this.foe.x - this.x, this.foe.z - this.z));
-    else if (standing) this.face(dt, seen ? Math.atan2(p.x - this.x, p.z - this.z) : this.state === 'idle' ? this.homeYaw : this.yaw);
-    else this.turning = 0;
+    else if (standing) this.face(dt, seen ? Math.atan2(p.x - this.x, p.z - this.z) : this.state !== 'follow' ? this.homeYaw : this.yaw);
+    else this.pivot = 0;
     this.animate(dt, g, seen, false);
   }
 
   private before: PersonState = 'idle';
   /** Only the one being spoken to moves while the world waits. */
   talking(dt: number, g: Game) {
+    if (this.turning) return;
     if (this.state !== 'talk') { this.before = this.state; this.state = 'talk'; }
     this.face(dt, Math.atan2(g.player.x - this.x, g.player.z - this.z));
     this.animate(dt, g, true, true);
@@ -450,8 +669,8 @@ export class Person {
   private face(dt: number, yaw: number) {
     let off = (yaw - this.yaw) % (Math.PI * 2);
     if (off > Math.PI) off -= Math.PI * 2; else if (off < -Math.PI) off += Math.PI * 2;
-    if (Math.abs(off) > 0.55) this.turning = 1; else if (Math.abs(off) < 0.06) this.turning = 0;
-    if (!this.turning) return;
+    if (Math.abs(off) > 0.55) this.pivot = 1; else if (Math.abs(off) < 0.06) this.pivot = 0;
+    if (!this.pivot) return;
     this.yaw += Math.sign(off) * Math.min(Math.abs(off), dt * Math.min(3.2, 0.6 + Math.abs(off) * 3));
     this.phase += dt * 7;
   }
@@ -488,6 +707,7 @@ export class Person {
       q[NOD] = -Math.atan2(p.eyeY - (heightAt(this.x, this.z) + 1.66), Math.max(0.6, d)) - q[LEAN];
     } else if (k < 0.3 && side > 0.6) { q[TURN] = (side > 0.8 ? 1 : -1) * 0.7; q[NOD] = -0.04; }
     else if (k > 0.3) q[NOD] = -q[LEAN];
+    if (this.bitten) this.sicken(dt, g, k, wave);
     if (talking) this.gesture(q);
     if (this.foe && !talking) this.fight(q, k);
     if (this.fright > 0.25) {
@@ -495,10 +715,168 @@ export class Person {
       q[DROP] = -0.2; q[LEAN] = 0.42; q[NOD] = 0.35; q[TURN] = 0;
       this.arm(false, -1.5, 0.12, -0.5, -2.2); this.arm(true, -1.5, 0.12, -0.5, -2.2);
     }
-    const rate = this.posed ? 1 - Math.exp(-dt * (this.fright > 0.25 ? 22 : this.foe ? 14 : 7)) : 1;
-    for (let i = 0; i < JOINTS; i++) this.pose[i] += (q[i] - this.pose[i]) * rate;
-    this.posed = true;
+    this.ease(this.fright > 0.25 ? 22 : this.foe ? 14 : 7, dt);
     this.apply(k, talking);
+  }
+  private ease(speed: number, dt: number) {
+    const rate = this.posed ? 1 - Math.exp(-dt * speed) : 1;
+    for (let i = 0; i < JOINTS; i++) this.pose[i] += (this.goal[i] - this.pose[i]) * rate;
+    this.posed = true;
+  }
+
+  // ---- bitten, and what comes of it -------------------------------------------------
+  /** Holding the arm, unsteady, pale; a cough now and then, and a stumble on the move. */
+  private sicken(dt: number, g: Game, k: number, wave: number) {
+    this.ill = Math.min(1, Math.max(0.25, this.ill) + dt / 70);
+    this.wrap.visible = true;
+    const s = this.ill, q = this.goal, t = this.clock, reel = Math.sin(t * 1.15) + 0.5 * Math.sin(t * 2.3 + 1);
+    this.paint(s * 0.55, 0);
+    q[LEAN] += 0.1 * s; q[NOD] += 0.1 * s; q[SWAY] += 0.045 * s * reel * (1 - 0.5 * k); q[ROLL] -= 0.05 * s * reel; q[DROP] -= 0.02 * s;
+    if (!this.foe) {
+      // The bitten arm is held to the belly, by the other hand if that one is free.
+      this.arm(false, -0.28 - 0.06 * wave, 0.02, -0.95, -1.45);
+      if (!this.staff) this.arm(true, -0.5, 0.04, -0.98, -1.25 - 0.05 * Math.sin(t * 3));
+    }
+    if ((this.coughT -= dt) <= 0) { this.coughT = 6.5 - 3 * s + 3 * this.dice(); this.coughing = 0; g.audio.play('person.cough', this.x, this.z, { gain: 0.6 + 0.3 * s, max: 16, spare: 6, rate: this.pitch }); }
+    const c = this.coughing += dt;
+    if (c < 1) {
+      const jerk = Math.max(0, Math.sin(c * Math.PI * 2 / 0.34)) * (1 - c);
+      q[LEAN] += 0.16 + 0.2 * jerk; q[NOD] += 0.2 + 0.25 * jerk; q[TURN] *= 0.3;
+      if (!this.staff && !this.foe) this.arm(true, -1.15, 0.05, -0.75, -2.05);
+    }
+    // A foot catches, and they only just stay up.
+    if (k > 0.6 && (this.tripT -= dt) < 0) {
+      const u = -this.tripT / 0.7, dip = Math.sin(Math.min(1, u) * Math.PI) * (0.4 + 0.6 * s);
+      q[LEAN] += 0.38 * dip; q[DROP] -= 0.12 * dip; q[ROLL] += 0.16 * dip; q[OUT_R] += 0.7 * dip;
+      if (u >= 1) this.tripT = 3 + 4 * this.dice();
+    }
+  }
+  /** Size of the throat, for the player of sounds. */
+  private get pitch() { return { nurse: 1.12, student: 1.04, groundskeeper: 0.86, driver: 1.06, mechanic: 0.9, conductor: 1.1, cleaner: 1.18 }[this.id]; }
+
+  /** Colours between well (0, 0), pale and ill (1, 0) and dead (any, 1). */
+  private paint(pale: number, dead: number) {
+    const at = pale + dead * 2;
+    if (Math.abs(at - this.painted) < 0.01) return;
+    this.painted = at;
+    this.parts.forEach((part, i) => {
+      const own = part.material.color, skin = own.getHex() === this.skin, to = this.tones[i].copy(own).multiplyScalar(SHADE);
+      if (part.material.emissive.r) return;
+      if (!skin) { to.lerp(GRIME, 0.32 * dead); return; }
+      const light = 0.62 + 1.1 * Math.sqrt(0.3 * own.r + 0.59 * own.g + 0.11 * own.b);       // whoever was darker stays a little darker
+      to.lerp(tone.copy(PALE).multiplyScalar(SHADE * light * 0.85), pale * 0.75);
+      to.lerp(tone.copy(DEAD_SKIN).multiplyScalar(light), dead);
+    });
+  }
+
+  /** Begin to turn. About five seconds, and there is no way back. */
+  turn() {
+    if (this.turning) return;
+    this.turning = 1e-3; this.turnT = 0; this.fits = 0; this.state = 'idle'; this.path = null; this.foe = null; this.fright = 0; this.hurry = 0; this.pivot = 0; this.bitten = true;
+    this.arms.visible = false; this.wrap.visible = true;
+    if (!this.staff) this.thing.visible = true;
+  }
+
+  private change(dt: number, g: Game) {
+    const q = this.goal, was = this.turnT, t = this.turnT = was + dt, at = (s: number) => was < s && t >= s;
+    this.clock += dt; this.frightT = 9;
+    this.stride += (0 - this.stride) * Math.min(1, dt * 8);
+    const cue = (name: string, gain: number) => g.audio.play(name, this.x, this.z, { gain, max: 26, spare: 2, rate: this.pitch });
+    if (!was) cue('person.choke', 0.9);
+    if (at(0.55)) this.letGo();
+    if (at(CHANGE.stagger + 0.05)) cue('person.choke', 0.8);
+    if (at(CHANGE.stagger + 0.3)) g.audio.play('fall', this.x, this.z, { gain: 0.5, max: 20, spare: 4 });
+    while (this.fits < FITS.length && t >= FITS[this.fits][0]) { cue('crack', 0.75); if (this.fits === BIG_FIT) cue('person.turn', 1); this.fits++; }
+    if (at(CHANGE.still + 0.15)) g.audio.play('walker.idle', this.x, this.z, { gain: 0.8, max: 24, spare: 2, rate: this.pitch });
+
+    const step = (a: number, b: number) => smooth(unit((t - a) / (b - a))), up = unit((t - CHANGE.still) / (CHANGE.rise - CHANGE.still));
+    // One knee, then the other. Getting up, the right foot is planted first.
+    this.kneel.l = step(CHANGE.stagger + 0.18, CHANGE.down) * (1 - smooth(unit((up - 0.52) / 0.38)));
+    this.kneel.r = step(CHANGE.stagger, CHANGE.stagger + 0.4) * (1 - smooth(unit((up - 0.2) / 0.36)));
+    const low = step(CHANGE.stagger, CHANGE.down - 0.05), high = smooth(unit((up - 0.34) / 0.6));
+    q[DROP] = -0.03 - 0.395 * low * (1 - high);
+    let speed = 9;
+    if (t < CHANGE.stagger) {
+      const reel = Math.sin(t * 6.4), k = unit(t / 0.3);
+      q[LEAN] = 0.42 * k + 0.1 * Math.sin(t * 9); q[SWAY] = 0.12 * reel * k; q[ROLL] = -0.16 * reel * k; q[TWIST] = 0.3 * Math.sin(t * 4.1); q[NOD] = 0.35; q[TURN] = -0.3 * reel; q[TILT] = 0.15 * reel; q[DROP] -= 0.07 * k;
+      this.arm(false, -0.5, 0.05, -0.9, -1.5); this.arm(true, -0.55, 0.35 * Math.max(0, reel), -0.85, -1.45);
+    } else if (t < CHANGE.down) {
+      speed = 13;
+      q[LEAN] = 0.85; q[SWAY] = -0.05; q[ROLL] = 0.1; q[TWIST] = 0; q[NOD] = 0.3; q[TURN] = 0; q[TILT] = -0.1;
+      this.arm(false, -1.1, 0.12, 0, -0.35); this.arm(true, -1.25, 0.15, 0, -0.3);
+    } else if (t < CHANGE.fits) {
+      // On the hands and knees. Every fit throws the head and the spine somewhere else, and none comes when expected.
+      speed = 24;
+      const n = Math.max(0, this.fits - 1), [when, turn, tilt, nod] = FITS[n], e = Math.min(1, Math.exp((when - t) * 6)), side = n % 2 ? 1 : -1, shake = Math.sin(t * 47) * 0.05 + Math.sin(t * 31 + 1) * 0.04;
+      if (n === BIG_FIT) {
+        // Bent over backwards with the arms flung wide.
+        q[LEAN] = -0.3 + shake; q[TWIST] = 0.15; q[ROLL] = shake; q[NOD] = nod + shake * 2; q[TURN] = turn; q[TILT] = tilt; q[DROP] = -0.4;
+        this.arm(false, 0.35 + shake, 1.05, 0, -0.9 - shake * 3); this.arm(true, 0.2 - shake, 1.2, 0, -0.55 + shake * 3);
+      } else {
+        const lean = 0.95 - 0.5 * e + shake;
+        q[LEAN] = lean; q[TWIST] = side * 0.55 * e; q[ROLL] = -side * 0.28 * e + shake; q[SWAY] = side * 0.06 * e;
+        q[TURN] = turn; q[TILT] = tilt + shake; q[NOD] = nod;
+        this.arm(false, -lean - 0.1 + (side > 0 ? -0.7 * e : 0), 0.15 + (side > 0 ? 0.8 * e : 0), 0, -0.12 - (side > 0 ? 1.5 * e : 0.1));
+        this.arm(true, -lean - 0.1 + (side < 0 ? -0.7 * e : 0), 0.15 + (side < 0 ? 0.8 * e : 0), 0, -0.12 - (side < 0 ? 1.5 * e : 0.1));
+      }
+    } else if (t < CHANGE.still) {
+      // Nothing at all.
+      speed = 8;
+      q[LEAN] = 0.95; q[TWIST] = 0; q[ROLL] = 0.06; q[SWAY] = 0; q[NOD] = 0.55; q[TURN] = 0; q[TILT] = 0.12;
+      this.arm(false, -0.8, 0.12, 0, -0.1); this.arm(true, -0.75, 0.12, 0, -0.1);
+    } else {
+      // The head comes up first. Then the rest of it remembers how to stand.
+      const lean = 0.95 - 0.83 * high;
+      q[LEAN] = lean; q[TWIST] = 0.22 * Math.sin(up * Math.PI); q[ROLL] = 0.06 + 0.12 * Math.sin(up * Math.PI); q[NOD] = -0.62 * lean + 0.12; q[TURN] = 0; q[TILT] = -0.24; q[SWAY] = 0.03 * Math.sin(up * Math.PI * 2);
+      this.arm(false, 0.1 - lean, 0.18, 0, -0.15); this.arm(true, -0.45 - 0.75 * high, 0.1, 0, -0.35);
+    }
+    this.ease(speed, dt);
+    this.paint(Math.max(0.55 * this.ill, 0.5 * unit(t / 0.8)) * (1 - step(1.6, 3)), step(1.5, 3.5));
+    this.turning = Math.max(1e-3, Math.min(1, t / CHANGE.rise));
+    this.apply(this.stride, false);
+    // Wide open in the fits, shut while it is still, and then those other eyes.
+    const shut = t > CHANGE.fits - 0.1, open = smooth(unit((up - 0.06) / 0.16));
+    this.eyes.visible = !open; this.deadEyes.visible = open > 0;
+    this.eyes.scale.y = shut ? 0.12 : t > CHANGE.stagger ? 1.35 : t % 0.5 < 0.1 ? 0.15 : 1;
+    if (open) this.deadEyes.scale.y = Math.max(0.1, open);
+    this.mouth.scale.y = t < CHANGE.stagger ? 1.8 : t < CHANGE.fits ? (this.fits - 1 === BIG_FIT ? 4.5 : 2 + Math.sin(t * 29)) : 1.6 + up;
+    this.fallen(dt);
+  }
+
+  /** Whatever was in the hands drops to the floor beside them. */
+  private letGo() {
+    if (!this.things.length || this.dropT >= 0) return;
+    this.root.updateMatrixWorld(true); this.root.attach(this.thing);
+    this.dropT = 0; this.dropY = this.thing.position.y; this.dropQ.copy(this.thing.quaternion);
+  }
+  private fallen(dt: number) {
+    if (this.dropT < 0 || this.dropT > 1) return;
+    const u = this.dropT += dt, at = this.thing;
+    if (this.staff) {
+      // It tips over its foot, away from the body.
+      const a = Math.min(1, u * u * 2.6); at.quaternion.slerpQuaternions(this.dropQ, FLAT_POLE, a); at.position.y = this.dropY + (0.05 - this.dropY) * a;
+    } else { at.position.y = Math.max(0.05, this.dropY - 4.9 * u * u); at.quaternion.slerpQuaternions(this.dropQ, FLAT, unit(u / 0.42)); }
+  }
+
+  /** Hand the body over to the zombie it has become, with everything where it is. Also used to dress a zombie out of a save. */
+  handOver() {
+    this.turning = 1; this.arms.visible = this.eyes.visible = false; this.wrap.visible = this.deadEyes.visible = true; this.deadEyes.scale.y = 1;
+    this.paint(0, 1);
+    if (this.dropT < 0) { this.thing.removeFromParent(); this.things = []; }
+    const shown = this.parts.map((p) => p.parent!.visible);
+    const body = { upper: this.upper, head: this.head, skull: this.skull, torso: this.torso, armL: this.armL, armR: this.armR, foreL: this.foreL, foreR: this.foreR,
+      legL: this.legL, legR: this.legR, kneeL: this.kneeL, kneeR: this.kneeR, footL: this.footL, footR: this.footR, hip: this.hipW, size: this.root.scale.x,
+      parts: this.parts.filter((_, i) => shown[i]), tones: this.tones.filter((_, i) => shown[i]) };
+    this.parts = []; this.tones = [];
+    return body;
+  }
+  /** Put the drawn body where the person is, as seen by `eye`. False if that is out of sight. */
+  settle(eye: Pt): boolean {
+    const by = bring(eye, this);
+    if (floorAt(this.x, this.z) !== floorAt(eye.x, eye.z) && !by.y) return false;   // another storey
+    this.root.position.set(this.x + by.x, heightAt(this.x, this.z) + by.y, this.z + by.z);
+    this.root.updateMatrixWorld();
+    return true;
   }
 
   /** Weapon up and eyes on them. On the move the body turns at the waist. */
@@ -532,6 +910,34 @@ export class Person {
         this.arm(true, -0.72, 0.06, -0.62, -1.2 + 0.05 * Math.sin(t * 2.3)); q[IN_R] += 0.1 * Math.sin(t * 1.3);
         q[LEAN] += 0.1; q[NOD] = 0.42 + 0.05 * Math.sin(t * 0.8); q[TILT] = 0.2 * (t % 11 < 5 ? 1 : 0.2);
       } else if (still) this.arm(true, -0.3, 0.12, -0.4, -1.0);
+    } else if (this.id === 'driver') {
+      // Thumbs in the belt like somebody waiting for a late passenger. Every so often a look at the watch.
+      const watch = still && !seen && t % 12 > 9.6;
+      if (still) { this.arm(true, 0.12, 0.42, -0.55, -1.15); this.arm(false, 0.12, 0.42, -0.55, -1.15); }
+      else { q[ROLL] = 0.07 * wave; this.arm(false, 0.04 - 0.32 * wave, 0.24, 0, -0.55); this.arm(true, 0.04 + 0.32 * wave, 0.24, 0, -0.55); }
+      if (watch) { this.arm(false, -0.75, 0.12, -0.9, -1.5); q[NOD] = 0.42; q[TURN] = 0.18; }
+      q[LEAN] -= 0.04;
+    } else if (this.id === 'mechanic') {
+      // The left arm stays pressed to his side. The other hand goes to it when nobody is looking.
+      const itch = still && !seen && t % 8 > 4.6;
+      this.arm(false, 0.16, 0.06, -0.85, -1.35);
+      if (itch) { this.arm(true, -0.45, 0.04, -0.95, -1.3 + 0.12 * Math.sin(t * 15)); q[NOD] = 0.4; q[TURN] = 0.35; }
+      else if (still) { this.arm(true, 0.05, 0.12, 0, -0.18); q[NOD] = Math.max(q[NOD], 0.14); q[ROLL] -= 0.04; }
+      else { q[LEAN] += 0.07; this.arm(true, 0.05 + 0.5 * wave, 0.14, 0, -0.35); }
+    } else if (this.id === 'conductor') {
+      // Cannot stand still: up on the toes, counting tickets that nobody will ask for.
+      if (still && !seen) {
+        const flick = t % 7 < 4.8;
+        this.arm(false, -0.62, 0.06, -0.55, -1.35); this.arm(true, -0.66, 0.05, -0.55 - (flick ? 0.18 * Math.max(0, Math.sin(t * 7)) : 0), -1.3 - (flick ? 0.15 * Math.sin(t * 7) : 0));
+        q[NOD] = flick ? 0.44 : -0.05; q[SWAY] += 0.018 * Math.sin(t * 3.1); q[DROP] = -0.012 + 0.012 * Math.sin(t * 3.1);
+      } else if (still) { this.arm(true, 0.08, 0.16, -0.1, -0.75); this.arm(false, 0.06, 0.06, -0.1, -0.2); q[SWAY] += 0.02 * Math.sin(t * 2.6); }
+      else { q[LEAN] -= 0.03; this.arm(false, 0.04 - 0.62 * wave, 0.08, 0, -1.0); this.arm(true, 0.04 + 0.62 * wave, 0.14, 0, -1.0); }
+    } else if (this.id === 'cleaner') {
+      // Mopping, because the floor is still a floor. She stops and leans on it to listen.
+      const push = still && !seen ? Math.sin(t * 2.1) : 0;
+      this.arm(true, -0.72 - 0.08 * push, 0.04, -0.12 + 0.12 * push, -0.95); this.arm(false, -0.42 - 0.08 * push, 0.02, -0.95 - 0.1 * push, -1.0);
+      if (still && !seen) { q[LEAN] += 0.1; q[NOD] = 0.32; q[TWIST] = -0.16 * push; q[TURN] = 0; }
+      else if (!still) { this.arm(true, -0.42, 0.14, -0.05, -0.95); this.arm(false, 0.04 - 0.35 * wave, 0.1, 0, -0.6); q[ROLL] = 0.035 * wave; }
     } else {
       // Both weight and patience on the spade. Now and then the back of a hand across the brow.
       const wipe = still && !seen && t % 13 > 11.2;
@@ -546,7 +952,7 @@ export class Person {
   private gesture(q: Float32Array) {
     const u = this.talkT, up = smooth(unit(u / 0.35)) * (1 - smooth(unit((u - 1.5) / 0.7))), beat = Math.sin(u * 6.5) * up;
     q[NOD] += 0.05 * Math.sin(u * 5) * up; q[TILT] += 0.07 * up; q[LEAN] += 0.03 * up;
-    if (this.id === 'groundskeeper') { q[ARM_L] -= 0.75 * up; q[OUT_L] += 0.05 * up; q[IN_L] += 0.7 * up; q[ELBOW_L] -= 0.1 * up - 0.12 * beat; }
+    if (this.staff) { q[ARM_L] -= 0.75 * up; q[OUT_L] += 0.05 * up; q[IN_L] += 0.7 * up; q[ELBOW_L] -= 0.1 * up - 0.12 * beat; }
     else if (this.id === 'nurse') { q[ARM_R] -= 0.5 * up; q[OUT_R] += 0.12 * up; q[IN_R] += 0.3 * up; q[ELBOW_R] -= 0.95 * up + 0.14 * beat; }
     else { q[ARM_R] -= 0.35 * up; q[OUT_R] += 0.3 * up; q[IN_R] += 0.6 * up; q[ELBOW_R] -= 0.5 * up + 0.25 * beat; }
   }
@@ -557,9 +963,10 @@ export class Person {
     stepFoot(FOOT_R, L, (u + 0.75) % 1, this.span); stepFoot(FOOT_L, L, (u + 0.25) % 1, this.span);
     for (const f of [FOOT_L, FOOT_R]) {
       // Standing, the feet are a little apart; turning on the spot lifts them in turn.
-      const rest = f === FOOT_L ? 0.035 : -0.035, pick = this.turning * (1 - k) * Math.max(0, Math.sin(this.phase) * (f === FOOT_L ? 1 : -1)) * 0.06;
+      const rest = f === FOOT_L ? 0.035 : -0.035, pick = this.pivot * (1 - k) * Math.max(0, Math.sin(this.phase) * (f === FOOT_L ? 1 : -1)) * 0.06;
       f.y = L.ankle + (f.y - L.ankle) * k + pick; f.z = rest + (f.z - rest) * k; f.pitch *= k;
     }
+    if (this.turning) this.kneelFeet();
     const long = (L.thigh + L.shin) * 0.997, bob = -Math.cos(this.phase * 2 - 1.2) * L.bob * k;
     let hip = L.hip + p[DROP] + bob - 0.02 * k;
     for (const f of [FOOT_L, FOOT_R]) hip = Math.min(hip, f.y + Math.sqrt(Math.max(0.02, long * long - f.z * f.z)));
@@ -572,10 +979,17 @@ export class Person {
     const t = this.clock;
     this.eyes.scale.y = t % 3.7 < 0.13 ? 0.15 : this.fright > 0.25 ? 1.35 : 1;
     this.mouth.scale.y = talking && this.talkT < 1.9 ? 1 + 1.6 * Math.abs(Math.sin(t * 13) * Math.sin(t * 5.1)) : 1;
+    this.dangle.rotation.x = -p[LEAN] - 0.08 * Math.abs(Math.sin(this.phase)) * k;
+    if (this.turning && (this.dropT >= 0 || !this.staff)) return;
     // The clipboard and the radio go away while the hands are needed.
-    const armed = this.aim > 0.45 && this.id !== 'groundskeeper';
+    const armed = this.aim > 0.45 && !this.staff;
     this.arms.visible = armed;
-    if (this.id !== 'groundskeeper') this.thing.visible = !armed;
+    if (!this.staff) this.thing.visible = !armed;
+    if (this.id === 'cleaner') {
+      // The head of the mop slides about in front of her; on the move it is carried at her side.
+      const c = this.carry, push = p[TWIST] / -0.16 * (1 - c);
+      this.thing.position.set(-0.12 - 0.22 * c + 0.13 * push, 0.16 * c + bob * c, 0.5 - 0.16 * c); this.thing.rotation.set(-0.16 + 0.04 * c, 0, 0.09 * push);
+    }
     if (this.id === 'groundskeeper') {
       const c = this.carry;
       // At rest it is a walking stick. In a fight both hands level it, and a blow is a hard shove forward.
@@ -588,13 +1002,23 @@ export class Person {
     }
   }
 
+  /** Feet for the change: stumbling on the spot, then knees on the floor with the toes tucked under. */
+  private kneelFeet() {
+    const t = this.turnT, back = this.pose[DROP] * 0.35 - 0.42, reel = t < CHANGE.stagger ? Math.sin(t * 6.4) * unit(t / 0.2) : 0;
+    for (const f of [FOOT_L, FOOT_R]) {
+      const left = f === FOOT_L, k = left ? this.kneel.l : this.kneel.r, s = left ? reel : -reel;
+      f.y += Math.max(0, s) * 0.07; f.z -= s * 0.1;
+      f.y += (0.2 - f.y) * k + 0.07 * Math.sin(k * Math.PI); f.z += (back - f.z) * k; f.pitch += (1.25 - f.pitch) * k;
+    }
+  }
+
   /** Bend a leg so that its ankle lands on the target. */
   private bend(leg: THREE.Group, knee: THREE.Group, foot: THREE.Group, f: Foot, hip: number, sway: number) {
     const L = LEGS, side = leg === this.legL ? 1 : -1, z = this.pose[DROP] * 0.35, drop = hip - f.y, reach = f.z - z, d = Math.min(L.thigh + L.shin - 0.002, Math.hypot(drop, reach));
     const open = Math.acos((L.thigh * L.thigh + d * d - L.shin * L.shin) / (2 * L.thigh * d));
     const fold = Math.PI - Math.acos((L.thigh * L.thigh + L.shin * L.shin - d * d) / (2 * L.thigh * L.shin));
     const swing = -Math.atan2(reach, drop) - open;
-    leg.position.set(side * (this.id === 'groundskeeper' ? 0.107 : 0.09) + sway, hip, z);
+    leg.position.set(side * this.hipW + sway, hip, z);
     leg.rotation.set(swing, 0, Math.atan2(side * 0.03 - sway, drop));
     knee.rotation.x = fold; foot.rotation.x = f.pitch - swing - fold;
   }
