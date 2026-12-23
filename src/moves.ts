@@ -1,0 +1,343 @@
+import * as THREE from 'three';
+import type { Game } from './game';
+import type { Zombie } from './zombies';
+import type { Door } from './level';
+import type { Pt } from './nav';
+import { ACTS, flask } from './hands';
+import { rayBox } from './physics';
+import { bring, floorAt, heightAt, inCondo, inCore, warp, RISE } from './floors';
+
+/** Everything the player can do besides shooting and swinging the pipe. Times are in ACTS and CHOP of src/hands.ts. */
+export const KICK = { cost: 20, damage: 12, reach: 1.6, cos: Math.cos(50 * Math.PI / 180), push: 1.2, stagger: 0.75 };
+export const DODGE = { cost: 25, time: 0.28, dist: 2.6, safe: 0.22, again: 0.8 };
+export const FIRE = { max: 4, speed: 11.5, lift: 2.4, radius: 2.2, time: 6, zombie: 22, player: 10, after: 2, noise: 22 };
+export const BANDAGE = { max: 3, heal: 35 };
+export const AXE = { damage: 70, reach: 2.2, cost: 22, targets: 2 };
+export const SNEAK = { reach: 1.5, back: -0.5 };
+/** Too big to be thrown about or to burn well: The Super, and anything else as tough. */
+export const huge = (z: Zombie) => z.maxHp > 400;
+
+interface Flask { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; side: Pt; mesh: THREE.Group }
+interface Fire { x: number; z: number; t: number; look: number; crack: number; spots: { x: number; y: number; z: number; far: number; seed: number }[] }
+
+export class Moves {
+  flasks: Flask[] = [];
+  fires: Fire[] = [];
+  victim: Zombie | null = null;
+  private scorch = 0; private glow = 0; private clock = 0;
+  private spare: THREE.Group[] = [];
+  private v = new THREE.Vector3(); private pt: Pt = { x: 0, z: 0 };
+
+  constructor(private g: Game) {}
+
+  /** Is the player in a position to start anything at all? */
+  private get free() { const g = this.g; return g.phase === 'playing' && !g.player.dead && !g.talk && !g.note && !g.upgradePending; }
+  /** A bandage may be broken off for something else, but nothing else is interrupted. */
+  private get ready() { const p = this.g.player; return this.free && (!p.act || p.act === 'wrap') && p.swingT <= 0 && p.dodgeT <= 0; }
+  /** Hands or feet are committed: a click waits until they are done. */
+  get busy() { const a = this.g.player.act; return a !== null && a !== 'wrap'; }
+
+  // ---- starting ------------------------------------------------------------------
+  kick(): boolean {
+    const { g } = this, p = g.player;
+    if (!this.ready || p.stamina < KICK.cost) return false;
+    p.begin('kick'); p.useStamina(KICK.cost);
+    g.audio.kickSwing();
+    return true;
+  }
+  dodge(): boolean {
+    const { g } = this, p = g.player;
+    if (!this.free || p.act === 'kick' || p.act === 'takedown' || p.auto || p.dodgeT > 0 || p.dodgeCd > 0 || p.stamina < DODGE.cost) return false;
+    this.interrupt();
+    p.startDodge(); p.useStamina(DODGE.cost);
+    g.audio.dodge();
+    g.emitNoise(p.x, p.z, 5);
+    return true;
+  }
+  throwBottle(): boolean {
+    const { g } = this, p = g.player;
+    if (!this.ready) return false;
+    if (p.bottles <= 0) { g.say('No fire bottles.', 1.5); return false; }
+    p.reloadT = 0;
+    p.begin('throw');
+    g.audio.lightRag();
+    return true;
+  }
+  bandage(): boolean {
+    const { g } = this, p = g.player;
+    if (!this.ready || p.act) return false;
+    if (p.bandages <= 0) { g.say('No bandages.', 1.5); return false; }
+    if (p.health >= p.maxHealth) { g.say('You are not hurt.', 1.5); return false; }
+    p.reloadT = 0;
+    p.begin('wrap');
+    g.audio.cloth();
+    return true;
+  }
+  takedown(z: Zombie): boolean {
+    const p = this.g.player;
+    if (!this.ready || !this.unaware(z)) return false;
+    this.interrupt();
+    p.reloadT = 0; p.vx = p.vz = 0; p.auto = null;
+    p.begin('takedown'); this.victim = z;
+    this.g.audio.cloth();
+    return true;
+  }
+  /** A bandage comes to nothing when the player is hurt or does something else. It is not used up. */
+  interrupt() { const p = this.g.player; if (p.act === 'wrap') p.act = null; }
+  /** Drop everything: a talk has begun, or the run is over. */
+  stop() { this.g.player.act = null; this.victim = null; }
+
+  // ---- the silent one --------------------------------------------------------------
+  private unaware(z: Zombie) { return (z.type === 'walker' || z.type === 'runner') && !z.alerted && z.state !== 'dead' && z.state !== 'stagger' && !z.removed; }
+  /** Somebody within reach whose back is turned, and how squarely the player faces them. */
+  private behind(): { z: Zombie; dot: number } | null {
+    const { g } = this, p = g.player, fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+    let best: Zombie | null = null, dot = 0.75;
+    for (const z of g.zombies) {
+      const dx = z.x - p.x, dz = z.z - p.z, d = Math.hypot(dx, dz) || 1;
+      if (d > SNEAK.reach || !this.unaware(z)) continue;
+      const face = (dx * fx + dz * fz) / d;
+      if (face <= dot || (-dx * Math.sin(z.yaw) - dz * Math.cos(z.yaw)) / d > SNEAK.back || g.sightBlocked(p.x, p.z, z.x, z.z)) continue;
+      best = z; dot = face;
+    }
+    return best && { z: best, dot };
+  }
+  /** Whom E would take down, unless the player is clearly looking at something else that E is for. */
+  sneakTarget(other: Pt | null): Zombie | null {
+    if (!this.ready || this.g.player.act) return null;
+    const it = this.behind();
+    if (!it || !other) return it && it.z;
+    const p = this.g.player, dx = other.x - p.x, dz = other.z - p.z, d = Math.hypot(dx, dz) || 1;
+    return (-dx * Math.sin(p.yaw) - dz * Math.cos(p.yaw)) / d >= Math.max(0.85, it.dot) ? null : it.z;
+  }
+
+  // ---- blows --------------------------------------------------------------------------
+  /** Everybody in front of the player within `reach` of their skin, nearest first. */
+  fan(reach: number, cos: number) {
+    const { g } = this, p = g.player, fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), out: { z: Zombie; dx: number; dz: number; d: number }[] = [];
+    for (const z of g.zombies) {
+      if (z.state === 'dead') continue;
+      const by = bring(p, z), dx = z.x + by.x - p.x, dz = z.z + by.z - p.z, d = Math.hypot(dx, dz);
+      if (d > reach + z.radius || (d > 0.6 && (dx * fx + dz * fz) / d < cos) || g.sightBlocked(p.x, p.z, p.x + dx, p.z + dz)) continue;
+      out.push({ z, dx: dx / (d || 1), dz: dz / (d || 1), d });
+    }
+    return out.sort((a, b) => a.d - b.d);
+  }
+
+  private landKick() {
+    const { g } = this, p = g.player, hit = this.fan(KICK.reach, KICK.cos);
+    for (const { z, dx, dz } of hit) {
+      g.vfx.blood(z.x - dx * 0.25, heightAt(z.x, z.z) + 0.95 * z.scale, z.z - dz * 0.25, dx, dz, 0.2);
+      g.hurtZombie(z, KICK.damage * p.damageScale, false, 'kick');
+      if (huge(z) || z.state === 'flee') continue;
+      const k = z.maxHp > 150 ? 0.5 : 1;
+      z.knock(dx * KICK.push * k, dz * KICK.push * k, KICK.stagger * k);
+    }
+    const door = this.doorAhead();
+    if (door && g.setDoor(door, true)) {
+      g.audio.bang(door.x, door.z); g.audio.crash(door.x, door.z);
+      g.vfx.dust(door.x, 0.9, door.z, 12); g.vfx.splinters(door.x, 1, door.z, 5);
+      g.emitNoise(door.x, door.z, 14);
+    } else if (!hit.length) return;
+    g.audio.kickLand();
+    p.shake = Math.min(1.2, p.shake + 0.4);
+    g.emitNoise(p.x, p.z, 8);
+  }
+  /** A shut door within reach of the boot that nothing but its latch holds. */
+  private doorAhead(): Door | null {
+    const { g } = this, p = g.player, fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+    let best: Door | null = null, bd = 1.7;
+    for (const d of g.level.doors) {
+      if (d.open || d.locked || d.barricaded) continue;
+      const b = d.box, dx = Math.max(b.minX, Math.min(b.maxX, p.x)) - p.x, dz = Math.max(b.minZ, Math.min(b.maxZ, p.z)) - p.z, dist = Math.hypot(dx, dz);
+      if (dist < bd && (dx * fx + dz * fz) / (dist || 1) > 0.7) { best = d; bd = dist; }
+    }
+    return best;
+  }
+
+  /** The axe comes down on the two nearest. */
+  chop() {
+    const { g } = this, p = g.player, hit = this.fan(AXE.reach, 0.6).slice(0, AXE.targets);
+    if (!hit.length) return;
+    for (const { z, dx, dz } of hit) {
+      g.vfx.blood(z.x - dx * 0.25, heightAt(z.x, z.z) + 1.4 * z.scale, z.z - dz * 0.25, dx * 0.7, dz * 0.7, 1.6);
+      g.hurtZombie(z, AXE.damage * p.damageScale, false, 'axe');
+    }
+    g.audio.axeHit();
+    p.shake = Math.min(1.2, p.shake + 0.5);
+    g.emitNoise(p.x, p.z, 9);
+  }
+
+  // ---- each frame ------------------------------------------------------------------------
+  update(dt: number) {
+    const p = this.g.player;
+    this.clock += dt;
+    if (p.act) {
+      const was = p.actT, { time, at } = ACTS[p.act], now = p.actT = was + dt, lands = was < at && now >= at;
+      if (p.act === 'kick') { if (lands) this.landKick(); }
+      else if (p.act === 'throw') { if (lands) this.release(); }
+      else if (p.act === 'wrap') {
+        for (const t of [0.75, 1.1, 1.45, 1.85]) if (was < t && now >= t) this.g.audio.cloth(t > 1.8);
+        if (lands) this.healed();
+      } else this.hold(dt, now, lands);
+      if (now >= time) { p.act = null; this.victim = null; }
+    }
+    this.fly(dt);
+    this.burn(dt);
+  }
+
+  private healed() {
+    const { g } = this, p = g.player, was = p.health;
+    p.bandages--; p.health = Math.min(p.maxHealth, p.health + BANDAGE.heal);
+    g.say(`Bandaged  +${Math.round(p.health - was)}`);
+  }
+
+  /** Keep the two of them together, turn the view to the back of the neck, and finish it. */
+  private hold(dt: number, t: number, lands: boolean) {
+    const { g } = this, p = g.player, z = this.victim, k = 1 - Math.exp(-14 * dt);
+    if (!z) return;
+    if (z.state === 'dead' || z.removed) { this.victim = null; return; }
+    const dx = z.x - p.x, dz = z.z - p.z, want = Math.atan2(-dx, -dz);
+    p.yaw += Math.atan2(Math.sin(want - p.yaw), Math.cos(want - p.yaw)) * k; p.pitch += (-0.1 - p.pitch) * k;
+    z.grip(p.x - Math.sin(p.yaw) * 0.92, p.z - Math.cos(p.yaw) * 0.92, p.yaw + Math.PI, k, Math.min(1, t / 0.25), g);
+    if (!lands) return;
+    g.audio.snap();
+    p.shake = Math.min(1.2, p.shake + 0.25);
+    g.hurtZombie(z, 1e9, false, 'quiet');
+    g.emitNoise(p.x, p.z, 1.2);
+    this.victim = null;
+  }
+
+  // ---- fire bottles ---------------------------------------------------------------------------
+  private flaskMesh() {
+    const m = flask(); m.scale.setScalar(0.8);
+    this.g.scene.add(m);
+    return m;
+  }
+  private release() {
+    const { g } = this, p = g.player, d = p.forward(this.v);
+    p.bottles--;
+    g.audio.toss();
+    const mesh = this.spare.pop() ?? this.flaskMesh(); mesh.visible = true;
+    // It flies from the eye, where nothing can be in the way, and is drawn coming in from the left hand.
+    this.flasks.push({ x: p.x, y: p.eyeY, z: p.z, vx: d.x * FIRE.speed + p.vx * 0.4, vy: d.y * FIRE.speed + FIRE.lift, vz: d.z * FIRE.speed + p.vz * 0.4, t: 0, side: { x: -Math.cos(p.yaw), z: Math.sin(p.yaw) }, mesh });
+  }
+
+  private fly(dt: number) {
+    const { g } = this;
+    for (let i = this.flasks.length - 1; i >= 0; i--) {
+      const f = this.flasks[i], len = Math.hypot(f.vx, f.vy, f.vz), step = len * dt, ux = f.vx / len, uy = f.vy / len, uz = f.vz / len;
+      let near = step + 0.05, hit = false;
+      const meet = (t: number) => { if (t < near) { near = t; hit = true; } };
+      for (const b of g.level.colliders) if (Math.abs((b.minX + b.maxX) / 2 - f.x) < (b.maxX - b.minX) / 2 + 1 && Math.abs((b.minZ + b.maxZ) / 2 - f.z) < (b.maxZ - b.minZ) / 2 + 1) meet(rayBox(f.x, f.y, f.z, ux, uy, uz, b));
+      for (const d of g.level.doors) if (!d.open || d.barricaded || d.openAmt <= 0.5) meet(rayBox(f.x, f.y, f.z, ux, uy, uz, d.box));
+      for (const z of g.zombies) {
+        if (z.state === 'dead' || Math.abs(z.x - f.x) > 1.5 || Math.abs(z.z - f.z) > 1.5) continue;
+        const r = z.radius + 0.05, y = heightAt(z.x, z.z);
+        meet(rayBox(f.x, f.y, f.z, ux, uy, uz, { minX: z.x - r, maxX: z.x + r, minY: y, maxY: y + 1.85 * z.scale, minZ: z.z - r, maxZ: z.z + r }));
+      }
+      const go = hit ? Math.max(0, near - 0.12) : step, ox = f.x, floor = floorAt(f.x, f.z);
+      f.x += ux * go; f.y += uy * go; f.z += uz * go; f.vy -= 9.8 * dt; f.t += dt;
+      this.pt.x = f.x; this.pt.z = f.z;
+      if (warp(this.pt, ox)) { f.x = this.pt.x; f.z = this.pt.z; f.y -= (floorAt(f.x, f.z) - floor) * RISE; }
+      const ground = heightAt(f.x, f.z), roof = f.x < 140 && inCondo(f.x, f.z) && !inCore(f.x, f.z);
+      if (roof && f.y > 2.8 && f.vy > 0) hit = true;
+      if (f.y < ground + 0.06) { f.y = ground + 0.06; hit = true; }
+      if (hit || f.t > 4) {
+        f.mesh.visible = false; this.spare.push(f.mesh); this.flasks.splice(i, 1);
+        this.smash(f.x, f.y, f.z);
+        continue;
+      }
+      const by = bring(g.player, f), k = Math.max(0, 1 - f.t / 0.25);
+      f.mesh.position.set(f.x + by.x + f.side.x * 0.16 * k, f.y + by.y - 0.06 * k, f.z + by.z + f.side.z * 0.16 * k);
+      f.mesh.rotation.set(f.t * 9, Math.atan2(f.vx, f.vz), 0);
+      for (let n = 0; n < 2; n++) g.vfx.flame(f.mesh.position.x, f.mesh.position.y + 0.02, f.mesh.position.z, 0.07 - n * 0.03, 0.26 - n * 0.1, 0.9, Math.atan2(-f.vx, -f.vz), n);
+      if (f.t > 0.2 && Math.random() < 0.5) g.vfx.embers(f.mesh.position.x, f.mesh.position.y, f.mesh.position.z, 1);
+    }
+  }
+
+  /** Glass everywhere, and the floor below catches. */
+  smash(x: number, y: number, z: number) {
+    const { g } = this;
+    g.vfx.glass(x, y, z);
+    g.audio.smash(x, z);
+    g.emitNoise(x, z, FIRE.noise, true);
+    for (const k of g.people) k.startle(x, z);
+    const spots: Fire['spots'] = [], base = heightAt(x, z), N = 36;
+    for (let i = 0; i < N; i++) {
+      const far = Math.sqrt((i + 0.3) / N) * (FIRE.radius - 0.15), a = i * 2.39996 + Math.random() * 0.5, sx = x + Math.cos(a) * far, sz = z + Math.sin(a) * far;
+      let sy = heightAt(sx, sz), shut = Math.abs(sy - base) > 0.7 || g.sightBlocked(x, z, sx, sz);
+      // Low furniture burns on top. Nothing burns inside a cupboard.
+      if (!shut) for (const b of g.level.colliders) if (sx > b.minX && sx < b.maxX && sz > b.minZ && sz < b.maxZ && b.minY < 1.4 && b.maxY > sy + 0.05) { if (b.maxY > 1.3) { shut = true; break; } sy = b.maxY; }
+      if (!shut) spots.push({ x: sx, y: sy, z: sz, far, seed: Math.random() * 50 });
+    }
+    this.fires.push({ x, z, t: 0, look: 0, crack: 0, spots });
+    if (this.fires.length > 5) this.fires.shift();
+  }
+  /** Is this point in the flames, on the same floor, with no wall between? */
+  private inside(f: Fire, at: Pt) {
+    const by = bring(f, at), x = at.x + by.x, z = at.z + by.z;
+    return Math.hypot(x - f.x, z - f.z) <= FIRE.radius && !this.g.sightBlocked(f.x, f.z, x, z);
+  }
+
+  private burn(dt: number) {
+    const { g } = this, p = g.player, vfx = g.vfx, t = this.clock;
+    let hurt: Fire | null = null, bright: Fire | null = null, near = 14;
+    for (let i = this.fires.length - 1; i >= 0; i--) {
+      const f = this.fires[i];
+      f.t += dt;
+      if (f.t >= FIRE.time) { this.fires.splice(i, 1); continue; }
+      f.look -= dt; f.crack -= dt;
+      if (f.look <= 0) {
+        f.look = 0.1;
+        for (const z of g.zombies) if (z.state !== 'dead' && this.inside(f, z) && z.ignite(FIRE.after)) g.audio.speak(z, 'hurt');
+      }
+      if (this.inside(f, p)) hurt = f;
+      if (f.crack <= 0) { f.crack = 0.07 + Math.random() * 0.12; g.audio.crackle(f.x, f.z); }
+      const by = bring(p, f), d = Math.hypot(f.x + by.x - p.x, f.z + by.z - p.z);
+      if (d > 45 || (floorAt(f.x, f.z) !== floorAt(p.x, p.z) && !by.y)) continue;
+      if (d < near) { near = d; bright = f; }
+      // It spreads from the middle in a moment, and gutters from the edge at the end.
+      const size = Math.min(1, f.t * 5), left = Math.min(1, (FIRE.time - f.t) / 1.3);
+      for (const s of f.spots) {
+        const k = Math.min(1, Math.max(0, size * 2.4 - s.far)) * Math.max(0, Math.min(1, left * 2.4 - s.far * 0.6));
+        if (k <= 0.02) continue;
+        const x = s.x + by.x, y = s.y + by.y, z = s.z + by.z;
+        const beat = 0.72 + 0.2 * Math.sin(t * 9 + s.seed) + 0.16 * Math.sin(t * 17.3 + s.seed * 2.1), lean = 0.12 + 0.12 * Math.sin(t * 5 + s.seed), turn = s.seed + t * 0.8, tall = (1.2 - s.far * 0.3) * (0.62 + 0.38 * Math.sin(s.seed * 7)) * beat * k + 0.14 * k;
+        vfx.flame(x, y - 0.02, z, 0.36 * k, 0.05, 0, s.seed, 1);
+        vfx.flame(x, y, z, 0.17 * k, tall, lean, turn, 0);
+        vfx.flame(x + Math.cos(s.seed) * 0.07, y, z + Math.sin(s.seed) * 0.07, 0.12 * k, tall * 0.6, -lean, turn + 2, 0);
+      }
+      if (Math.random() < dt * 26 * left && f.spots.length) { const s = f.spots[Math.floor(Math.random() * f.spots.length)]; vfx.embers(s.x + by.x, s.y + by.y + 0.5, s.z + by.z, 1); }
+    }
+    this.scorch = hurt ? this.scorch + dt : Math.max(0, this.scorch - dt);
+    if (hurt && this.scorch >= 0.5) { this.scorch -= 0.5; g.damagePlayer(FIRE.player * 0.5, hurt.x, hurt.z, true); }
+
+    for (const z of g.zombies) {
+      if (z.burnT <= 0) continue;
+      z.burnT -= dt;
+      if (z.state === 'dead') { if (z.deadT > 1.1) z.burnT = 0; }
+      else if ((z.burnAcc += dt) >= 0.5) { z.burnAcc -= 0.5; g.hurtZombie(z, FIRE.zombie * 0.5 * (huge(z) ? 1 / 3 : 1), false, 'burn'); }
+      const by = bring(p, z);
+      if (floorAt(z.x, z.z) !== floorAt(p.x, p.z) && !by.y) continue;
+      const s = z.scale, low = z.state === 'dead' ? Math.max(0.2, 1 - z.deadT * 1.8) : 1, fade = Math.min(1, z.burnT * 2 + 0.15), y0 = heightAt(z.x, z.z) + by.y;
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.047 + z.id, r = (i < 4 ? 0.24 : 0.12) * s, y = y0 + (0.35 + i * 0.22) * s * low, beat = 0.75 + 0.25 * Math.sin(t * 14 + i * 2.3 + z.id);
+        vfx.flame(z.x + by.x + Math.cos(a) * r, y, z.z + by.z + Math.sin(a) * r, 0.1 * s * fade, 0.5 * s * beat * fade, 0.15, a, i % 3 === 2 ? 1 : 0);
+      }
+      if (Math.random() < dt * 5) vfx.embers(z.x + by.x, y0 + 1.5 * s * low, z.z + by.z, 1);
+    }
+
+    // The lamp of the muzzle flash stands in the flames while nobody is firing, so no new light is ever needed.
+    const want = bright ? 26 * Math.min(1, bright.t * 4, (FIRE.time - bright.t) / 1.3) * (g.sightBlocked(p.x, p.z, bright.x, bright.z) ? 0.35 : 1) : 0;
+    this.glow += (want - this.glow) * Math.min(1, dt * 10);
+    const lamp = p.muzzle;
+    if (p.muzzleT > 0 || this.glow < 0.05 || !bright) lamp.position.set(0.2, -0.1, -0.8);
+    else {
+      const by = bring(p, bright);
+      p.camera.updateMatrixWorld();
+      p.camera.worldToLocal(lamp.position.set(bright.x + by.x, heightAt(bright.x, bright.z) + by.y + 1.1, bright.z + by.z));
+      lamp.intensity = this.glow * (0.85 + 0.12 * Math.sin(t * 13) + 0.08 * Math.sin(t * 27));
+    }
+  }
+}

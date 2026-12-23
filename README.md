@@ -46,20 +46,24 @@ radio on the fourth floor working. Then bring everybody down, hold the lobby unt
 | Arrow keys, or drag on the game | turn / look when the mouse is not captured |
 | Shift | sprint (drains stamina) |
 | C | hold to crouch and walk at half speed |
-| Left click or Space | attack: pipe swing, pistol or shotgun shot |
-| 1 / 2 / 3 | pipe / pistol / shotgun (once found) |
+| Left click or Space | attack: pipe or axe swing, pistol or shotgun shot |
+| 1 / 2 / 3 / 4 | pipe / pistol / shotgun / fire axe (the last two once found) |
+| V | kick: throws back whoever is in front, and opens a shut door |
+| Q | dodge the way you are moving, or backwards |
+| G | throw a fire bottle (carry up to 4) |
+| H | put on a bandage: 2.2 s, +35 health, a hit breaks it off (carry up to 3) |
 | R | reload. Shotgun shells go in one at a time; firing breaks off loading |
-| E | talk to a survivor (then 1 to 4, or a click, to answer), open or close a door, pour fuel, read a note, use the kiosk key. Hold E to cut the shed chain. **Hold E for 3 s** at a door to barricade it (needs a board) |
+| E | talk to a survivor (then 1 to 4, or a click, to answer), open or close a door, pour fuel, read a note, use the kiosk key. Hold E to cut the shed chain. **Hold E for 3 s** at a door to barricade it (needs a board). Behind a Walker or Runner that has not noticed you, E takes it down quietly |
 | F | flashlight |
 | Esc / P | pause and settings |
 | Backtick | toggle fps, frame time, draw calls, triangles, textures, enemies and JS heap when available |\n| F2 | toggle the plain (un-painted) renderer |
 | F3 | benchmark: 5 s per paint preset, then picks the best one for this machine |
 | Enter | start; continue from the checkpoint (or restart) on the death screen; restart on the win screen |
 
-**Standard gamepad** uses the left stick to move (full forward sprints) and right stick to look. Use RT to attack, A to interact, X to reload, Y to swap, Start to pause. Settings include keyboard remapping, sensitivity, Y inversion, motion, shake, hit strength, outlines, volume buses and mute.
+**Standard gamepad** uses the left stick to move (full forward sprints) and right stick to look. Use RT to attack, A to interact, X to reload, Y to swap, B to dodge, RB to kick, LB to throw a bottle, D-pad down for a bandage, Start to pause. Settings include keyboard remapping, sensitivity, Y inversion, motion, shake, hit strength, outlines, volume buses and mute.
 
 **Touch (phones and tablets, landscape):** left thumb anywhere on the left side is a floating move stick (push it to the rim to sprint),
-right thumb drags to look, and on-screen buttons fire, use (hold at a door to barricade), reload, swap weapon, toggle the light and pause.
+right thumb drags to look, and on-screen buttons fire, use (hold at a door to barricade), reload, swap weapon, kick, dodge, throw a bottle, put on a bandage, toggle the light and pause.
 
 Health kits, ammo, boards and fuel cans are picked up by walking over them. In the story, zombies sometimes drop ammo. A waypoint strip under the boss bar points at the
 nearest fuel can, then the generator, then something big, with the distance in metres. Your best escape time is kept in this browser

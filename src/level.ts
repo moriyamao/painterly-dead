@@ -48,6 +48,9 @@ export const SPAWNS = {
   health: [[19, 33], [8.8, 16.5], [20, -20], [66.9, 32.9]] as [number, number][],
   ammo: [[6.5, 31], [25, 16.5], [-27, 17.5], [52, 10], [-36.45, 21.2]] as [number, number][],
   board: [[12.5, 31], [28, 25.5], [-4.5, 14], [6, -4]] as [number, number][],
+  // The ground floor and the block, then the three floors above.
+  bottle: [[-29, 22], [65.5, 44], [28, 30], [107, 12.5], [111.5, 67]] as [number, number][],
+  bandage: [[16.5, 31], [-13.5, 30], [47, 27], [97, 30], [98.5, 68.5], [103.5, -26]] as [number, number][],
 };
 export interface FireLight { light: THREE.PointLight; mat: THREE.MeshLambertMaterial; phase: number }
 

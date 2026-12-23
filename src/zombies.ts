@@ -324,7 +324,8 @@ export class Zombie {
     if (this.state !== 'stagger') this.state = 'investigate';
   }
 
-  hit(dmg: number, g: Game): boolean {
+  /** `soft` is a steady hurt such as fire: it does not stop them in their tracks. */
+  hit(dmg: number, g: Game, soft = false): boolean {
     if (this.state === 'dead') return false;
     if (this.least && this.hp - dmg <= this.least) { this.hp = this.least; this.flinch = 1; g.superFlees(); return false; }
     this.hp -= dmg; this.flinch = 1; this.hurtSide = -this.hurtSide;
@@ -340,7 +341,7 @@ export class Zombie {
     if (this.type === 'boss') {
       this.loose = true;
       if (this.state === 'wander' || this.state === 'investigate') this.state = 'chase';
-    } else {
+    } else if (!soft || !this.alerted) {
       this.state = 'stagger'; this.staggerT = 0.45;
     }
     return false;
@@ -349,6 +350,41 @@ export class Zombie {
   /** Knocked back by a blast, in steps short enough that no wall or door is ever crossed. */
   shove(dx: number, dz: number, g: Game) {
     for (let i = 0; i < 5; i++) this.move(dx / 5, dz / 5, g);
+  }
+
+  /** Kicked: thrown (dx, dz) over the next moments, dead or alive, and off balance for `stagger` seconds. */
+  knock(dx: number, dz: number, stagger: number) {
+    this.slideX = dx; this.slideZ = dz; this.slideT = 0;
+    if (this.state !== 'dead') { this.state = 'stagger'; this.staggerT = stagger; }
+  }
+  private slideX = 0; private slideZ = 0; private slideT = 1;
+  private slide(dt: number, g: Game) {
+    const T = 0.24, a = 1 - this.slideT / T, b = Math.max(0, a - dt / T), k = a * a - b * b;
+    this.slideT += dt;
+    this.move(this.slideX * k, this.slideZ * k, g);
+  }
+
+  /** Seconds it stays alight, and time since the fire last bit. */
+  burnT = 0; burnAcc = 0;
+  /** Catch fire, or go on burning. True if it was not alight before. */
+  ignite(seconds: number): boolean {
+    const fresh = this.burnT <= 0;
+    this.burnT = Math.max(this.burnT, seconds);
+    if (!fresh) return false;
+    this.burnAcc = 0; this.loose = true;
+    if (!this.alerted && this.state !== 'flee') {
+      if (this.type === 'boss') this.state = 'chase'; else { this.state = 'stagger'; this.staggerT = 0.45; }
+    }
+    return true;
+  }
+
+  /** Held from behind. Lasts one frame at a time, so whoever lets go need not say so. */
+  private held = 0;
+  grip(x: number, z: number, yaw: number, k: number, tight: number, g: Game) {
+    g.collide(this.x + (x - this.x) * k, this.z + (z - this.z) * k, this.radius, this.tmp);
+    this.x = this.tmp.x; this.z = this.tmp.z;
+    this.yaw = lerpAngle(this.yaw, yaw, k);
+    this.held = Math.max(0.01, tight); this.state = 'stagger'; this.staggerT = 0.5; this.path = null;
   }
 
   /** A snarl now, and the claws whistle just before they land. */
@@ -443,6 +479,16 @@ export class Zombie {
   }
 
   update(dt: number, g: Game) {
+    if (this.slideT < 0.24) this.slide(dt, g);
+    if (this.held && this.state !== 'dead') {
+      const k = this.held; this.held = 0;
+      this.group.rotation.x = 0;
+      this.animate(dt);
+      // Pulled back on the heels, chin up, hands clawing at the arm.
+      this.upper.rotation.x -= 0.14 * k; this.head.rotation.x -= 0.2 * k;
+      this.armL.rotation.x = -2.3 * k; this.armR.rotation.x = -2.1 * k;
+      return;
+    }
     if (this.state === 'dead') {
       this.deadT += dt;
       this.fall(dt);
@@ -468,7 +514,8 @@ export class Zombie {
       this.visible = false;
       const range = alerted ? SIGHT_RANGE * 1.6 : SIGHT_RANGE;
       if (d < range) {
-        let inCone = alerted || d < 1.6;
+        // Close by, they sense whoever is there, except straight behind their back.
+        let inCone = alerted || (d < 1.6 && dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw) > -0.5 * d);
         if (!inCone) inCone = (dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw)) / (d || 1) > SIGHT_COS;
         if (inCone && !g.sightBlocked(this.x, this.z, px, pz)) this.visible = true;
       }
@@ -482,7 +529,7 @@ export class Zombie {
     switch (this.state) {
       case 'stagger':
         this.staggerT -= dt;
-        this.group.rotation.x = -0.35 * Math.max(0, this.staggerT / 0.45);
+        this.group.rotation.x = -0.35 * unit(this.staggerT / 0.45);
         if (this.staggerT <= 0) { this.state = 'chase'; this.lostT = 0; this.repathT = 0; }
         break;
       case 'wander':

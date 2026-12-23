@@ -39,5 +39,10 @@ export function pollPad(g: Game, dt: number) {
   if (pressed & 8) g.cycleWeapon();
   if (pressed & 128) g.wantFire = true;
   if (pressed & 512) g.pause();
+  // B dodges, the right bumper kicks, the left one throws, and down on the pad is for a bandage.
+  if (pressed & 2) g.moves.dodge();
+  if (pressed & 32) g.moves.kick();
+  if (pressed & 16) g.moves.throwBottle();
+  if (pressed & 1 << 13) g.moves.bandage();
   held = down;
 }
