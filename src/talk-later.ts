@@ -12,7 +12,7 @@ const treated = (g: Game) => `nurse:treated:${step(g)}`;
 export const NEWCOMERS: Record<'driver' | 'mechanic' | 'conductor' | 'cleaner', Script> = {
   driver: {
     name: 'Nena',
-    meet: () => ['Nena. I drive the number 9. Theo, give me the keys. I’ll take it from here.'],
+    meet: () => ['Nena. I drive the number 9. Theo, give me the keys. I\'ll take it from here.'],
     remarks: [
       { id: 'fuse', when: (g) => g.items.has('fuse') && !from(g, 'hold'), say: 'You found one? Great. The panel\'s in the control room, that\'s the door next to the gate that\'s stuck.' },
       { id: 'water', when: (g) => from(g, 'harbour'), say: 'So this is as far as the bus goes. The bridge is blocked, I can see it from here.' },
@@ -30,7 +30,7 @@ export const NEWCOMERS: Record<'driver' | 'mechanic' | 'conductor' | 'cleaner', 
         ? ['There\'s a ferry that still runs. My cousin works on it. He only comes in if somebody gives him a signal.', 'We need a flare. They keep them in the customs shed, straight up through the containers.']
         : ['You came in through the back, and the front gate won\'t open. No power on it, the fuse is gone.', 'There should be spare ones in the workshop. That\'s the last door, by the gate you came in. I\'d go, but I heard something in there.'] },
       who: { say: (g) => from(g, 'gate') ? ['Ben was the mechanic. Carlo sold the tickets. I worked with them for six years.', 'I don\'t want to talk about it right now.']
-        : ['They all work here. Ben fixes the buses, Carlo does tickets, and Joy cleans.', 'Ben\'s been acting weird all shift. He says he\'s just tired.'] },
+        : ['They all work here. Ben fixes the buses, Carlo does tickets, and Joy cleans.', 'Ben\'s been acting weird all day. He says he\'s just tired.'] },
       self: { say: ['Eleven years on the number 9. I used to complain about the traffic.'] },
     },
   },
@@ -111,7 +111,7 @@ export const LATER: Partial<Record<PersonId, Script>> = {
     nodes: {
       treat: { say: ['Come here. Yeah, that needs a bandage.', 'There. Better?'], run: (g) => { g.said.add(treated(g)); g.treat(); } },
       place: { say: (g) => from(g, 'harbour') ? ['It\'s too open. I don\'t like it. Stay close to me.']
-        : from(g, 'gate') ? ['I keep looking over at that door. That’s where Ben was standing.'] : ['It\'s warm, at least. But that mechanic\'s not well. I asked to see his arm and he walked off.'] },
+        : from(g, 'gate') ? ['I keep looking over at that door. That\'s where Ben was standing.'] : ['It\'s warm, at least. But that mechanic\'s not well. I asked to see his arm and he walked off.'] },
       bite: { say: ['I\'ve seen four people get bitten. It took between an hour and a day.', 'So no. I haven\'t seen anyone get better.'] },
       after: { say: ['Sleep. Then a shower. Then sleep again.'] },
     },
@@ -156,7 +156,7 @@ export const LATER: Partial<Record<PersonId, Script>> = {
       },
       promise: { say: ['Thank you. Thank you, my friend.'], replies: [] },
       sorry: { say: ['No, no. It\'s not your fault. Go on.'], replies: [] },
-      arm: { say: (g) => from(g, 'leave') ? ['It hurts a little. Ines put a bandage on it. Don\'t worry about me.'] : ['My arm? It’s fine. Why?'] },
+      arm: { say: (g) => from(g, 'leave') ? ['It hurts a little. Ines put a bandage on it. Don\'t worry about me.'] : ['My arm? It\'s fine. Why?'] },
       wife: { say: ['Her sister lives close to the water. So maybe. I think about it all the time.'] },
       axe: { say: ['Don\'t swing it when you\'re tired. One good hit is better than three bad ones.'] },
     },

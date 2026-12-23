@@ -201,8 +201,8 @@ export const NOTES: Note[] = [
     '19:05  A man by the pumps. Not buying. Just standing there.', '19:20  Four of them now.',
     'Key is still in my work shirt, down in the laundry. Pulled the door shut behind me. Back in ten.'] },
   { id: 'groundskeeper', x: 69.32, y: 1.5, z: 30.6, wall: '-x', title: 'Third night', text: [
-    'The flower beds were flat again this morning. Last night I heard keys across the pond.',
-    'I called out. Nobody answered.', 'I\'m putting a chain on this door and going home.'] },
+    'The flower beds were flat again this morning. Last night I heard keys again, and something big was standing by the pond.',
+    'I shouted at it. It turned around and looked at me.', 'I\'m putting a chain on this door and going home.'] },
   { id: 'super', x: 29.14, y: 1.45, z: 28.83, wall: '+x', title: 'Whoever fixes the power', text: [
     'The stairwell door locks when the power is out. I\'m going in there so I can\'t get to anybody.',
     'I got bitten on the arm and it\'s getting worse. I feel really big. I know how that sounds.',
@@ -213,13 +213,13 @@ export const NOTES: Note[] = [
   { id: 'watch', ...up(2, 28.1, 28.3), y: 0.83, title: 'Watch list', text: [
     'Ines, ten to two. Theo, two to six. Okafor, whenever he likes, he does not sleep.',
     'The shotgun stays in 3C with whoever is on watch. Nobody has been in 3C since Tuesday.',
-    'If you hear keys on the stairs, lights off. No talking.'] },
+    'If you hear keys on the stairs: lights off, no talking. On Monday he tried every door.'] },
   { id: 'log', ...up(3, 10, 33.4), y: 0.83, title: 'Radio log', text: [
     'Mon  Fire station. No answer.', 'Tue  Hospital. A recording.', 'Wed  Transit office at the end of the park walk. A voice! Bus outside the office. Driver at the depot.',
     'Thu  Battery flat before I could say how many of us there are.'] },
   { id: 'ledger', ...up(3, 20.55, 25.9), y: 0.85, title: 'Keys', text: [
     '1 to 6, returned. 2A, returned. 2B, returned. 2D, returned.', '3B, not returned. 3B not returned. 3B 3B 3B',
-    '3B. Knock loud. Bell still broken.'] },
+    'why is there furniture on my stairs'] },
 ];
 
 export interface Save {

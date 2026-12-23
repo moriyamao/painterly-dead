@@ -110,9 +110,9 @@ export const TALKS: Record<PersonId, Script> = {
         say: (g) => [
           ...bySuper({
             dead: ['He fixed my sink in March. He was nice. I don\'t want to think about it.'],
-            fled: ['That\'s Mr. Pruitt, the caretaker. He lives on the fourth floor. He came down at midnight once to fix my sink.', 'You hurt him, though. I didn\'t think anything could.'],
-            loose: ['That\'s Mr. Pruitt, the caretaker. He got bitten on the first night and he just... kept getting bigger.', 'He used to check all the locks. If you hear keys, hide.'],
-            shut: ['That\'s Mr. Pruitt. The caretaker. He got bitten on the first night and he just... kept getting bigger.', 'He went into the stairwell when the power died. If you hear keys, that\'s him. Just run.'],
+            fled: ['That\'s Mr. Pruitt, the caretaker. He lives on the fourth floor. On Monday night we heard him walking around up there for hours.', 'You hurt him, though. I didn\'t think anything could.'],
+            loose: ['That\'s Mr. Pruitt, the caretaker. He got bitten on the first night and he just... kept getting bigger.', 'On Monday night he went round and tried all the doors. If you hear keys, hide.'],
+            shut: ['That\'s Mr. Pruitt. The caretaker. He got bitten on the first night and he just... kept getting bigger.', 'He locked himself in the stairwell on Monday night. If you hear keys, that\'s him. Just run.'],
           })(g),
           ...(g.read.has('super') ? ['You saw the note downstairs? So he could still write a few days ago. That\'s horrible.'] : []),
         ],
@@ -168,10 +168,10 @@ export const TALKS: Record<PersonId, Script> = {
         run: (g) => g.askForBattery(),
       },
       super: { say: bySuper({
-        dead: ['I saw him once, through the peephole. Monday, before he locked himself in.', 'I\'m so glad he\'s dead.'],
+        dead: ['I saw him once, through the peephole. He had to bend down to look in.', 'I\'m so glad he\'s dead.'],
         fled: ['Not this time, I just heard him. He went up past our floor.', 'So he\'s right above us now. Great.'],
-        loose: ['Once, through the peephole. Monday, before he locked himself in.', 'He was holding his arm. I thought he needed a hand with something.'],
-        shut: ['Mr. Pruitt? Once, through the peephole. Monday, before he locked himself in.', 'He was holding his arm. I thought he needed a hand with something.'],
+        loose: ['Once, through the peephole. Monday night. He had to bend down to look in.', 'He stood there for like an hour. I didn\'t breathe.'],
+        shut: ['Mr. Pruitt? Once, through the peephole. Monday night. He had to bend down to look in.', 'He stood there for like an hour. I didn\'t breathe.'],
       }) },
       self: { say: ['I\'m in college. Sound engineering, second year.', 'I had an exam on Tuesday. I didn\'t study, so, you know. Bright side.'] },
     },
@@ -206,7 +206,7 @@ export const TALKS: Record<PersonId, Script> = {
     bye: 'I\'ll be back.',
     nodes: {
       chain: { say: ['It\'s only a chain. I can buy another one.', 'Did you find the fuel? Then it was worth it.'] },
-      park: { say: ['I thought it was Mr. Pruitt. Same rattle.', 'I called his name. Never saw who it was.'] },
+      park: { say: ['I thought it was Mr. Pruitt. Same rattle.', 'I shouted at it, can you believe that? Then it turned around and looked at me, and I ran.'] },
       theo: { say: ['He told you that? He\'s been avoiding me for two days.', 'I don\'t care about the cutters. He\'s a good boy.'] },
       plan: {
         say: ['There\'s a shotgun in 3C, just across the hall. It\'s by the broken cabinet.', 'I should have taken it, but I\'ve never fired one. I\'m better with this spade.', 'Here, take these as well. Six bullets, they\'re for a pistol like yours.'],
