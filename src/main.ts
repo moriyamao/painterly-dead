@@ -1,3 +1,5 @@
+import { HORROR } from './zombies';
+import type { Fright } from './dread';
 import { upgrades } from './progression';
 import { settings, mapCode, bindSettings, applySettings } from './settings';
 import { pollPad } from './pad';
@@ -108,6 +110,12 @@ if (testMode || reviewMode) painter.adaptive = false;
   barricadeDoor: (name: string) => { const d = game.level.doors.find((k) => k.name === name); return d ? game.barricade(d) : false; },
   setDoor: (name: string, open: boolean) => { const d = game.level.doors.find((k) => k.name === name); return d ? game.setDoor(d, open) : false; },
   damagePlayer: (n: number) => game.damagePlayer(n),
+  /** Look over the shoulder, or ahead again. */
+  lookBehind: (on: boolean) => { game.player.wantBack = on; },
+  /** Turn the night's own events on, and have one now. */
+  haunted: (on: boolean) => { HORROR.dread = on ? 1 : 0; },
+  fright: (kind?: Fright | 'behind') => kind === 'behind' ? game.dread.standBehind() : game.dread.fright(true, kind),
+  dread: () => { const d = game.dread, f = d.figure; return { kind: d.kind, last: d.last, count: { ...d.count }, light: d.light, lamps: d.lamps, figure: f && { x: f.x, z: f.z, yaw: f.yaw }, back: game.player.back }; },
 };
 
 // ---- UI wiring -------------------------------------------------------------------------
@@ -117,7 +125,7 @@ game.onPhase = (p) => {
   if (p !== 'playing') {
     dragging = false;
     game.player.keys = {}; game.wantFire = false; game.interactRelease();
-    game.player.stick.x = game.player.stick.y = 0;
+    game.player.stick.x = game.player.stick.y = 0; game.player.wantBack = false;
   }
   if (p === 'dead') keepClock(game);
   if (p === 'won' && !game.waveMode) clearSave();
@@ -337,6 +345,7 @@ tbtn('tDodge', () => { game.moves.dodge(); });
 tbtn('tBottle', () => { game.moves.throwBottle(); });
 tbtn('tBandage', () => { game.moves.bandage(); });
 tbtn('tLight', () => { game.player.flashlightOn = !game.player.flashlightOn; $('tLight').classList.toggle('on', game.player.flashlightOn); });
+tbtn('tBehind', () => { game.player.wantBack = true; }, () => { game.player.wantBack = false; });
 tbtn('tBag', () => { resetStick(); lookId = -1; game.toggleBag(); });
 tbtn('tPause', () => { resetStick(); lookId = -1; game.pause(); });
 

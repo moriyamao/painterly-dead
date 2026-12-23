@@ -23,6 +23,7 @@
   #splat { opacity: 0; mix-blend-mode: multiply; }
   #splat path, #splat circle { fill: #7a0c06; }
   #vignette { background: radial-gradient(ellipse at center, rgba(120,0,0,0) 45%, rgba(150,8,4,0.85) 100%); opacity: 0; }
+  #tired { background: radial-gradient(ellipse at center, rgba(2,2,5,0.3) 0%, rgba(2,2,5,0.62) 42%, rgba(2,2,5,0.97) 82%); opacity: 0; transition: opacity 0.3s linear; }
   #crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: var(--bone); opacity: 0.75; box-shadow: 0 0 0 2px rgba(0,0,0,0.45); }
   #bars { position: absolute; left: 2.5cqw; bottom: 3.5cqh; width: 22cqw; }
   .bar { height: 1.6cqh; background: rgba(8,8,10,0.6); border: 2px solid rgba(232,220,192,0.55); margin-top: 0.8cqh; border-radius: 3px 9px 4px 8px; overflow: hidden; }
@@ -88,10 +89,6 @@
   #card { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; background: #06070a; opacity: 0; visibility: hidden; transition: opacity .7s, visibility 0s .7s; }
   #card.show { opacity: 1; visibility: visible; transition: opacity .12s; }
   #cardAct { font-size: 2.6cqh; letter-spacing: .35em; text-transform: uppercase; color: #b8ab8c; } #cardName { font-size: 8cqh; } #cardWhen { font-size: 2.8cqh; font-style: italic; color: #b8ab8c; }
-  #boss { position: absolute; left: 25%; right: 25%; top: 5cqh; text-align: center; }
-  #boss .bar { height: 2cqh; }
-  #boss .bar > i { background: linear-gradient(90deg, #4a0b08, #d1361f); }
-  #boss span { font-size: 2.4cqh; letter-spacing: 0.3em; text-transform: uppercase; font-style: italic; text-shadow: 2px 2px 0 #000; }
   #fps { pointer-events: none; position: absolute; right: 8px; top: 16%; }
 
   .screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: auto; background: radial-gradient(ellipse at center, rgba(6,8,10,0.35) 0%, rgba(4,5,7,0.9) 100%); }
@@ -121,6 +118,8 @@
   .stats div { display: flex; flex-direction: column; align-items: center; }
   .stats b { font-size: 4.2cqh; font-weight: normal; color: var(--bone); text-shadow: 2px 2px 0 #000; }
   .stats span { font-size: 1.6cqh; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.7; }
+  #credits a { color: #e9b44c; }
+  #winCredits { font-size: 1.8cqh; opacity: 0.75; margin: 0; }
   .record { font-size: 2cqh; color: #e9b44c; font-style: italic; min-height: 2.6cqh; margin: 0; }
   #titleBest { font-size: 1.9cqh; opacity: 0.75; font-style: italic; min-height: 2.4cqh; }
   #pauseObj { font-size: 2cqh; max-width: 60cqw; opacity: 0.85; font-style: italic; margin: 0 0 1cqh; }
@@ -145,6 +144,7 @@
   #tBottle { right: 12.4cqw; bottom: 37cqh; width: 9.5cqh; height: 9.5cqh; font-size: 1.9cqh; }
   #tBandage { right: 19.4cqw; bottom: 32.5cqh; width: 9.5cqh; height: 9.5cqh; font-size: 1.7cqh; }
   .tb.none { opacity: 0.4; }
+  #tBehind { right: 26.4cqw; bottom: 32.5cqh; width: 9.5cqh; height: 9.5cqh; font-size: 1.7cqh; }
   #tBag { right: 9cqw; top: 9cqh; width: 8cqh; height: 8cqh; font-size: 1.8cqh; }
   #tPause { right: 2cqw; top: 9cqh; width: 8cqh; height: 8cqh; font-size: 1.8cqh; }
   #rotate { display: none; position: fixed; inset: 0; z-index: 9; background: #0b0d10; color: var(--bone); align-items: center; justify-content: center; text-align: center; font-style: italic; font-size: 20px; padding: 24px; }
@@ -181,6 +181,7 @@
 <div id="rotate">Turn your phone sideways to play.</div>
 <div id="stage"><div id="frame">
   <canvas id="c" width="1280" height="720"></canvas>
+  <div id="tired" class="layer"></div>
   <div id="vignette" class="layer"></div>
   <svg id="splat" class="layer" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice"><g id="splatG" filter="url(#splatRough)"></g></svg>
   <div id="hud" class="layer hidden">
@@ -189,7 +190,6 @@
     <div id="way"><div id="wayMark"><i></i><span id="wayTxt"></span></div></div>
     <div id="objective" class="rough"></div>
     <div id="inv"></div>
-    <div id="boss" class="hidden"><span class="rough">Mr. Pruitt</span><div class="bar"><i id="bossFill"></i></div></div>
     <div id="msg" class="rough"></div>
     <div id="cine" class="hidden"><div id="cineBlack"></div><div id="cineTitle"></div><button id="cineSkip"></button></div>
     <div id="feed"></div>
@@ -209,7 +209,7 @@
     <div id="stickBase" class="hidden"><div id="stickKnob"></div></div>
     <div class="tb" id="tFire">Fire</div><div class="tb" id="tUse">Use</div><div class="tb" id="tReload">Reload</div>
     <div class="tb" id="tSwap">Swap</div><div class="tb on" id="tLight">Light</div><div class="tb" id="tPause">II</div><div class="tb" id="tBag">Bag</div>
-    <div class="tb" id="tKick">Kick</div><div class="tb" id="tDodge">Dodge</div><div class="tb none" id="tBottle">Bottle</div><div class="tb none" id="tBandage">Bandage</div>
+    <div class="tb" id="tKick">Kick</div><div class="tb" id="tDodge">Dodge</div><div class="tb none" id="tBottle">Bottle</div><div class="tb none" id="tBandage">Bandage</div><div class="tb" id="tBehind">Behind</div>
   </div>
   <div id="talk" class="hidden"><div id="talkBox"><div id="talkName"></div><p id="talkLine"></p><div id="talkReplies"></div><div id="talkMore"></div></div></div>
   <div id="bench" class="layer hidden"></div>
@@ -224,19 +224,21 @@
     </div>
     <div><button id="continueBtn" class="hidden">Continue</button><button id="startBtn">Play</button><button id="titleSettings">Settings</button><button id="showCredits">Credits</button></div>
     <div id="titleBest"></div>
-    <p class="keys touchOnly">Left thumb: move (push to the rim to sprint) &middot; Right thumb: drag to look &middot; Fire, Use (hold at a door to barricade), Reload, Swap weapon, Light, Kick, Dodge, Bottle (throw), Bandage</p>
-    <p class="keys deskOnly controls">WASD move &middot; Mouse look (or drag / arrow keys) &middot; Shift sprint &middot; Click or Space attack &middot; R reload &middot; 1/2/3/4 weapons &middot; V kick &middot; Q dodge &middot; G fire bottle &middot; H bandage &middot; E interact (hold at a door to barricade) &middot; F flashlight &middot; I inventory &middot; Esc pause &middot; F2 plain render &middot; F3 benchmark</p>
+    <p class="keys touchOnly">Left thumb: move (push to the rim to sprint) &middot; Right thumb: drag to look &middot; Fire, Use (hold at a door to barricade), Reload, Swap weapon, Light, Kick, Dodge, Bottle (throw), Bandage, Behind (hold to look back)</p>
+    <p class="keys deskOnly controls">WASD move &middot; Mouse look (or drag / arrow keys) &middot; Shift sprint &middot; hold X look behind &middot; Click or Space attack &middot; R reload &middot; 1/2/3/4 weapons &middot; V kick &middot; Q dodge &middot; G fire bottle &middot; H bandage &middot; E interact (hold at a door to barricade) &middot; F flashlight &middot; I inventory &middot; Esc pause &middot; F2 plain render &middot; F3 benchmark</p>
   </div>
   <div id="pause" class="screen hidden">
     <h2 class="rough">Paused</h2>
     <p id="pauseObj"></p>
     <div><button id="resumeBtn" class="rough">Resume</button><button id="pauseSettings">Settings</button><button id="pauseCheckpoint" class="hidden">Last checkpoint</button><button id="quitBtn">Quit to title</button><button id="restartBtn" class="rough">Restart</button></div>
-    <p class="keys deskOnly controls">WASD move &middot; Mouse look &middot; Shift sprint &middot; Click/Space attack &middot; R reload &middot; 1/2/3/4 weapons &middot; V kick &middot; Q dodge &middot; G fire bottle &middot; H bandage &middot; E interact &middot; F flashlight &middot; I inventory</p>
+    <p class="keys deskOnly controls">WASD move &middot; Mouse look &middot; Shift sprint &middot; hold X look behind &middot; Click/Space attack &middot; R reload &middot; 1/2/3/4 weapons &middot; V kick &middot; Q dodge &middot; G fire bottle &middot; H bandage &middot; E interact &middot; F flashlight &middot; I inventory</p>
     <p class="keys deskOnly">F3 runs a benchmark and picks the best paint quality for this machine.</p>
   </div>
   <dialog id="credits" aria-labelledby="creditsHeading">
     <h2 id="creditsHeading">Painterly Dead</h2>
     <p>Marrow Court and its residents are built from procedural geometry and rendered with Three.js. Brush marks are painted in real time. The score, wind and creature voices are synthesised with Web Audio.</p>
+    <p>With recordings by other people, cut and levelled for this game:</p>
+    <p>&ldquo;Horror Sound Effects Library&rdquo; by Little Robot Sound Factory (littlerobotsoundfactory.com), <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>: ambiences, screams, laughter, breathing, monsters.<br>Sound effects from the game &ldquo;Monster RPG 2&rdquo; by Nooskewl Games, shared by troutsneeze, CC0.<br>&ldquo;Horror Hit Soundpack 1&rdquo; by psychhead_, CC0.<br>All from OpenGameArt.org.</p>
     <form method="dialog"><button>Back</button></form>
   </dialog>
   <dialog id="options" aria-labelledby="optionsHeading">
@@ -268,6 +270,7 @@
     <p id="winText" class="rough">You made it onto the ferry.</p>
     <div class="stats" id="winStats"></div>
     <p class="record" id="winBest"></p>
+    <p id="winCredits">A game by Morish Macayan. Sounds: Little Robot Sound Factory (CC BY 3.0), Nooskewl Games' &ldquo;Monster RPG 2&rdquo;, psychhead_.</p>
     <button id="againBtn" class="rough">Play again</button>
   </div>
 </div></div>

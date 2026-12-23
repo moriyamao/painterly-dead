@@ -147,7 +147,7 @@ export const STEPS: Step[] = [
   {
     id: 'hulk', act: 'The harbour', checkpoint: true,
     text: () => '<b>The Undertow</b> came out of the water. Kill it.',
-    target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, BIGGER) : null, done: g => g.acts.hulkDead,
+    target: g => g.boss && g.boss.state !== 'dead' && g.boss.state !== 'under' ? g.pointAt(g.boss, BIGGER) : null, done: g => g.acts.hulkDead,
   },
   {
     id: 'ferry', act: 'The harbour', checkpoint: true,

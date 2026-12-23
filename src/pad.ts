@@ -7,7 +7,7 @@ export function pollPad(g: Game, dt: number) {
   const p = g.player;
   if (!pad || pad.mapping !== 'standard' || g.phase !== 'playing') {
     if (connected) {
-      p.stick.x = p.stick.y = 0;
+      p.stick.x = p.stick.y = 0; p.wantBack = false;
       if (held & 1) g.interactRelease();
       held = 0; connected = false;
     }
@@ -45,6 +45,7 @@ export function pollPad(g: Game, dt: number) {
   let down = 0;
   for (let i = 0; i < pad.buttons.length; i++) if (pad.buttons[i].pressed) down |= 1 << i;
   const pressed = down & ~held;
+  p.wantBack = !!(down & (1 << 6 | 1 << 11));   // the left trigger, or the right stick pushed in
   if (pressed & 1) g.interactPress();
   if (held & ~down & 1) g.interactRelease();
   if (pressed & 4) g.reload();

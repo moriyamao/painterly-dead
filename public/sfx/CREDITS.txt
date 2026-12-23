@@ -1,0 +1,16 @@
+Recordings used in Painterly Dead. All were cut, mixed to mono, levelled and compressed for this game.
+
+Horror Sound Effects Library, by Little Robot Sound Factory (www.littlerobotsoundfactory.com)
+  Licence: Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/
+  Source:  https://opengameart.org/content/horror-sound-effects-library
+  Files:   loop-*, breath-*, crack-*, laugh-*, roar-*, growl-*, scream-*, moan-*, gate-1, crows-1
+
+Sound effects from the game Monster RPG 2, by Nooskewl Games, shared by troutsneeze
+  Licence: CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+  Source:  https://opengameart.org/content/sound-effects-from-monster-rpg-2
+  Files:   wail-*, puke-1, stomp-1, slime-1, chomp-1
+
+Horror Hit Soundpack 1, by psychhead_
+  Licence: CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+  Source:  https://opengameart.org/content/horror-hit-soundpack-1
+  Files:   low-*, sting-*

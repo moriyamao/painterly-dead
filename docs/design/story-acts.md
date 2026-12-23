@@ -68,7 +68,7 @@ pull request and is played before the next one starts.
 
 ## The two bosses
 - **Mr. Pruitt** (`boss`) was the caretaker. Acts 1 to 3 are about him; people speak of him as he.
-- **The Undertow** (`hulk`) comes out of the harbour at the end of Act 5.
+- **The Undertow** (`hulk`) comes out of the harbour at the end of Act 5. He takes about 25 to 30 shotgun shells. At three quarters and at one quarter of his health he goes under: the torch dies, it is quiet, and he comes up behind the player. At half his arm tears open, and after a slam it is his weak spot. Each time somebody finds more ammunition. No boss has a health bar.
 
 ## Scenes
 - `src/cutscene.ts` plays them, `src/scenes.ts` holds the shots. A scene has its own actors, so the run stands still and is

@@ -311,6 +311,12 @@ const recipes: Record<string, ((seed: number) => Render)[]> = {
   'step.claw': hits(3, r => [{ dur: 0.012, gain: 1, noise: [r(3000, 3700), 2400] }, { at: 0.006, dur: 0.05, gain: 0.8, noise: [r(800, 1000), 480], q: 1.4 }, { at: 0.07, dur: 0.012, gain: 0.7, noise: [r(2800, 3500), 2200] }, { at: 0.075, dur: 0.05, gain: 0.6, noise: [r(700, 900), 420], q: 1.4 }]),
   'step.palm': hits(3, r => [{ dur: 0.05, gain: 0.9, noise: [r(1000, 1250), 520], q: 1.2 }, { dur: 0.07, gain: 0.7, tone: [r(130, 150), 72] }, { at: 0.05, dur: 0.07, gain: 0.35, noise: [2400, 3000], q: 2, grit: 0.8 }]),
   'step.wet': hits(3, r => [{ dur: 0.15, gain: 0.7, tone: [r(96, 110), 46] }, { dur: 0.1, gain: 0.9, noise: [r(460, 560), 200] }, { at: 0.04, dur: 0.18, gain: 0.8, noise: [r(1400, 1800), 520], q: 2.6, grit: 1 }], { tail: 0.03 }),
+  /** Words, nearly. Nobody is there to say them. */
+  whisper: takes('person', 4, r => ({ dur: r(1.3, 1.7), pitch: [150, 160, 140], amp: [0, 0.7, 0.15, 0.9, 0.3, 0.05, 1, 0.4, 0.75, 0], vowels: [EE, UH, AH, EH, OH, EE, UH], breath: [1.5, 1.8, 1.4, 1.9, 1.5], voiced: [0, 0.02, 0, 0], rough: 0.02, fry: [0], wet: [2], drive: 1.5, body: 0.04 })),
+  /** A door that somebody opens slowly, so as not to be heard. */
+  creak: hits(3, r => { const f = r(250, 330); let at = 0; return Array.from({ length: 22 }, (_, i) => { at += r(0.035, 0.05) + 0.03 * Math.sin(i / 21 * Math.PI); const k = f * (1 + i * 0.022 + r(-0.02, 0.02)); return [{ at, dur: 0.05, gain: 0.55, tone: [k, k * 0.985] as [number, number] }, { at, dur: 0.035, gain: 0.5, noise: [k * 5, k * 4.4] as [number, number], q: 6 }]; }).flat(); }, { level: 0.2, room: 0.25, tail: 0.3 }),
+  /** A lamp on its way out. */
+  buzz: hits(2, r => [0, 0.16, 0.3, 0.62, 0.7].map(at => ({ at, dur: r(0.07, 0.15), gain: 0.7, tone: [120, 119] as [number, number] })).concat([0, 0.17, 0.31, 0.63].map(at => ({ at, dur: r(0.04, 0.09), gain: 0.5, noise: [r(3600, 5200), 4000] as [number, number], q: 3, grit: 0.8 })) as never[]), { level: 0.14, tail: 0.02 }),
   /** A joint giving way. */
   crack: hits(4, r => [{ dur: 0.012, gain: 1.6, noise: [r(2300, 3300), 1700], q: 2 }, { at: r(0.02, 0.035), dur: 0.016, gain: 1.1, noise: [r(1500, 2100), 1200], q: 2.4 }, { at: r(0.05, 0.075), dur: 0.02, gain: 0.8, noise: [r(1900, 2600), 1300], q: 2.4 }, { dur: 0.05, gain: 0.6, tone: [r(230, 300), 120] }], { level: 0.18 }),
 };
@@ -361,6 +367,30 @@ function hurry(name: string): AudioBuffer[] | undefined {
   return bank.get(name);
 }
 
+/**
+ * Recordings by other people, credited in public/sfx/CREDITS.txt and on the credits screen: how many takes there are of each.
+ * They lie over the rendered sounds, never in place of them, so the game is whole while they load or if they never do.
+ */
+export const RECORDED: Record<string, number> = { breath: 6, crack: 4, laugh: 3, roar: 3, growl: 3, scream: 5, moan: 3, gate: 1, crows: 1, low: 4, sting: 4, wail: 2, puke: 1, stomp: 1, slime: 1, chomp: 1 };
+const LOOPS: [string, string, number][] = [['rec.loop-condo', 'condo', 0.5], ['rec.loop-drip', 'condo', 0.3], ['rec.loop-street', 'street', 0.42], ['rec.loop-depot', 'depot', 0.4], ['rec.loop-deep', 'deep', 0.7]];
+/** What lies under which sound: its name, share of the gain, how often, and its rate. */
+const UNDER: Record<string, [string, number, number, number?]> = {
+  'hulk.roar': ['rec.roar', 0.6, 1, 0.68], 'hulk.charge': ['rec.growl', 0.5, 1, 0.7], 'hulk.death': ['rec.roar', 0.7, 1, 0.5], 'boss.roar': ['rec.roar', 0.5, 1, 0.85], 'boss.charge': ['rec.growl', 0.45, 1, 0.85],
+  'brute.alert': ['rec.growl', 0.35, 0.7, 0.95], 'walker.idle': ['rec.moan', 0.45, 0.35, 0.86], 'walker.alert': ['rec.moan', 0.5, 0.5, 1], 'drowned.idle': ['rec.moan', 0.4, 0.4, 0.7],
+  slam: ['rec.stomp', 0.8, 1, 0.8], spit: ['rec.puke', 0.6, 1], splat: ['rec.slime', 0.5, 1], crack: ['rec.crack', 0.8, 1], claw: ['rec.chomp', 0.4, 0.4],
+};
+let fetched = false;
+/** One after another, so they never hold up the first frames. Tests hear the game without them unless they ask. */
+async function fetchRecordings(c: AudioContext) {
+  const q = new URLSearchParams(location.search); if (fetched || (q.has('test') && !q.has('sfx'))) return;
+  fetched = true;
+  const get = async (file: string, name: string) => {
+    try { const r = await fetch(`sfx/${file}.mp3`); if (!r.ok) return; const b = await c.decodeAudioData(await r.arrayBuffer()); bank.set(name, [...(bank.get(name) ?? []), b]); } catch { /* the game does without it */ }
+  };
+  for (const [name] of LOOPS) await get(name.slice(4), name);
+  for (const [name, n] of Object.entries(RECORDED)) for (let i = 1; i <= n; i++) await get(`${name}-${i}`, 'rec.' + name);
+}
+
 const RANK: Record<Mood, number> = { idle: 0, chase: 1, alert: 2, attack: 3, hurt: 4, roar: 5, charge: 6, death: 7 };
 const LOUD: Record<Mood, number> = { idle: 0.6, chase: 0.8, alert: 0.95, attack: 0.9, charge: 1.05, hurt: 0.8, roar: 1.3, death: 0.85 };
 interface Mouth { who: Speaker | null; rank: number; end: number; level: number; max: number; src: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode }
@@ -389,6 +419,8 @@ export class AudioSys {
   private bossNext = 0;
   private bossStep = 0;
   private lx = 0; private lz = 0;
+  private bed!: GainNode;
+  private loops = new Map<string, { gain: GainNode; next: number }>(); private at = '';
   readonly voiceCap = 24;
   private transientCount = 0;
   private shotUntil = 0;
@@ -423,6 +455,8 @@ export class AudioSys {
     this.master = c.createGain();
     this.music = c.createGain(); this.sfx = c.createGain(); this.ambient = c.createGain();
     this.music.connect(this.master); this.sfx.connect(this.master); this.ambient.connect(this.master);
+    this.bed = c.createGain(); this.bed.connect(this.ambient);
+    fetchRecordings(c);
     this.creatures = c.createGain(); this.creatures.connect(this.sfx);
     buildBank();
     this.applyMix();
@@ -450,7 +484,7 @@ export class AudioSys {
     const lfoG = c.createGain(); lfoG.gain.value = 60;
     lfo.connect(lfoG); lfoG.connect(lp.frequency); lfo.start();
     for (const f of [55, 55.6, 82.1]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(lp); o.start(); }
-    lp.connect(dg); dg.connect(this.ambient);
+    lp.connect(dg); dg.connect(this.bed);
     this.threat = c.createGain(); this.threat.gain.value = 0;
     this.threat.connect(this.music);
     for (const f of [73.4, 74.1, 109.8]) {
@@ -462,14 +496,14 @@ export class AudioSys {
     const wg = c.createGain(); wg.gain.value = 0.018;
     const wl = c.createOscillator(); wl.frequency.value = 0.11; const wlg = c.createGain(); wlg.gain.value = 0.012;
     wl.connect(wlg); wlg.connect(wg.gain); wl.start();
-    wind.connect(wf); wf.connect(wg); wg.connect(this.ambient); wind.start();
+    wind.connect(wf); wf.connect(wg); wg.connect(this.bed); wind.start();
 
     // generator hum (silent until the power comes on)
     this.genGain = c.createGain(); this.genGain.gain.value = 0;
     const g1 = c.createOscillator(); g1.type = 'square'; g1.frequency.value = 48;
     const g2 = c.createOscillator(); g2.type = 'sawtooth'; g2.frequency.value = 96.5;
     const gf = c.createBiquadFilter(); gf.type = 'lowpass'; gf.frequency.value = 260;
-    g1.connect(gf); g2.connect(gf); gf.connect(this.genGain); this.genGain.connect(this.ambient);
+    g1.connect(gf); g2.connect(gf); gf.connect(this.genGain); this.genGain.connect(this.bed);
     g1.start(); g2.start();
 
     this.bossGain = c.createGain(); this.bossGain.gain.value = 0;
@@ -645,6 +679,8 @@ export class AudioSys {
     if (d >= max) return null;
     const takes = bank.get(name) ?? hurry(name);
     if (!takes) return null;
+    const under = UNDER[name];
+    if (under && bank.has(under[0]) && Math.random() < under[2]) this.play(under[0], x, z, { gain: (o.gain ?? 1) * under[1], max, at: o.at, spare: 6, rate: under[3] ?? 1 });
     // Never the take this sound used last, nor the one this creature used last.
     const last = this.lastTake.get(name) ?? -1, own = o.who === undefined ? -1 : this.lastTake.get(o.who) ?? -1;
     let i = Math.floor(Math.random() * takes.length);
@@ -742,6 +778,29 @@ export class AudioSys {
     // The body meets the floor as the falling pose does.
     if (died) this.play(boss ? 'crumple' : 'fall', z.x, z.z, { gain: boss ? 1.1 : z.type === 'brute' ? 0.95 : 0.7, max: 30, at: 0.5, spare: 5, rate: z.type === 'brute' ? 0.82 : 1 });
   }
+  /** Is there a recording of this, and has it arrived? */
+  has(name: string) { return bank.has(name); }
+  /** Turn the wind, the hum and the room down to this share. What is left is what should be heard. */
+  quieten(k: number, seconds: number) { if (this.ctx) this.bed.gain.setTargetAtTime(k, this.ctx.currentTime, seconds / 3); }
+  /** Your own heart. */
+  pulse(gain: number) { if (!this.ctx) return; this.placeholderTone(58, 36, 0.13, gain); this.placeholderTone(50, 32, 0.12, gain * 0.7, 'sine', undefined, 0.16); }
+  /** Your own breath, after something. */
+  panting() { for (let i = 0; i < 3; i++) this.play('rec.breath', this.lx, this.lz, { gain: 0.42 - i * 0.09, at: 0.5 + i * 1.25, clear: true, rate: 1.06 }); }
+  /** The sound of where you are. One place fades into the next. */
+  setPlace(place: string) { this.at = place; }
+  private playLoops(c: AudioContext) {
+    for (const [name, where, level] of LOOPS) {
+      const buffer = bank.get(name)?.[0]; if (!buffer) continue;
+      let l = this.loops.get(name); const on = where === this.at;
+      if (!l) { if (!on) continue; const gain = c.createGain(); gain.gain.value = 0; gain.connect(this.bed); this.loops.set(name, l = { gain, next: 0 }); }
+      l.gain.gain.setTargetAtTime(on ? level : 0, c.currentTime, 1.6);
+      if (!on || c.currentTime < l.next - 0.5) continue;
+      // Each round begins as the last one fades, so there is never a seam.
+      const fade = Math.min(2.5, buffer.duration * 0.12), t = Math.max(c.currentTime + 0.02, l.next), src = c.createBufferSource(), g = c.createGain(), end = t + buffer.duration;
+      src.buffer = buffer; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + fade); g.gain.setValueAtTime(1, end - fade); g.gain.linearRampToValueAtTime(0, end);
+      src.connect(g).connect(l.gain); src.start(t); l.next = end - fade;
+    }
+  }
   /** Break off whatever this one is saying. */
   cut(z: Speaker) { const m = this.mouths.find(m => m.who!.id === z.id); if (m) this.hush(m); }
   chain(x: number, z: number) { this.play('chain', x, z, { gain: 0.6, max: 26, spare: 6 }); }
@@ -766,7 +825,8 @@ export class AudioSys {
     if (on) { this.bossNext = c.currentTime + 0.1; this.bossStep = 0; }
   }
 
-  /** Per-frame: heartbeat (speeds up below 30 hp) and the boss theme sequencer. */
+  private loopT = 0;
+  /** Per-frame: heartbeat (speeds up below 30 hp), the sound of the place and what plays under the big ones: slow, low, and a little out of tune. */
   update(dt: number, hp: number, alive: boolean, stamina = 100, chasing = 0) {
     const c = this.ctx; if (!c) return;
     const tension = alive ? Math.min(1, chasing * 0.18 + Math.max(0, 35 - hp) / 60) : 0;
@@ -775,8 +835,10 @@ export class AudioSys {
       this.lastThreat = tension;
     }
     this.breathT -= dt;
+    if (this.loopT <= 0) { this.loopT = 0.25; this.playLoops(c); } else this.loopT -= dt;
     if (alive && stamina < 25 && this.breathT <= 0) {
       this.breathT = 0.7 + stamina / 50;
+      if (this.play('rec.breath', this.lx, this.lz, { gain: 0.4, clear: true, spare: 4 })) this.breathT += 0.75; else
       this.placeholderBurst(0.52, 900, 0.14, 'bandpass', 1, undefined, 350);
     }
     if (alive && hp < 30) {
@@ -788,20 +850,19 @@ export class AudioSys {
       }
     }
     if (this.bossOn) {
-      // 16th-note ostinato in D minor with a thump on the beat and a sour high drone
-      const stepLen = 60 / 104 / 4;
-      const seq = [38, 0, 38, 38, 41, 0, 38, 0, 36, 0, 38, 38, 44, 43, 41, 0];
+      const stepLen = 60 / 66 / 4;
+      const seq = [26, 0, 0, 0, 0, 0, 27, 0, 26, 0, 0, 0, 0, 0, 0, 0];
       this.bossNext = Math.max(this.bossNext, c.currentTime);
       while (this.bossNext < c.currentTime + 0.15) {
         const at = this.bossNext - c.currentTime;
         const n = seq[this.bossStep % 16];
         if (n) {
           const f = 440 * Math.pow(2, (n - 69) / 12);
-          this.placeholderTone(f, f * 0.98, stepLen * 1.6, 0.4, 'sawtooth', this.bossGain, Math.max(0, at));
-          this.placeholderTone(f * 2.01, f * 2, stepLen, 0.12, 'square', this.bossGain, Math.max(0, at));
+          this.placeholderTone(f, f * 0.97, stepLen * 7, 0.42, 'sawtooth', this.bossGain, Math.max(0, at));
+          this.placeholderTone(f * 2.03, f * 1.97, stepLen * 6, 0.16, 'triangle', this.bossGain, Math.max(0, at));
         }
-        if (this.bossStep % 4 === 0) this.placeholderTone(120, 40, 0.14, 0.8, 'sine', this.bossGain, Math.max(0, at));
-        if (this.bossStep % 32 === 0) this.placeholderTone(587.3, 622.3, stepLen * 30, 0.06, 'sawtooth', this.bossGain, Math.max(0, at));
+        if (this.bossStep % 8 < 2) this.placeholderTone(this.bossStep % 8 ? 74 : 92, 34, 0.2, this.bossStep % 8 ? 0.55 : 0.85, 'sine', this.bossGain, Math.max(0, at));
+        if (this.bossStep % 32 === 0) { this.placeholderTone(587.3, 622.3, stepLen * 30, 0.045, 'sawtooth', this.bossGain, Math.max(0, at)); this.placeholderTone(831, 784, stepLen * 26, 0.03, 'triangle', this.bossGain, Math.max(0, at)); }
         this.bossStep++;
         this.bossNext += stepLen;
       }

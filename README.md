@@ -3,8 +3,8 @@
 By **Morish Macayan** — [portfolio](https://moriyamao.github.io/morish-portfolio/) · [play in the browser](https://moriyamao.github.io/painterly-dead/)
 
 A first-person zombie survival game that runs in a browser tab and is drawn entirely with brush strokes.
-Vite + TypeScript + Three.js (WebGL2). No image, audio or model assets: textures are generated on a canvas,
-sound is synthesised with WebAudio, and everything is built from boxes and cylinders.
+Vite + TypeScript + Three.js (WebGL2). No image or model assets: textures are generated on a canvas and everything is
+built from boxes and cylinders. Sound is synthesised with WebAudio, with about 50 free-licensed recordings laid over it ([credits](#sound-credits)).
 
 ![Corridor](docs/shot-2-corridor.png)
 ![Zombies in the flashlight](docs/shot-3-zombies.png)
@@ -31,6 +31,8 @@ npm test           # Playwright suite (first time: npx playwright install chromi
 
 **Story** opens with a short film of the first evening, then runs through the whole building in acts, with checkpoints and a scene between the acts. Not everything that falls is dead: some Walkers get up again, and one that grabs you has to be shaken off (E or V, quickly).
 
+**When nothing is happening**, the night does things by itself: steps that are not yours, knocking, doors you had shut, lamps and a torch that fail, somebody standing where nobody was. Hold **X** to look behind you while you keep running. It helps.
+
 ![The condo from the street](docs/world-condo-street.png)
 
 The power is out at Marrow Court Condominiums. You start on the street in a small open block (120 x 120 m): the condo tower,
@@ -47,8 +49,9 @@ then to the **harbour**, where a ferry only comes in if somebody gives it a sign
 |---|---|
 | WASD / mouse | move / look. Click the game once to capture the mouse |
 | Arrow keys, or drag on the game | turn / look when the mouse is not captured |
-| Shift | sprint (drains stamina) |
+| Shift | sprint (drains stamina; below half, the dark closes in until you have your breath back) |
 | C | hold to crouch and walk at half speed |
+| X | hold to look behind you. Your legs keep going the way they were; you cannot attack meanwhile |
 | Left click or Space | attack: pipe or axe swing, pistol or shotgun shot |
 | 1 / 2 / 3 / 4 | pipe / pistol / shotgun / fire axe (the last two once found) |
 | V | kick: throws back whoever is in front, and opens a shut door |
@@ -66,12 +69,12 @@ then to the **harbour**, where a ferry only comes in if somebody gives it a sign
 | F3 | benchmark: 5 s per paint preset, then picks the best one for this machine |
 | Enter | start; continue from the checkpoint (or restart) on the death screen; restart on the win screen |
 
-**Standard gamepad** uses the left stick to move (full forward sprints) and right stick to look. Use RT to attack, A to interact, X to reload, Y to swap, B to dodge, RB to kick, LB to throw a bottle, D-pad down for a bandage, Back for the inventory, Start to pause. Settings include keyboard remapping, sensitivity, Y inversion, motion, shake, hit strength, outlines, volume buses and mute.
+**Standard gamepad** uses the left stick to move (full forward sprints) and right stick to look. Use RT to attack, A to interact, X to reload, Y to swap, B to dodge, RB to kick, LB to throw a bottle, LT (or the right stick pressed in) to look behind, D-pad down for a bandage, Back for the inventory, Start to pause. Settings include keyboard remapping, sensitivity, Y inversion, motion, shake, hit strength, outlines, volume buses and mute.
 
 **Touch (phones and tablets, landscape):** left thumb anywhere on the left side is a floating move stick (push it to the rim to sprint),
-right thumb drags to look, and on-screen buttons fire, use (hold at a door to barricade), reload, swap weapon, kick, dodge, throw a bottle, put on a bandage, toggle the light and pause.
+right thumb drags to look, and on-screen buttons fire, use (hold at a door to barricade), reload, swap weapon, kick, dodge, throw a bottle, put on a bandage, look behind (hold), toggle the light and pause.
 
-Health kits, ammo, boards and fuel cans are picked up by walking over them, and named for a moment at the side of the screen. In the story, zombies sometimes drop ammo. A waypoint strip under the boss bar points at the
+Health kits, ammo, boards and fuel cans are picked up by walking over them, and named for a moment at the side of the screen. In the story, zombies sometimes drop ammo. Bosses have no health bar: watch how they move and bleed. A waypoint strip points at the
 nearest fuel can, then the generator, then Mr. Pruitt, with the distance in metres. Your best escape time is kept in this browser
 (`localStorage`, key `pd.best`), with separate wave records in `pd.bestWaves`, settings in `pd.settings` and tier in `pd.preset`.
 
@@ -124,8 +127,18 @@ Review shots at the two default-range presets: [Low corridor](docs/review-low-co
 - Edit `weapons` in `src/player.ts`. Ideal time from input to a 100 HP walker kill is 0.44 s for pistol body hits or 2.02 s for pipe swings before frame rounding. Update the reference times when changing damage or cooldown.
 - Edit `Z_STATS` in `src/zombies.ts` for health, speed, windup, period and colors. Wave timing and type selection live in `src/director.ts`.
 - Edit `upgrades` and `difficulty` in `src/progression.ts`. Graphics budgets live in `src/quality.ts` and paint counts in `src/painter.ts`.
-- Audio is synthesized. Optional replacements are mono 48 kHz WAV, 0.1–2 s, named zombie-groan, zombie-step, zombie-attack, player-step-indoor, player-step-outdoor, fire, reload, breath and heartbeat. For wind and music use seamless stereo 20–40 s loops. Replacing synthesis requires wiring these files into AudioSys.
+- Every sound is synthesized first (`recipes` in `src/audio.ts`). The recordings in `public/sfx` (mono MP3) lie over them: `RECORDED` says how many takes there are of each, `UNDER` which sound they join, `LOOPS` which place they belong to. The game is complete without them. Tests load them only with `&sfx=1`.
+- The quiet frights live in `src/dread.ts`. They are off in tests (`HORROR.dread`) until `__game.haunted(true)`, and use their own random numbers.
+- The Undertow's numbers are `HULK` and `Z_STATS.hulk` in `src/zombies.ts`: `thick` is the most one shotgun blast takes off him, `cap` the same while his torn arm lies open after a slam.
 - See [the baseline audit](docs/audit.md). The Playwright suite includes two-wave smoke and ten-wave simulation checks. `tools/profile.mjs` takes a screenshot prefix, local Vite port and seconds per tier. It requires Edge and captures the same static 30-enemy scene for comparisons. `tools/stress.mjs` uses port 5184 for moving crowds and effects.
+
+## Sound credits
+
+- [Horror Sound Effects Library](https://opengameart.org/content/horror-sound-effects-library) by Little Robot Sound Factory (www.littlerobotsoundfactory.com), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Cut, mixed to mono and levelled.
+- [Sound effects from the game Monster RPG 2](https://opengameart.org/content/sound-effects-from-monster-rpg-2) by Nooskewl Games, shared by troutsneeze, CC0.
+- [Horror Hit Soundpack 1](https://opengameart.org/content/horror-hit-soundpack-1) by psychhead_, CC0.
+
+Which file comes from where is in [public/sfx/CREDITS.txt](public/sfx/CREDITS.txt). The same credits are on the credits screen.
 
 ## Debug API
 

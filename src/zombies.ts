@@ -15,7 +15,7 @@ export type ZType = 'walker' | 'runner' | 'brute' | 'boss' | 'screamer' | 'hulk'
 /** What one of them does in a cutscene. */
 export type StageMood = 'walk' | 'idle' | 'bite' | 'feed' | 'roar';
 export type ZState = 'wander' | 'investigate' | 'chase' | 'attack' | 'stagger' | 'dead' | 'telegraph' | 'charge' | 'recover' | 'flee' | 'scream' | 'swing' | 'slam'
-  | 'lunge' | 'bite' | 'lie' | 'down' | 'rise' | 'climb' | 'listen' | 'circle' | 'crouch' | 'leap' | 'away' | 'spit' | 'tear' | 'drag';
+  | 'lunge' | 'bite' | 'lie' | 'down' | 'rise' | 'climb' | 'listen' | 'circle' | 'crouch' | 'leap' | 'away' | 'spit' | 'tear' | 'drag' | 'under';
 /** What a monster of its own kind is told each frame: the player's place as seen from here, and whether it sees them. */
 export interface PlayerSense { d: number; dx: number; dz: number; px: number; pz: number; sees: boolean }
 /**
@@ -23,7 +23,7 @@ export interface PlayerSense { d: number; dx: number; dz: number; px: number; pz
  * Both are off under ?test, where a test that wants them sets them (1 is always).
  */
 const quietRun = typeof location !== 'undefined' && new URLSearchParams(location.search).has('test');
-export const HORROR = { feign: quietRun ? 0 : 0.3, grab: quietRun ? 0 : 0.45 };
+export const HORROR = { feign: quietRun ? 0 : 0.3, grab: quietRun ? 0 : 0.45, dread: quietRun ? 0 : 1 };
 /** Lying still: the shortest and longest wait, the health it gets up with, and how long getting up takes. */
 export const FEIGN = { min: 6, max: 14, drowned: 10, health: 0.4, warn: 1.5, rise: 1.5, wake: 1.6, hear: 9 };
 /** The lean back with the breath, the rush, and how close it must come. */
@@ -39,7 +39,7 @@ export const Z_STATS = {
   brute: { hp: 205, speed: 1.1, dps: 25, scale: 1.19, radius: 0.36, windup: 0.6, period: 1.2, accent: 0xc25b20 },
   boss: { hp: 600, speed: 2.5, dps: 18, scale: 1.55, radius: 0.6, windup: 0.5, period: 0.7, accent: 0x2f4257 },
   screamer: { hp: 45, speed: 2.2, dps: 7, scale: 1.08, radius: 0.3, windup: 0.5, period: 1, accent: 0xcdc6b2 },
-  hulk: { hp: 900, speed: 1.9, dps: 17, scale: 1.75, radius: 0.62, windup: 0.8, period: 1.7, accent: 0xa5521a },
+  hulk: { hp: 2100, speed: 2.1, dps: 17, scale: 1.75, radius: 0.62, windup: 0.8, period: 1.7, accent: 0xa5521a },
   listener: { hp: 90, speed: 6, dps: 0, scale: 1, radius: 0.36, windup: 0.7, period: 1.2, accent: 0x9a9384 },
   bilge: { hp: 150, speed: 1.15, dps: 9, scale: 1.05, radius: 0.42, windup: 0.6, period: 1.3, accent: 0x77806a },
   drowned: { hp: 140, speed: 1.3, dps: 14, scale: 1.08, radius: 0.38, windup: 0.85, period: 1.8, accent: 0x8b9a96 },
@@ -50,11 +50,15 @@ const CHARGE_TELEGRAPH = 1.2, CHARGE_DMG = 35, CHARGE_SPEED = 11;
 export const SCREAM = { windup: 1.3, range: 25, haste: 1.25, hasteT: 6, every: 12 };
 /** The last one's blows. The slam sends a ring along the floor, which grows at `speed` up to `far` metres. */
 export const HULK = {
-  swing: { windup: 0.8, reach: 2.6, damage: 28 }, slam: { windup: 1.1, damage: 25, far: 6, speed: 7.5, near: 4.6, every: 7 },
-  charge: { windup: 0.9, damage: 30, speed: 10, time: 0.7, every: 6 },
+  swing: { windup: 0.8, reach: 2.6, damage: 32, again: 0.55, second: 0.3 }, slam: { windup: 1.1, damage: 30, far: 6, speed: 7.5, near: 4.6, every: 5.5 },
+  charge: { windup: 0.9, damage: 36, speed: 10, time: 0.7, every: 4.5 },
+  /** `thick`: the most one shotgun blast takes off him while the arm is closed. */
+  thick: 70,
+  /** At these shares of his health he goes under. It is quiet for `under` seconds, and then he comes up behind whoever is left. */
+  dive: { at: [0.75, 0.25], down: 0.9, under: 3.6, tell: 0.9, up: 0.7, deep: 4.4 },
   /** Below half health the arm tears open. He is quicker, he throws the chain, and after a slam the open arm lies there for `open` seconds. */
-  tear: { time: 2, at: 0.95 }, haste: 1.25, open: 2.4, weak: 1.5, melee: 1.7, cap: 140,
-  drag: { windup: 0.8, damage: 12, far: 8.5, speed: 17, width: 0.55, every: 6, pull: 0.45, to: 2.1 },
+  tear: { time: 2, at: 0.95 }, haste: 1.25, open: 2.4, weak: 2, melee: 2.4, cap: 170,
+  drag: { windup: 0.8, damage: 12, far: 8.5, speed: 17, width: 0.55, every: 4.5, pull: 0.45, to: 2.1 },
 };
 /** What somebody becomes. They keep their own size, so nothing jumps. */
 export const WORN: Record<PersonId, { type: 'walker' | 'runner'; hp?: number; speed?: number; lean: number; tilt: number; reach: number }> = {
@@ -304,6 +308,8 @@ export class Zombie {
   stuckT = 0;
   /** Drawn offset of a falling body, so its lowest part rests on the floor. */
   sink = 0;
+  /** The Undertow: how often he has gone under, where he comes up, and whether this is his second swing in a row. */
+  dives = 0; private rise: Pt | null = null; private twice = false;
   /** 0 upright, 1 bent under a door frame. */
   duck = 0;
   path: Pt[] | null = null; pathI = 0; repathT = 0;
@@ -424,9 +430,9 @@ export class Zombie {
   /** Lying, or on all fours: shots are tried against the drawn parts. */
   get low() { return !!this.kind?.low || this.state === 'lie' || this.state === 'down' || this.state === 'climb' || (this.state === 'rise' && this.stateT < FEIGN.rise * 0.6); }
   /** Rests where it is: nobody pushes it aside, and nobody is stopped by it. */
-  get still() { return this.state === 'lie' || this.state === 'down' || this.state === 'climb'; }
+  get still() { return this.state === 'lie' || this.state === 'down' || this.state === 'climb' || this.state === 'under'; }
   /** Under water. */
-  get hidden() { return this.state === 'climb' && this.stateT < 0 && this.sink < -2.2; }
+  get hidden() { return this.state === 'climb' && this.stateT < 0 && this.sink < -2.2 || this.state === 'under' && this.sink < -3.6; }
   /** Share of a standing height at which it is hit, bleeds and burns. */
   get lift() { return this.low && this.state !== 'climb' ? 0.36 : 1; }
   /** The torn arm lies open. */
@@ -576,6 +582,7 @@ export class Zombie {
   /** `soft` is a steady hurt such as fire: it does not stop them in their tracks. */
   hit(dmg: number, g: Game, soft = false): boolean {
     if (this.state === 'dead') return false;
+    if (this.state === 'under' && this.hidden && dmg < 1e6) return false;   // fire does not follow him down
     if (this.least && this.hp - dmg <= this.least) { this.hp = this.least; this.flinch = 1; g.superFlees(); return false; }
     const full = !soft && swollen(this);
     this.hp -= dmg; this.flinch = 1; if (!this.still) this.hurtSide = -this.hurtSide;
@@ -585,7 +592,8 @@ export class Zombie {
       this.spawnedAdds = true;
       g.bossHalfHealth(this);
     }
-    if (this.type === 'hulk' && !this.spawnedAdds && this.hp <= this.maxHp / 2 && this.hp > 0) { this.spawnedAdds = true; g.hulkHalfHealth(this); this.tearOpen(g); }
+    if (this.type === 'hulk' && !this.spawnedAdds && this.hp <= this.maxHp / 2 && this.hp > 0) { this.spawnedAdds = true; this.dives = 1; g.hulkHalfHealth(this); this.tearOpen(g); }
+    else if (this.type === 'hulk' && this.hp > 0 && this.dives < HULK.dive.at.length && this.hp <= this.maxHp * HULK.dive.at[this.dives] && this.state !== 'tear' && this.state !== 'under') { this.dives++; this.goUnder(g); }
     if (this.state === 'scream') { g.audio.cut(this); this.screamCd = 2.5; }   // the call is broken off
     if (this.hp <= 0) {
       this.lost = this.state === 'climb'; this.hp = 0; this.state = 'dead'; this.deadT = 0; this.breaking = false; this.ring = null; if (this.whip) this.whip.visible = false;
@@ -939,9 +947,12 @@ export class Zombie {
         if (this.stateT >= HULK.swing.windup) {
           const ahead = (dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw)) / (d || 1);
           if (d < HULK.swing.reach && ahead > 0 && !this.dodged(g) && !g.sightBlocked(this.x, this.z, px, pz)) g.damagePlayer(HULK.swing.damage, this.x, this.z);
-          this.state = 'recover'; this.spent = 'swing'; this.stateT = 0;
+          // Once the arm is open, the other fist often follows the first.
+          if (this.phase === 2 && !this.twice && this.dice() < HULK.swing.again) { this.twice = true; this.stateT = HULK.swing.second; g.audio.swipe(this.x, this.z, 0.34); break; }
+          this.twice = false; this.state = 'recover'; this.spent = 'swing'; this.stateT = 0;
         }
         break;
+      case 'under': this.below(dt, g, px, pz); break;
       case 'slam':
         this.stateT += dt;
         if (this.stateT < 0.8) this.yaw = lerpAngle(this.yaw, Math.atan2(dx, dz), dt * 4);
@@ -1016,6 +1027,31 @@ export class Zombie {
     const m = this.core!.getWorldPosition(new THREE.Vector3());
     g.vfx.blood(m.x, heightAt(this.x, this.z) + m.y, m.z, Math.sin(this.yaw), Math.cos(this.yaw), 2.4); g.vfx.bile(m.x, m.y, m.z, 16, 3);
     g.player.shake = Math.max(g.player.shake, 0.5);
+  }
+  /** Down through the boards, and the lights go with him. */
+  private goUnder(g: Game) {
+    this.state = 'under'; this.stateT = 0; this.path = null; this.ring = null; this.rise = null; this.twice = false; if (this.whip) this.whip.visible = false; this.hook = this.whipZ = 0;
+    g.audio.cut(this); g.audio.play('splash', this.x, this.z, { gain: 1.2, max: 40, clear: true }); g.vfx.splash(this.x, 0.1, this.z, 34); g.hulkUnder(this, true);
+  }
+  private below(dt: number, g: Game, px: number, pz: number) {
+    const D = HULK.dive, p = g.player, was = this.stateT, t = this.stateT += dt, up = D.down + D.under;
+    if (t < up - D.tell) { this.sink = -D.deep * Math.min(1, t / D.down); return; }
+    if (!this.rise) {
+      // Behind the back, near enough to feel, never on top of anybody.
+      const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw); let best = -Infinity;
+      this.rise = { x: this.x, z: this.z };
+      for (let i = 0; i < 24; i++) {
+        const a = this.dice() * Math.PI * 2, r = 3.6 + this.dice() * 1.8, q = g.level.nav.randomNear(px + Math.sin(a) * r, pz + Math.cos(a) * r, 0.4, () => this.dice());
+        if (!q || floorAt(q.x, q.z) !== floorAt(px, pz) || g.sightBlocked(q.x, q.z, px, pz)) continue;
+        const d = Math.hypot(q.x - px, q.z - pz), score = -(((q.x - px) * fx + (q.z - pz) * fz) / (d || 1)) - (d < 3 ? 3 : 0);
+        if (score > best) { best = score; this.rise = q; }
+      }
+      this.x = this.rise.x; this.z = this.rise.z; g.audio.chain(this.x, this.z);
+    }
+    if (t < up) { if (Math.floor(t * 9) !== Math.floor(was * 9)) g.vfx.water(this.x + (this.dice() - 0.5) * 1.4, 0.15, this.z + (this.dice() - 0.5) * 1.4); return; }
+    if (was < up) { this.yaw = Math.atan2(px - this.x, pz - this.z); g.audio.play('splash', this.x, this.z, { gain: 1.2, max: 40, clear: true }); g.audio.speak(this, 'roar'); g.vfx.splash(this.x, 0.1, this.z, 34); p.shake = Math.max(p.shake, 0.7); g.hulkUnder(this, false); }
+    this.sink = -D.deep * (1 - Math.min(1, (t - up) / D.up));
+    if (t >= up + D.up) { this.sink = 0; this.state = 'slam'; this.stateT = 0; }
   }
   /** The chain flies along the floor of the aim, and whoever it winds round is pulled in. Aside, or through it with a dodge. */
   private throwChain(dt: number, g: Game, d: number, dx: number, dz: number, px: number, pz: number, sees: boolean) {
