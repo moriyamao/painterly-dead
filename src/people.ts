@@ -8,6 +8,8 @@ import type { Pt } from './nav';
 
 export type PersonId = 'nurse' | 'student' | 'groundskeeper' | 'driver' | 'mechanic' | 'conductor' | 'cleaner';
 export const PERSON_IDS: readonly PersonId[] = ['nurse', 'student', 'groundskeeper', 'driver', 'mechanic', 'conductor', 'cleaner'];
+/** What somebody in a cutscene is doing on top of standing or walking. */
+export type Mood = '' | 'flee' | 'held' | 'down' | 'bang' | 'reach' | 'pull' | 'talk';
 export type PersonState = 'idle' | 'walk' | 'follow' | 'guard' | 'talk';
 
 export const PERSON_R = 0.35;
@@ -35,8 +37,8 @@ const UNDEAD = 2.5 / CHANGE.rise;
 /** Dead skin, the grime on everything else, and the faint eyes of the other zombies. */
 const DEAD_SKIN = new THREE.Color(0x53684a), GRIME = new THREE.Color(0x2a2619), PALE = new THREE.Color(0xb3aa94), DEAD_EYE = 0x74642a;
 
-/** Room for eight people and what they have dropped. */
-const SLOTS = 8 * 60;
+/** Room for a street full of people in the opening, or eight and what they have dropped. */
+const SLOTS = 14 * 60;
 /** Everybody on the player's storey in three draws: cloth, smooth blocks and small square things. */
 const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0);
 export class PeopleBatch {
@@ -525,6 +527,41 @@ export class Person {
     if (this.pressed > 0.7) this.ghost = true;
   }
 
+  // ---- in a cutscene ---------------------------------------------------------------
+  private mood: Mood = ''; private lie = 0;
+  /** A stranger: the same bones, other colours, nothing in the hands. */
+  disguise(hue: number) {
+    this.things = [];
+    const own = this.tones;
+    this.parts.forEach((part, i) => {
+      const c = part.material.color; if (c.getHex() === this.skin || part.material.emissive.r) return;
+      part.material = part.material.clone(); part.material.color.offsetHSL(hue, -0.12, 0); own[i].copy(part.material.color).multiplyScalar(SHADE);
+    });
+  }
+  /** Moved by a scene instead of by their own mind. */
+  stage(dt: number, g: Game, x: number, z: number, yaw: number, mood: Mood) {
+    const speed = dt > 0 ? Math.hypot(x - this.x, z - this.z) / dt : 0;
+    this.x = x; this.z = z; this.yaw = yaw; this.mood = mood;
+    if (this.turning) { this.change(dt, g); return; }
+    if (speed > 0.01) this.phase += dt * (2.5 + speed * 2.2);
+    this.lie = Math.max(0, Math.min(1, this.lie + dt * (mood === 'down' ? 2.6 : -4)));
+    this.animate(dt, g, false, mood === 'talk');
+    this.root.rotation.x = -1.5 * smooth(this.lie);
+  }
+  /** Get part of the change over with, without a sound. */
+  rehearse(secs: number, g: Game) { const quiet = { audio: { play() {} }, player: g.player } as unknown as Game; for (let t = 0; t < secs; t += 1 / 60) this.change(1 / 60, quiet); }
+  private perform(q: Float32Array, k: number, wave: number) {
+    const t = this.clock, shake = Math.sin(t * 23) * 0.12;
+    switch (this.mood) {
+      case 'flee': q[LEAN] += 0.16; q[TURN] = Math.sin(t * 1.9 + this.id.length) > 0.5 ? 0.9 : 0; this.arm(false, -0.5 - 1.1 * wave, 0.22, -0.1, -1.5); this.arm(true, -0.5 + 1.1 * wave, 0.22, -0.1, -1.5); break;
+      case 'held': q[LEAN] = -0.22 + shake * 0.6; q[TWIST] = shake * 2; q[NOD] = -0.35 + shake; q[TILT] = 0.3; q[DROP] = -0.08; this.arm(false, -1.5 + shake, 0.2, -0.15, -0.9 + shake * 3); this.arm(true, -1.6 - shake, 0.2, -0.15, -0.8 - shake * 3); break;
+      case 'down': q[LEAN] = 0.04; q[NOD] = 0.2; q[TURN] = 0.4; q[ROLL] = 0; this.arm(false, -0.25 + shake * (1 - this.lie), 0.8, 0, -0.5); this.arm(true, -0.1, 0.55, 0, -0.9); break;
+      case 'bang': { const f = Math.sin(t * 21) * 0.35; q[LEAN] = 0.12; q[NOD] = -0.05; this.arm(false, -1.7 + f, 0.1, 0, -0.75 + f); this.arm(true, -1.7 - f, 0.1, 0, -0.75 - f); break; }
+      case 'reach': q[LEAN] = 0.14; this.arm(false, -1.05, 0.05, -0.15, -0.3); break;
+      case 'pull': q[DROP] = -0.14 - 0.06 * Math.sin(t * 5); q[LEAN] = 0.3; this.arm(false, -1.9 + 0.35 * Math.sin(t * 5), 0.05, -0.3, -0.5); this.arm(true, -1.6 - 0.35 * Math.sin(t * 5), 0.05, -0.3, -0.5);
+    }
+  }
+
   // ---- walking -------------------------------------------------------------------
   private plan(x: number, z: number, g: Game): boolean {
     const cost = (id: number) => { const d = g.level.doors[id]; return d.locked || d.barricaded ? Infinity : d.open ? 0 : 2; };
@@ -710,12 +747,13 @@ export class Person {
     if (this.bitten) this.sicken(dt, g, k, wave);
     if (talking) this.gesture(q);
     if (this.foe && !talking) this.fight(q, k);
+    if (this.mood) this.perform(q, k, wave);
     if (this.fright > 0.25) {
       // Down behind both forearms, before there is time to think about it.
       q[DROP] = -0.2; q[LEAN] = 0.42; q[NOD] = 0.35; q[TURN] = 0;
       this.arm(false, -1.5, 0.12, -0.5, -2.2); this.arm(true, -1.5, 0.12, -0.5, -2.2);
     }
-    this.ease(this.fright > 0.25 ? 22 : this.foe ? 14 : 7, dt);
+    this.ease(this.fright > 0.25 ? 22 : this.foe || this.mood ? 14 : 7, dt);
     this.apply(k, talking);
   }
   private ease(speed: number, dt: number) {
@@ -874,7 +912,7 @@ export class Person {
   settle(eye: Pt): boolean {
     const by = bring(eye, this);
     if (floorAt(this.x, this.z) !== floorAt(eye.x, eye.z) && !by.y) return false;   // another storey
-    this.root.position.set(this.x + by.x, heightAt(this.x, this.z) + by.y, this.z + by.z);
+    this.root.position.set(this.x + by.x, heightAt(this.x, this.z) + by.y + 0.15 * this.lie, this.z + by.z);
     this.root.updateMatrixWorld();
     return true;
   }

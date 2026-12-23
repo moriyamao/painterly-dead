@@ -1,4 +1,4 @@
-export type Creature = 'walker' | 'runner' | 'brute' | 'boss' | 'screamer' | 'hulk';
+export type Creature = 'walker' | 'runner' | 'brute' | 'boss' | 'screamer' | 'hulk' | 'listener' | 'bilge' | 'drowned' | 'dog';
 export type Mood = 'idle' | 'chase' | 'alert' | 'attack' | 'charge' | 'hurt' | 'roar' | 'death';
 /** Anything that can make a noise with its throat. A Zombie fits. */
 export interface Speaker { id: number; type: Creature; x: number; z: number }
@@ -163,7 +163,7 @@ function* strike(layers: Layer[], seed: number, opts: { room?: number; level?: n
 
 // Mouth shapes, before scaling to the size of the throat.
 const MM = [360, 900, 2200], UH = [560, 1050, 2350], AH = [760, 1180, 2500], OH = [500, 830, 2350], EH = [610, 1720, 2550], AE = [820, 1650, 2700], EE = [420, 2100, 2950];
-const size = { walker: 0.94, runner: 1.2, brute: 0.74, boss: 0.6, screamer: 1.28, hulk: 0.56, person: 1.02 };
+const size = { walker: 0.94, runner: 1.2, brute: 0.74, boss: 0.6, screamer: 1.28, hulk: 0.56, person: 1.02, listener: 1.12, bilge: 0.68, drowned: 0.84, dog: 1.35 };
 /** Several takes of one line: the same shape with the pitch, length and mouth nudged. */
 function takes(type: keyof typeof size, count: number, make: (r: (a: number, b: number) => number, i: number) => Throat): ((seed: number) => Render)[] {
   return Array.from({ length: count }, (_, i) => (seed: number) => {
@@ -235,6 +235,36 @@ const recipes: Record<string, ((seed: number) => Render)[]> = {
   'hulk.attack': takes('hulk', 3, r => ({ dur: r(0.75, 0.85), pitch: [34, 52, 68, 40], amp: [0.1, 0.7, 1, 0.5, 0], vowels: [OH, AH, OH], breath: [0.9, 1.4], rough: 0.12, fry: [0.5, 0.8], flutter: [16, 0.75], wet: [50, 90], drive: 7, dark: 640, body: 0.4, sub: 0.06 })),
   'hulk.hurt': takes('hulk', 2, r => ({ dur: r(0.45, 0.55), pitch: [66, 56, 38], amp: [0.8, 1, 0.4, 0], vowels: [AH, OH, MM], breath: [0.9, 1.2], rough: 0.11, fry: [0.5, 0.8], wet: [80], drive: 5, dark: 640, body: 0.4, sub: 0.06 })),
   'hulk.death': takes('hulk', 1, () => ({ dur: 3.6, pitch: [66, 72, 56, 42, 34, 28, 25], amp: [0.8, 1, 0.85, 0.7, 0.5, 0.35, 0.2, 0], vowels: [AH, AH, OH, UH, OH, MM], breath: [0.9, 1.2, 1.4], rough: 0.14, fry: [0.6, 0.85, 0.95], flutter: [9, 0.8], wet: [50, 90, 130], drive: 6, dark: 640, body: 0.4, sub: 0.06, tail: 0.7 })),
+  // The blind one: a dry tongue against the roof of a mouth, and a breath drawn in through teeth
+  'listener.idle': hits(4, r => Array.from({ length: 3 + Math.floor(r(0, 3.9)) }, (_, i) => i * r(0.11, 0.13) + (i > 2 ? 0.16 : 0)).flatMap(at => [{ at, dur: 0.011, gain: 1.4, noise: [r(2300, 2900), 1900] as [number, number], q: 3 }, { at: at + 0.002, dur: 0.035, gain: 0.9, tone: [r(1250, 1500), 780] as [number, number] }]), { level: 0.15, room: 0.12, tail: 0.12 }),
+  'listener.chase': takes('listener', 4, r => ({ dur: r(0.6, 0.8), pitch: [150, 210, 170, 230, 160], amp: [0, 1, 0.15, 0.9, 0.12, 0.7, 0], vowels: [EH, EE, EH, UH], breath: [1.5, 1.2, 1.6], voiced: [0.2, 0.45, 0.1, 0.5, 0.1], rough: 0.16, fry: [0.7, 0.9], flutter: [33, 0.75], wet: [4, 9], drive: 3.2, body: 0.1 })),
+  'listener.alert': takes('listener', 2, r => ({ dur: r(0.7, 0.85), pitch: [190, 260, 420, 610], amp: [0, 0.5, 0.8, 1, 0], vowels: [UH, EH, EE, EE], breath: [1.6, 1.3, 0.8], voiced: [0.1, 0.3, 0.8, 1], rough: 0.12, fry: [0.8, 0.5], flutter: [41, 0.7], wet: [3], drive: 4.5, body: 0.08 })),
+  'listener.charge': takes('listener', 2, () => ({ dur: 0.62, pitch: [120, 170, 240, 340], amp: [0.05, 0.4, 0.8, 1, 0], vowels: [UH, EH, AE], breath: [1.8, 1.5, 1.2], voiced: [0.1, 0.3, 0.6], rough: 0.14, fry: [0.85, 0.7], flutter: [27, 0.8], wet: [6], drive: 4, body: 0.1 })),
+  'listener.attack': takes('listener', 2, r => ({ dur: r(0.45, 0.52), pitch: [380, 720, 640, 360], amp: [0.2, 1, 0.9, 0], vowels: [EE, AE, EH], breath: [0.7, 0.9, 1.3], rough: 0.14, fry: [0.4, 0.6], flutter: [57, 0.6], wet: [3], drive: 6, body: 0.08 })),
+  'listener.hurt': takes('listener', 2, r => ({ dur: r(0.28, 0.34), pitch: [560, 480, 260], amp: [0.9, 1, 0], vowels: [EE, EH, UH], breath: [0.6, 1.1], rough: 0.12, fry: [0.4, 0.7], wet: [5], drive: 5, body: 0.08 })),
+  'listener.death': takes('listener', 1, () => ({ dur: 1.5, pitch: [520, 430, 260, 170, 120, 90], amp: [0.9, 1, 0.6, 0.45, 0.25, 0.1, 0], vowels: [EE, EH, UH, UH], breath: [0.6, 1.1, 1.6], voiced: [1, 0.7, 0.4, 0.2], rough: 0.15, fry: [0.5, 0.85], flutter: [21, 0.8], wet: [4, 20], drive: 4, body: 0.12 })),
+  // The bilge: everything it says comes up through water
+  'bilge.idle': takes('bilge', 3, r => ({ dur: r(1.5, 2), pitch: [58, 70, 62, 50], amp: [0, 0.7, 0.3, 1, 0.4, 0], vowels: [MM, OH, MM], breath: [0.5, 0.8], rough: 0.08, fry: [0.5, 0.8], flutter: [9, 0.7], wet: [55, 95], drive: 2.8, dark: 900, body: 0.4 })),
+  'bilge.chase': takes('bilge', 3, r => ({ dur: r(1.2, 1.6), pitch: [62, 84, 70, 88, 60], amp: [0, 0.9, 0.3, 1, 0.4, 0], vowels: [OH, UH, OH, MM], breath: [0.6, 0.9], rough: 0.1, fry: [0.5, 0.8], flutter: [13, 0.7], wet: [60, 100], drive: 3.6, dark: 1000, body: 0.4 })),
+  'bilge.alert': takes('bilge', 1, () => ({ dur: 1, pitch: [64, 104, 96, 66], amp: [0, 1, 0.8, 0], vowels: [OH, AH, OH], breath: [0.6, 1], rough: 0.1, fry: [0.5, 0.8], flutter: [15, 0.7], wet: [50, 90], drive: 4.5, dark: 1100, body: 0.4 })),
+  'bilge.charge': takes('bilge', 2, () => ({ dur: 1.12, pitch: [48, 60, 78, 104, 128], amp: [0.1, 0.5, 0.7, 0.9, 1, 0], vowels: [MM, MM, OH, UH], breath: [0.4, 0.8, 1.2], rough: 0.12, fry: [0.7, 0.8], flutter: [8, 0.8], wet: [70, 130, 190], drive: 4, dark: 900, body: 0.45 })),
+  'bilge.attack': takes('bilge', 2, r => ({ dur: r(0.6, 0.7), pitch: [70, 118, 92], amp: [0.1, 1, 0.7, 0], vowels: [OH, AH, OH], breath: [0.8, 1.2], rough: 0.12, fry: [0.5, 0.8], wet: [60], drive: 5, dark: 1100, body: 0.4 })),
+  'bilge.hurt': takes('bilge', 2, r => ({ dur: r(0.38, 0.46), pitch: [122, 98, 66], amp: [0.9, 1, 0], vowels: [AH, OH, MM], breath: [0.7, 1], rough: 0.1, fry: [0.4, 0.8], wet: [90], drive: 4.5, dark: 1200, body: 0.35 })),
+  'bilge.death': takes('bilge', 1, () => ({ dur: 2, pitch: [120, 104, 74, 54, 42], amp: [0.9, 1, 0.7, 0.5, 0.2, 0], vowels: [AH, OH, UH, MM], breath: [0.7, 1.2, 1.5], rough: 0.13, fry: [0.5, 0.9], flutter: [10, 0.8], wet: [80, 160], drive: 4, dark: 1000, body: 0.4, tail: 0.35 })),
+  // The drowned: a voice with the lungs still full
+  'drowned.idle': takes('drowned', 3, r => ({ dur: r(1.5, 2), pitch: [76, 88, 74, 62], amp: [0, 0.8, 0.5, 1, 0], vowels: [MM, UH, OH], breath: [0.7, 1], rough: 0.06, fry: [0.4, 0.7], flutter: [7, 0.6], wet: [30, 55], drive: 2.3, dark: 1500, body: 0.6 })),
+  'drowned.chase': takes('drowned', 4, r => ({ dur: r(1.2, 1.5), pitch: [80, 112, 104, 78], amp: [0, 1, 0.7, 0.9, 0], vowels: [OH, AH, OH, UH], breath: [0.6, 0.9], rough: 0.07, fry: [0.4, 0.7], flutter: [16, 0.6], wet: [35, 65], drive: 3.2, dark: 1700, body: 0.5 })),
+  'drowned.alert': takes('drowned', 2, r => ({ dur: r(1, 1.15), pitch: [78, 134, 128, 84], amp: [0, 1, 0.9, 0], vowels: [UH, AH, OH], breath: [0.7, 1.1], rough: 0.09, fry: [0.4, 0.7], flutter: [22, 0.6], wet: [40, 70], drive: 4.4, dark: 1900, body: 0.45 })),
+  'drowned.attack': takes('drowned', 2, r => ({ dur: r(0.75, 0.85), pitch: [82, 122, 158, 92], amp: [0.05, 0.6, 1, 0], vowels: [OH, AH, AE, OH], breath: [0.8, 1.2], rough: 0.1, fry: [0.4, 0.7], flutter: [26, 0.6], wet: [35, 70], drive: 5.5, dark: 2000, body: 0.4 })),
+  'drowned.hurt': takes('drowned', 2, r => ({ dur: r(0.36, 0.44), pitch: [150, 124, 84], amp: [0.8, 1, 0], vowels: [AH, OH, MM], breath: [0.7, 1], rough: 0.08, fry: [0.3, 0.7], wet: [60], drive: 4, dark: 1900, body: 0.45 })),
+  'drowned.death': takes('drowned', 2, r => ({ dur: r(1.9, 2.2), pitch: [146, 118, 82, 60, 44], amp: [0.8, 1, 0.6, 0.45, 0.2, 0], vowels: [AH, OH, UH, MM], breath: [0.8, 1.2], rough: 0.11, fry: [0.4, 0.9], flutter: [12, 0.7], wet: [40, 120], drive: 3.6, dark: 1700, body: 0.5, tail: 0.35 })),
+  // Dogs
+  'dog.idle': takes('dog', 2, r => ({ dur: r(0.9, 1.2), pitch: [150, 170, 150], amp: [0, 1, 0.1, 0.9, 0.1, 0.8, 0], vowels: [EH, EE, EH], breath: [1.6, 1.4], voiced: [0.1, 0.2, 0.1], rough: 0.1, fry: [0.6], wet: [6], drive: 2, body: 0.1 })),
+  'dog.chase': takes('dog', 4, r => ({ dur: r(0.62, 0.8), pitch: [92, 118, 104, 126, 96], amp: [0, 0.9, 0.7, 1, 0.5, 0], vowels: [EH, UH, EH], breath: [0.7, 0.9], rough: 0.16, fry: [0.6, 0.85], flutter: [31, 0.8], wet: [8, 14], drive: 6, body: 0.3 })),
+  'dog.alert': takes('dog', 3, r => ({ dur: r(0.5, 0.58), pitch: [230, 330, 210, 140, 260, 340, 200], amp: [0.2, 1, 0.25, 0.02, 0.6, 1, 0.1, 0], vowels: [AH, AE, UH, AH, AE, UH], breath: [0.5, 0.7, 0.6], rough: 0.13, fry: [0.35, 0.6], flutter: [52, 0.4], wet: [6], drive: 7, body: 0.25 })),
+  'dog.attack': takes('dog', 3, r => ({ dur: r(0.34, 0.4), pitch: [190, 330, 290, 150], amp: [0.3, 1, 0.9, 0], vowels: [EH, AE, AH], breath: [0.6, 0.9], rough: 0.15, fry: [0.4, 0.7], flutter: [44, 0.6], wet: [8], drive: 8, body: 0.25 })),
+  'dog.hurt': takes('dog', 2, r => ({ dur: r(0.24, 0.3), pitch: [620, 940, 700], amp: [0.6, 1, 0], vowels: [EE, AE, EH], breath: [0.3, 0.7], rough: 0.07, fry: [0.1, 0.3], wet: [3], drive: 4, body: 0.05 })),
+  'dog.death': takes('dog', 1, () => ({ dur: 0.95, pitch: [820, 940, 600, 420, 300], amp: [0.8, 1, 0.5, 0.35, 0.1, 0], vowels: [EE, AE, EE, UH], breath: [0.3, 0.8, 1.4], voiced: [1, 0.9, 0.4], rough: 0.08, fry: [0.1, 0.6], wet: [3, 12], drive: 4, body: 0.08 })),
   // Somebody who is ill, and then no longer somebody
   'person.cough': takes('person', 3, r => ({ dur: r(0.85, 1), pitch: [190, 150, 180, 140, 160, 120], amp: [0, 1, 0.05, 0.02, 0.85, 0.05, 0.02, 0.6, 0.05, 0], vowels: [UH, AH, UH, UH], breath: [1.4, 1.1, 1.5], voiced: [0.4, 0.5, 0.2, 0.45, 0.2], rough: 0.12, fry: [0.3, 0.5], wet: [10, 20], drive: 3, body: 0.3 })),
   'person.choke': takes('person', 2, r => ({ dur: r(0.8, 0.95), pitch: [170, 220, 180, 240, 150], amp: [0, 0.8, 0.1, 1, 0.15, 0.7, 0], vowels: [UH, EH, UH, OH], breath: [1.1, 0.8, 1.4], voiced: [0.4, 0.8, 0.3, 0.9, 0.3], rough: 0.13, fry: [0.4, 0.7], flutter: [27, 0.6], wet: [14, 26], drive: 3.4, body: 0.3 })),
@@ -268,6 +298,19 @@ const recipes: Record<string, ((seed: number) => Render)[]> = {
   chain: hits(3, r => [0, 1, 2, 3, 4, 5, 6].flatMap(i => { const at = i * r(0.05, 0.075), k = r(0.85, 1.2), g = 1 - i * 0.1; return [{ at, dur: 0.01, gain: g * 0.7, noise: [r(3000, 4200), 2400] as [number, number], q: 1.6 }, { at, dur: 0.07, gain: g * 0.4, tone: [930 * k, 925 * k] as [number, number] }, { at, dur: 0.05, gain: g * 0.3, tone: [2210 * k, 2200 * k] as [number, number] }]; }), { level: 0.18, tail: 0.03, room: 0.08 }),
   /** Both fists on the ground, and the water that jumps out of it. */
   slam: hits(2, r => [{ dur: 0.6, gain: 1.1, tone: [r(82, 92), 26] }, { dur: 0.36, gain: 1.5, noise: [r(420, 520), 90] }, { dur: 0.03, gain: 1, noise: [2400, 1500] }, { at: 0.07, dur: 0.5, gain: 0.6, noise: [r(1500, 1900), 500], attack: 0.15, grit: 0.7 }], { room: 0.16, tail: 0.35, level: 0.24 }),
+  /** A breath drawn in where there should not be one. */
+  gasp: takes('walker', 3, r => ({ dur: r(0.62, 0.72), pitch: [70, 84, 110], amp: [0, 0.35, 0.7, 1, 0.5, 0], vowels: [OH, UH, EH, EH], breath: [1.4, 1.7, 1.9], voiced: [0.15, 0.1, 0.2], rough: 0.14, fry: [0.9, 0.8], flutter: [19, 0.6], wet: [40, 70, 30], drive: 3, body: 0.2 })),
+  /** Up it comes, and down it lands. */
+  spit: hits(2, r => [{ dur: 0.3, gain: 1.2, noise: [r(500, 620), r(1500, 1900)], q: 1.2, attack: 0.2, grit: 0.7 }, { dur: 0.22, gain: 0.8, tone: [r(130, 150), 70] }, { at: 0.08, dur: 0.3, gain: 0.7, noise: [1100, 420], q: 3, grit: 1 }], { room: 0.1, tail: 0.1 }),
+  splat: hits(3, r => [{ dur: 0.05, gain: 1, noise: [r(1500, 2000), 700] }, { dur: 0.16, gain: 0.9, tone: [r(140, 170), 60] }, { at: 0.03, dur: 0.34, gain: 0.8, noise: [r(900, 1200), 380], q: 3, grit: 1 }], { tail: 0.05 }),
+  burst: hits(2, r => [{ dur: 0.03, gain: 1.4, noise: [2600, 1500] }, { dur: 0.4, gain: 1.1, tone: [r(105, 120), 32] }, { dur: 0.35, gain: 1.4, noise: [r(620, 760), 160] }, { at: 0.06, dur: 0.6, gain: 0.8, noise: [r(1300, 1700), 420], q: 2.6, grit: 1 }], { room: 0.14, tail: 0.25, level: 0.24 }),
+  /** Out of the water, or into it. */
+  splash: hits(2, r => [{ dur: 0.7, gain: 1.1, noise: [r(900, 1200), r(1900, 2500)], q: 0.7, attack: 0.12, grit: 0.4 }, { dur: 0.3, gain: 0.9, tone: [r(110, 130), 44] }, { at: 0.25, dur: 0.6, gain: 0.5, noise: [2300, 1200], q: 1.2, attack: 0.2, grit: 0.9 }], { room: 0.08, tail: 0.1 }),
+  /** Skin that has held for too long. */
+  tear: hits(1, r => [...[0.1, 0.34, 0.52, 0.74].map((at, i) => ({ at, dur: 0.24, gain: 0.8 + i * 0.12, noise: [r(1500, 2100), 700] as [number, number], q: 1.6, attack: 0.5, grit: 1 })), { at: 0.95, dur: 0.5, gain: 1.5, noise: [900, 200] as [number, number], q: 1 }, { at: 0.95, dur: 0.45, gain: 1, tone: [110, 34] as [number, number] }, { at: 1.05, dur: 0.6, gain: 0.7, noise: [1500, 420] as [number, number], q: 3, grit: 1 }], { room: 0.14, tail: 0.3 }),
+  'step.claw': hits(3, r => [{ dur: 0.012, gain: 1, noise: [r(3000, 3700), 2400] }, { at: 0.006, dur: 0.05, gain: 0.8, noise: [r(800, 1000), 480], q: 1.4 }, { at: 0.07, dur: 0.012, gain: 0.7, noise: [r(2800, 3500), 2200] }, { at: 0.075, dur: 0.05, gain: 0.6, noise: [r(700, 900), 420], q: 1.4 }]),
+  'step.palm': hits(3, r => [{ dur: 0.05, gain: 0.9, noise: [r(1000, 1250), 520], q: 1.2 }, { dur: 0.07, gain: 0.7, tone: [r(130, 150), 72] }, { at: 0.05, dur: 0.07, gain: 0.35, noise: [2400, 3000], q: 2, grit: 0.8 }]),
+  'step.wet': hits(3, r => [{ dur: 0.15, gain: 0.7, tone: [r(96, 110), 46] }, { dur: 0.1, gain: 0.9, noise: [r(460, 560), 200] }, { at: 0.04, dur: 0.18, gain: 0.8, noise: [r(1400, 1800), 520], q: 2.6, grit: 1 }], { tail: 0.03 }),
   /** A joint giving way. */
   crack: hits(4, r => [{ dur: 0.012, gain: 1.6, noise: [r(2300, 3300), 1700], q: 2 }, { at: r(0.02, 0.035), dur: 0.016, gain: 1.1, noise: [r(1500, 2100), 1200], q: 2.4 }, { at: r(0.05, 0.075), dur: 0.02, gain: 0.8, noise: [r(1900, 2600), 1300], q: 2.4 }, { dur: 0.05, gain: 0.6, tone: [r(230, 300), 120] }], { level: 0.18 }),
 };
@@ -311,7 +354,7 @@ function hurry(name: string): AudioBuffer[] | undefined {
   const i = jobs.findIndex(j => j.name === name);
   if (i < 0) return;
   const [job] = jobs.splice(i, 1);
-  if (/^(walker|runner|brute|boss|screamer|hulk|person)/.test(name)) { jobs.unshift(job); return; }
+  if (/^(walker|runner|brute|boss|screamer|hulk|person|listener|bilge|drowned|dog|gasp)/.test(name)) { jobs.unshift(job); return; }
   let r = job.render.next();
   while (!r.done) r = job.render.next();
   store(name, r.value);
@@ -639,7 +682,7 @@ export class AudioSys {
     const c = this.ctx; if (!c) return false;
     const now = c.currentTime, rank = RANK[mood], small = rank < 2;
     if (small && (now < this.nextGroan || now < (this.quiet.get(z.id) ?? 0))) return false;
-    const big = heavy(z) || (z.type === 'screamer' && mood === 'roar') ? 1.4 : z.type === 'brute' ? 1.1 : z.type === 'runner' ? 0.85 : 1, max = (small ? 26 : 32) * Math.max(1, big);
+    const big = heavy(z) || (z.type === 'screamer' && mood === 'roar') ? 1.4 : z.type === 'brute' || z.type === 'bilge' ? 1.1 : z.type === 'runner' ? 0.85 : 1, max = (small ? 26 : 32) * Math.max(1, big);
     const near = (s: { x: number; z: number }) => Math.hypot(s.x - this.lx, s.z - this.lz);
     const d = near(z); if (d >= max) return false;
     for (let i = this.mouths.length; i--;) if (this.mouths[i].end <= now) this.mouths.splice(i, 1);
@@ -668,6 +711,8 @@ export class AudioSys {
     const said = this.speak(z, mood === 'chase' && !this.roused.has(z.id) ? 'alert' : mood), angry = mood !== 'idle', r = Math.random();
     if (!said) return 0.4 + r * 0.8;
     if (z.type === 'hulk' && r < 0.6) this.chain(z.x, z.z);
+    if (z.type === 'listener') return angry ? 0.5 + r * 0.5 : 0.9 + r * 1.5;
+    if (z.type === 'dog') return angry ? 0.9 + r : 4 + r * 4;
     return z.type === 'runner' ? (angry ? 1.2 + r * 0.7 : 3 + r * 3) : angry ? 2.4 + r * 2 : 5 + r * 5;
   }
   /** A foot lands. `drag` is the length in seconds of the Walker's scrape, 0 for a plain step. */
@@ -675,7 +720,7 @@ export class AudioSys {
     const d = Math.hypot(z.x - this.lx, z.z - this.lz), big = heavy(z) || z.type === 'brute';
     // In a crowd only the closest feet are worth a voice.
     if (this.feet >= (big ? 6 : d < 4 ? 5 : d < 8 ? 3 : 2)) return;
-    const name = z.type === 'walker' ? (drag ? 'step.drag' : 'step.walker') : z.type === 'runner' || z.type === 'screamer' ? (left ? 'step.soleA' : 'step.soleB') : `step.${z.type}`;
+    const name = z.type === 'walker' ? (drag ? 'step.drag' : 'step.walker') : z.type === 'runner' || z.type === 'screamer' ? (left ? 'step.soleA' : 'step.soleB') : z.type === 'dog' ? 'step.claw' : z.type === 'listener' ? 'step.palm' : z.type === 'bilge' || z.type === 'drowned' ? 'step.wet' : `step.${z.type}`;
     const m = this.play(name, z.x, z.z, {
       gain: heavy(z) ? 1 : z.type === 'brute' ? 0.8 : drag ? 0.32 : z.type === 'screamer' ? 0.35 : z.type === 'runner' ? 0.72 : 0.62,
       max: big ? 26 : 15, spare: 11, rate: drag ? Math.min(1.25, Math.max(0.6, 0.56 / drag)) : 1, done: () => { this.feet--; },
@@ -706,7 +751,9 @@ export class AudioSys {
     this.speak(z, 'roar');
     this.play('keys', z.x, z.z, { gain: 0.85, max: 34, at: 0.06, clear: true });
   }
-  pound(x: number, z: number) { this.play('pound', x, z, { gain: 0.95, clear: true }); }
+  pound(x: number, z: number, gain = 0.95) { this.play('pound', x, z, { gain, max: 28 * Math.max(1, gain), clear: true }); }
+  /** Somebody who should be dead breathes in. */
+  gasp(x: number, z: number, gain = 1) { this.play('gasp', x, z, { gain, max: 14, spare: 2 }); }
 
   setPower(on: boolean) {
     const c = this.ctx; if (!c) return;

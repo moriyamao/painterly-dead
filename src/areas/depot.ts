@@ -16,10 +16,9 @@ export const DEPOT_Y = { fuse: 0.92, bottles: 0.96, bandages: 0.62, axe: 1.55 };
 
 /** Who is in there already. Nobody in the canteen, and nobody near where the bus stops. */
 export const DEPOT_ZOMBIES: [ZType, number, number][] = [
-  ['walker', 8.8, 30.4], ['walker', 4.2, 26.4],
+  ['walker', 8.8, 30.4], ['listener', 4.2, 26.4],
   ['walker', 24.2, 24.4], ['walker', 28.2, 27.4], ['runner', 25.4, 31.4],
   ['walker', 32, 28.8], ['walker', 35.2, 30.6],
-  ['walker', 33, 7], ['walker', 35.6, 16.6],
 ];
 export const DEPOT_PICKUPS: ['ammo' | 'health' | 'board' | 'shells', number, number, number][] = [
   ['ammo', 9.6, 25.6, 0.5], ['ammo', 28.2, 24.6, 0.5], ['ammo', 36.4, 6.4, 0.5],

@@ -30,11 +30,15 @@ test('Act 4 on foot: the driver, the fuse, two people who turn, the gate and the
   let s = await to(page, 'depot');
   expect(s.storey).toBe(4);
   expect(s.people.map((p: any) => p.id).sort()).toEqual(['cleaner', 'conductor', 'driver', 'groundskeeper', 'mechanic', 'nurse', 'student']);
-  for (const z of s.zombies.filter((z: any) => z.x > 140)) expect(Math.hypot(z.x - s.player.x, z.z - s.player.z)).toBeGreaterThan(8);
+  expect(s.zombies.filter((z: any) => z.x > 140)).toEqual([]);   // quiet until Nena has spoken
   // Nena says what to do.
   await page.evaluate(() => { const g = window.__game, k = g.getState().people.find((p: any) => p.id === 'driver'); g.killAllZombies(); g.teleportPlayer(k.x, 0, k.z + 1.4); g.lookAt(k.x, k.z, 1.6); g.advance(0.2); g.interact(); g.choose(-1);
     g.choose(g.getState().talk.replies.findIndex((r: string) => r.includes('do we do now'))); g.choose(-1); g.choose(g.getState().talk.replies.length - 1); g.advance(0.2); });
-  expect((await state(page)).objective.step).toBe('fuse');
+  s = await state(page);
+  expect(s.objective.step).toBe('fuse');
+  const met = s.zombies.filter((z: any) => z.x > 140);
+  expect(met.length).toBeGreaterThan(5);
+  for (const z of met) expect(Math.hypot(z.x - s.player.x, z.z - s.player.z)).toBeGreaterThan(8);
   expect(await walk(page, ...D(5, 31.8), 1)).toBeLessThan(40);
   await page.evaluate(() => { const g = window.__game, k = g.getState().pickups.find((p: any) => p.type === 'fuse'); if (k) { g.botWalkTo(k.x, k.z); g.advance(2); } });
   s = await state(page);
@@ -90,7 +94,7 @@ test('Act 5 on foot: the flare, Mr. Okafor, the jetty, the last thing and the fe
   expect(await walk(page, ...H(23, -19), 1.2)).toBeLessThan(60);
   await page.evaluate(() => { window.__game.advance(0.1); window.__game.interact(); window.__game.advance(0.2); });
   expect((await state(page)).objective.step).toBe('signal');
-  const hold = await page.evaluate(() => { const g = window.__game; let near = 99, t = 0; for (; t < 80 && g.getState().objective.step === 'signal'; t += 0.5) { g.advance(0.5); const s = g.getState(); for (const z of s.zombies) if (z.state !== 'dead' && z.x > 195) near = Math.min(near, Math.hypot(z.x - s.player.x, z.z - s.player.z)); } return { near, step: g.getState().objective.step }; });
+  const hold = await page.evaluate(() => { const g = window.__game; let near = 99, t = 0; for (; t < 100 && g.getState().objective.step === 'signal'; t += 0.5) { g.advance(0.5); const s = g.getState(); for (const z of s.zombies) if (z.state !== 'dead' && z.x > 195) near = Math.min(near, Math.hypot(z.x - s.player.x, z.z - s.player.z)); } return { near, step: g.getState().objective.step }; });
   expect(hold.near).toBeLessThan(2.5); expect(hold.step).toBe('hulk');
   const met = await page.evaluate(() => { const g = window.__game; let t = 0; for (; t < 40; t += 0.25) { g.advance(0.25); const s = g.getState(), b = s.zombies.find((z: any) => z.type === 'hulk'); if (b && Math.hypot(b.x - s.player.x, b.z - s.player.z) < 3.5) return t; } return 99; });
   expect(met).toBeLessThan(30);

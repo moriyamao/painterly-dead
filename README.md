@@ -8,7 +8,7 @@ sound is synthesised with WebAudio, and everything is built from boxes and cylin
 
 ![Corridor](docs/shot-2-corridor.png)
 ![Zombies in the flashlight](docs/shot-3-zombies.png)
-![Something big in the stairwell lobby](docs/shot-5-boss-lobby.png)
+![Mr. Pruitt in the stairwell lobby](docs/shot-5-boss-lobby.png)
 ![Blood spray on a kill](docs/vfx-2-kill.png)
 
 ## Run
@@ -29,19 +29,19 @@ npm test           # Playwright suite (first time: npx playwright install chromi
 
 **Waves** ends after ten waves. The waypoint leads to the generator, where E trades three kill credits for 12 rounds and 30 health. Choose a stackable upgrade after waves 3, 6 and 9. If the spawn area is blocked, turn away from the open street or move out of the corner.
 
-**Story** runs through the whole building in acts, with checkpoints.
+**Story** opens with a short film of the first evening, then runs through the whole building in acts, with checkpoints and a scene between the acts. Not everything that falls is dead: some Walkers get up again, and one that grabs you has to be shaken off (E or V, quickly).
 
 ![The condo from the street](docs/world-condo-street.png)
 
 The power is out at Marrow Court Condominiums. You start on the street in a small open block (120 x 120 m): the condo tower,
 its parking lot, a gas station across the road and a park behind. Find **3 fuel cans** (one in a condo unit, one in the gas
 station kiosk, one in the park shed; the kiosk is locked and the shed is chained, so look for what opens them), carry them to the **generator** inside the condo (last door on the left of the corridor),
-then face **something big** in the stairwell lobby behind the red door at the far end of the corridor. Hurt it enough and it breaks
+then face **Mr. Pruitt**, the caretaker, in the stairwell lobby behind the red door at the far end of the corridor. Hurt him enough and he breaks
 through the blocked stairs. Follow him up through three more floors, find the **survivors in flat 3B** and talk to them, and get the
 radio on the fourth floor working. Then bring everybody down, hold the lobby until the bus is ready, finish it and run for it.
 
 The bus takes you to the **depot**, where the gate is stuck and one of the people hiding there has a bite they are not telling you about, and
-then to the **harbour**, where a ferry only comes in if somebody gives it a signal.
+then to the **harbour**, where a ferry only comes in if somebody gives it a signal, and **The Undertow** is waiting in the water.
 
 | Key | Action |
 |---|---|
@@ -58,18 +58,21 @@ then to the **harbour**, where a ferry only comes in if somebody gives it a sign
 | R | reload. Shotgun shells go in one at a time; firing breaks off loading |
 | E | talk to a survivor (then 1 to 4, or a click, to answer), open or close a door, pour fuel, read a note, use the kiosk key. Hold E to cut the shed chain. **Hold E for 3 s** at a door to barricade it (needs a board). Behind a Walker or Runner that has not noticed you, E takes it down quietly |
 | F | flashlight |
+| I | inventory: weapons, supplies and story items |
+| Space / Enter / E | skip a scene |
 | Esc / P | pause and settings |
-| Backtick | toggle fps, frame time, draw calls, triangles, textures, enemies and JS heap when available |\n| F2 | toggle the plain (un-painted) renderer |
+| Backtick | toggle fps, frame time, draw calls, triangles, textures, enemies and JS heap when available |
+| F2 | toggle the plain (un-painted) renderer |
 | F3 | benchmark: 5 s per paint preset, then picks the best one for this machine |
 | Enter | start; continue from the checkpoint (or restart) on the death screen; restart on the win screen |
 
-**Standard gamepad** uses the left stick to move (full forward sprints) and right stick to look. Use RT to attack, A to interact, X to reload, Y to swap, B to dodge, RB to kick, LB to throw a bottle, D-pad down for a bandage, Start to pause. Settings include keyboard remapping, sensitivity, Y inversion, motion, shake, hit strength, outlines, volume buses and mute.
+**Standard gamepad** uses the left stick to move (full forward sprints) and right stick to look. Use RT to attack, A to interact, X to reload, Y to swap, B to dodge, RB to kick, LB to throw a bottle, D-pad down for a bandage, Back for the inventory, Start to pause. Settings include keyboard remapping, sensitivity, Y inversion, motion, shake, hit strength, outlines, volume buses and mute.
 
 **Touch (phones and tablets, landscape):** left thumb anywhere on the left side is a floating move stick (push it to the rim to sprint),
 right thumb drags to look, and on-screen buttons fire, use (hold at a door to barricade), reload, swap weapon, kick, dodge, throw a bottle, put on a bandage, toggle the light and pause.
 
-Health kits, ammo, boards and fuel cans are picked up by walking over them. In the story, zombies sometimes drop ammo. A waypoint strip under the boss bar points at the
-nearest fuel can, then the generator, then something big, with the distance in metres. Your best escape time is kept in this browser
+Health kits, ammo, boards and fuel cans are picked up by walking over them, and named for a moment at the side of the screen. In the story, zombies sometimes drop ammo. A waypoint strip under the boss bar points at the
+nearest fuel can, then the generator, then Mr. Pruitt, with the distance in metres. Your best escape time is kept in this browser
 (`localStorage`, key `pd.best`), with separate wave records in `pd.bestWaves`, settings in `pd.settings` and tier in `pd.preset`.
 
 ## Effects

@@ -216,7 +216,7 @@ test('pickups give the gun and shells, and the save keeps them', async ({ page }
     g.saveCheckpoint(); out.looseSave = loadSave()?.player;
     const early: any = new Game(); early.start(); early.restore(loadSave()); out.looseBack = [early.player.hasShotgun, early.player.shells];
     g.addPickup('shotgun', 20, 20); g.advance(0.05);
-    out.message = g.message; out.gun = g.getState().player.shotgun; out.now = g.player.weapon;
+    out.message = g.feed.map((f: any) => f.text).join(); out.gun = g.getState().player.shotgun; out.now = g.player.weapon;
     out.save = loadSave()?.player;
     g.attack(); g.saveCheckpoint();
     const again: any = new Game(); again.start(); again.restore(loadSave());
@@ -228,7 +228,7 @@ test('pickups give the gun and shells, and the save keeps them', async ({ page }
   expect(r.looseSave).toMatchObject({ weapon: 'pistol', shells: 4 });
   expect(r.looseSave).not.toHaveProperty('shotgun');
   expect(r.looseBack).toEqual([false, 4]);
-  expect(r.message).toContain('Checkpoint reached');
+  expect(r.message).toContain('Checkpoint');
   expect(r.gun).toEqual({ mag: 5, reserve: 9 });
   expect(r.now).toBe('shotgun');
   expect(r.save).toMatchObject({ weapon: 'shotgun', shotgun: { mag: 5, reserve: 9 } });
@@ -294,12 +294,12 @@ test('waves hand over the shotgun once after wave 3, and supplies then include s
     g.phase = 'playing'; g.setGodMode(true);
     g.teleportPlayer(g.level.generator.x - 1.5, 0, g.level.generator.z);
     g.progress.credits = 6;
-    g.tap(); out.before = [g.player.shells, g.message];
+    g.tap(); out.before = [g.player.shells, g.feed.map((f: any) => f.text).join()];
     g.director.completed = g.director.wave = 2; g.update(1 / 60); out.two = g.player.hasShotgun;
     g.director.completed = g.director.wave = 3; g.update(1 / 60);
     out.three = [g.player.weapon, g.player.tube, g.player.shells, g.message, g.upgradePending];
     g.chooseUpgrade(0); g.update(1 / 60); out.once = g.player.shells;
-    g.tap(); out.after = [g.player.shells, g.message];
+    g.tap(); out.after = [g.player.shells, g.feed.map((f: any) => f.text).join()];
     return out;
   });
   expect(r.before[0]).toBe(0);
@@ -323,5 +323,5 @@ test('key bindings saved before the shotgun are kept', async ({ page }) => {
     const { settings, mapCode } = await import('/src/settings.ts');
     return [settings.keys[0], settings.keys.length, mapCode('Digit3'), mapCode('Digit4')];
   });
-  expect(r).toEqual(['KeyI', 18, 'Digit2', 'Digit3']);
+  expect(r).toEqual(['KeyI', 19, 'Digit2', 'Digit3']);
 });

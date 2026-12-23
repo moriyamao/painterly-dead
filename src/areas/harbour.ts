@@ -15,8 +15,8 @@ export const HARBOUR_FLARE_Y = FLARE_Y;
 
 /** Who is already here when the bus arrives. Nobody within 10 m of it. */
 export const HARBOUR_ZOMBIES: [ZType, number, number][] = [
-  ['walker', 9, 21], ['walker', 6, 17.6], ['walker', 20.5, 20], ['walker', 26.4, 17.8], ['walker', 13.6, 17.8], ['walker', 37, 19], ['walker', 9, 12.4], ['walker', 27.4, 9],
-  ['walker', 9.6, -2.8], ['walker', 13, 1.8], ['runner', 2.2, 7.4], ['runner', 36.9, 11.6], ['runner', 21, 9.4], ['brute', 32.2, -7.4],
+  ['walker', 9, 15], ['walker', 6, 17.6], ['walker', 13.6, 13], ['walker', 37, 15], ['walker', 9, 12.4], ['walker', 27.4, 9],
+  ['walker', 9.6, -2.8], ['walker', 13, 1.8], ['runner', 2.2, 7.4], ['runner', 36.9, 11.6], ['runner', 21, 9.4], ['brute', 32.2, -7.4], ['bilge', 16, -8], ['bilge', 27, -6], ['dog', 33, 6], ['dog', 34.4, 6.6], ['listener', 14.6, -3.4],
 ];
 /** Kind, x, z and height. */
 export const HARBOUR_PICKUPS: [type: 'ammo' | 'health' | 'shells' | 'board', x: number, z: number, y: number][] = [
@@ -24,6 +24,8 @@ export const HARBOUR_PICKUPS: [type: 'ammo' | 'health' | 'shells' | 'board', x: 
   ['health', 30.5, 12, 0.5], ['health', 16, 2, 0.5], ['shells', 6.2, -2.4, 0.5], ['board', 36.8, 8.8, 0.45],
 ];
 /** Later arrivals: none of these can be seen from the jetty. */
+/** Where they come up out of the water onto the jetty: x, z and the way they face, inland of the edge. */
+export const HARBOUR_CLIMBS: [number, number, number][] = [[18.9, -11.4, Math.PI / 2], [27.1, -19, -Math.PI / 2], [18.9, -29.6, Math.PI / 2], [27.1, -11.6, -Math.PI / 2], [18.9, -22.6, Math.PI / 2], [23, -32.4, 0], [27.1, -22.8, -Math.PI / 2]];
 export const HARBOUR_WAVES: [number, number][] = [[2.6, 0], [9, 9.2], [9, 17.8], [14, 27.2], [31.6, 17.8], [36.8, 26.4]];
 
 /** The harbour: road end, container yard, customs shed, quay and jetty. Outdoors, before dawn, in the rain. */

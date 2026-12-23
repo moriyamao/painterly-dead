@@ -41,6 +41,10 @@ export class Player {
   hasAxe = false; bottles = 0; bandages = 0;
   /** What the arms or a leg are doing, and for how long. The rules are in src/moves.ts. */
   act: Act | null = null; actT = 0; dodgeT = 0; dodgeCd = 0; private dodgeX = 0; private dodgeZ = 0; private dodgeRoll = 0; private dodgePitch = 0;
+  /** Somebody has hold of the player: no walking, and hardly any turning. */
+  held = false;
+  /** Share of the usual speed in what lies on the floor. */
+  mire = 1;
   /** Off with reduced motion: the camera then stays level through a dodge. */
   tiltEnabled = true;
   boards = 0; fuel = 0; god = false; dead = false;
@@ -190,9 +194,12 @@ export class Player {
     return moved;
   }
 
+  /** Dragged by somebody else, and stopped by walls like any other step. */
+  pull(dx: number, dz: number, collide: Collide) { for (let i = 0; i < 3; i++) this.go(dx / 3, dz / 3, collide); this.vx = this.vz = 0; }
+
   look(dx: number, dy: number) {
     if (this.act === 'takedown') return;
-    const s = 0.0022 * this.sensitivity;
+    const s = 0.0022 * this.sensitivity * (this.held ? 0.35 : 1);
     this.yaw -= dx * s;
     this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - dy * s * (this.invertY ? -1 : 1)));
   }
@@ -231,7 +238,7 @@ export class Player {
       if (sm > 0.92 && iz > 0.5) wantSprint = true;
     }
     const busy = this.act;
-    if (busy === 'takedown') ix = iz = 0;
+    if (busy === 'takedown' || this.held) ix = iz = 0;
     const len = Math.hypot(ix, iz);
     this.moving = len > 0;
     if (this.stamina <= 0) this.exhausted = true;
@@ -247,10 +254,10 @@ export class Player {
       for (let i = 0; i < 3; i++) this.go(this.dodgeX * d / 3, this.dodgeZ * d / 3, collide);
       this.dodgeT = Math.max(0, this.dodgeT - dt); if (this.dodgeT < 1e-6) this.dodgeT = 0;
       this.vx = this.dodgeX * 2; this.vz = this.dodgeZ * 2;
-    } else if (busy === 'takedown') this.vx = this.vz = 0;
+    } else if (busy === 'takedown' || this.held) this.vx = this.vz = 0;
     else if (this.moving || this.vx || this.vz) {
       const slow = busy === 'wrap' ? 0.45 : busy === 'kick' ? 0.6 : 1;
-      const sp = (this.sprinting ? SPRINT : crouching ? WALK * 0.5 : WALK) * this.speedScale * slow;
+      const sp = (this.sprinting ? SPRINT : crouching ? WALK * 0.5 : WALK) * this.speedScale * slow * this.mire;
       const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
       const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
       const vx = (fx * iz + rx * ix) / (len || 1) * sp * amp, vz = (fz * iz + rz * ix) / (len || 1) * sp * amp;
@@ -275,7 +282,7 @@ export class Player {
     this.muzzleT = Math.max(0, this.muzzleT - dt);
     this.muzzle.intensity = this.muzzleT > 0 ? 60 : 0;
     // With somebody held close the torch would be inside them, so it is drawn back and dimmed.
-    this.close += ((busy === 'takedown' && this.actT < ACTS.takedown.time - 0.2 ? 1 : 0) - this.close) * (1 - Math.exp(-16 * dt));
+    this.close += (((busy === 'takedown' && this.actT < ACTS.takedown.time - 0.2) ? 1 : this.held ? 0.72 : 0) - this.close) * (1 - Math.exp(-16 * dt));
     this.flashlight.position.z = -0.75 + this.close;
     this.flashlight.intensity = this.flashlightOn ? 120 * (1 - 0.96 * Math.min(1, this.close * 1.5)) : 0;
     this.syncCamera(dt);

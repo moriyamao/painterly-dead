@@ -5,13 +5,13 @@ import type { ZType } from './zombies';
 import { DEPOT, HARBOUR, floorAt } from './floors';
 import { DEPOT_AT, HARBOUR_AT, type Spot } from './areas/spots';
 import { DEPOT_ZOMBIES } from './areas/depot';
-import { HARBOUR_WAVES, HARBOUR_ZOMBIES } from './areas/harbour';
+import { HARBOUR_CLIMBS, HARBOUR_WAVES, HARBOUR_ZOMBIES } from './areas/harbour';
 import { STEPS, up } from './story';
 
 /** Seconds: when each push of the depot gate comes, when Mr. Okafor is bitten, and when the gate is up. */
-export const HOLD = { pushes: [2, 22, 42], bite: 50, end: 64 };
+export const HOLD = { pushes: [2, 16, 30, 44], bite: 50, end: 64 };
 /** The same for the flare on the jetty. After `end` the last thing comes. */
-export const SIGNAL = { pushes: [4, 24, 44], end: 60 };
+export const SIGNAL = { pushes: [4, 20, 36, 52], end: 74 };
 /** How long before Mr. Okafor turns if nobody goes to him. */
 const GOODBYE = 40;
 
@@ -74,7 +74,8 @@ export class Acts {
     if (!fresh) return;
     g.messageT = 0;
     g.clearZombies();
-    for (const [type, x, z] of place === DEPOT ? DEPOT_ZOMBIES : HARBOUR_ZOMBIES) { const q = up(place, x, z); g.spawnZombie(type, q.x, q.z); }
+    // The depot is quiet until Nena has said what she needs.
+    if (place === HARBOUR) for (const [type, x, z] of HARBOUR_ZOMBIES) { const q = up(place, x, z); g.spawnZombie(type, q.x, q.z); }
     const [x, z] = place === DEPOT ? DEPOT_AT.arrive : HARBOUR_AT.arrive, q = up(place, x, z);
     g.teleportPlayer(q.x, 0, q.z);
     g.player.yaw = place === DEPOT ? Math.PI : 0; g.player.pitch = 0; g.player.syncCamera(0);
@@ -98,6 +99,7 @@ export class Acts {
     if (resumed && this.scene === HARBOUR && n < at('goodbye')) this.follow(['nurse', 'student', 'groundskeeper']);
     switch (id) {
       case 'harbour': this.follow(['nurse', 'student', 'groundskeeper']); break;
+      case 'fuse': if (!resumed) for (const [type, x, z] of DEPOT_ZOMBIES) { const q = up(DEPOT, x, z); g.spawnZombie(type, q.x, q.z); } break;
       case 'turned': this.benTurns(); break;
       case 'gate':
         g.say(resumed ? 'Put the fuse in the gate panel.' : 'Joy: "I told him to show somebody that arm. I told him!"', 5);
@@ -150,6 +152,10 @@ export class Acts {
 
   private hulkComes() {
     const g = this.g, q = up(HARBOUR, ...HARBOUR_AT.hulk);
+    // He is trouble enough: of the crowd still standing only the three furthest off stay. The scene hides it.
+    const rest = g.zombies.filter((z) => z.state !== 'dead' && floorAt(z.x, z.z) === HARBOUR).sort((a, b) => Math.hypot(b.x - g.player.x, b.z - g.player.z) - Math.hypot(a.x - g.player.x, a.z - g.player.z));
+    for (const z of rest.slice(3)) z.removed = true;
+    g.giveRounds(12);
     g.boss = g.spawnZombie('hulk', q.x, q.z);
     g.boss.investigate(g.player.x, g.player.z);
     g.audio.setBoss(true); g.audio.speak(g.boss, 'roar');
@@ -208,23 +214,36 @@ export class Acts {
   }
 
   /** Hold a place against three pushes. */
+  /** One of them hauls itself out of the water, not right beside the player. */
+  private surface(i: number) {
+    const g = this.g;
+    for (let k = 0; k < HARBOUR_CLIMBS.length; k++) {
+      const [x, z, yaw] = HARBOUR_CLIMBS[(i + k) % HARBOUR_CLIMBS.length], q = up(HARBOUR, x, z);
+      if (Math.hypot(q.x - g.player.x, q.z - g.player.z) < 5 || g.zombies.some((o) => o.state !== 'dead' && Math.hypot(o.x - q.x, o.z - q.z) < 1.2)) continue;
+      g.spawnZombie('drowned', q.x, q.z).climb(yaw); return;
+    }
+  }
   private stand(dt: number, pushes: number[], place: number) {
     const g = this.g, before = this.holdT; this.holdT += dt;
     if (this.pushes < pushes.length && this.holdT >= pushes[this.pushes]) {
       const n = this.pushes++, depot = place === DEPOT;
       const crowd: ZType[] = depot
-        ? ([['walker', 'walker', 'walker', 'runner'], ['walker', 'walker', 'screamer'], ['walker', 'walker', 'runner', 'brute']] as ZType[][])[n]
-        : ([['walker', 'walker', 'walker', 'walker', 'runner'], ['walker', 'walker', 'walker', 'runner', 'runner', 'screamer'], ['walker', 'walker', 'walker', 'runner', 'runner', 'brute']] as ZType[][])[n];
-      crowd.forEach((type, i) => {
-        if (this.living() >= (depot ? 10 : 15)) return;
+        ? ([['walker', 'walker', 'walker', 'runner'], ['walker', 'walker', 'dog', 'dog'], ['walker', 'walker', 'screamer', 'listener'], ['walker', 'walker', 'walker', 'runner', 'brute']] as ZType[][])[n]
+        : ([['walker', 'walker', 'walker', 'walker', 'drowned', 'drowned'], ['walker', 'walker', 'dog', 'dog', 'runner', 'drowned', 'drowned'], ['walker', 'walker', 'walker', 'bilge', 'screamer', 'drowned', 'drowned', 'drowned'], ['walker', 'walker', 'brute', 'runner', 'runner', 'bilge', 'drowned', 'drowned', 'drowned']] as ZType[][])[n];
+      crowd.sort((a, b) => Number(b === 'drowned') - Number(a === 'drowned')).forEach((type, i) => {
+        // The ones from the water always get their turn, even when the yard is still full.
+        if (type === 'drowned') { if (this.living() < 17) this.surface(i + n * 2); return; }
+        if (this.living() >= 14) return;
         const [x, z] = depot ? DEPOT_AT.breach : HARBOUR_WAVES[(i + n) % HARBOUR_WAVES.length], q = up(place, x, z);
         const p = g.level.nav.randomNear(q.x, q.z, depot ? 2 : 1.5, g.rnd) ?? q;
         g.spawnZombie(type, p.x, p.z).investigate(g.player.x, g.player.z);
       });
+      // The jetty is long: somebody passes ammunition along twice.
+      if (!depot && n % 2) { g.giveRounds(12); if (g.player.hasShotgun) { g.player.shells += 4; g.got('Shotgun shells +4'); } }
       if (depot && n === 0) { const q = up(DEPOT, 2.4, 11); g.audio.crash(q.x, q.z); g.vfx.dust(q.x, 1, q.z, 20); g.player.shake = Math.max(g.player.shake, 0.6); }
       const lines = depot
-        ? ['Nena: "They broke the other gate! Keep them off the bus!"', 'Theo: "There\'s a screaming one! Shoot that one first!"', 'Theo: "More! And a big one!"']
-        : ['Theo: "They saw the flare too! They\'re coming!"', 'Ines: "How long does a ferry take?!"', 'Theo: "There\'s so many of them!"'];
+        ? ['Nena: "They broke the other gate! Keep them off the bus!"', 'Theo: "Dogs! Watch your legs!"', 'Theo: "There\'s a screaming one! Shoot that one first!"', 'Theo: "More! And a big one!"']
+        : ['Theo: "They\'re climbing out of the water!"', 'Ines: "How long does a ferry take?!"', 'Theo: "The fat one spits! Get off that stuff!"', 'Nena: "I can see the ferry! Just hold on!"'];
       g.say(lines[n], 4);
     }
     if (place === DEPOT && !this.bitten && this.holdT >= HOLD.bite) {
@@ -254,6 +273,7 @@ export class Acts {
     if (Math.floor(this.ferryT / 5) !== Math.floor(before / 5) && this.living() < 12) {
       const [x, z] = HARBOUR_WAVES[Math.floor(this.ferryT / 5) % HARBOUR_WAVES.length], q = up(HARBOUR, x, z);
       g.spawnZombie(Math.floor(this.ferryT / 5) % 3 ? 'walker' : 'runner', q.x, q.z).investigate(g.player.x, g.player.z);
+      this.surface(Math.floor(this.ferryT / 5));
     }
   }
   /** The ferry is in and the player is at the rail. */

@@ -3,6 +3,8 @@ import { quality } from './quality';
 
 // Static-camera captures and paused games use simulation time.
 export const waterTime = { value: 0 };
+/** 1 draws the red outline round enemies. Scenes leave it out: nobody should know yet who is one of them. */
+export const enemyMark = { value: 1 };
 const weather = { value: 0.65 };
 
 
@@ -42,6 +44,7 @@ export function markFigure(m: THREE.MeshLambertMaterial) {
 function patch<T extends THREE.Material>(m: T): T {
   m.onBeforeCompile = (s) => {
     s.uniforms.uTime = waterTime;
+    s.uniforms.uMark = enemyMark;
     s.uniforms.uMist = weather;
     s.uniforms.uDetail = { get value() { return quality.shadow / 1024; } };
     s.vertexShader = 'varying vec3 vWorld;\n' + s.vertexShader.replace('#include <project_vertex>', `
@@ -57,7 +60,7 @@ function patch<T extends THREE.Material>(m: T): T {
       #endif
     `);
     s.fragmentShader =
-      'varying vec3 vWorld; uniform float uTime, uMist, uDetail;\nlayout(location = 1) out highp vec4 gND;\n' +
+      'varying vec3 vWorld; uniform float uTime, uMist, uDetail, uMark;\nlayout(location = 1) out highp vec4 gND;\n' +
       s.fragmentShader.replace('#include <opaque_fragment>', `
         // Diffuse window fill and floor bounce, with soft furniture footprints.
         if (vWorld.x > 11. && vWorld.x < 20. && vWorld.z > 22. && vWorld.z < 34. && vWorld.y < 3.) {
@@ -118,7 +121,7 @@ function patch<T extends THREE.Material>(m: T): T {
         `#include <dithering_fragment>
         {
           #ifdef ENEMY
-            float enemy = 1.;
+            float enemy = uMark;
           #else
             float enemy = 0.;
           #endif

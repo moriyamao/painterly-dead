@@ -115,6 +115,25 @@ export class UI {
     }
   }
 
+  /** One or more spoken lines, each under its speaker's name, or plain words when nobody is speaking. */
+  private subtitle(text: string) {
+    const box = this.el.msg, said = [...text.matchAll(/([A-Z][A-Za-z. ]*): "([^"]*)"/g)];
+    box.classList.toggle('speech', said.length > 0);
+    if (!said.length) { box.textContent = text.replace(/\bE\b/g, binding('KeyE')); return; }
+    box.replaceChildren(...said.map(([, who, line]) => { const p = document.createElement('p'), b = document.createElement('b'); b.textContent = who; p.append(b, line); return p; }));
+  }
+  private fillBag(g: Game) {
+    const touch = document.body.classList.contains('touch');
+    $('bagGrid').replaceChildren(...g.bagItems().map((i) => {
+      const card = document.createElement('div'); card.className = i.on ? 'slot on' : 'slot';
+      card.innerHTML = `<svg viewBox="0 0 48 48">${i.icon}</svg>`;
+      const name = document.createElement('b'), n = document.createElement('i'), text = document.createElement('span');
+      name.textContent = i.name; n.textContent = i.count ?? ''; text.textContent = i.text + (i.key && !touch ? ` (${binding(i.key)})` : '');
+      card.append(n, name, text); return card;
+    }));
+    $('bagClose').textContent = touch ? 'Tap to close' : `${binding('KeyI')} to close`;
+  }
+
   bench(text: string) { this.el.bench.textContent = text; this.el.bench.classList.toggle('hidden', !text); }
 
   update(g: Game, painter: Painter, _fps?: number) {
@@ -128,7 +147,7 @@ export class UI {
     this.set('kit', [p.bottles && `${key('KeyG')}Bottles ${p.bottles}`, p.bandages && `${key('KeyH')}Bandages ${p.bandages}`].filter(Boolean).join('   ·   '), (v) => { $('kit').textContent = v; });
     this.set('kitTouch', `${p.bottles}|${p.bandages}`, () => { $('tBottle').classList.toggle('none', !p.bottles); $('tBandage').classList.toggle('none', !p.bandages); });
     this.set('obj', g.objectiveText(), (v) => { e.objective.innerHTML = v; });
-    this.set('inv', g.waveMode ? `Wave ${g.director.wave}/10 · ${g.director.remaining} incoming · ${g.progress.credits} credits` : `${g.carried().map((n) => n + '  ·  ').join('')}${p.shells && !p.hasShotgun ? `Shells ${p.shells}  ·  ` : ''}Boards ${p.boards}${g.powerOn ? '' : `  ·  Fuel ${p.fuel}`}`, (v) => { e.inv.textContent = v; });
+    this.set('inv', g.waveMode ? `Wave ${g.director.wave}/10 · ${g.director.remaining} incoming · ${g.progress.credits} credits` : `${key('KeyI')}Inventory`, (v) => { e.inv.textContent = v; });
     this.set('prompt', g.prompt, (v) => { e.prompt.textContent = v.replace(/\bE\b/g, binding('KeyE')); });
     this.set('note', g.note && g.phase === 'playing' ? g.note.id : '', (v) => {
       $('note').classList.toggle('hidden', !v);
@@ -158,7 +177,20 @@ export class UI {
     if (talk?.asking) this.set('reply', talk.picked, (v) => { [...$('talkReplies').children].forEach((b, i) => b.classList.toggle('picked', i === v)); });
     const hold = Math.round(Math.min(1, g.holdFrac) * 50) * 2;
     this.set('hold', hold, (v) => { e.hold.classList.toggle('hidden', v <= 0); e.holdFill.style.width = v + '%'; });
-    this.set('msg', g.messageT > 0 ? g.message : '', (v) => { e.msg.textContent = v.replace(/\bE\b/g, binding('KeyE')).replace(/Press (G|H) to/, (_: string, k: string) => document.body.classList.contains('touch') ? `Tap ${k === 'G' ? 'Bottle' : 'Bandage'} to` : `Press ${binding('Key' + k)} to`); });
+    this.set('msg', g.messageT > 0 && !g.talk ? g.message : '', (v) => { this.subtitle(v); });
+    const cine = g.cinema;
+    this.set('cine', cine.on ? 1 : 0, (v) => { $('cine').classList.toggle('hidden', !v); $('hud').classList.toggle('cut', !!v); if (v) $('cineSkip').textContent = document.body.classList.contains('touch') ? 'Skip' : 'Space  ·  skip'; });
+    if (cine.on) {
+      this.set('black', Math.round(Math.min(1, cine.black) * 50) / 50, (v) => { $('cineBlack').style.opacity = String(v); });
+      this.set('cineTitle', cine.title?.name ?? '', (v) => {
+        const at = $('cineTitle'); at.classList.toggle('on', !!v); if (!v) return;
+        const { act = '', name, when = '' } = cine.title!; at.replaceChildren(...[act, name, when].map((s) => { const d = document.createElement('div'); d.textContent = s; return d; }));
+      });
+    }
+    this.set('feed', g.feed.map((f) => f.id).join(), () => {
+      $('feed').replaceChildren(...g.feed.map((f) => { const d = document.createElement('div'); d.textContent = f.text; if (f.text === 'Checkpoint') d.className = 'save'; return d; }));
+    });
+    this.set('bag', g.bag && g.phase === 'playing' ? 1 : 0, (v) => { $('bag').classList.toggle('hidden', !v); if (v) this.fillBag(g); });
     const boss = g.boss && g.boss.state !== 'dead' && (!g.bossDead || g.boss.type === 'hulk') ? Math.max(1, Math.round((g.boss.hp / g.boss.maxHp) * 100)) : 0;
     this.set('boss', boss, (v) => { e.boss.classList.toggle('hidden', v <= 0); e.bossFill.style.width = v + '%'; });
     this.set('bossName', g.boss?.type === 'hulk' ? BIGGER : BIG, (v) => { e.boss.firstElementChild!.textContent = v; });

@@ -206,7 +206,7 @@ test('the axe has to be found, takes its time and fells two at once', async ({ p
     const { yard, put } = window as any, out: any = {}, g = yard(), p = g.player;
     g.switchWeapon('axe'); out.unowned = p.weapon;
     const cycle = () => [0, 1, 2, 3].map(() => { g.cycleWeapon(); return p.weapon; });
-    out.before = cycle(); g.addPickup('axe', 20, 20); g.advance(0.05); out.now = [p.weapon, g.message];
+    out.before = cycle(); g.addPickup('axe', 20, 20); g.advance(0.05); out.now = [p.weapon, g.feed.map((f: any) => f.text).join()];
     g.switchWeapon('pipe'); out.after = cycle(); g.switchWeapon('axe');
     const zs = [put(g, 'walker', 1.6), put(g, 'walker', 1.7, 20.8), put(g, 'walker', 1.9, 19.2)]; for (const z of zs) z.dps = 0;
     out.swing = g.attack(); out.again = g.attack(); out.stamina = Math.round(p.stamina);
@@ -312,7 +312,7 @@ test('bottles, bandages and the axe are saved; older saves load and nonsense is 
     const g: any = new Game(), out: any = {};
     g.onCheckpoint = storeSave; g.start(); g.zombies.length = 0;
     g.saveCheckpoint(); out.plain = loadSave()!.player;
-    const k = g.pickups.find((k: any) => k.type === 'bottle'); g.teleportPlayer(k.x, 0, k.z); g.advance(0.05); out.got = [k.taken, g.player.bottles, g.message];
+    const k = g.pickups.find((k: any) => k.type === 'bottle'); g.teleportPlayer(k.x, 0, k.z); g.advance(0.05); out.got = [k.taken, g.player.bottles, g.feed.map((f: any) => f.text).join()];
     g.giveItem('bottle'); g.giveItem('bandage'); g.giveItem('axe');
     g.saveCheckpoint();
     const back: any = new Game(); back.start(); back.restore(loadSave()!);
@@ -343,11 +343,11 @@ test('bindings saved before the new moves are kept, whatever they were', async (
     return page.evaluate(async () => { const { settings, mapCode } = await import('/src/settings.ts'); return { sens: settings.sens, keys: settings.keys, q: mapCode('KeyQ'), four: mapCode('Digit4') }; });
   };
   const old = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ShiftLeft', 'KeyC', 'Space', 'KeyE', 'KeyR', 'Digit1', 'Digit2', 'KeyF', 'Digit3'];
-  expect((await migrate(old)).keys).toEqual([...old, 'KeyV', 'KeyQ', 'KeyG', 'KeyH', 'Digit4']);
+  expect((await migrate(old)).keys).toEqual([...old, 'KeyV', 'KeyQ', 'KeyG', 'KeyH', 'Digit4', 'KeyI']);
   // Q was already Use and 4 the shotgun: they stay so, and the new moves go elsewhere.
   const mine = old.map((k) => k === 'KeyE' ? 'KeyQ' : k === 'Digit3' ? 'Digit4' : k), r = await migrate(mine);
   expect(r.sens).toBe(130); expect(r.keys.slice(0, 13)).toEqual(mine);
-  expect(r.keys).toHaveLength(18); expect(new Set(r.keys).size).toBe(18);
+  expect(r.keys).toHaveLength(19); expect(new Set(r.keys).size).toBe(19);
   expect([r.q, r.four]).toEqual(['KeyE', 'Digit3']);
   expect(errors).toEqual([]);
 });
@@ -359,7 +359,7 @@ test('waves trade a bottle and a bandage with the other supplies', async ({ page
     const g: any = new Game(true, 'normal'); g.phase = 'playing'; g.setGodMode(true);
     g.teleportPlayer(g.level.generator.x - 1.5, 0, g.level.generator.z);
     g.progress.credits = 3; g.tap();
-    const got = [g.player.bottles, g.player.bandages, g.message], found = g.pickups.filter((k: any) => k.type === 'bottle').length;
+    const got = [g.player.bottles, g.player.bandages, g.feed.map((f: any) => f.text).join()], found = g.pickups.filter((k: any) => k.type === 'bottle').length;
     g.player.health = 40; return { got, found, wrap: g.moves.bandage(), kick: (g.moves.interrupt(), g.moves.kick()) };
   });
   expect(r.got.slice(0, 2)).toEqual([1, 1]); expect(r.got[2]).toContain('+1 fire bottle');
@@ -392,7 +392,7 @@ test('touch buttons do not overlap on a phone, and work', async ({ page }) => {
       const ammo = document.getElementById('ammo')!.getBoundingClientRect();
       return { n: b.length, clash, bad: b.filter((p) => p.wide || p.out || (p.x - p.r < ammo.right && p.y + p.r > ammo.top)).map((p) => p.id) };
     });
-    expect(r, `${width}x${height}`).toEqual({ n: 10, clash: [], bad: [] });
+    expect(r, `${width}x${height}`).toEqual({ n: 11, clash: [], bad: [] });
   }
   await page.setViewportSize({ width: 812, height: 375 });
   await page.locator('#tKick').dispatchEvent('pointerdown');

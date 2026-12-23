@@ -28,7 +28,9 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 
+const scenes = !testMode || params.has('scenes');
 let game = new Game(settings.waveMode, settings.difficulty);
+game.cinema.enabled = scenes;
 const painter = new Painter(renderer);
 const ui = new UI();
 const $ = (id: string) => document.getElementById(id)!;
@@ -84,6 +86,8 @@ if (testMode || reviewMode) painter.adaptive = false;
   completeObjectiveStep: () => game.completeObjectiveStep(),
   killAllZombies: () => game.killAllZombies(),
   // extras used by the scripted tests
+  scene: (name: string) => game.cinema.play(name),
+  skipScene: () => game.cinema.skip(),
   start: () => game.start(),
   advance: (s: number) => game.advance(s),
   lookAt: (x: number, z: number, y?: number) => game.lookAt(x, z, y),
@@ -168,7 +172,7 @@ function resetRun(play: boolean, save: Save | null = null) {
   old.batch.dispose();
   releaseScene(old.scene);
   game = save ? new Game(false, save.mode) : new Game(settings.waveMode, settings.difficulty);
-  game.onPhase = onPhase;
+  game.onPhase = onPhase; game.cinema.enabled = scenes;
   game.onCheckpoint = storeSave;
   game.onTalk = talkOpened;
   applySettings(game, painter);
@@ -178,6 +182,7 @@ function resetRun(play: boolean, save: Save | null = null) {
 function startRun() {
   if (game.waveMode !== settings.waveMode || game.mode !== settings.difficulty) resetRun(true);
   else { game.start(); lock(); }
+  game.cinema.play('opening');
 }
 $('startBtn').addEventListener('click', startRun);
 $('resumeBtn').addEventListener('click', () => { game.resume(); lock(); });
@@ -186,8 +191,11 @@ $('talk').addEventListener('click', (e) => {
   if (reply) game.choose(Number(reply.value));
   else if (!game.talk?.asking) { game.interactPress(); game.interactRelease(); }
 });
+$('bag').addEventListener('click', () => { if (game.bag) game.toggleBag(); });
+$('cineSkip').addEventListener('click', () => game.cinema.skip());
 $('quitBtn').onclick = () => resetRun(false);
-for (const id of ['restartBtn', 'retryBtn', 'againBtn']) $(id).onclick = () => resetRun(true);
+for (const id of ['restartBtn', 'retryBtn']) $(id).onclick = () => resetRun(true);
+$('againBtn').onclick = () => { resetRun(true); game.cinema.play('opening'); };
 $('continueBtn').onclick = () => resetRun(true, loadSave());
 for (const id of ['pauseCheckpoint', 'deathCheckpoint']) $(id).onclick = () => resetRun(true, game.checkpoint);
 
@@ -241,6 +249,9 @@ addEventListener('keydown', (e) => {
     else if (code === 'Enter' && (game.phase === 'dead' || game.phase === 'won')) resetRun(true, game.phase === 'dead' ? game.checkpoint : null);
     return;
   }
+  if (game.cinema.on) { if (code === 'Space' || code === 'Enter' || code === 'KeyE') game.cinema.skip(); return; }
+  if (code === 'KeyI') { game.toggleBag(); return; }
+  if (game.bag) { if (code === 'KeyE') game.interactPress(); return; }
   if (game.talk) {
     e.preventDefault();
     if (/^(Digit|Numpad)[1-4]$/.test(e.code)) game.choose(Number(e.code.slice(-1)) - 1);
@@ -326,6 +337,7 @@ tbtn('tDodge', () => { game.moves.dodge(); });
 tbtn('tBottle', () => { game.moves.throwBottle(); });
 tbtn('tBandage', () => { game.moves.bandage(); });
 tbtn('tLight', () => { game.player.flashlightOn = !game.player.flashlightOn; $('tLight').classList.toggle('on', game.player.flashlightOn); });
+tbtn('tBag', () => { resetStick(); lookId = -1; game.toggleBag(); });
 tbtn('tPause', () => { resetStick(); lookId = -1; game.pause(); });
 
 // ---- F3 benchmark ------------------------------------------------------------------------
