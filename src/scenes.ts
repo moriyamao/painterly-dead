@@ -28,17 +28,17 @@ export const SCENES: Record<string, Shot[]> = {
         s.go(s.person('driver', -4.6, 34, S, 0.55), 1.4, [-4.6, 20]); s.go(s.person('student', -16.8, 18, N, 0.3), 1.6, [-19.6, 27], [-19.6, 40]);
         s.go(s.risen('mechanic', -8, 31.5, S, 0.12), 0.7, [-7.6, 24]);
       },
-      tick: (s) => { if (s.cue(0.6)) s.g.say('Radio: "Please stay at home tonight. If somebody has been bitten, do not go near them."', 6); },
+      tick: (s) => { if (s.cue(0.6)) s.g.say('Radio: "...stay indoors tonight. If somebody in your home has been bitten, do not..." (static)', 6); },
     },
     { // She stops to help.
       secs: 9, place: 0, night: 0.85, light: 2.6, from: [-11.6, 1.55, 27.3], to: [-10.6, 1.5, 26.6], look: [-7.6, 1.25, 24.3], fov: 46,
       start: (s) => { sick = s.risen('mechanic', -7.6, 24, E, 0.12); hurt = s.person('cleaner', -8.6, 30, S, 0.9); s.go(hurt, 1.7, [-8.1, 24.9]); hurt.face = 2.4; },
       tick: (s) => {
-        if (s.cue(1.4)) s.g.say('Woman: "Sir? Are you okay? Do you need a doctor?"', 3.4);
+        if (s.cue(1.4)) s.g.say('Woman: "Sir? Sir, you\'re bleeding. Should I call somebody?"', 3.4);
         if (s.cue(3.2)) { hurt.mood = 'reach'; s.sound('walker.idle', -7.6, 24, 1); }
         if (s.cue(4.9)) { sick.face = Math.atan2(hurt.x - sick.x, hurt.z - sick.z); hurt.mood = ''; }
         if (s.cue(5.5)) { sick.act = 'bite'; s.go(sick, 2.6, [-7.95, 24.55]); s.sound('walker.attack', -7.6, 24, 1.1); }
-        if (s.cue(5.8)) { hurt.mood = 'held'; s.sound('person.turn', -8, 25, 1.3, 1.5); s.g.say('Woman: "Get off! Get OFF me!"', 2.2); }
+        if (s.cue(5.8)) { hurt.mood = 'held'; s.sound('person.turn', -8, 25, 1.3, 1.5); s.g.say('Woman: "No! No, get off!"', 2.2); }
         for (const t of [6.1, 6.8, 7.5]) if (s.cue(t)) { s.blood(-8, 1.45, 24.8); s.sound('claw', -8, 24.8, 0.9); }
         if (s.cue(7.6)) hurt.mood = 'down';
       },
@@ -52,7 +52,7 @@ export const SCENES: Record<string, Shot[]> = {
         for (const [x, z] of [[-9.6, 30], [-13.4, 33], [-16.5, 31.5], [-7, 27]] as const) s.go(s.zombie('walker', x, z, S), 1.2, [x, 10]);
       },
       tick: (s) => {
-        if (s.cue(0.3)) { s.sound('person.turn', -13, 22, 1.2, 1.6); s.g.say('Man: "Go! Don\'t stop! Go!"', 2.4); }
+        if (s.cue(0.3)) { s.sound('person.turn', -13, 22, 1.2, 1.6); s.g.say('Man: "Don\'t look! Run!"', 2.4); }
         if (s.cue(1.6)) s.sound('runner.alert', -12.6, 26, 1.2);
         if (s.cue(3.55)) { last.mood = 'down'; s.sound('fall', -12.5, 14.2, 1); s.sound('person.turn', -12.5, 14.2, 1.3, 1.25); }
         if (s.cue(4.1)) for (const a of s.actors.slice(6, 8)) a.act = 'feed';
@@ -90,11 +90,11 @@ export const SCENES: Record<string, Shot[]> = {
       start: (s) => { swing(s, 0); extra = [s.person('conductor', -9, 23.6, E, 0.9)]; extra[0].mood = 'flee'; s.go(extra[0], 4.4, [-3, 20.4], [1.15, 20.05]); extra[0].face = E; extra.push(s.zombie('boss', 5.4, 20, W)); },
       tick: (s, t) => {
         const man = extra[0], big = extra[1];
-        if (s.cue(2.6)) { man.mood = 'bang'; s.g.say('Man: "Mr. Pruitt! Open up! It\'s me, from 2D!"', 3); }
+        if (s.cue(2.6)) { man.mood = 'bang'; s.g.say('Man: "Mr. Pruitt! It\'s Danny, 2D! Please!"', 3); }
         for (const k of [2.7, 3, 3.3, 3.6, 4.4, 4.7]) if (s.cue(k)) { const q = s.at(2, 20); s.g.audio.pound(q.x, q.z); }
         if (s.cue(5.1)) { s.sound('keys', 3, 20, 1); man.mood = ''; }
         if (t > 5.7) swing(s, Math.min(1, (t - 5.7) / 1.1));
-        if (s.cue(5.8)) s.g.say('Man: "Oh, thank God. Mr. Pruitt? ...Mr. Pruitt?"', 2.8);
+        if (s.cue(5.8)) s.g.say('Man: "Oh, thank God. Mr. Pruitt? Sir? Your arm..."', 2.8);
         if (s.cue(6.4)) { s.go(big, 1.3, [2.9, 20]); big.duck = 1; }
         if (s.cue(8)) { big.act = 'bite'; man.mood = 'held'; s.g.audio.speak(big.who as never, 'roar'); s.go(man, 0.8, [0.5, 20]); }
         if (s.cue(8.9)) { s.blood(1.2, 1.5, 20, 2.4); s.sound('crack', 1.2, 20, 1.2); s.shake(0.7); }
@@ -130,7 +130,7 @@ export const SCENES: Record<string, Shot[]> = {
       secs: 6, place: 0, night: 0.05, fadeIn: 0.7, from: [63.4, 1.4, 57], to: [62.4, 1.6, 56], look: [56, 1.2, 52.6], fov: 48,
       start: (s) => { s.g.level.busLights!.visible = false; s.go(s.zombie('walker', 50, 56.4, E), 0.9, [57, 56]); },
       tick: (s, t) => {
-        if (s.cue(0.5)) s.g.say('Radio: "The last bus is outside the transit office. It can\'t wait all night. Hurry."', 5);
+        if (s.cue(0.5)) s.g.say('Radio: "...one bus, outside the transit office. We can\'t hold it all night. Please hurry."', 5);
         const on = t > 2.4 && !(t > 2.6 && t < 2.8) && !(t > 3 && t < 3.1); s.g.level.busLights!.visible = on;
         if (s.cue(2.4)) s.g.audio.powerUp();
       },
@@ -178,8 +178,8 @@ export const SCENES: Record<string, Shot[]> = {
       start: (s) => { const b = s.bus(); b.name = 'cut-bus'; s.put(b, 46, 49.6, S); for (const [x, z] of [[53, 48.6], [55, 50.4], [57, 49.4]] as const) s.go(s.zombie('runner', x, z, W), 6.4, [10, z]); for (const [x, z] of [[24, 52.6], [20, 53], [33, 52.8]] as const) s.go(s.zombie('walker', x, z, 0), 1.1, [x - 4, 49.8]); },
       tick: (s, t) => {
         const b = s.g.scene.getObjectByName('cut-bus'); if (b) { s.put(b, 46 - 7.4 * t - 0.25 * t * t, 49.6 + 0.12 * Math.sin(t * 2), S + 0.02 * Math.sin(t * 2)); }
-        if (s.cue(0.5)) s.g.say('Ines: "Is everybody in? Did anybody get bitten?"', 2.8);
-        if (s.cue(3.5)) s.g.say('Theo: "We\'re fine! I have never driven a bus before!"', 3);
+        if (s.cue(0.5)) s.g.say('Ines: "Count off. Anybody bitten? Show me your hands."', 2.8);
+        if (s.cue(3.5)) s.g.say('Theo: "Nobody! Nobody. Does she always corner like this?"', 3);
         if (s.cue(0.1)) s.g.audio.powerUp();
       },
     },
@@ -196,7 +196,7 @@ export const SCENES: Record<string, Shot[]> = {
         for (const k of [1, 1.6, 2.2]) if (s.cue(k)) { const q = s.at(2.4, 11); s.g.audio.chain(q.x, q.z); }
         if (s.cue(2.7)) { const q = s.at(2.4, 11); s.g.audio.crash(q.x, q.z); s.g.vfx.dust(q.x, 0.2, q.z, 14); s.shake(0.5); s.actors[0].mood = s.actors[1].mood = ''; }
         for (const k of [3.3, 3.7, 4.2, 4.6, 5.3]) if (s.cue(k)) { const q = s.at(2.2, 11); s.g.audio.pound(q.x, q.z); }
-        if (s.cue(4.1)) s.g.say('Ben: "It\'ll hold. It\'s fine. I\'m fine."', 2.4);
+        if (s.cue(4.1)) s.g.say('Ben: "It\'ll hold. I bolted it myself."', 2.4);
       },
       end: gateShut,
     },
@@ -204,7 +204,7 @@ export const SCENES: Record<string, Shot[]> = {
       secs: 7, place: DEPOT, night: 0, light: 5.5, from: [22.6, 1.65, 15.4], to: [21.7, 1.6, 15.3], look: [17, 1.25, 14.4], fov: 52, fadeOut: 0.8,
       title: { act: 'Act 4', name: 'The depot', when: 'Later that night' }, titleAt: 3.2,
       start: (s) => { const a = s.person('nurse', 16.8, 14.6, E), b = s.person('student', 17.4, 15.9, E), c = s.person('groundskeeper', 15.8, 15.5, E), d = s.person('driver', 20.2, 14.2, W); for (const k of [a, b, c]) k.face = Math.atan2(d.x - k.x, d.z - k.z); d.face = W; },
-      tick: (s) => { if (s.cue(0.5)) { s.g.say('Nena: "You\'re safe in here. For now. Sit down, get your breath back."', 4.6); s.people[3].speak(); s.actors[3].mood = 'talk'; } },
+      tick: (s) => { if (s.cue(0.5)) { s.g.say('Nena: "Steel doors. Sit. Breathe. Nobody touch the vending machine, it\'s mine."', 4.6); s.people[3].speak(); s.actors[3].mood = 'talk'; } },
     },
   ],
 
@@ -212,7 +212,7 @@ export const SCENES: Record<string, Shot[]> = {
     { // The sea, and nowhere further to drive.
       secs: 7, place: HARBOUR, night: 0.25, fadeIn: 1, light: 2.6, from: [35, 11.5, 33], to: [31, 10, 20], look: [21, 1, 2], lookTo: [23, 0, -20], fov: 58,
       start: (s) => { for (const [x, z] of [[9, 12.4], [27.4, 9], [21, 6], [34, 4]] as const) s.go(s.zombie('walker', x, z, W), 0.7, [x - 4, z + 1]); },
-      tick: (s) => { if (s.cue(1)) s.g.say('Nena: "End of the road. We walk from here."', 3.6); },
+      tick: (s) => { if (s.cue(1)) s.g.say('Nena: "Bridge is out. That\'s as far as the 9 goes."', 3.6); },
     },
     { // Something is under the jetty.
       secs: 6, place: HARBOUR, night: 0.25, light: 2.6, from: [28.7, 1.3, -32], to: [28.9, 1.15, -31.4], look: [32.4, -0.5, -20], fov: 44,
@@ -235,7 +235,7 @@ export const SCENES: Record<string, Shot[]> = {
   hulk: [
     {
       secs: 7.4, place: HARBOUR, night: 0.25, light: 2.8, fadeIn: 0.5, from: [22.4, 1.2, -13.6], to: [22, 1.35, -14.6], look: [30.5, 0.4, -9], lookTo: [27, 2, -7.4], fov: 56, fadeOut: 0.4,
-      title: { name: BIGGER, when: 'It takes what the water leaves' }, titleAt: 4.2,
+      title: { name: BIGGER, when: 'They tried to swim for it' }, titleAt: 4.2,
       start: (s) => { extra = [s.zombie('hulk', 30.6, -11.4, W)]; extra[0].rise = -3.6; s.shake(0.4); },
       tick: (s, t) => {
         const a = extra[0], k = Math.min(1, Math.max(0, (t - 0.9) / 2.4)); a.rise = -3.6 * (1 - k * k * (3 - 2 * k));
@@ -255,8 +255,8 @@ export const SCENES: Record<string, Shot[]> = {
         const z = HARBOUR_AT.jetty.z0 - 0.42 * t * t * Math.min(1, t / 3), o = s.at(0, 0); ferryAt(s, z);
         extra.forEach((a, i) => { const q = s.at([21.7, 22.6, 23.7, 24.5][i], z - [5.2, 4.6, 4.8, 5.4][i]); a.who.x = q.x; a.who.z = q.z; void o; });
         if (s.cue(0.4)) s.g.audio.powerUp();
-        if (s.cue(1.2)) s.g.say('Nena: "Is that everybody?"', 2.2);
-        if (s.cue(4)) s.g.say('Ines: "That\'s everybody."', 2.8);
+        if (s.cue(1.2)) s.g.say('Nena: "One. Two. Three. Four..."', 2.6);
+        if (s.cue(4)) s.g.say('Nena: "Okay. Okay. Go."', 2.4);
       },
     },
     { // One last look at the city.

@@ -40,12 +40,14 @@ pull request and is played before the next one starts.
 - **Floors:** the plan is `docs/design/condo-floors.json`; `src/level.ts` builds walls, doors and hit boxes from it and
   `src/condo/floor2.ts` to `floor4.ts` draw the furniture. Each storey has its own patch of the map
   (`src/floors.ts`), and crossing the middle of a stair landing moves the walker to the next one.
+- **Quiet climb:** the enemies on the second and third floors (storeys 1 and 2) are held back until the survivors send the player on the errand,
+  the spare key or the battery is taken, or 150 seconds pass (`QUIET_STOREYS`, `QUIET_CLIMB` in `src/game.ts`). The way up to 3B belongs to the dark and to `src/dread.ts`.
 - **Errand:** survivors in 3B, spare key in 2B, battery in 2C, radio in 4A. Taking the battery brings Mr. Pruitt down:
-  he hunts for up to a minute, or until he is at 40 %. Using the radio starts the fight on his own floor.
+  he hunts for up to 40 seconds (`CHASE`), or until he is at 40 %. His keys jingle wherever he walks, and he mutters what a caretaker says (`MUTTERS`). This is the meeting to get away from, not to win. Using the radio sends him up to his own floor to wait; there is no fight there.
 - One boss exists at a time. `superStage` says where he is in the story, and `least` is the health at which he leaves.
 
 ## Act 3
-- **The last bus:** at 25 % health Mr. Pruitt leaves the fourth floor. Walk into 3B and the three survivors come along; they follow over the stairs.
+- **The last bus:** after the radio call, walk into 3B and the three survivors come along; they follow over the stairs.
 - **Lobby:** the siege starts when everybody is down, or after 14 seconds at most. 15 seconds to board up, then five
   pushes from the corridor and the stairs, until 110 seconds have passed (`SIEGE` in `src/story.ts`). At most 22 are alive at once.
 - **The survivors fight** wherever they are, from Act 2 on (`ARMS` in `src/game.ts`): Mr. Okafor with the spade, Ines with a pistol,
@@ -54,16 +56,16 @@ pull request and is played before the next one starts.
   28 seconds), Theo calls out each push. They cannot be hurt. Nobody talks to the player during this part.
 - **Last fight:** Mr. Pruitt comes down once more and stays until he is dead. Then the sky warms, the street is
   open and the survivors run for the bus. Reaching it leads to Act 4.
-- `superStage` 5 is his flight from the fourth floor and 6 the last fight.
+- `superStage` 5 means he has gone up to wait after the radio call, and 6 is the last fight. A save from the old `hunt` step continues at `gather`.
 
 ## Acts 4 and 5
 - Both live in `src/acts.ts`; the steps are in `STEPS`, the coordinates in `src/areas/spots.ts`, the lines in `src/talk-later.ts`.
   Each place is its own patch of the map (`src/floors.ts`), and a scene covers the ride between them (a title card when scenes are off).
-- **The depot** is quiet on arrival: nobody hostile is there until Nena has said what she needs. Nena explains the gate, the fuse is in the workshop. Taking it makes Ben turn, in front of the player, and he bites Carlo,
-  who turns as well. The fuse goes in the control-room panel; then hold the bus for 64 seconds (`HOLD`) while the gate opens.
-  Mr. Okafor is bitten 50 seconds in.
-- **The harbour:** the flare is in the customs shed. Mr. Okafor then says goodbye and turns; without a visit he turns after 40 seconds.
-  Fire the flare on the jetty, hold for 74 seconds (`SIGNAL`) while the Drowned climb onto the jetty (`HARBOUR_CLIMBS`), kill The Undertow, and board the ferry. That is the ending.
+- **The depot** is quiet on arrival: nobody hostile is there until Nena has said what she needs. Nena explains the gate, the fuse is in the workshop. Taking it makes Ben turn, in front of the player.
+  Carlo is not bitten: he runs out through the broken gate and is not seen again. The fuse goes in the control-room panel; then a 26-second scramble (`HOLD`) while the gate goes up, and a dash to the bus.
+  Mr. Okafor is bitten 17 seconds in. Only one bite is a slow reveal in the game: his.
+- **The harbour:** quiet on arrival. Its crowd (`HARBOUR_ZOMBIES`) shows itself when the flare is found, or after 90 seconds (`QUIET_HARBOUR`). The flare is in the customs shed. Mr. Okafor then says goodbye and turns; without a visit he turns after 40 seconds.
+  Fire the flare on the jetty. The Drowned climb out (`HARBOUR_CLIMBS`), and 40 seconds in (`SIGNAL`) The Undertow comes up in the middle of the stand, with the last of the crowd still on the jetty. Kill it and board the ferry. That is the ending.
 - A run continued from a checkpoint enters its step again: `Acts.enter` puts the right people in the right place.
 
 ## The two bosses
@@ -77,6 +79,26 @@ pull request and is played before the next one starts.
 
 ## Talking
 - Spoken lines and the talk box are at the bottom of the screen. A question that has been asked is not offered again.
+
+## Voices
+Every line in `src/talk.ts`, `src/talk-later.ts`, `src/scenes.ts`, the barks in `src/game.ts` and `src/acts.ts`, and the step text in `STEPS` follows these.
+
+- **Show the feeling, never name it.** People do something, notice something, or change the subject. Nobody says "I'm scared" or "I don't want to talk about it".
+- **One concrete thing per line:** a sink, a mop, a fan belt, a peephole, a dog called Biscuit.
+- **Nobody reads out directions** the waypoint, a note or a locked door already gives.
+- **No stock lines:** "only a scratch", "I'm fine" from somebody bitten, "thank you, my friend", "end of the road", "what is THAT". At most one trailing ellipsis per person per act.
+- **No praise for kills.** People can be uneasy about the player instead.
+- **The step text says where, not what happens.** Events come from sound, barks and people.
+
+| Person | Tone | Habits | Feeling through the game |
+|---|---|---|---|
+| Ines, nurse | Short orders, clinical | Checks you over while she talks; counts things | Holds it together on no sleep; the cracks show after Ben and Okafor, and she keeps walking |
+| Theo, sound engineering student | Fast, jokes when scared, says too much | Hears everything: keys, echoes, the fridge hum | A frightened kid who leans on Mr. Okafor, and loses him |
+| Mr. Okafor, gardener | Slow, warm, formal, few words | Gardens and weather; offers you a seat | Misses Grace every quiet minute; meets his end with dignity and a last request |
+| Nena, driver | Dry, bossy, sarcastic | Calls it her bus; traffic talk | Hides grief for Ben and Carlo in work; relief only when her cousin's ferry shows |
+| Joy, cleaner | Warm, mothering, "dear" | Mops, tea, asks if you've eaten | Worry, then guilt she shows by cleaning the same floor twice; holds on for her boys |
+| Ben, mechanic | Terse, gruff | Gives his things away; sits apart | Knows he is bitten and quietly settles his affairs; no hints in words |
+| Carlo, ticket seller | Chatty, nervous, upbeat | Shows everybody photos of his dog | Cheerful denial until the last second |
 
 ## Ammunition
 - Besides the boxes in the rooms, zombies in the story may drop 4 rounds or 2 shells (`DROPS`): Walkers 12 %, Runners 16 %, Brutes 50 %,

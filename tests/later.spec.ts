@@ -44,7 +44,7 @@ test('Act 4 on foot: the driver, the fuse, two people who turn, the gate and the
   s = await state(page);
   expect(s.player.items).toContain('fuse');
   expect(s.objective.step).toBe('turned');
-  // Ben turns in front of the player, then Carlo.
+  // Ben turns in front of the player, and Carlo runs.
   expect(await walk(page, ...D(18, 17.6), 1)).toBeLessThan(30);
   const turned = await page.evaluate(() => {
     const g = window.__game, risen = new Set<string>(); let seen = 0, t = 0;
@@ -53,7 +53,7 @@ test('Act 4 on foot: the driver, the fuse, two people who turn, the gate and the
     return { seen, t, z, step: g.getState().objective.step };
   });
   expect(turned.seen).toBeGreaterThan(0); expect(turned.t).toBeLessThan(30);
-  expect(turned.z).toEqual(['conductor', 'mechanic']); expect(turned.step).toBe('turned');
+  expect(turned.z).toEqual(['mechanic']); expect(turned.step).toBe('turned');
   await page.evaluate(() => { window.__game.killAllZombies(); window.__game.advance(0.3); });
   expect((await state(page)).objective.step).toBe('gate');
   expect(await walk(page, ...D(34, 32), 1.2)).toBeLessThan(40);

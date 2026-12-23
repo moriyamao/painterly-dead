@@ -40,12 +40,16 @@ test('the lights wake the building, and a hurt Super breaks through the stairs i
   expect(r.s.objective).toMatchObject({ step: 'climb', superStage: 1, bossDead: false });
   expect(r.s.doors.find((d: any) => d.name === 'stairs')).toMatchObject({ locked: false, open: true });
   expect(r.s.zombies.some((z: any) => z.type === 'boss')).toBe(false);
-  expect(r.s.zombies.filter((z: any) => z.x > 85).length).toBe(22);
+  // The way up to 3B is quiet: only the top floor and the listener are awake yet.
+  expect(r.s.zombies.filter((z: any) => z.x > 85).length).toBe(9);
   expect((await saved(page)).step).toBe('climb');
+  // Once the survivors send the player on the errand, the two quiet storeys fill.
+  const woke = await to(page, 'battery');
+  expect(woke.zombies.filter((z: any) => z.x > 85 && z.state !== 'dead').length).toBeGreaterThanOrEqual(22);
   expect(errors).toEqual([]);
 });
 
-test('climb, key, battery, ambush, radio and the last fight can be walked through', async ({ page }) => {
+test('climb, key, battery, ambush and radio can be walked through, with no fight at the radio', async ({ page }) => {
   test.setTimeout(110_000);
   const errors = await boot(page);
   await to(page, 'climb');
@@ -81,22 +85,22 @@ test('climb, key, battery, ambush, radio and the last fight can be walked throug
   await reach(90 + 4.6, -40 + 24.8);
   await page.evaluate(() => { const g = window.__game; g.lookAt(90 + 2.6, -40 + 24.8); g.advance(0.05); g.interact(); g.advance(0.1); });
   s = await step();
-  expect(s.objective).toMatchObject({ step: 'hunt', superStage: 4 });
-  // A reload brings back the last fight, not a second one.
+  // He hears the call and goes up to wait. The next time is the lobby.
+  expect(s.objective).toMatchObject({ step: 'gather', superStage: 5, bossDead: false });
+  expect(s.zombies.some((z: any) => z.type === 'boss' && z.state !== 'dead')).toBe(false);
+  // A save from the old fight after the radio carries on with the bus.
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('pd.save')!); s.step = 'hunt'; s.stage = 4; localStorage.setItem('pd.save', JSON.stringify(s)); });
   await page.reload();
   await page.waitForFunction(() => !!window.__game);
   await page.click('#continueBtn');
   s = await step();
-  expect(s.objective).toMatchObject({ step: 'hunt', superStage: 4 });
-  expect(s.zombies.filter((z: any) => z.type === 'boss').map((z: any) => z.hp)).toEqual([360]);
-  const after = await page.evaluate(() => { const g = window.__game; g.setGodMode(true); g.killAllZombies(); g.advance(22); return g.getState().objective; });
-  expect(after).toMatchObject({ step: 'gather', superStage: 5, bossDead: false });
+  expect(s.objective).toMatchObject({ step: 'gather', superStage: 5 });
   expect(errors).toEqual([]);
 });
 
 test('every Act 2 checkpoint can be continued', async ({ page }) => {
   const errors = await boot(page);
-  for (const id of ['climb', 'refuge', 'battery', 'radio', 'hunt']) {
+  for (const id of ['climb', 'refuge', 'battery', 'radio']) {
     const before = await to(page, id);
     await page.reload();
     await page.waitForFunction(() => !!window.__game);
