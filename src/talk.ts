@@ -110,8 +110,8 @@ export const TALKS: Record<PersonId, Script> = {
         say: (g) => [
           ...bySuper({
             dead: ['He fixed my sink in March. He was nice. I don\'t want to think about it.'],
-            fled: ['That\'s Mr. Pruitt, the caretaker. He lives on the fourth floor. We hear him walking around up there at night.', 'You hurt him, though. I didn\'t think anything could.'],
-            loose: ['That\'s Mr. Pruitt, the caretaker. He got bitten on the first night and he just... kept getting bigger.', 'He walks around at night and tries all the doors. If you hear keys, hide.'],
+            fled: ['That\'s Mr. Pruitt, the caretaker. He lives on the fourth floor. He came down at midnight once to fix my sink.', 'You hurt him, though. I didn\'t think anything could.'],
+            loose: ['That\'s Mr. Pruitt, the caretaker. He got bitten on the first night and he just... kept getting bigger.', 'He used to check all the locks. If you hear keys, hide.'],
             shut: ['That\'s Mr. Pruitt. The caretaker. He got bitten on the first night and he just... kept getting bigger.', 'He went into the stairwell when the power died. If you hear keys, that\'s him. Just run.'],
           })(g),
           ...(g.read.has('super') ? ['You saw the note downstairs? So he could still write a few days ago. That\'s horrible.'] : []),
@@ -168,10 +168,10 @@ export const TALKS: Record<PersonId, Script> = {
         run: (g) => g.askForBattery(),
       },
       super: { say: bySuper({
-        dead: ['I saw him once, through the peephole. He had to bend down to look in.', 'I\'m so glad he\'s dead.'],
+        dead: ['I saw him once, through the peephole. Monday, before he locked himself in.', 'I\'m so glad he\'s dead.'],
         fled: ['Not this time, I just heard him. He went up past our floor.', 'So he\'s right above us now. Great.'],
-        loose: ['Once, through the peephole. He had to bend down to look in.', 'He stood there for like an hour. I didn\'t breathe.'],
-        shut: ['Mr. Pruitt? Once, through the peephole. He had to bend down to look in.', 'He stood there for like an hour. I didn\'t breathe.'],
+        loose: ['Once, through the peephole. Monday, before he locked himself in.', 'He was holding his arm. I thought he needed a hand with something.'],
+        shut: ['Mr. Pruitt? Once, through the peephole. Monday, before he locked himself in.', 'He was holding his arm. I thought he needed a hand with something.'],
       }) },
       self: { say: ['I\'m in college. Sound engineering, second year.', 'I had an exam on Tuesday. I didn\'t study, so, you know. Bright side.'] },
     },
@@ -195,7 +195,7 @@ export const TALKS: Record<PersonId, Script> = {
     hello: ['Ah, you\'re back. Good.', 'Hello again. Did you eat something?', 'All quiet here. I\'m keeping watch.'],
     asides: [
       { text: 'Sorry about the chain.', to: 'chain', when: (g) => shedCut(g) },
-      { text: 'You saw Mr. Pruitt in the park.', to: 'park', when: (g) => g.read.has('groundskeeper') },
+      { text: 'You heard keys in the park?', to: 'park', when: (g) => g.read.has('groundskeeper') },
       { text: 'Theo\'s sorry about your bolt cutters.', to: 'theo', when: (g) => g.said.has('student:met') && (g.read.has('student') || g.items.has('cutters')) },
     ],
     topics: [
@@ -206,7 +206,7 @@ export const TALKS: Record<PersonId, Script> = {
     bye: 'I\'ll be back.',
     nodes: {
       chain: { say: ['It\'s only a chain. I can buy another one.', 'Did you find the fuel? Then it was worth it.'] },
-      park: { say: ['Yes, three nights in a row. He walked right through my flower beds.', 'I shouted at him, can you believe that? Then he looked at me, and I ran.'] },
+      park: { say: ['I thought it was Mr. Pruitt. Same rattle.', 'I called his name. Never saw who it was.'] },
       theo: { say: ['He told you that? He\'s been avoiding me for two days.', 'I don\'t care about the cutters. He\'s a good boy.'] },
       plan: {
         say: ['There\'s a shotgun in 3C, just across the hall. It\'s by the broken cabinet.', 'I should have taken it, but I\'ve never fired one. I\'m better with this spade.', 'Here, take these as well. Six bullets, they\'re for a pistol like yours.'],

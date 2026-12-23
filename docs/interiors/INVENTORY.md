@@ -1,6 +1,8 @@
 # Interior inventory
 
-The map as rebuilt on 22 December 2026. Hit boxes are read from the running level by script. Coordinates are metres; x runs west to east, z north to south.
+> Historical survey of the original ground floor. The current campaign also enters [floors 2–4](../design/condo-floors.json), the depot and the harbour. The scope and counts below describe the survey date.
+
+The map as rebuilt on 22 December 2026. Hit boxes are read from the running level by script. Coordinates are metres; x runs west to east, z increases northward.
 Bounds are wall centre lines (walls are 0.2 thick). Heights: walls 3.0, doors 2.2.
 
 ## What can be entered
