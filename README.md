@@ -40,6 +40,9 @@ then face **something big** in the stairwell lobby behind the red door at the fa
 through the blocked stairs. Follow him up through three more floors, find the **survivors in flat 3B** and talk to them, and get the
 radio on the fourth floor working. Then bring everybody down, hold the lobby until the bus is ready, finish it and run for it.
 
+The bus takes you to the **depot**, where the gate is stuck and one of the people hiding there has a bite they are not telling you about, and
+then to the **harbour**, where a ferry only comes in if somebody gives it a signal.
+
 | Key | Action |
 |---|---|
 | WASD / mouse | move / look. Click the game once to capture the mouse |

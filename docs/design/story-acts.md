@@ -1,4 +1,4 @@
-# Story: three acts
+# Story: five acts
 
 Target length 25 to 35 minutes (estimate, to be checked by playtests). Before this work the
 story could be walked in about 70 seconds without fighting. Each stage below ships as its own
@@ -8,8 +8,10 @@ pull request and is played before the next one starts.
 |---|---|---|
 | 0. Foundations | Story step list (`src/story.ts`), checkpoints, continue after death | done |
 | 1. Blackout | Chained park shed (needs the bolt cutters missing from its pegboard), locked kiosk (needs a key from the laundry room), six notes to read | done |
-| 2. The building wakes up | Power-on repopulates cleared rooms, Brutes in the story, The boss hunts and then retreats, floors 2 to 4, survivors to talk to, shotgun | this change |
-| 3. Last night | Radio call, lobby siege, final boss fight, run across the changed street to the transit office | |
+| 2. The building wakes up | Power-on repopulates cleared rooms, Brutes in the story, The boss hunts and then retreats, floors 2 to 4, survivors to talk to, shotgun | done |
+| 3. Last night | Radio call, lobby siege, final boss fight, run across the changed street to the bus | done |
+| 4. The depot | Bus depot, four new people, two of whom turn, a fuse, a gate to hold | this change |
+| 5. The harbour | Container yard, a flare, Mr. Okafor's goodbye, the jetty, a last boss, the ferry | this change |
 | Waves | Endless option after wave 10 | |
 
 ## Rules for every stage
@@ -50,8 +52,18 @@ pull request and is played before the next one starts.
 - **In the lobby** Ines gives 30 health when the player is below 45 (once in
   28 seconds), Theo calls out each push. They cannot be hurt. Nobody talks to the player during this part.
 - **Last fight:** The boss comes down once more and stays until he is dead. Then the sky warms, the street is
-  open and the survivors run for the bus. Reaching it wins.
+  open and the survivors run for the bus. Reaching it leads to Act 4.
 - `superStage` 5 is his flight from the fourth floor and 6 the last fight.
+
+## Acts 4 and 5
+- Both live in `src/acts.ts`; the steps are in `STEPS`, the coordinates in `src/areas/spots.ts`, the lines in `src/talk-later.ts`.
+  Each place is its own patch of the map (`src/floors.ts`), and a title card covers the ride between them.
+- **The depot:** Nena explains the gate, the fuse is in the workshop. Taking it makes Ben turn, in front of the player, and he bites Carlo,
+  who turns as well. The fuse goes in the control-room panel; then hold the bus for 64 seconds (`HOLD`) while the gate opens.
+  Mr. Okafor is bitten 50 seconds in.
+- **The harbour:** the flare is in the customs shed. Mr. Okafor then says goodbye and turns; without a visit he turns after 40 seconds.
+  Fire the flare on the jetty, hold for 60 seconds (`SIGNAL`), kill the last boss, and board the ferry. That is the ending.
+- A run continued from a checkpoint enters its step again: `Acts.enter` puts the right people in the right place.
 
 ## Ammunition
 - Besides the boxes in the rooms, zombies in the story may drop 4 rounds or 2 shells (`DROPS`): Walkers 12 %, Runners 16 %, Brutes 50 %,
