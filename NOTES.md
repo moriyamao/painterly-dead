@@ -8,7 +8,7 @@
 
 ## Open world + condo (requested after the first build)
 - The original brief said one 40 x 40 m apartment floor. That was replaced on request: the floor is now the ground floor of a
-  ten-storey condo tower in a fenced 120 x 120 m block with a street, parking lot, gas station and park. Upper storeys are facade only.
+  ten-storey condo tower in a fenced 120 x 120 m block with a street, parking lot, gas station and park. At this milestone the upper storeys were facade only. Act 2 opened floors 2–4.
 - Two of the three fuel cans, and about half of the zombies and pickups, are outdoors. The player starts on the street.
 - Moonlight is one directional light with a shadow map that is rendered once (static geometry), so the interior stays dark at no per-frame shadow cost. Zombies and doors do not cast moon shadows.
 - The nav grid grew from 80 x 80 to 240 x 240 cells.
@@ -52,7 +52,7 @@
   - The leg and the axe are drawn at about 0.6 of full size and nearer the eye: past the flashlight, which sits 0.75 m ahead, they would burn white.
   - A fire adds no light. The muzzle flash's lamp stands in the flames while nobody is firing.
   - Zombies no longer sense the player right behind their backs at close range, and crouched steps make no noise. Otherwise nobody could be taken down quietly.
-  - Saves hold `player.bottles`, `player.bandages` and `player.axe` only when there are any. The axe has no place on the map yet: `game.addPickup('axe', x, z)`.
+  - Saves hold `player.bottles`, `player.bandages` and `player.axe` only when there are any. At this milestone the axe had no spawn. Act 4 added it in the depot locker room at local (26, 33).
 
 ## Tests
 - In `?test=1` the simulation only advances through `__game.advance(seconds)` at a fixed 60 Hz, so game tests are deterministic
