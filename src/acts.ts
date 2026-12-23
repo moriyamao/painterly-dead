@@ -226,9 +226,10 @@ export class Acts {
       const crowd: ZType[] = depot
         ? ([['walker', 'walker', 'walker', 'runner'], ['walker', 'walker', 'dog', 'dog'], ['walker', 'walker', 'screamer', 'listener'], ['walker', 'walker', 'walker', 'runner', 'brute']] as ZType[][])[n]
         : ([['walker', 'walker', 'walker', 'walker', 'drowned', 'drowned'], ['walker', 'walker', 'dog', 'dog', 'runner', 'drowned', 'drowned'], ['walker', 'walker', 'walker', 'bilge', 'screamer', 'drowned', 'drowned', 'drowned'], ['walker', 'walker', 'brute', 'runner', 'runner', 'bilge', 'drowned', 'drowned', 'drowned']] as ZType[][])[n];
-      crowd.forEach((type, i) => {
-        if (this.living() >= (depot ? 14 : 20)) return;
-        if (type === 'drowned') { this.surface(i + n * 2); return; }
+      crowd.sort((a, b) => Number(b === 'drowned') - Number(a === 'drowned')).forEach((type, i) => {
+        // The ones from the water always get their turn, even when the yard is still full.
+        if (type === 'drowned') { if (this.living() < 25) this.surface(i + n * 2); return; }
+        if (this.living() >= (depot ? 14 : 19)) return;
         const [x, z] = depot ? DEPOT_AT.breach : HARBOUR_WAVES[(i + n) % HARBOUR_WAVES.length], q = up(place, x, z);
         const p = g.level.nav.randomNear(q.x, q.z, depot ? 2 : 1.5, g.rnd) ?? q;
         g.spawnZombie(type, p.x, p.z).investigate(g.player.x, g.player.z);
