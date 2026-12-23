@@ -237,7 +237,7 @@ export interface Save {
   zombies: { type: ZType; x: number; z: number; hp: number; pink?: true; /** Who it used to be. */ was?: PersonId }[];
 }
 
-const KEY = 'pd.save', TYPES = ['walker', 'runner', 'brute', 'screamer'];
+const KEY = 'pd.save', TYPES = ['walker', 'runner', 'brute', 'screamer', 'listener', 'bilge', 'drowned', 'dog'];
 const num = (...n: unknown[]) => n.every(v => typeof v === 'number' && Number.isFinite(v));
 const count = (...n: unknown[]) => n.every(v => Number.isSafeInteger(v) && (v as number) >= 0);
 

@@ -2,7 +2,7 @@ import { waterTime } from './materials';
 import * as THREE from 'three';
 import { Level, SPAWNS, type Door } from './level';
 import { Player, weapons, SHOTGUN, SWING_T, SWING_COST, type WeaponId } from './player';
-import { Zombie, ZombieBatch, type ZType, BARRICADE_BREAK_T, HEAR_RANGE } from './zombies';
+import { Zombie, ZombieBatch, type ZType, BARRICADE_BREAK_T, HEAR_RANGE, HULK } from './zombies';
 import { AudioSys } from './audio';
 import { Vfx } from './vfx';
 import { collideCircle, rayBox, sightBlocked } from './physics';
@@ -34,9 +34,9 @@ const ARMS: Record<string, { see: number; reach: number; every: number; damage: 
   groundskeeper: { see: 4, reach: 2.1, every: 1.7, damage: 40, boss: 12, aim: 1 },
 };
 /** Chance that a dead one leaves ammunition. */
-const DROPS: Record<string, number> = { walker: 0.12, runner: 0.16, brute: 0.5, screamer: 0.2 };
+const DROPS: Record<string, number> = { walker: 0.12, runner: 0.16, brute: 0.5, screamer: 0.2, listener: 0.3, bilge: 0.35, drowned: 0.25, dog: 0.06 };
 /** Where a bullet or pellet stopped. `z` is null for a wall or for nothing at all. */
-interface Shot { z: Zombie | null; t: number; head: boolean; x: number; y: number; z3: number }
+interface Shot { z: Zombie | null; t: number; head: boolean; /** The open arm of the last one. */ core?: boolean; x: number; y: number; z3: number }
 type Target = { kind: 'use'; use: Use } | { kind: 'door'; door: Door } | { kind: 'gen' } | { kind: 'radio' } | { kind: 'note'; note: Note } | { kind: 'person'; person: Person } | { kind: 'sneak'; z: Zombie } | null;
 
 export const PISTOL_DMG = weapons.pistol.damage, PIPE_DMG = weapons.pipe.damage, GUNSHOT_RADIUS = 25, BARRICADE_HOLD = 3, UNBARRICADE_HOLD = 1.5;
@@ -326,8 +326,8 @@ export class Game {
   emitNoise(x: number, z: number, radius: number, loud = false) {
     const lim = loud ? radius : Math.min(radius, HEAR_RANGE);
     for (const zb of this.zombies) {
-      if (zb.state === 'dead' || zb.alerted) continue;
-      if (Math.hypot(zb.x - x, zb.z - z) <= lim) zb.investigate(x, z);
+      if (zb.state === 'dead' || (zb.alerted && zb.type !== 'listener')) continue;
+      zb.noise(x, z, lim, loud);
     }
   }
 
@@ -352,13 +352,20 @@ export class Game {
 
   /** `how` says what did it, when it was not the weapon in hand. */
   hurtZombie(zb: Zombie, dmg: number, head = false, how: WeaponId | 'kick' | 'burn' | 'quiet' = this.player.weapon) {
+    if (zb.playsDead(dmg, head, how, this)) {
+      // It drops like any other, and counts like any other. It only is not over.
+      this.kills++; this.progress.credits++; this.killT = 0.35; this.hitT = 0.18; this.hitHead = false;
+      this.audio.wound(zb, how, false, true); this.vfx.death(zb.x, zb.z, zb.scale); zb.goDown(); this.maybeDrop(zb);
+      return;
+    }
+    if (head) zb.snapHead();
     const died = zb.hit(dmg, this, how === 'burn');
     if (how !== 'burn') { this.hitT = 0.18; this.hitHead = head; }
     if (how !== 'burn' || died) this.audio.wound(zb, how, head, died);
     if (!died) return;
-    this.kills++; this.progress.credits++; this.killT = 0.35;
-    if (how !== 'quiet') this.vfx.death(zb.x, zb.z, zb.scale);
-    this.maybeDrop(zb);
+    this.killT = 0.35;
+    if (how !== 'quiet') this.vfx.death(zb.x, zb.z, zb.scale * (zb.low ? 0.6 : 1));
+    if (!zb.counted) { this.kills++; this.progress.credits++; this.maybeDrop(zb); }
     if (zb.type === 'hulk') this.hulkFalls(zb); else if (zb === this.boss) this.superFalls(zb);
   }
   private hulkFalls(zb: Zombie) {
@@ -458,7 +465,7 @@ export class Game {
     if (!best) return;
     this.vfx.blood(hit.x, hit.y, hit.z3, d.x, d.z, hit.head ? 1.5 : 0.9);
     this.hits++; if (hit.head) this.headshots++;
-    this.hurtZombie(best, PISTOL_DMG * p.damageScale * (hit.head ? weapons.pistol.head : 1), hit.head);
+    this.hurtZombie(best, PISTOL_DMG * p.damageScale * (hit.head ? weapons.pistol.head : 1) * (hit.core ? HULK.weak : 1), hit.head);
   }
 
   private fireShotgun(): boolean {
@@ -495,7 +502,7 @@ export class Game {
       if (z.state === 'dead') continue;
       const by = bring(p, z);
       if (!this.inCone(z.x + by.x, heightAt(z.x, z.z) + by.y + 0.95 * z.scale, z.z + by.z, 1.4 * z.scale, f, far)) continue;
-      crowd.push(z); if (z.type === 'runner') z.settle();
+      crowd.push(z); if (z.type === 'runner' || z.low || z.exposed) z.settle();
     }
     const taken = new Map<Zombie, { dmg: number; n: number; heads: number; t: number }>();
     const cy = Math.cos(p.yaw), sy = Math.sin(p.yaw), sp = Math.sin(p.pitch), cp = Math.cos(p.pitch);
@@ -510,7 +517,7 @@ export class Game {
       this.vfx.blood(hit.x, hit.y, hit.z3, d.x, d.z, hit.head ? 0.5 : 0.35);
       let w = taken.get(z);
       if (!w) taken.set(z, w = { dmg: 0, n: 0, heads: 0, t: Infinity });
-      w.dmg += SHOTGUN.damage * k * (hit.head ? SHOTGUN.head : 1); w.n++; w.t = Math.min(w.t, hit.t);
+      w.dmg += SHOTGUN.damage * k * (hit.head ? SHOTGUN.head : 1) * (hit.core ? HULK.weak : 1); w.n++; w.t = Math.min(w.t, hit.t);
       if (hit.head) w.heads++;
     }
     if (!taken.size) return;
@@ -520,7 +527,7 @@ export class Game {
       const head = w.heads * 2 > w.n;
       heads ||= head;
       let dmg = w.dmg * p.damageScale * (z.type === 'brute' ? SHOTGUN.brute : 1);
-      if (z.giant) dmg = Math.min(SHOTGUN.bossCap, dmg);
+      if (z.giant) dmg = Math.min(z.exposed ? HULK.cap : SHOTGUN.bossCap, dmg);
       this.hurtZombie(z, dmg, head);
       if (z.hp > 0 && !z.giant && w.t < SHOTGUN.pushRange) z.shove(-sy * SHOTGUN.push, -cy * SHOTGUN.push, this);
     }
@@ -537,17 +544,19 @@ export class Game {
       if (door.open && !door.barricaded && door.openAmt > 0.5) continue;
       const t = rayBox(p.x, p.eyeY, p.z, d.x, d.y, d.z, door.box); if (t < tWall) tWall = t;
     }
-    let best: Zombie | null = null, bt = tWall, onHead = false, feet = 0;
+    let best: Zombie | null = null, bt = tWall, onHead = false, feet = 0, core = false;
     const zb = this.zbox;
     for (const z of targets) {
-      if (z.state === 'dead') continue;
+      if (z.state === 'dead' || z.hidden) continue;
       const r = 0.33 * z.scale;
       const by = bring(p, z), y = heightAt(z.x, z.z) + by.y, ox = p.x - by.x, oy = p.eyeY - y, oz = p.z - by.z;
       zb.minX = z.x - r; zb.maxX = z.x + r; zb.minZ = z.z - r; zb.maxZ = z.z + r; zb.minY = 0; zb.maxY = 1.85 * z.scale;
       // The Runner's head swings outside its body box, so it is tested where it is drawn.
+      if (z.low) { const q = z.rayBody(ox, oy, oz, d.x, d.y, d.z, settled); if (q.t < bt) { bt = q.t; best = z; onHead = q.head; core = false; feet = y; } continue; }
+      const tc = z.rayCore(ox, oy, oz, d.x, d.y, d.z, settled); if (tc < bt) { bt = tc; best = z; onHead = core = true; feet = y; continue; }
       const th = z.rayHead(ox, oy, oz, d.x, d.y, d.z, settled), skull = th < tWall;
       const t = skull ? th : rayBox(ox, oy, oz, d.x, d.y, d.z, zb);
-      if (t < bt) { bt = t; best = z; onHead = skull; feet = y; }
+      if (t < bt) { bt = t; best = z; onHead = skull; core = false; feet = y; }
     }
     // tracer starts at the barrel (offset right/down from the eye) and ends where the round stops
     const end = best ? bt : tWall;
@@ -557,7 +566,7 @@ export class Game {
     if (!best && tWall < far) this.vfx.impact(hx - d.x * 0.05, hy - d.y * 0.05, hz - d.z * 0.05, -d.x, -d.y, -d.z);
     const s = this.shot;
     s.z = best; s.t = end; s.x = hx; s.y = hy; s.z3 = hz;
-    s.head = !!best && (onHead || p.eyeY + d.y * bt - feet > 1.5 * best.scale);
+    s.core = core; s.head = !!best && (onHead || (!best.low && p.eyeY + d.y * bt - feet > 1.5 * best.scale));
     return s;
   }
 
@@ -566,7 +575,7 @@ export class Game {
     const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
     let best: Zombie | null = null, bd = 1e9;
     for (const z of this.zombies) {
-      if (z.state === 'dead') continue;
+      if (z.state === 'dead' || z.hidden) continue;
       const by = bring(p, z), dx = z.x + by.x - p.x, dz = z.z + by.z - p.z, d = Math.hypot(dx, dz);
       if (d > weapons.pipe.reach + z.radius || d >= bd) continue;
       if (d > 0.6 && (dx * fx + dz * fz) / d < 0.55) continue;
@@ -575,9 +584,9 @@ export class Game {
     }
     if (best) {
       const nx = (best.x - p.x) / (bd || 1), nz = (best.z - p.z) / (bd || 1);
-      this.vfx.blood(best.x - nx * 0.25, 1.35 * best.scale, best.z - nz * 0.25, nx * 0.7 - Math.cos(p.yaw) * 0.6, nz * 0.7 + Math.sin(p.yaw) * 0.6, 1.1);
+      this.vfx.blood(best.x - nx * 0.25, 1.35 * best.scale * best.lift, best.z - nz * 0.25, nx * 0.7 - Math.cos(p.yaw) * 0.6, nz * 0.7 + Math.sin(p.yaw) * 0.6, 1.1);
       p.shake = Math.min(1.2, p.shake + 0.3);
-      this.hurtZombie(best, PIPE_DMG * p.damageScale); this.audio.thud(); this.emitNoise(p.x, p.z, 8);
+      this.hurtZombie(best, PIPE_DMG * p.damageScale * (best.exposed ? HULK.melee : 1)); this.audio.thud(); this.emitNoise(p.x, p.z, 8);
     }
   }
 
@@ -624,6 +633,7 @@ export class Game {
     if (this.bag) { this.bag = false; this.eHeld = this.eUsed = true; return; }
     if (this.talk) { this.talk.press(); this.endTalk(); this.eHeld = this.eUsed = true; return; }
     if (this.note) { this.note = null; this.eHeld = this.eUsed = true; return; }
+    if (this.moves.grip) { this.moves.struggle(); this.eHeld = this.eUsed = true; return; }
     if (!this.eHeld) { this.eHeld = true; this.eT = 0; this.eUsed = false; }
   }
   interactRelease() {
@@ -823,11 +833,11 @@ export class Game {
       const arm = ARMS[k.id], foe = k.foe as Zombie | null;
       if (!arm || k.turning) { k.foe = null; continue; }   // the others have nothing to fight with
       this.armT[k.id] = (this.armT[k.id] ?? 0) - dt;
-      if (foe && (foe.state === 'dead' || foe.removed)) k.foe = null;
+      if (foe && (foe.state === 'dead' || foe.removed || foe.still)) k.foe = null;
       if (seek) {
         let near: Zombie | null = null, best = arm.see;
         if (floorAt(k.x, k.z) === storey && k.state !== 'talk') for (const z of this.zombies) {
-          if (z.state === 'dead' || z.removed || z.state === 'flee') continue;
+          if (z.state === 'dead' || z.removed || z.state === 'flee' || z.still) continue;
           const d = Math.hypot(z.x - k.x, z.z - k.z) - z.radius;
           if (d < best && (z.alerted || d < 2.5) && !this.sightBlocked(k.x, k.z, z.x, z.z)) { best = d; near = z; }
         }
@@ -845,12 +855,12 @@ export class Game {
       if (arm.shot) {
         k.shoot(); this.audio[arm.shot](k.x, k.z);
         const hit = this.luck() < arm.aim, y = heightAt(k.x, k.z) + 1.4, s = hit ? 0 : 0.5, far = hit ? 1 : 1.3, ux = dx / d, uz = dz / d;
-        this.vfx.tracer(k.x + ux * 0.8, y, k.z + uz * 0.8, k.x + dx * far + uz * s, y - 0.1, k.z + dz * far - ux * s);
+        this.vfx.tracer(k.x + ux * 0.8, y, k.z + uz * 0.8, k.x + dx * far + uz * s, z.low ? y - 0.95 : y - 0.1, k.z + dz * far - ux * s);
         if (!hit) continue;
       } else k.strike(z.x, z.z);
       const dmg = z.giant ? arm.boss : arm.damage;
       if (z.giant && z.hp <= dmg && !z.least) continue;
-      this.vfx.blood(z.x, heightAt(z.x, z.z) + 1.3, z.z, dx / d, 0, dz / d);
+      this.vfx.blood(z.x, heightAt(z.x, z.z) + 1.3 * z.lift, z.z, dx / d, 0, dz / d);
       const died = z.hit(dmg, this);
       this.audio.wound(z, arm.shot ? 'pistol' : 'pipe', false, died);
       if (died) { this.vfx.death(z.x, z.z, z.scale); this.maybeDrop(z); k.foe = null; }
@@ -1016,7 +1026,7 @@ export class Game {
         ...(p.bottles && { bottles: p.bottles }), ...(p.bandages && { bandages: p.bandages }), ...(p.hasAxe && { axe: true as const }) },
       taken: this.pickups.filter((k) => k.taken && !k.drop).map(pickKey), items: [...this.items], read: [...this.read], said: [...this.said], asked: this.batteryAsked, stage: this.superStage,
       doors: this.level.doors.map((d) => ({ name: d.name, open: d.open, barricaded: d.barricaded, locked: d.locked, tried: d.tried })),
-      zombies: this.zombies.filter((z) => z.state !== 'dead' && !z.giant).map((z) => ({ type: z.type, x: z.x, z: z.z, hp: z.hp, ...(z.pink && { pink: true as const }), ...(z.was && { was: z.was }) })),
+      zombies: this.zombies.filter((z) => z.state !== 'dead' && !z.giant).map((z) => ({ type: z.type, x: z.x, z: z.z, hp: z.hp, ...(z.pink && { pink: true as const }), ...(z.was && { was: z.was }), ...(z.state === 'lie' && { lie: true as const }) })),
     };
     this.onCheckpoint?.(this.checkpoint);
     this.feed = this.feed.filter((f) => f.text !== 'Checkpoint'); this.got('Checkpoint');
@@ -1057,6 +1067,7 @@ export class Game {
       const z = this.spawnZombie(k.type, at.x, at.z, k.was);
       z.hp = Math.min(z.maxHp, k.hp);
       if (k.pink) z.paintPink();
+      if ((k as { lie?: boolean }).lie) z.lie();
     }
     if (s.power) this.setPowerOn();
     this.batteryAsked = s.asked; this.superStage = s.stage;
@@ -1081,6 +1092,7 @@ export class Game {
   private interaction(dt: number) {
     const p = this.player;
     this.prompt = ''; this.holdFrac = 0;
+    if (this.moves.grip) { this.prompt = 'E   Break free!'; this.holdFrac = this.moves.grip.push; return; }
     const t = this.findTarget();
     const door = t?.kind === 'door' ? t.door : null;
     if (door !== this.heldDoor) { this.heldDoor = door; this.eT = 0; }
@@ -1282,7 +1294,7 @@ export class Game {
     this.replaceTurned();
     for (let i = zs.length - 1; i >= 0; i--) if (zs[i].removed) { this.scene.remove(zs[i].group); zs.splice(i, 1); }
 
-    for (const z of zs) if (z.state !== 'dead' && z.hp < z.maxHp * 0.5 && this.rnd() < dt * 3) this.vfx.drip(z.x, 1.1 * z.scale, z.z);
+    for (const z of zs) if (z.state !== 'dead' && z.hp < z.maxHp * 0.5 && this.rnd() < dt * 3) this.vfx.drip(z.x, 1.1 * z.scale * z.lift, z.z);
     this.updateSuper(dt);
     if (!this.reachedRefuge && this.storey === 2 && p.x > OFFSET[2].x + 20 && p.z > OFFSET[2].z + 22.3) this.reachedRefuge = true;
     if (!this.waveMode) this.updateEscape(dt);
@@ -1373,9 +1385,10 @@ export class Game {
       phase: this.phase, time: this.time,
       wave: this.director.wave, completed: this.director.completed, credits: this.progress.credits,
       player: { x: p.x, y: p.eyeY, z: p.z, yaw: p.yaw, pitch: p.pitch, health: p.health, stamina: p.stamina, weapon: p.weapon, ammo: p.mag, reserve: p.reserve, boards: p.boards, fuelCarried: p.fuel, items: [...this.items], god: p.god, dead: p.dead, reloading: p.reloadT > 0, shotgun: p.hasShotgun ? { mag: p.tube, reserve: p.shells } : null, shells: p.shells,
-        axe: p.hasAxe, bottles: p.bottles, bandages: p.bandages, act: p.act, dodging: p.dodgeT > 0 },
+        axe: p.hasAxe, bottles: p.bottles, bandages: p.bandages, act: p.act, dodging: p.dodgeT > 0, held: p.held },
       fires: this.moves.fires.map((f) => ({ x: f.x, z: f.z, t: f.t })), flying: this.moves.flasks.length,
-      zombies: this.zombies.map((z) => ({ id: z.id, type: z.type, state: z.state, hp: z.hp, x: z.x, z: z.z, pink: z.pink, was: z.was, burning: z.burnT > 0 })),
+      zombies: this.zombies.map((z) => ({ id: z.id, type: z.type, state: z.state, hp: z.hp, x: z.x, z: z.z, pink: z.pink, was: z.was, burning: z.burnT > 0, phase: z.phase })),
+      grab: this.moves.grip && { by: this.moves.grip.z.id, push: this.moves.grip.push }, puddles: this.moves.bile.pools.length,
       objective: { fuelDelivered: this.fuelDelivered, fuelNeeded: FUEL_NEEDED, powerOn: this.powerOn, bossSpawned: this.bossSpawned, bossDead: this.bossDead, superStage: this.superStage, siege: this.siegeT, step: STEPS[this.step].id },
       doors: this.level.doors.map((d) => ({ id: d.id, name: d.name, x: d.x, z: d.z, open: d.open, locked: d.locked, tried: d.tried, barricaded: d.barricaded, breakTimer: d.breakTimer })),
       pickups: this.pickups.filter((k) => !k.taken).map((k) => ({ type: k.type, x: k.x, z: k.z })),

@@ -14,7 +14,7 @@ export function separate(g: Game) {
   first.fill(-1);
   for (let i = 0; i < zs.length; i++) {
     const a = zs[i];
-    if (a.state === 'dead') continue;
+    if (a.state === 'dead' || a.still) continue;
     const cell = Math.floor((a.x + 42) / 2) + COLS * Math.floor((a.z + 42) / 2);
     for (let row = cell - COLS; row <= cell + COLS; row += COLS) {
       for (let c = row - 1; c <= row + 1; c++) {
@@ -30,7 +30,7 @@ export function separate(g: Game) {
       }
     }
     const dx = a.x - p.x, dz = a.z - p.z, min = a.radius + PLAYER_R;
-    if (dx * dx + dz * dz < min * min) {
+    if (dx * dx + dz * dz < min * min && a.state !== 'leap') {
       const d = Math.hypot(dx, dz);
       g.collide(p.x + (d ? dx * min / d : min), p.z + (d ? dz * min / d : 0), a.girth, contact);
       a.x = contact.x; a.z = contact.z;

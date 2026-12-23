@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import type { Game } from './game';
-import type { Zombie } from './zombies';
+import { HULK, type Zombie } from './zombies';
 import type { Door } from './level';
 import type { Pt } from './nav';
 import { ACTS, flask } from './hands';
+import { Bile } from './monsters/bile';
 import { rayBox } from './physics';
 import { bring, floorAt, heightAt, inCondo, inCore, warp, RISE } from './floors';
 
@@ -14,6 +15,11 @@ export const FIRE = { max: 4, speed: 11.5, lift: 2.4, radius: 2.2, time: 6, zomb
 export const BANDAGE = { max: 3, heal: 35 };
 export const AXE = { damage: 70, reach: 2.2, cost: 22, targets: 2 };
 export const SNEAK = { reach: 1.5, back: -0.5 };
+/**
+ * Held by a Walker. It bites at once, again after `second`, and hardest when it has had its `time`. Every press of E is a push, and `pushes` of them
+ * in time break the grip. A kick, or any hit that staggers or kills it, does so at once.
+ */
+export const GRAB = { time: 1.6, second: 0.85, bites: [5, 4, 13], pushes: 5, slack: 0.9, again: 7, off: 0.76 };
 /** Too big to be thrown about or to burn well: The Super, and anything else as tough. */
 export const huge = (z: Zombie) => z.maxHp > 400;
 
@@ -28,7 +34,67 @@ export class Moves {
   private spare: THREE.Group[] = [];
   private v = new THREE.Vector3(); private pt: Pt = { x: 0, z: 0 };
 
-  constructor(private g: Game) {}
+  /** What the bilge leaves about. */
+  bile: Bile;
+  /** The Walker that has hold of the player. `push` goes from 0 to 1. */
+  grip: { z: Zombie; t: number; push: number } | null = null;
+  /** The last one that lunged: nobody else does while it is at it. */
+  lunger: Zombie | null = null;
+  /** Set this while a scene plays that must not be broken into. */
+  noGrab = false;
+  private grabCd = 0;
+
+  constructor(private g: Game) { this.bile = new Bile(g); }
+
+  // ---- held by one of them -----------------------------------------------------------
+  /** May a Walker try to catch hold of the player now? One at a time, and never one after the other. */
+  mayGrab() {
+    const p = this.g.player, l = this.lunger;
+    return this.free && !p.god && !this.noGrab && !this.g.bag && !this.g.acts.card && !this.grip && this.grabCd <= 0 && p.act !== 'takedown' && p.dodgeT <= 0 && !(l && l.state === 'lunge' && !l.removed);
+  }
+  heldBy(z: Zombie) { return this.grip?.z === z; }
+  /** Two hands on the player's collar. False if they were not to be had after all. */
+  seize(z: Zombie): boolean {
+    const { g } = this, p = g.player;
+    this.lunger = null;
+    if (!this.mayGrab()) return false;
+    this.interrupt(); if (p.act !== 'kick') p.act = null;
+    p.reloadT = 0; p.auto = null; p.vx = p.vz = 0; p.held = true;
+    this.grip = { z, t: 0, push: 0 };
+    g.audio.speak(z, 'attack'); g.audio.cloth(true);
+    g.damagePlayer(GRAB.bites[0], z.x, z.z);
+    return true;
+  }
+  /** One press. True if there was anything to push against. */
+  struggle(): boolean {
+    const q = this.grip, { g } = this; if (!q) return false;
+    q.push += 1 / GRAB.pushes; g.audio.cloth();
+    g.player.shake = Math.min(1.2, g.player.shake + 0.12);
+    if (q.push > 0.999) this.breakFree(1.2, 0.9);
+    return true;
+  }
+  /** Pushed off, or done with: it stumbles back either way. */
+  private breakFree(push: number, stagger: number) {
+    const q = this.grip!, { g } = this, p = g.player, dx = q.z.x - p.x, dz = q.z.z - p.z, d = Math.hypot(dx, dz) || 1;
+    this.letGo();
+    q.z.knock(dx / d * push, dz / d * push, stagger); g.audio.kickLand();
+  }
+  private letGo() { this.grip = null; this.g.player.held = false; this.grabCd = GRAB.again; }
+  private hang(dt: number) {
+    this.grabCd = Math.max(0, this.grabCd - dt);
+    const q = this.grip, { g } = this, p = g.player; if (!q) return;
+    if (q.z.state !== 'bite' || q.z.removed || p.dead) { this.letGo(); return; }
+    const was = q.t; q.t += dt; q.push = Math.max(0, q.push - dt / GRAB.slack * 0.25);
+    const dx = q.z.x - p.x, dz = q.z.z - p.z, d = Math.hypot(dx, dz) || 1, k = 1 - Math.exp(-12 * dt);
+    // Face to face. With reduced motion the view stays where the player points it.
+    if (p.tiltEnabled) {
+      const want = Math.atan2(-dx, -dz);
+      p.yaw += Math.atan2(Math.sin(want - p.yaw), Math.cos(want - p.yaw)) * k; p.pitch += (0.02 + 0.03 * Math.sin(q.t * 13) - p.pitch) * k;
+    }
+    q.z.close(p.x + dx / d * GRAB.off, p.z + dz / d * GRAB.off, k, g);
+    if (was < GRAB.second && q.t >= GRAB.second) { g.audio.speak(q.z, 'attack'); g.damagePlayer(GRAB.bites[1], q.z.x, q.z.z); }
+    if (this.grip && q.t >= GRAB.time) { g.damagePlayer(GRAB.bites[2], q.z.x, q.z.z); if (this.grip) this.breakFree(0.5, 0.35); }
+  }
 
   /** Is the player in a position to start anything at all? */
   private get free() { const g = this.g; return g.phase === 'playing' && !g.player.dead && !g.talk && !g.note && !g.upgradePending; }
@@ -40,6 +106,7 @@ export class Moves {
   // ---- starting ------------------------------------------------------------------
   kick(): boolean {
     const { g } = this, p = g.player;
+    if (this.grip && p.stamina < KICK.cost) return this.struggle();
     if (!this.ready || p.stamina < KICK.cost) return false;
     p.begin('kick'); p.useStamina(KICK.cost);
     g.audio.kickSwing();
@@ -47,6 +114,7 @@ export class Moves {
   }
   dodge(): boolean {
     const { g } = this, p = g.player;
+    if (this.grip) return this.struggle();
     if (!this.free || p.act === 'kick' || p.act === 'takedown' || p.auto || p.dodgeT > 0 || p.dodgeCd > 0 || p.stamina < DODGE.cost) return false;
     this.interrupt();
     p.startDodge(); p.useStamina(DODGE.cost);
@@ -56,7 +124,7 @@ export class Moves {
   }
   throwBottle(): boolean {
     const { g } = this, p = g.player;
-    if (!this.ready) return false;
+    if (!this.ready || this.grip) return false;
     if (p.bottles <= 0) { g.say('No fire bottles.', 1.5); return false; }
     p.reloadT = 0;
     p.begin('throw');
@@ -65,7 +133,7 @@ export class Moves {
   }
   bandage(): boolean {
     const { g } = this, p = g.player;
-    if (!this.ready || p.act) return false;
+    if (!this.ready || p.act || this.grip) return false;
     if (p.bandages <= 0) { g.say('No bandages.', 1.5); return false; }
     if (p.health >= p.maxHealth) { g.say('You are not hurt.', 1.5); return false; }
     p.reloadT = 0;
@@ -85,10 +153,10 @@ export class Moves {
   /** A bandage comes to nothing when the player is hurt or does something else. It is not used up. */
   interrupt() { const p = this.g.player; if (p.act === 'wrap') p.act = null; }
   /** Drop everything: a talk has begun, or the run is over. */
-  stop() { this.g.player.act = null; this.victim = null; }
+  stop() { this.g.player.act = null; this.victim = null; if (this.grip) this.letGo(); }
 
   // ---- the silent one --------------------------------------------------------------
-  private unaware(z: Zombie) { return (z.type === 'walker' || z.type === 'runner') && !z.alerted && z.state !== 'dead' && z.state !== 'stagger' && !z.removed; }
+  private unaware(z: Zombie) { return (z.type === 'walker' || z.type === 'runner') && !z.alerted && z.state !== 'dead' && z.state !== 'stagger' && z.state !== 'rise' && !z.still && !z.removed; }
   /** Somebody within reach whose back is turned, and how squarely the player faces them. */
   private behind(): { z: Zombie; dot: number } | null {
     const { g } = this, p = g.player, fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
@@ -104,7 +172,7 @@ export class Moves {
   }
   /** Whom E would take down, unless the player is clearly looking at something else that E is for. */
   sneakTarget(other: Pt | null): Zombie | null {
-    if (!this.ready || this.g.player.act) return null;
+    if (!this.ready || this.g.player.act || this.grip) return null;
     const it = this.behind();
     if (!it || !other) return it && it.z;
     const p = this.g.player, dx = other.x - p.x, dz = other.z - p.z, d = Math.hypot(dx, dz) || 1;
@@ -116,7 +184,7 @@ export class Moves {
   fan(reach: number, cos: number) {
     const { g } = this, p = g.player, fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), out: { z: Zombie; dx: number; dz: number; d: number }[] = [];
     for (const z of g.zombies) {
-      if (z.state === 'dead') continue;
+      if (z.state === 'dead' || z.hidden) continue;
       const by = bring(p, z), dx = z.x + by.x - p.x, dz = z.z + by.z - p.z, d = Math.hypot(dx, dz);
       if (d > reach + z.radius || (d > 0.6 && (dx * fx + dz * fz) / d < cos) || g.sightBlocked(p.x, p.z, p.x + dx, p.z + dz)) continue;
       out.push({ z, dx: dx / (d || 1), dz: dz / (d || 1), d });
@@ -127,7 +195,7 @@ export class Moves {
   private landKick() {
     const { g } = this, p = g.player, hit = this.fan(KICK.reach, KICK.cos);
     for (const { z, dx, dz } of hit) {
-      g.vfx.blood(z.x - dx * 0.25, heightAt(z.x, z.z) + 0.95 * z.scale, z.z - dz * 0.25, dx, dz, 0.2);
+      g.vfx.blood(z.x - dx * 0.25, heightAt(z.x, z.z) + 0.95 * z.scale * z.lift, z.z - dz * 0.25, dx, dz, 0.2);
       g.hurtZombie(z, KICK.damage * p.damageScale, false, 'kick');
       if (huge(z) || z.state === 'flee') continue;
       const k = z.maxHp > 150 ? 0.5 : 1;
@@ -160,8 +228,8 @@ export class Moves {
     const { g } = this, p = g.player, hit = this.fan(AXE.reach, 0.6).slice(0, AXE.targets);
     if (!hit.length) return;
     for (const { z, dx, dz } of hit) {
-      g.vfx.blood(z.x - dx * 0.25, heightAt(z.x, z.z) + 1.4 * z.scale, z.z - dz * 0.25, dx * 0.7, dz * 0.7, 1.6);
-      g.hurtZombie(z, AXE.damage * p.damageScale, false, 'axe');
+      g.vfx.blood(z.x - dx * 0.25, heightAt(z.x, z.z) + 1.4 * z.scale * z.lift, z.z - dz * 0.25, dx * 0.7, dz * 0.7, 1.6);
+      g.hurtZombie(z, AXE.damage * p.damageScale * (z.exposed ? HULK.melee : 1), false, 'axe');
     }
     g.audio.axeHit();
     p.shake = Math.min(1.2, p.shake + 0.5);
@@ -182,8 +250,10 @@ export class Moves {
       } else this.hold(dt, now, lands);
       if (now >= time) { p.act = null; this.victim = null; }
     }
+    this.hang(dt);
     this.fly(dt);
     this.burn(dt);
+    this.bile.update(dt);
   }
 
   private healed() {
@@ -232,9 +302,9 @@ export class Moves {
       for (const b of g.level.colliders) if (Math.abs((b.minX + b.maxX) / 2 - f.x) < (b.maxX - b.minX) / 2 + 1 && Math.abs((b.minZ + b.maxZ) / 2 - f.z) < (b.maxZ - b.minZ) / 2 + 1) meet(rayBox(f.x, f.y, f.z, ux, uy, uz, b));
       for (const d of g.level.doors) if (!d.open || d.barricaded || d.openAmt <= 0.5) meet(rayBox(f.x, f.y, f.z, ux, uy, uz, d.box));
       for (const z of g.zombies) {
-        if (z.state === 'dead' || Math.abs(z.x - f.x) > 1.5 || Math.abs(z.z - f.z) > 1.5) continue;
+        if (z.state === 'dead' || z.hidden || Math.abs(z.x - f.x) > 1.5 || Math.abs(z.z - f.z) > 1.5) continue;
         const r = z.radius + 0.05, y = heightAt(z.x, z.z);
-        meet(rayBox(f.x, f.y, f.z, ux, uy, uz, { minX: z.x - r, maxX: z.x + r, minY: y, maxY: y + 1.85 * z.scale, minZ: z.z - r, maxZ: z.z + r }));
+        meet(rayBox(f.x, f.y, f.z, ux, uy, uz, { minX: z.x - r, maxX: z.x + r, minY: y, maxY: y + (z.low ? 0.9 : 1.85) * z.scale, minZ: z.z - r, maxZ: z.z + r }));
       }
       const go = hit ? Math.max(0, near - 0.12) : step, ox = f.x, floor = floorAt(f.x, f.z);
       f.x += ux * go; f.y += uy * go; f.z += uz * go; f.vy -= 9.8 * dt; f.t += dt;
@@ -320,7 +390,7 @@ export class Moves {
       else if ((z.burnAcc += dt) >= 0.5) { z.burnAcc -= 0.5; g.hurtZombie(z, FIRE.zombie * 0.5 * (huge(z) ? 1 / 3 : 1), false, 'burn'); }
       const by = bring(p, z);
       if (floorAt(z.x, z.z) !== floorAt(p.x, p.z) && !by.y) continue;
-      const s = z.scale, low = z.state === 'dead' ? Math.max(0.2, 1 - z.deadT * 1.8) : 1, fade = Math.min(1, z.burnT * 2 + 0.15), y0 = heightAt(z.x, z.z) + by.y;
+      const s = z.scale, low = z.state === 'dead' ? Math.max(0.2, 1 - z.deadT * 1.8) * (z.low ? 0.5 : 1) : z.lift, fade = Math.min(1, z.burnT * 2 + 0.15), y0 = heightAt(z.x, z.z) + by.y;
       for (let i = 0; i < 6; i++) {
         const a = i * 1.047 + z.id, r = (i < 4 ? 0.24 : 0.12) * s, y = y0 + (0.35 + i * 0.22) * s * low, beat = 0.75 + 0.25 * Math.sin(t * 14 + i * 2.3 + z.id);
         vfx.flame(z.x + by.x + Math.cos(a) * r, y, z.z + by.z + Math.sin(a) * r, 0.1 * s * fade, 0.5 * s * beat * fade, 0.15, a, i % 3 === 2 ? 1 : 0);
