@@ -7,6 +7,8 @@ import { bring, floorAt, heightAt, warp } from './floors';
 import { Person, type PersonId } from './people';
 
 export type ZType = 'walker' | 'runner' | 'brute' | 'boss' | 'screamer' | 'hulk';
+/** What one of them does in a cutscene. */
+export type StageMood = 'walk' | 'idle' | 'bite' | 'feed' | 'roar';
 export type ZState = 'wander' | 'investigate' | 'chase' | 'attack' | 'stagger' | 'dead' | 'telegraph' | 'charge' | 'recover' | 'flee' | 'scream' | 'swing' | 'slam';
 
 export const HEAR_RANGE = 15, SIGHT_RANGE = 12, SIGHT_COS = Math.cos((35 * Math.PI) / 180);
@@ -558,6 +560,19 @@ export class Zombie {
       if (passed(0.04)) g.audio.footfall(this, false, 0.55 * Math.PI * 2 / rate);
     } else if (passed(0.25)) g.audio.footfall(this, false);
     else if (passed(0.75)) g.audio.footfall(this, true);
+  }
+
+  /** Moved by a cutscene instead of by its own mind. */
+  stage(dt: number, g: Game, x: number, z: number, yaw: number, mood: StageMood) {
+    const speed = dt > 0 ? Math.hypot(x - this.x, z - this.z) / dt : 0;
+    this.x = x; this.z = z; this.yaw = yaw; this.stateT += dt;
+    if (speed > 0.01) this.stepAhead(dt, this.type === 'walker' ? speed * WALKER_CADENCE : 2.5 + speed * 2.2, g);
+    const biting = mood === 'bite' || mood === 'feed';
+    this.state = biting ? 'attack' : mood === 'roar' ? this.type === 'hulk' ? 'slam' : 'attack' : mood === 'idle' ? 'wander' : 'chase';
+    this.windingUp = mood === 'roar'; this.attackT = mood === 'roar' ? Z_STATS[this.type].windup * 0.35 : 0;
+    if (mood === 'roar' && this.type === 'hulk') this.stateT = Math.min(this.stateT, HULK.slam.windup * 0.55);
+    this.animate(dt);
+    if (mood === 'feed') { const n = Math.sin(this.clock * 9 + this.id) * 0.12 + Math.sin(performance.now() * 0.009 + this.id) * 0.1; this.group.rotation.x = 0.75 + n; }
   }
 
   update(dt: number, g: Game) {

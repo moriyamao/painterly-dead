@@ -30,21 +30,21 @@ export interface Step {
   checkpoint?: boolean;
 }
 
-/** What people call the thing with the keys. */
-export const BIG = 'Something big', BIGGER = 'Even bigger';
+/** The two bosses: the caretaker of Marrow Court, and what came up in the harbour. */
+export const BIG = 'Mr. Pruitt', BIGGER = 'The Undertow';
 
 /** The story in order. New objectives are entries here; the rules they check live in Game. */
 export const STEPS: Step[] = [
   { id: 'fuel', act: 'Blackout', text: g => g.fuelText(), target: g => g.fuelTarget(), done: g => g.powerOn },
   {
-    id: 'boss', act: 'Something big', checkpoint: true,
-    text: g => g.boss?.loose ? 'It got out of the stairwell. Kill <b>something big</b>.' : 'Kill <b>something big</b> in the stairwell lobby. It\'s behind the red door at the far end of the corridor.',
+    id: 'boss', act: 'The caretaker', checkpoint: true,
+    text: g => g.boss?.loose ? '<b>Mr. Pruitt</b> got out of the stairwell. Stop him.' : 'The caretaker, <b>Mr. Pruitt</b>, is in the stairwell lobby, behind the red door at the far end of the corridor. Kill him.',
     target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, BIG) : null,
     done: g => g.superStage > 0,
   },
   {
     id: 'climb', act: 'The building wakes up', checkpoint: true,
-    text: () => 'It broke through the barricade on the stairs. Go up after it.',
+    text: () => 'Mr. Pruitt broke through the barricade on the stairs. Go up after him.',
     target: g => g.pointAt(PLACES.refuge, 'Upstairs'), done: g => g.reachedRefuge,
   },
   {
@@ -59,12 +59,12 @@ export const STEPS: Step[] = [
   },
   {
     id: 'radio', act: 'The building wakes up', checkpoint: true,
-    text: g => g.superStage === 2 ? '<b>Something big</b> heard you. Get away from it, or hurt it until it backs off. Then take the battery to the <b>radio room, 4A</b>.' : 'Take the battery to the <b>radio room, 4A</b>, on the fourth floor.',
+    text: g => g.superStage === 2 ? '<b>Mr. Pruitt</b> heard you. Get away from him, or hurt him until he backs off. Then take the battery to the <b>radio room, 4A</b>.' : 'Take the battery to the <b>radio room, 4A</b>, on the fourth floor.',
     target: g => g.pointAt(PLACES.radio, 'Radio'), done: g => g.radioUsed,
   },
   {
     id: 'hunt', act: 'The building wakes up', checkpoint: true,
-    text: () => '<b>Something big</b> is on this floor. Fight it off.',
+    text: () => '<b>Mr. Pruitt</b> is on this floor. Fight him off.',
     target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, BIG) : null, done: g => g.superStage > 4,
   },
   {
@@ -84,7 +84,7 @@ export const STEPS: Step[] = [
   },
   {
     id: 'final', act: 'The last bus', checkpoint: true,
-    text: () => '<b>Something big</b> is between you and the street. Finish it.',
+    text: () => '<b>Mr. Pruitt</b> is between you and the street. Finish him.',
     target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, BIG) : null, done: g => g.bossDead,
   },
   {
@@ -146,7 +146,7 @@ export const STEPS: Step[] = [
   },
   {
     id: 'hulk', act: 'The harbour', checkpoint: true,
-    text: () => 'Something <b>even bigger</b> came out of the water. Kill it.',
+    text: () => '<b>The Undertow</b> came out of the water. Kill it.',
     target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, BIGGER) : null, done: g => g.acts.hulkDead,
   },
   {
@@ -213,7 +213,7 @@ export const NOTES: Note[] = [
   { id: 'watch', ...up(2, 28.1, 28.3), y: 0.83, title: 'Watch list', text: [
     'Ines, ten to two. Theo, two to six. Okafor, whenever he likes, he does not sleep.',
     'The shotgun stays in 3C with whoever is on watch. Nobody has been in 3C since Tuesday.',
-    'If the big one comes up: lights off, no talking. It tries every door.'] },
+    'If Mr. Pruitt comes up: lights off, no talking. He tries every door.'] },
   { id: 'log', ...up(3, 10, 33.4), y: 0.83, title: 'Radio log', text: [
     'Mon  Fire station. No answer.', 'Tue  Hospital. A recording.', 'Wed  Transit office at the end of the park walk. A voice! They still have a bus and a driver.',
     'Thu  Battery flat before I could say how many of us there are.'] },

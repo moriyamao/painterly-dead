@@ -63,6 +63,13 @@
   #msg.speech { padding: 1.1cqh 1.6cqw; background: #0b0d10c4; border-radius: 2px 12px 3px 9px; font-style: normal; color: #f3ead2; }
   #msg p { margin: 0.2cqh 0; } #msg b { display: block; font-size: 1.8cqh; font-weight: normal; letter-spacing: 0.14em; text-transform: uppercase; color: #e9b44c; }
   body.touch #msg { bottom: 17cqh; }
+  #cine { position: absolute; inset: 0; } #cineBlack { position: absolute; inset: 0; background: #000; opacity: 0; }
+  #cine::before, #cine::after { content: ''; position: absolute; left: 0; right: 0; height: 10.5cqh; background: #000; } #cine::before { top: 0; } #cine::after { bottom: 0; }
+  #cineTitle { position: absolute; left: 6cqw; bottom: 17cqh; opacity: 0; transition: opacity 0.9s; text-shadow: 2px 2px 0 #000, 0 0 10px #000; } #cineTitle.on { opacity: 1; }
+  #cineTitle div:nth-child(1) { font-size: 2.3cqh; letter-spacing: .35em; text-transform: uppercase; color: #e9b44c; } #cineTitle div:nth-child(2) { font-size: 7cqh; line-height: 1.1; } #cineTitle div:nth-child(3) { font-size: 2.6cqh; font-style: italic; color: #cbbf9f; }
+  #cineSkip { position: absolute; right: 2.5cqw; bottom: 3.6cqh; z-index: 1; padding: 0.4cqh 1cqw; font: inherit; font-size: 1.9cqh; font-style: italic; color: #cbbf9f; background: none; border: 0; box-shadow: none; pointer-events: auto; cursor: pointer; }
+  #hud.cut > :not(#msg):not(#cine) { display: none; } #hud.cut #msg { left: 16cqw; right: 16cqw; bottom: 2.4cqh; z-index: 1; background: none; padding: 0; font-size: 2.5cqh; }
+  #hud.cut ~ #touch, body:has(#hud.cut) #touch { display: none; }
   #feed { position: absolute; right: 2.5cqw; bottom: 22cqh; display: grid; justify-items: end; gap: 0.6cqh; }
   #feed div { padding: 0.5cqh 1cqw; font-size: 2.1cqh; font-style: italic; background: #0b0d10b8; border-right: 0.35cqh solid #e9b44c; animation: feedIn 0.18s ease-out; }
   #feed .save { font-size: 1.7cqh; opacity: 0.7; border-color: #7d8f52; }
@@ -182,8 +189,9 @@
     <div id="way"><div id="wayMark"><i></i><span id="wayTxt"></span></div></div>
     <div id="objective" class="rough"></div>
     <div id="inv"></div>
-    <div id="boss" class="hidden"><span class="rough">Something big</span><div class="bar"><i id="bossFill"></i></div></div>
+    <div id="boss" class="hidden"><span class="rough">Mr. Pruitt</span><div class="bar"><i id="bossFill"></i></div></div>
     <div id="msg" class="rough"></div>
+    <div id="cine" class="hidden"><div id="cineBlack"></div><div id="cineTitle"></div><button id="cineSkip"></button></div>
     <div id="feed"></div>
     <div id="prompt"></div>
     <div id="card"><div id="cardAct"></div><div id="cardName" class="rough"></div><div id="cardWhen"></div></div>

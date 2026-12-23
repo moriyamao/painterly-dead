@@ -112,7 +112,7 @@ export const TALKS: Record<PersonId, Script> = {
             dead: ['I don\'t know what it was. I don\'t care anymore, honestly. It\'s dead.'],
             fled: ['No idea. It lives on the fourth floor, I think. We hear it walking around up there at night.', 'You hurt it, though. I didn\'t think anything could.'],
             loose: ['I don\'t know. It used to be a person, I guess, but it\'s huge.', 'It walks around at night and tries all the doors. If you hear keys, hide.'],
-            shut: ['I don\'t know. Something big. It went into the stairwell when the power died and it hasn\'t come out.', 'If you hear keys jingling, that\'s it. Just run.'],
+            shut: ['That\'s Mr. Pruitt. The caretaker. He got bitten on the first night and he just... kept getting bigger.', 'He went into the stairwell when the power died. If you hear keys, that\'s him. Just run.'],
           })(g),
           ...(g.read.has('super') ? ['You saw the note downstairs? So it could still write a few days ago. That\'s horrible.'] : []),
         ],

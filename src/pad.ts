@@ -28,6 +28,12 @@ export function pollPad(g: Game, dt: number) {
     if (pressed & 512) g.pause();
     return;
   }
+  if (g.cinema.on) {
+    let down = 0; for (let i = 0; i < pad.buttons.length; i++) if (pad.buttons[i].pressed) down |= 1 << i;
+    p.stick.x = p.stick.y = 0;
+    if (down & ~held & 512) g.pause(); else if (down & ~held & 3) g.cinema.skip();
+    held = down; return;
+  }
   if (g.bag) {
     let down = 0; for (let i = 0; i < pad.buttons.length; i++) if (pad.buttons[i].pressed) down |= 1 << i;
     p.stick.x = p.stick.y = 0;

@@ -178,6 +178,15 @@ export class UI {
     const hold = Math.round(Math.min(1, g.holdFrac) * 50) * 2;
     this.set('hold', hold, (v) => { e.hold.classList.toggle('hidden', v <= 0); e.holdFill.style.width = v + '%'; });
     this.set('msg', g.messageT > 0 && !g.talk ? g.message : '', (v) => { this.subtitle(v); });
+    const cine = g.cinema;
+    this.set('cine', cine.on ? 1 : 0, (v) => { $('cine').classList.toggle('hidden', !v); $('hud').classList.toggle('cut', !!v); if (v) $('cineSkip').textContent = document.body.classList.contains('touch') ? 'Skip' : 'Space  ·  skip'; });
+    if (cine.on) {
+      this.set('black', Math.round(Math.min(1, cine.black) * 50) / 50, (v) => { $('cineBlack').style.opacity = String(v); });
+      this.set('cineTitle', cine.title?.name ?? '', (v) => {
+        const at = $('cineTitle'); at.classList.toggle('on', !!v); if (!v) return;
+        const { act = '', name, when = '' } = cine.title!; at.replaceChildren(...[act, name, when].map((s) => { const d = document.createElement('div'); d.textContent = s; return d; }));
+      });
+    }
     this.set('feed', g.feed.map((f) => f.id).join(), () => {
       $('feed').replaceChildren(...g.feed.map((f) => { const d = document.createElement('div'); d.textContent = f.text; if (f.text === 'Checkpoint') d.className = 'save'; return d; }));
     });

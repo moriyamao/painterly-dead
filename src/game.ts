@@ -22,6 +22,7 @@ import { Moves, FIRE, BANDAGE, AXE } from './moves';
 import { CHOP, flask, fireAxe } from './hands';
 import type { Pt, Box } from './nav';
 import { bagItems, NAMES } from './bag';
+import { Cinema } from './cutscene';
 import { bring, heightAt, floorAt, inCondo, outdoors, DEPOT, HARBOUR, OFFSET, CORE } from './floors';
 
 export type Phase = 'title' | 'playing' | 'paused' | 'dead' | 'won';
@@ -133,7 +134,7 @@ export class Game {
     const s = this.scene;
     s.background = new THREE.Color(0x05060a);
     s.fog = new THREE.FogExp2(0x0a0f1a, 0.017);
-    s.add(new THREE.HemisphereLight(0x33405a, 0x14100c, 0.85));
+    s.add(this.ambient);
     // Moonlight over the open world. Its shadow map is rendered once (static level geometry),
     // which keeps the condo interior dark without paying for shadows every frame.
     const moon = new THREE.DirectionalLight(0x8fa6d8, 0.75);
@@ -191,11 +192,23 @@ export class Game {
   sightBlocked(x0: number, z0: number, x1: number, z1: number): boolean { return sightBlocked(x0, z0, x1, z1, this.level.colliders, this.level.doors); }
 
   /** Place every drawn body for this frame. */
-  syncBodies() { this.batch.sync(this.zombies, this.player, this.people); this.crowd.sync(this.people, this.player, this.litter); }
+  syncBodies() {
+    const c = this.cinema;
+    if (c.on) { this.batch.sync(c.stage.zombies, c.at, c.stage.people); this.crowd.sync(c.stage.people, c.at); return; }
+    this.batch.sync(this.zombies, this.player, this.people); this.crowd.sync(this.people, this.player, this.litter);
+  }
+  /** What a cutscene still needs of the world: fire, rain, dust and flickering lamps. */
+  sceneTick(dt: number, clock: number, at: Pt) { this.vfx.update(dt, at.x, at.z, false); this.updateLights(dt, clock); this.audio.update(dt, 100, false); }
+  /** Show the storey the camera is on. */
+  lookFrom() { this.syncStorey(); }
+  get night() { return this.dawn; }
+  private ambient = new THREE.HemisphereLight(0x33405a, 0x14100c, 0.85);
+  /** Film light: scenes have no torch, so they are lit a little brighter than the game. 1 is the game's own. */
+  sceneLight(k: number) { this.ambient.intensity = 0.85 * k; if (outdoors(this.storey)) this.moon.intensity = (0.75 + 0.55 * this.dawn) * (1 + (k - 1) * 0.7); }
 
   /** Show and light the storey the player is on. */
   private syncStorey() {
-    const f = floorAt(this.player.x, this.player.z);
+    const eye = this.cinema.on ? this.cinema.at : this.player, f = floorAt(eye.x, eye.z);
     if (f === this.storey) return;
     this.storey = f;
     this.level.show(f);
@@ -208,7 +221,7 @@ export class Game {
   setPhase(p: Phase) { this.phase = p; this.onPhase?.(p); }
   start() { this.audio.init(); if (this.phase === 'title') this.setPhase('playing'); }
   pause() { if (this.phase === 'playing') { this.bag = false; this.setPhase('paused'); } }
-  toggleBag() { if (this.bag) this.bag = false; else if (this.phase === 'playing' && !this.talk && !this.note && !this.acts.card) { this.bag = true; this.wantFire = false; this.player.keys = {}; } }
+  toggleBag() { if (this.bag) this.bag = false; else if (this.phase === 'playing' && !this.cinema.on && !this.talk && !this.note && !this.acts.card) { this.bag = true; this.wantFire = false; this.player.keys = {}; } }
   bagItems() { return bagItems(this); }
   resume() { if (this.phase === 'paused') this.setPhase('playing'); }
   /** Story things still of use, by name. */
@@ -369,7 +382,7 @@ export class Game {
   private superFalls(zb: Zombie) {
     this.bossDead = true;
     this.audio.setBoss(false);
-    this.say('It\'s dead. It\'s actually dead.', 5);
+    this.say('He\'s dead. He\'s actually dead.', 5);
     this.player.shake = 1.3;
     this.vfx.dust(zb.x, 0.2, zb.z, 30);
     this.vfx.blood(zb.x, 1.9, zb.z, 0, 0, 2.6);
@@ -621,6 +634,7 @@ export class Game {
   }
 
   interactPress() {
+    if (this.cinema.on) return;
     if (this.bag) { this.bag = false; this.eHeld = this.eUsed = true; return; }
     if (this.talk) { this.talk.press(); this.endTalk(); this.eHeld = this.eUsed = true; return; }
     if (this.note) { this.note = null; this.eHeld = this.eUsed = true; return; }
@@ -758,7 +772,7 @@ export class Game {
     const first = this.superStage === 0, at = first ? { x: 35.1, z: 12.3 } : up(2, 35.1, 9);
     b.tx = at.x; b.tz = at.z;
     this.audio.speak(b, 'roar');
-    this.say(first ? 'It\'s running for the stairs!' : 'It\'s backing off.', 4);
+    this.say(first ? 'He\'s running for the stairs!' : 'He\'s backing off.', 4);
   }
 
   private updateSuper(dt: number) {
@@ -786,7 +800,7 @@ export class Game {
     this.boss = null; this.superStage = stage; this.huntT = 0;
     this.audio.setBoss(false);
     if (stage === 1) { this.openStairs(); this.populateFloors(); this.say('It smashed right through. The whole building heard that.', 6); }
-    else this.say('It\'s gone. For now.', 4);
+    else this.say('He\'s gone. For now.', 4);
   }
 
   // ---- Act 3: down to the lobby, the siege, the last fight, the bus --------------------
@@ -878,6 +892,7 @@ export class Game {
   // ---- the three survivors in Act 3 ------------------------------------------------
   /** Acts 4 and 5. */
   acts = new Acts(this);
+  readonly cinema: Cinema = new Cinema(this);
   private healT = 0;
   private helpOut(dt: number) {
     const p = this.player; this.healT -= dt;
@@ -916,7 +931,7 @@ export class Game {
     const at = up(1, 35.1, 9), b = this.callSuper(at.x, at.z, 0.5, 0);
     b.investigate(this.player.x, this.player.z);
     this.audio.speak(b, 'roar');
-    this.say('Keys, on the stairs. It\'s coming back.', 5);
+    this.say('Keys, on the stairs. He\'s coming back.', 5);
   }
 
   private updateRun(dt: number) {
@@ -999,8 +1014,10 @@ export class Game {
   // ---- story steps and checkpoints ------------------------------------------------
   private advanceStory() {
     while (!this.waveMode && STEPS[this.step].done(this)) {
-      this.acts.enter(STEPS[++this.step].id);
+      const id = STEPS[++this.step].id;
+      this.acts.enter(id);
       if (STEPS[this.step].checkpoint) this.saveCheckpoint();
+      this.cinema.play(id);
     }
   }
 
@@ -1189,8 +1206,7 @@ export class Game {
     }
   }
 
-  private updateLights(dt: number) {
-    const t = this.time;
+  private updateLights(dt: number, t = this.time) {
     waterTime.value = t;
     for (const e of this.level.emergency) {
       const fl = this.powerOn ? 0.12 : (0.65 + 0.35 * Math.sin(t * 5 + e.phase)) * (Math.sin(t * 17.3 + e.phase * 3) > 0.9 ? 0.25 : 1);
@@ -1212,6 +1228,7 @@ export class Game {
 
   update(dt: number) {
     if (this.phase !== 'playing') return;
+    if (this.cinema.on) { this.cinema.update(dt); return; }
     if (this.acts.card) { this.wantFire = false; if ((this.acts.card.t -= dt) <= 0) this.acts.card = null; return; }
     for (const f of this.feed) f.t -= dt;
     if (this.feed.length && this.feed[0].t <= 0) this.feed.shift();
@@ -1382,7 +1399,7 @@ export class Game {
       generator: { ...this.level.generator },
       storey: this.storey, kills: this.kills, note: this.note?.id ?? null, read: [...this.read],
       people: this.people.map((k) => ({ id: k.id, x: k.x, z: k.z, state: k.state, turning: k.turning, bitten: k.bitten })),
-      card: this.acts.card?.name ?? null, bag: this.bag, feed: this.feed.map((f) => f.text),
+      card: this.acts.card?.name ?? null, scene: this.cinema.on ? this.cinema.name : null, bag: this.bag, feed: this.feed.map((f) => f.text),
       said: [...this.said],
       talk: this.talk && { who: this.talk.who, node: this.talk.node, line: this.talk.lines[this.talk.line], replies: this.talk.asking ? this.talk.replies.map((r) => r.text) : [] },
     };
