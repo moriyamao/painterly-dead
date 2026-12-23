@@ -40,7 +40,7 @@ test('the lights wake the building, and a hurt Super breaks through the stairs i
   expect(r.s.objective).toMatchObject({ step: 'climb', superStage: 1, bossDead: false });
   expect(r.s.doors.find((d: any) => d.name === 'stairs')).toMatchObject({ locked: false, open: true });
   expect(r.s.zombies.some((z: any) => z.type === 'boss')).toBe(false);
-  expect(r.s.zombies.filter((z: any) => z.x > 85).length).toBe(21);
+  expect(r.s.zombies.filter((z: any) => z.x > 85).length).toBe(22);
   expect((await saved(page)).step).toBe('climb');
   expect(errors).toEqual([]);
 });

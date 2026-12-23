@@ -49,8 +49,8 @@ test('every scene plays to its end, leaves nothing behind, and can be skipped', 
     const g = window.__game, out: any = {};
     const look = () => { const s = g.getState(); return JSON.stringify([s.zombies.length, s.people.length, s.player.health, s.player.x, s.player.z, s.objective.step, s.kills, s.time]); };
     const before = look();
-    for (const n of names) { g.scene(n); let t = 0; const on = g.getState().scene; for (; t < 70 && g.getState().scene; t += 0.1) g.advance(0.1); out[n] = [on, t, look() === before]; }
-    for (const n of names) { g.scene(n); g.advance(1.3); g.skipScene(); g.advance(0); out[n].push(g.getState().scene, look() === before); }
+    for (const n of names) { g.scene(n); let t = 0; const on = g.getState().scene; for (; t < 70 && g.getState().scene; t += 1 / 60) g.advance(1 / 60); out[n] = [on, t, look() === before]; }
+    for (const n of names) { g.scene(n); g.advance(1.3); g.skipScene(); out[n].push(g.getState().scene, look() === before); }
     return out;
   }, names);
   for (const n of names) { expect(r[n][0], n).toBe(n); expect(r[n][1], n).toBeGreaterThan(4); expect(r[n][1], n).toBeLessThan(60); expect(r[n].slice(2), n).toEqual([true, null, true]); }
@@ -62,12 +62,12 @@ test('a scene runs between the acts, holds the world, and Space ends it', async 
   await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 40 && g.getState().objective.step !== 'depot'; i++) { g.skipScene(); g.completeObjectiveStep(); g.advance(0.05); } });
   await draw(page);
   let s = await state(page);
-  expect(s).toMatchObject({ scene: 'depot', objective: { step: 'depot' }, storey: 4 });
+  expect(s).toMatchObject({ scene: 'depot', objective: { step: 'depot' } });
   await expect(page.locator('#cine')).toBeVisible();
   const t = s.time; await page.evaluate(() => window.__game.advance(2)); expect((await state(page)).time).toBe(t);
   await page.keyboard.press('Space'); await page.evaluate(() => window.__game.advance(0.2)); await draw(page);
   s = await state(page);
-  expect(s.scene).toBeNull(); expect(s.phase).toBe('playing');
+  expect(s.scene).toBeNull(); expect(s.storey).toBe(4); expect(s.phase).toBe('playing');
   await expect(page.locator('#cine')).toBeHidden();
   expect(s.zombies.filter((z: any) => z.x > 140)).toEqual([]);   // Act 4 opens quietly
   expect(errors).toEqual([]);

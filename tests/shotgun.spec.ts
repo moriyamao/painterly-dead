@@ -323,5 +323,5 @@ test('key bindings saved before the shotgun are kept', async ({ page }) => {
     const { settings, mapCode } = await import('/src/settings.ts');
     return [settings.keys[0], settings.keys.length, mapCode('Digit3'), mapCode('Digit4')];
   });
-  expect(r).toEqual(['KeyI', 18, 'Digit2', 'Digit3']);
+  expect(r).toEqual(['KeyI', 19, 'Digit2', 'Digit3']);
 });

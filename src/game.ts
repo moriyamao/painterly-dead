@@ -224,15 +224,6 @@ export class Game {
   toggleBag() { if (this.bag) this.bag = false; else if (this.phase === 'playing' && !this.cinema.on && !this.talk && !this.note && !this.acts.card) { this.bag = true; this.wantFire = false; this.player.keys = {}; } }
   bagItems() { return bagItems(this); }
   resume() { if (this.phase === 'paused') this.setPhase('playing'); }
-  /** Story things still of use, by name. */
-  carried(): string[] {
-    const has = (i: Item) => this.items.has(i), out: string[] = [], away = STEPS.findIndex((k) => k.id === 'depot') <= this.step;
-    if (!away) { if (has('key')) out.push('Kiosk key'); if (has('cutters')) out.push('Bolt cutters'); if (has('flatkey')) out.push('Flat 2C key'); }
-    if (has('battery') && !this.radioUsed) out.push('Battery');
-    if (has('fuse') && !this.acts.gateOn) out.push('Fuse');
-    if (has('flare') && !this.acts.lit) out.push('Flare gun');
-    return out;
-  }
   say(text: string, t = 3) { this.message = text; this.messageT = t; }
   /** A short line at the side: the name of a thing, never what it is for. */
   got(text: string) { this.feed.push({ id: ++this.feedId, text, t: 3.2 }); if (this.feed.length > 5) this.feed.shift(); }
@@ -730,7 +721,8 @@ export class Game {
       this.audio.pickup();
       if (p.hasShotgun) p.shells += 4;
       p.bottles = Math.min(FIRE.max, p.bottles + 1); p.bandages = Math.min(BANDAGE.max, p.bandages + 1);
-      return this.say(`Supplies   +12 ammo   ${p.hasShotgun ? '+4 shells   ' : ''}+30 health   +1 fire bottle   +1 bandage`);
+      for (const t of ['+12 ammo', ...(p.hasShotgun ? ['+4 shells'] : []), '+30 health', '+1 fire bottle', '+1 bandage']) this.got(t);
+      return;
     }
     if (this.powerOn) return;
     if (p.fuel <= 0) { this.say(`The generator is dry. Fuel ${this.fuelDelivered}/${FUEL_NEEDED}`); return; }

@@ -8,10 +8,11 @@ pull request and is played before the next one starts.
 |---|---|---|
 | 0. Foundations | Story step list (`src/story.ts`), checkpoints, continue after death | done |
 | 1. Blackout | Chained park shed (needs the bolt cutters missing from its pegboard), locked kiosk (needs a key from the laundry room), six notes to read | done |
-| 2. The building wakes up | Power-on repopulates cleared rooms, Brutes in the story, The boss hunts and then retreats, floors 2 to 4, survivors to talk to, shotgun | done |
+| 2. The building wakes up | Power-on repopulates cleared rooms, Brutes in the story, Mr. Pruitt hunts and then retreats, floors 2 to 4, survivors to talk to, shotgun | done |
 | 3. Last night | Radio call, lobby siege, final boss fight, run across the changed street to the bus | done |
-| 4. The depot | Bus depot, four new people, two of whom turn, a fuse, a gate to hold | this change |
-| 5. The harbour | Container yard, a flare, Mr. Okafor's goodbye, the jetty, a last boss, the ferry | this change |
+| 4. The depot | Bus depot, four new people, two of whom turn, a fuse, a gate to hold | done |
+| 5. The harbour | Container yard, a flare, Mr. Okafor's goodbye, the jetty, a last boss, the ferry | done |
+| Scenes and monsters | An opening, a scene between the acts, four new monsters, a bigger siege | this change |
 | Waves | Endless option after wave 10 | |
 
 ## Rules for every stage
@@ -34,36 +35,48 @@ pull request and is played before the next one starts.
 - Notes: `NOTES` in `src/story.ts`. The world waits while one is up. Waves mode has no locks or notes.
 
 ## Act 2
-- **Power on:** Walkers, a Runner and a Brute return to the ground floor, always out of sight. The boss backs off at
+- **Power on:** Walkers, a Runner and a Brute return to the ground floor, always out of sight. Mr. Pruitt backs off at
   60 % health and breaks the barricade on the stairs. Enemies upstairs appear only then.
 - **Floors:** the plan is `docs/design/condo-floors.json`; `src/level.ts` builds walls, doors and hit boxes from it and
   `src/condo/floor2.ts` to `floor4.ts` draw the furniture. Each storey has its own patch of the map
   (`src/floors.ts`), and crossing the middle of a stair landing moves the walker to the next one.
-- **Errand:** survivors in 3B, spare key in 2B, battery in 2C, radio in 4A. Taking the battery brings The boss down:
+- **Errand:** survivors in 3B, spare key in 2B, battery in 2C, radio in 4A. Taking the battery brings Mr. Pruitt down:
   he hunts for up to a minute, or until he is at 40 %. Using the radio starts the fight on his own floor.
 - One boss exists at a time. `superStage` says where he is in the story, and `least` is the health at which he leaves.
 
 ## Act 3
-- **The last bus:** at 25 % health The boss leaves the fourth floor. Walk into 3B and the three survivors come along; they follow over the stairs.
-- **Lobby:** the siege starts when everybody is down, or after 14 seconds at most. 15 seconds to board up, then three
-  pushes from the corridor and the stairs, until 88 seconds have passed (`SIEGE` in `src/story.ts`).
+- **The last bus:** at 25 % health Mr. Pruitt leaves the fourth floor. Walk into 3B and the three survivors come along; they follow over the stairs.
+- **Lobby:** the siege starts when everybody is down, or after 14 seconds at most. 15 seconds to board up, then five
+  pushes from the corridor and the stairs, until 110 seconds have passed (`SIEGE` in `src/story.ts`). At most 22 are alive at once.
 - **The survivors fight** wherever they are, from Act 2 on (`ARMS` in `src/game.ts`): Mr. Okafor with the spade, Ines with a pistol,
-  Theo with a slingshot. They only take on zombies that already know about the player, and leave the last blow at The boss to them.
+  Theo with a slingshot. They only take on zombies that already know about the player, and leave the last blow at Mr. Pruitt to them.
 - **In the lobby** Ines gives 30 health when the player is below 45 (once in
   28 seconds), Theo calls out each push. They cannot be hurt. Nobody talks to the player during this part.
-- **Last fight:** The boss comes down once more and stays until he is dead. Then the sky warms, the street is
+- **Last fight:** Mr. Pruitt comes down once more and stays until he is dead. Then the sky warms, the street is
   open and the survivors run for the bus. Reaching it leads to Act 4.
 - `superStage` 5 is his flight from the fourth floor and 6 the last fight.
 
 ## Acts 4 and 5
 - Both live in `src/acts.ts`; the steps are in `STEPS`, the coordinates in `src/areas/spots.ts`, the lines in `src/talk-later.ts`.
-  Each place is its own patch of the map (`src/floors.ts`), and a title card covers the ride between them.
-- **The depot:** Nena explains the gate, the fuse is in the workshop. Taking it makes Ben turn, in front of the player, and he bites Carlo,
+  Each place is its own patch of the map (`src/floors.ts`), and a scene covers the ride between them (a title card when scenes are off).
+- **The depot** is quiet on arrival: nobody hostile is there until Nena has said what she needs. Nena explains the gate, the fuse is in the workshop. Taking it makes Ben turn, in front of the player, and he bites Carlo,
   who turns as well. The fuse goes in the control-room panel; then hold the bus for 64 seconds (`HOLD`) while the gate opens.
   Mr. Okafor is bitten 50 seconds in.
 - **The harbour:** the flare is in the customs shed. Mr. Okafor then says goodbye and turns; without a visit he turns after 40 seconds.
-  Fire the flare on the jetty, hold for 60 seconds (`SIGNAL`), kill the last boss, and board the ferry. That is the ending.
+  Fire the flare on the jetty, hold for 74 seconds (`SIGNAL`) while the Drowned climb onto the jetty (`HARBOUR_CLIMBS`), kill The Undertow, and board the ferry. That is the ending.
 - A run continued from a checkpoint enters its step again: `Acts.enter` puts the right people in the right place.
+
+## The two bosses
+- **Mr. Pruitt** (`boss`) was the caretaker. Acts 1 to 3 are about him; people speak of him as he.
+- **The Undertow** (`hulk`) comes out of the harbour at the end of Act 5.
+
+## Scenes
+- `src/cutscene.ts` plays them, `src/scenes.ts` holds the shots. A scene has its own actors, so the run stands still and is
+  exactly as it was when it ends. `advanceStory` looks for a scene named after the step that begins; `opening` belongs to a new run.
+- They can be skipped, are not repeated when a checkpoint is continued, and are off under `?test` unless `&scenes=1` is given.
+
+## Talking
+- Spoken lines and the talk box are at the bottom of the screen. A question that has been asked is not offered again.
 
 ## Ammunition
 - Besides the boxes in the rooms, zombies in the story may drop 4 rounds or 2 shells (`DROPS`): Walkers 12 %, Runners 16 %, Brutes 50 %,

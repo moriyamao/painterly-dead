@@ -141,7 +141,7 @@ export class Cinema {
     if (this.on) this.skip();
     this.kept = { message: g.message, messageT: g.messageT, night: g.night };
     g.messageT = 0; g.wantFire = false; g.player.keys = {}; g.player.auto = null; g.bag = false; g.interactRelease();
-    g.acts.card = null;
+    g.acts.card = null; g.moves.stop(); g.moves.noGrab = true;
     this.name = name; this.list = list; this.n = -1; this.onEnd = onEnd; this.shake = 0;
     this.next();
     return true;
@@ -162,6 +162,7 @@ export class Cinema {
   private finish() {
     const g = this.g, end = this.onEnd;
     this.stage.clear(); this.shot = null; this.title = null; this.black = 0; this.onEnd = null; this.name = '';
+    g.moves.noGrab = false;
     g.message = this.kept.message; g.messageT = this.kept.messageT;
     g.setNight(this.kept.night); g.lookFrom(); g.sceneLight(1);
     g.player.camera.fov = 72; g.player.camera.updateProjectionMatrix(); g.player.syncCamera(0);
