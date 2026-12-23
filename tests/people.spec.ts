@@ -221,7 +221,7 @@ test('a follower keeps up over the stairs and back, opens doors, and never pins 
     out.walk = k.walkTo(...at(2, 24, 20), g); g.advance(6); out.there = k.state === 'idle' && Math.hypot(k.x - at(2, 24, 20)[0], k.z - at(2, 24, 20)[1]) < 0.4;
     // Bullets and the dead leave people alone.
     g.teleportPlayer(k.x - 2, 0, k.z); g.lookAt(k.x, k.z); g.attack(); g.advance(0.2); out.flinch = k.fright > 0.5; g.advance(2); out.unhurt = g.people.length === 3 && g.hits === 0;
-    g.syncBodies(); out.drawn = g.crowd.meshes.filter((m: any) => m.visible).length; g.teleportPlayer(...([90 + 20, 0, 20] as const)); g.syncBodies(); out.elsewhere = g.crowd.meshes.filter((m: any) => m.visible).length;
+    g.syncBodies(); out.drawn = g.crowd.meshes.filter((m: any) => m.visible).length; g.teleportPlayer(...([90 + 20, 0, 20] as const)); for (let i = 0; i < 4; i++) g.syncBodies(); out.elsewhere = g.crowd.meshes.filter((m: any) => m.visible).length;
     // All three at once: nobody stands in anybody else.
     g.teleportPlayer(...([at(2, 14, 20)[0], 0, at(2, 14, 20)[1]] as const)); g.people.forEach((q: any) => q.follow()); g.advance(25);
     out.crowd = g.people.every((q: any) => q.waiting && Math.hypot(q.x - p.x, q.z - p.z) < 3.5 && g.people.every((o: any) => o === q || Math.hypot(o.x - q.x, o.z - q.z) > 0.7));

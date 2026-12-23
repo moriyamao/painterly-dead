@@ -43,9 +43,9 @@ test('Act 4 on foot: the driver, the fuse, two people who turn, the gate and the
   // Ben turns in front of the player, then Carlo.
   expect(await walk(page, ...D(18, 17.6), 1)).toBeLessThan(30);
   const turned = await page.evaluate(() => {
-    const g = window.__game; let seen = 0, t = 0;
-    for (; t < 40; t += 0.25) { g.advance(0.25); seen = Math.max(seen, g.getState().people.filter((p: any) => p.turning > 0).length); if (g.getState().people.length === 5) break; }
-    const z = g.getState().zombies.filter((z: any) => z.was).map((z: any) => z.was).sort();
+    const g = window.__game, risen = new Set<string>(); let seen = 0, t = 0;
+    for (; t < 40; t += 0.25) { g.advance(0.25); seen = Math.max(seen, g.getState().people.filter((p: any) => p.turning > 0).length); for (const z of g.getState().zombies) if (z.was) risen.add(z.was); if (g.getState().people.length === 5) break; }
+    const z = [...risen].sort();   // the others may put one down before the second rises
     return { seen, t, z, step: g.getState().objective.step };
   });
   expect(turned.seen).toBeGreaterThan(0); expect(turned.t).toBeLessThan(30);
