@@ -9,9 +9,11 @@ import { HARBOUR_CLIMBS, HARBOUR_WAVES, HARBOUR_ZOMBIES } from './areas/harbour'
 import { STEPS, up } from './story';
 
 /** Seconds: when each push of the depot gate comes, when Mr. Okafor is bitten, and when the gate is up. */
-export const HOLD = { pushes: [2, 16, 30, 44], bite: 50, end: 64 };
+export const HOLD = { pushes: [2, 8, 14, 20], bite: 17, end: 26 };
 /** The same for the flare on the jetty. After `end` the last thing comes. */
-export const SIGNAL = { pushes: [4, 20, 36, 52], end: 74 };
+export const SIGNAL = { pushes: [4, 12, 22, 32], end: 40 };
+/** Seconds of quiet at the harbour before its crowd shows itself, if the flare has not been found first. */
+const QUIET_HARBOUR = 90;
 /** How long before Mr. Okafor turns if nobody goes to him. */
 const GOODBYE = 40;
 
@@ -38,6 +40,9 @@ export class Acts {
   /** Seconds into the present stand, for the gate and for the flare. */
   holdT = 0; private pushes = 0; private bitten = false;
   private scene = 0; private turnedT = 0; private waitT = 0; private ferryT = 0; private shutters = 0;
+  /** The harbour is quiet on arrival: its crowd waits for the flare, or for a while. */
+  private harbourQuiet = false; private quietT = 0;
+  private carloRan = false;
 
   constructor(private g: Game) {}
 
@@ -75,8 +80,8 @@ export class Acts {
     if (!fresh) return;
     g.messageT = 0;
     g.clearZombies();
-    // The depot is quiet until Nena has said what she needs.
-    if (place === HARBOUR) for (const [type, x, z] of HARBOUR_ZOMBIES) { const q = up(place, x, z); g.spawnZombie(type, q.x, q.z); }
+    // The depot is quiet until Nena has said what she needs, and the harbour until the flare is found.
+    if (place === HARBOUR) { this.harbourQuiet = true; this.quietT = 0; }
     const [x, z] = place === DEPOT ? DEPOT_AT.arrive : HARBOUR_AT.arrive, q = up(place, x, z);
     g.teleportPlayer(q.x, 0, q.z);
     g.player.yaw = place === DEPOT ? Math.PI : 0; g.player.pitch = 0; g.player.syncCamera(0);
@@ -92,6 +97,10 @@ export class Acts {
     if (n < at('depot')) return;
     const fresh = !resumed && (id === 'depot' || id === 'harbour');
     if (resumed || fresh) this.setScene(id, fresh);
+    if (resumed && id === 'harbour') { this.harbourQuiet = true; this.quietT = 0; }
+    // Past the flare, the yard is full: before this step saves, so a continued run has them too.
+    if (this.harbourQuiet && n > at('harbour')) this.wakeHarbour();
+    this.carloRan = false;
     this.holdT = this.pushes = this.waitT = this.turnedT = 0;
     this.gateOn = n >= at('hold'); this.lit = n >= at('signal'); this.hulkDead = n >= at('ferry');
     this.shutters = n >= at('leave') && n < at('harbour') ? 1 : 0;
@@ -177,6 +186,7 @@ export class Acts {
     const g = this.g, id = STEPS[g.step].id;
     if (at(id) < at('depot')) return;
     this.moveParts(dt);
+    if (id === 'harbour' && this.harbourQuiet && (this.quietT += dt) > QUIET_HARBOUR) this.wakeHarbour();
     if (id === 'turned') this.watchTurning(dt);
     else if (id === 'hold') this.stand(dt, HOLD.pushes, DEPOT);
     else if (id === 'signal') this.stand(dt, SIGNAL.pushes, HARBOUR);
@@ -184,6 +194,11 @@ export class Acts {
     else if (id === 'hulk' && g.boss?.state === 'dead' && !this.hulkDead) {
       this.hulkDead = true; g.audio.setBoss(false);
     } else if (id === 'ferry') this.boarding(dt);
+  }
+
+  private wakeHarbour() {
+    const g = this.g; this.harbourQuiet = false;
+    for (const [type, x, z] of HARBOUR_ZOMBIES) { const q = up(HARBOUR, x, z); if (Math.hypot(q.x - g.player.x, q.z - g.player.z) > 10) g.spawnZombie(type, q.x, q.z); }
   }
 
   /** Gates and ferry. */
@@ -211,11 +226,16 @@ export class Acts {
     if (ben && !ben.turning && (near('mechanic') < 14 && !g.sightBlocked(g.player.x, g.player.z, ben.x, ben.z) || this.turnedT > 25)) { g.turnPerson(ben); this.turnedT = 100; }
     if (this.turnedT >= 100) {
       if (before < 102 && this.turnedT >= 102) g.say('Ines: "Carlo, back! Get back from him!"', 4);
-      if (carlo && !carlo.bitten && this.turnedT >= 104.5) { carlo.bitten = true; g.say('Carlo: "He bit me! He bit me!"', 4); }
-      if (carlo && !carlo.turning && this.turnedT >= 107) g.turnPerson(carlo);
+      // Carlo is not bitten. He runs, out through the broken gate, and nobody sees him again.
+      if (carlo && !this.carloRan && this.turnedT >= 104.5) {
+        this.carloRan = true; carlo.hurry = 4.4;
+        const q = up(DEPOT, ...DEPOT_AT.breach); carlo.walkTo(q.x, q.z, g);
+        g.say('Carlo: "No. No, no, no. I can\'t. I\'m sorry!"', 4);
+      }
+      if (carlo && this.carloRan && this.turnedT >= 109) g.people = g.people.filter((k) => k !== carlo);
     }
   }
-  /** Both of them have turned and been dealt with. */
+  /** Ben has turned and been dealt with, and Carlo is gone. */
   get bothDown() {
     const g = this.g;
     return this.turnedT > 107 && !this.person('mechanic') && !this.person('conductor') && !g.zombies.some((z) => z.was && z.state !== 'dead');

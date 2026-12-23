@@ -63,11 +63,6 @@ export const STEPS: Step[] = [
     target: g => g.pointAt(PLACES.radio, 'Radio'), done: g => g.radioUsed,
   },
   {
-    id: 'hunt', act: 'The building wakes up', checkpoint: true,
-    text: () => '<b>Mr. Pruitt</b> is on this floor.',
-    target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, BIG) : null, done: g => g.superStage > 4,
-  },
-  {
     id: 'gather', act: 'The last bus', checkpoint: true,
     text: () => 'A bus is waiting at the transit office. Get the others from <b>flat 3B</b>.',
     target: g => g.pointAt(PLACES.refuge, 'Survivors'), done: g => g.escorting,
@@ -254,6 +249,8 @@ function armed(p: any): boolean {
 export function loadSave(): Save | null {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || 'null'), p = s?.player;
+    // The fight after the radio is gone. A run saved there carries on with the bus.
+    if (s?.step === 'hunt') { s.step = 'gather'; s.stage = 5; }
     const ok = s && s.v === 3 && Object.hasOwn(difficulty, s.mode) && STEPS.some(k => k.id === s.step && k.id !== 'done')
       && num(s.time) && s.time >= 0 && count(s.kills, s.shots, s.hits, s.headshots, s.fuel) && s.fuel <= 3
       && typeof s.power === 'boolean' && s.power === (s.step !== 'fuel')

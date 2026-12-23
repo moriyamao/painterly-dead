@@ -40,9 +40,9 @@ its parking lot, a gas station across the road and a park behind. Find **3 fuel 
 station kiosk, one in the park shed; the kiosk is locked and the shed is chained, so look for what opens them), carry them to the **generator** inside the condo (last door on the left of the corridor),
 then face **Mr. Pruitt**, the caretaker, in the stairwell lobby behind the red door at the far end of the corridor. Hurt him enough and he breaks
 through the blocked stairs. Follow him up through three more floors, find the **survivors in flat 3B** and talk to them, and get the
-radio on the fourth floor working. Then bring everybody down, hold the lobby until the bus is ready, finish it and run for it.
+radio on the fourth floor working. He comes looking for you on the way; get out of his way. Then bring everybody down, hold the lobby until the bus is ready, finish it and run for it.
 
-The bus takes you to the **depot**, where the gate is stuck and one of the people hiding there has a bite they are not telling you about, and
+The bus takes you to the **depot**, where the gate is stuck and one of the people hiding there is quietly settling his affairs, and
 then to the **harbour**, where a ferry only comes in if somebody gives it a signal, and **The Undertow** is waiting in the water.
 
 | Key | Action |

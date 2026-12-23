@@ -26,6 +26,9 @@ import { bagItems, NAMES } from './bag';
 import { Cinema } from './cutscene';
 import { bring, heightAt, floorAt, inCondo, outdoors, DEPOT, HARBOUR, OFFSET, CORE } from './floors';
 
+/** Storeys 1 and 2 (the way up and the floor of 3B) stay empty on the first climb, for at most this many seconds. */
+const QUIET_STOREYS = 2, QUIET_CLIMB = 150;
+
 export type Phase = 'title' | 'playing' | 'paused' | 'dead' | 'won';
 export type PickType = 'fuel' | 'health' | 'ammo' | 'board' | 'shotgun' | 'shells' | 'bottle' | 'bandage' | 'axe' | Item;
 interface Pickup { type: PickType; x: number; z: number; mesh: THREE.Group; taken: boolean; phase: number; y: number; /** Left by a zombie: how many rounds. Not kept in a save. */ drop?: number }
@@ -91,8 +94,10 @@ export class Game {
 
   fuelDelivered = 0; powerOn = false; powerT = 0;
   bossSpawned = false; bossDead = false; boss: Zombie | null = null;
-  /** The Super: 0 in the stairwell, 1 fled upstairs, 2 hunting on the second floor, 3 fled again, 4 on his own floor, 5 fled a third time, 6 the last fight. */
+  /** The Super: 0 in the stairwell, 1 fled upstairs, 2 hunting on the second floor, 3 fled again, 5 gone up to wait after the radio call, 6 the last fight. 4 is no longer used. */
   superStage = 0; private huntT = 0;
+  /** Upstairs enemies kept back so the first climb is quiet, and when they were kept. */
+  private held: { type: ZType; x: number; z: number }[] = []; private heldAt = 0;
   reachedRefuge = false; batteryAsked = false; radioUsed = false;
   escorting = false; inLobby = false; siegeT = 0; private pushes = 0; private runT = 0; private dawn = 0; private downT = 0;
   kills = 0; winT = -1; shots = 0; hits = 0; headshots = 0;
@@ -1016,14 +1021,27 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
 
   /** The upper storeys stay empty until the stairs are open. */
   private populateFloors() {
-    for (const f of PLANS) for (const z of f.zombies) { const at = up(f.level - 1, z.x, z.z); this.spawnZombie(z.type, at.x, at.z); }
+    for (const f of PLANS) if (f.level - 1 > QUIET_STOREYS) for (const z of f.zombies) { const at = up(f.level - 1, z.x, z.z); this.spawnZombie(z.type, at.x, at.z); }
     const q = up(3, 9, 20); this.spawnZombie('listener', q.x, q.z);
+    this.holdFloors();
+  }
+  /** The way up to 3B stays empty: only the dark, the doors and whatever the night does by itself. */
+  private holdFloors() {
+    this.held = PLANS.filter((f) => f.level - 1 <= QUIET_STOREYS).flatMap((f) => f.zombies.map((z) => ({ type: z.type, ...up(f.level - 1, z.x, z.z) })));
+    this.heldAt = this.time;
+  }
+  /** The building wakes up: once the errand starts, or after a while. Nobody appears right beside the player. */
+  private releaseFloors() {
+    const p = this.player;
+    for (const z of this.held) if (Math.hypot(z.x - p.x, z.z - p.z) > 8) this.spawnZombie(z.type, z.x, z.z);
+    this.held = [];
   }
 
   /** Theo's request. Called from the conversation. */
   askForBattery() {
     if (this.batteryAsked) return;
     this.batteryAsked = true;
+    this.releaseFloors();
     this.rouse([['walker', ...xz(up(1, 19, 20))], ['walker', ...xz(up(1, 10, 20))], ['brute', ...xz(up(1, 27, 20))]]);
   }
 
@@ -1032,10 +1050,10 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     if (!this.items.has('battery')) { this.say('No power. It needs a battery.', 4); return; }
     this.radioUsed = true;
     this.audio.powerUp();
-    this.superStage = 4;
-    this.callSuper(PLACES.hall.x, PLACES.hall.z, 0.6, 0.25).investigate(this.player.x, this.player.z);
+    // He hears it too, and goes up to his own floor to wait. The last meeting is in the lobby.
+    this.superStage = 5;
     this.advanceStory();
-    this.say('"...hear you. Yes. Transit office. One bus. How many are you? Hello?" Then keys, out in the corridor.', 7);
+    this.say('"...hear you. Yes. Transit office. One bus. How many are you? Hello?" Overhead, keys. Going up.', 7);
   }
 
   // ---- story steps and checkpoints ------------------------------------------------
@@ -1106,7 +1124,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     if (s.power) this.setPowerOn();
     this.batteryAsked = s.asked; this.superStage = s.stage;
     const at = (id: string) => this.step >= STEPS.findIndex((k) => k.id === id);
-    this.reachedRefuge = at('refuge'); this.radioUsed = at('hunt'); this.escorting = at('down'); this.inLobby = at('siege');
+    this.reachedRefuge = at('refuge'); this.radioUsed = at('gather'); this.escorting = at('down'); this.inLobby = at('siege');
     // Whoever is coming along is beside the player again, or at their post.
     if (this.escorting) for (const k of this.people) {
       const [x, z] = this.inLobby ? POSTS[k.id] : [p.x, p.z], spot = this.inLobby ? { x, z } : this.level.nav.randomNear(x, z, 2.5, this.rnd) ?? { x, z };
@@ -1114,8 +1132,8 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     }
     if (at('run')) { this.bossDead = this.bossSpawned = true; this.siegeT = SIEGE.end; }
     if (at('climb')) this.openStairs();
+    if (s.step === 'climb' || s.step === 'refuge') this.holdFloors();
     if (s.step === 'boss') this.callSuper(SPAWNS.boss.x, SPAWNS.boss.z, 1, 0.6);
-    else if (s.step === 'hunt') this.callSuper(PLACES.hall.x, PLACES.hall.z, 0.6, 0.25).investigate(p.x, p.z);
     else if (s.step === 'final') this.lastFight();
     else if (s.stage === 2) this.superStage = 3;            // he does not wait beside a checkpoint
     this.acts.enter(s.step, true);
@@ -1337,6 +1355,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
 
     for (const z of zs) if (z.state !== 'dead' && z.hp < z.maxHp * 0.5 && this.rnd() < dt * 3) this.vfx.drip(z.x, 1.1 * z.scale * z.lift, z.z);
     this.updateSuper(dt);
+    if (this.held.length && (this.items.has('flatkey') || this.items.has('battery') || this.time - this.heldAt > QUIET_CLIMB)) this.releaseFloors();
     if (!this.reachedRefuge && this.storey === 2 && p.x > OFFSET[2].x + 20 && p.z > OFFSET[2].z + 22.3) this.reachedRefuge = true;
     if (!this.waveMode) this.updateEscape(dt);
     this.advanceStory();
@@ -1474,7 +1493,6 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
       case 'refuge': this.askForBattery(); break;
       case 'battery': this.items.add('battery'); break;
       case 'radio': this.items.add('battery'); this.useRadio(); break;
-      case 'hunt': this.superGone(5); break;
       case 'gather': this.escorting = true; this.escort(true); break;
       case 'down': this.inLobby = true; for (const k of this.people) { k.put(...POSTS[k.id]); k.stay(); } break;
       case 'siege': this.siegeT = SIEGE.end; break;
