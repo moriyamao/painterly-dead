@@ -152,6 +152,10 @@ export class Acts {
 
   private hulkComes() {
     const g = this.g, q = up(HARBOUR, ...HARBOUR_AT.hulk);
+    // He is trouble enough: of the crowd still standing only the three furthest off stay. The scene hides it.
+    const rest = g.zombies.filter((z) => z.state !== 'dead' && floorAt(z.x, z.z) === HARBOUR).sort((a, b) => Math.hypot(b.x - g.player.x, b.z - g.player.z) - Math.hypot(a.x - g.player.x, a.z - g.player.z));
+    for (const z of rest.slice(3)) z.removed = true;
+    g.giveRounds(12);
     g.boss = g.spawnZombie('hulk', q.x, q.z);
     g.boss.investigate(g.player.x, g.player.z);
     g.audio.setBoss(true); g.audio.speak(g.boss, 'roar');
