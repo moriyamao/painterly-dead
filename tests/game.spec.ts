@@ -69,7 +69,7 @@ test('a spawned walker reaches the player and reduces health', async ({ page }) 
   expect(errors).toEqual([]);
 });
 
-test('walker melee is 10 damage per second', async ({ page }) => {
+test('walker melee is 12.5 damage per second', async ({ page }) => {
   await boot(page);
   await sandbox(page, false);
   const r = await page.evaluate(() => {
@@ -82,8 +82,8 @@ test('walker melee is 10 damage per second', async ({ page }) => {
     g.advance(4);
     return { h0, h1: g.getState().player.health };
   });
-  expect(r.h0 - r.h1).toBeGreaterThanOrEqual(35);
-  expect(r.h0 - r.h1).toBeLessThanOrEqual(45);
+  expect(r.h0 - r.h1).toBeGreaterThanOrEqual(43);
+  expect(r.h0 - r.h1).toBeLessThanOrEqual(57);
 });
 
 test('pistol and melee both reduce zombie hp; dead zombies are removed', async ({ page }) => {

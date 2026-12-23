@@ -170,7 +170,7 @@ test('every line can be reached in the script, is short, and leads somewhere', a
 
 test('what was talked about survives a checkpoint, and made-up flags are refused', async ({ page }) => {
   const errors = await boot(page);
-  for (const id of ['nurse', 'student']) { await visit(page, id); await page.evaluate(() => window.__game.interact()); await reply(page, id === 'nurse' ? 'holding up' : 'radio'); await leave(page); }
+  for (const id of ['nurse', 'student']) { await visit(page, id); await page.evaluate(() => window.__game.interact()); await reply(page, id === 'nurse' ? 'you okay' : 'radio'); await leave(page); }
   await page.evaluate(() => { const g = window.__game, k = g.getState().pickups.find((p: any) => p.type === 'key'); g.teleportPlayer(k.x, 0, k.z + 0.7); g.advance(0.1); });
   const said = (await state(page)).said;
   expect(said).toEqual(expect.arrayContaining(['nurse:met', 'nurse:self', 'student:met', 'student:plan']));
