@@ -211,9 +211,11 @@ export class Acts {
     const g = this.g, before = this.holdT; this.holdT += dt;
     if (this.pushes < pushes.length && this.holdT >= pushes[this.pushes]) {
       const n = this.pushes++, depot = place === DEPOT;
-      const crowd: ZType[] = [['walker', 'walker', 'walker', 'walker', 'runner'], ['walker', 'walker', 'walker', 'runner', 'runner', 'screamer'], ['walker', 'walker', 'walker', 'runner', 'runner', 'brute']][n] as ZType[];
+      const crowd: ZType[] = depot
+        ? ([['walker', 'walker', 'walker', 'runner'], ['walker', 'walker', 'screamer'], ['walker', 'walker', 'runner', 'brute']] as ZType[][])[n]
+        : ([['walker', 'walker', 'walker', 'walker', 'runner'], ['walker', 'walker', 'walker', 'runner', 'runner', 'screamer'], ['walker', 'walker', 'walker', 'runner', 'runner', 'brute']] as ZType[][])[n];
       crowd.forEach((type, i) => {
-        if (this.living() >= 15) return;
+        if (this.living() >= (depot ? 10 : 15)) return;
         const [x, z] = depot ? DEPOT_AT.breach : HARBOUR_WAVES[(i + n) % HARBOUR_WAVES.length], q = up(place, x, z);
         const p = g.level.nav.randomNear(q.x, q.z, depot ? 2 : 1.5, g.rnd) ?? q;
         g.spawnZombie(type, p.x, p.z).investigate(g.player.x, g.player.z);
@@ -268,7 +270,7 @@ export class Acts {
     };
     if (id === 'gate') return set(DEPOT, DEPOT_AT.panel, 2.2, 'E   Put the fuse in', () => { this.gateOn = true; });
     if (id === 'leave') return set(DEPOT, DEPOT_AT.board, 2.2, 'E   Get on the bus', () => { this.boarded = true; });
-    if (id === 'beacon') return set(HARBOUR, HARBOUR_AT.beacon, 2.4, 'E   Fire the flare', () => {
+    if (id === 'beacon') return set(HARBOUR, HARBOUR_AT.beacon, 3.2, 'E   Fire the flare', () => {
       this.lit = true; g.level.beacon!.visible = true; g.audio.gunshot();
       const q = up(HARBOUR, ...HARBOUR_AT.beacon); g.vfx.sparkle(q.x, 4.5, q.z, 3, 0.8, 0.4);
       g.emitNoise(q.x, q.z, 60, true);
