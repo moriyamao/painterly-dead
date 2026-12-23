@@ -19,7 +19,7 @@ export const SNEAK = { reach: 1.5, back: -0.5 };
  * Held by a Walker. It bites at once, again after `second`, and hardest when it has had its `time`. Every press of E is a push, and `pushes` of them
  * in time break the grip. A kick, or any hit that staggers or kills it, does so at once.
  */
-export const GRAB = { time: 1.6, second: 0.85, bites: [5, 4, 13], pushes: 5, slack: 0.9, again: 7, off: 0.76 };
+export const GRAB = { time: 1.6, second: 0.85, bites: [5, 4, 13], pushes: 5, slack: 0.9, again: 7, off: 0.98 };
 /** Too big to be thrown about or to burn well: The Super, and anything else as tough. */
 export const huge = (z: Zombie) => z.maxHp > 400;
 
@@ -89,7 +89,7 @@ export class Moves {
     // Face to face. With reduced motion the view stays where the player points it.
     if (p.tiltEnabled) {
       const want = Math.atan2(-dx, -dz);
-      p.yaw += Math.atan2(Math.sin(want - p.yaw), Math.cos(want - p.yaw)) * k; p.pitch += (0.02 + 0.03 * Math.sin(q.t * 13) - p.pitch) * k;
+      p.yaw += Math.atan2(Math.sin(want - p.yaw), Math.cos(want - p.yaw)) * k; p.pitch += (-0.13 + 0.03 * Math.sin(q.t * 13) - p.pitch) * k;
     }
     q.z.close(p.x + dx / d * GRAB.off, p.z + dz / d * GRAB.off, k, g);
     if (was < GRAB.second && q.t >= GRAB.second) { g.audio.speak(q.z, 'attack'); g.damagePlayer(GRAB.bites[1], q.z.x, q.z.z); }
