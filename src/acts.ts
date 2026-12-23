@@ -183,7 +183,7 @@ export class Acts {
     if (this.scene === HARBOUR && ferry) {
       ferry.visible = id === 'ferry' || id === 'done';
       const k = Math.min(1, this.ferryT / 9), far = (1 - k) * (1 - k);
-      ferry.position.z = -46 * far;
+      ferry.position.z = HARBOUR_AT.jetty.z0 - 46 * far;
     }
   }
 

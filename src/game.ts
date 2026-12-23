@@ -13,7 +13,7 @@ import { PLANS } from './condo/plan';
 import { newRun, upgrades, type difficulty } from './progression';
 import { Acts, type Use } from './acts';
 import { DEPOT_PICKUPS, DEPOT_ZOMBIES } from './areas/depot';
-import { HARBOUR_PICKUPS, HARBOUR_ZOMBIES } from './areas/harbour';
+import { HARBOUR_FLARE_Y, HARBOUR_PICKUPS, HARBOUR_ZOMBIES } from './areas/harbour';
 import { DEPOT_AT, HARBOUR_AT } from './areas/spots';
 import { STEPS, LOCKS, NOTES, ITEMS, PLACES, SIEGE, POSTS, GUARD, up, type Save, type Item, type Note } from './story';
 import { PeopleBatch, spawnPeople, type Person } from './people';
@@ -155,7 +155,7 @@ export class Game {
     this.addPickup('battery', PLACES.battery.x, PLACES.battery.z, 0.4);
     const put = (place: number, list: readonly (readonly [string, number, number, number])[]) => { for (const [type, x, z, y] of list) { const q = up(place, x, z); this.addPickup(type as PickType, q.x, q.z, y); } };
     put(DEPOT, [...DEPOT_PICKUPS, ['fuse', ...DEPOT_AT.fuse, 1.2], ['axe', ...DEPOT_AT.axe, 1.1], ['bottle', ...DEPOT_AT.bottles, 1.2], ['bandage', ...DEPOT_AT.bandages, 0.5]]);
-    put(HARBOUR, [...HARBOUR_PICKUPS, ['flare', ...HARBOUR_AT.flare, 1.1]]);
+    put(HARBOUR, [...HARBOUR_PICKUPS, ['flare', ...HARBOUR_AT.flare, HARBOUR_FLARE_Y + 0.12]]);
   }
 
   // ---- callbacks shared with zombies / player ------------------------------

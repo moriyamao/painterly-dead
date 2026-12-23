@@ -75,7 +75,7 @@ test('Act 5 on foot: the flare, Mr. Okafor, the jetty, the last thing and the fe
   const errors = await boot(page);
   await to(page, 'harbour');
   await page.evaluate(() => { window.__game.killAllZombies(); window.__game.advance(2.5); });
-  expect(await walk(page, ...H(6.2, -4), 1.2)).toBeLessThan(60);
+  expect(await walk(page, ...H(6.2, -3.6), 1)).toBeLessThan(60);
   await page.evaluate(() => { const g = window.__game, k = g.getState().pickups.find((p: any) => p.type === 'flare'); if (k) { g.botWalkTo(k.x, k.z); g.advance(2); } });
   let s = await state(page);
   expect(s.player.items).toContain('flare'); expect(s.objective.step).toBe('goodbye');
