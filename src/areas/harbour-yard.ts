@@ -141,19 +141,6 @@ export function buildRoadEnd(L: Level) {
   pallet(L, 0.8, 30.05, 'empty', 2, 'z');
 }
 
-/**
- * Stand-in for the minibus that brought everybody, nose to the east. To be replaced by one call:
- * `minibus(L, cx, cz)` from interiors/bus.ts. Hit box included.
- */
-export function parkBus(L: Level, cx: number, cz: number) {
-  const k = L.kit, W = 6.2, D = 2.2, CREAM = 0xb9ae8c, DARK = 0x15191c;
-  L.solid(cx - W / 2, cx + W / 2, 2.6, cz - D / 2, cz + D / 2);
-  k.box(cx, 0.22, cz, W - 0.1, 0.2, D - 0.2, DARK); k.box(cx, 0.4, cz, W, 0.72, D, 0x2f5146, 'grunge'); k.box(cx, 1.12, cz, W + 0.02, 0.07, D + 0.02, CREAM);
-  k.box(cx, 1.19, cz, W - 0.04, 0.86, D - 0.06, 0x1c2a33); k.box(cx, 2.05, cz, W, 0.38, D, CREAM, 'grunge');
-  for (const u of [-3.05, -1.9, -0.7, 0.5, 1.6, 3.05]) for (const s of [-1, 1]) k.box(cx + u, 1.17, cz + s * 1.08, 0.1, 0.9, 0.06, CREAM, 'grunge');
-  for (const u of [-1.95, 1.35]) for (const s of [-1, 1]) k.add(new THREE.CylinderGeometry(0.4, 0.4, 0.24, 14).rotateX(Math.PI / 2), cx + u, 0.4, cz + s * 1.02, DARK, 'grunge');
-}
-
 /** Dark town behind the fences to the west and south: a few lit windows, no more. */
 export function buildTown(L: Level) {
   const wall = L.kit, B = [[-14, 6, 12, 11, 9], [-15, 20, 14, 12, 13], [-16, 36, 14, 16, 8], [-13, -4, 10, 7, 7], [-34, 12, 16, 26, 20], [-6, 52, 16, 12, 12], [12, 50, 14, 10, 9], [28, 53, 15, 13, 15], [42, 50, 10, 9, 6], [8, 68, 24, 12, 22], [36, 70, 18, 12, 18]];

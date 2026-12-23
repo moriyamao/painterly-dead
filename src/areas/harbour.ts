@@ -5,7 +5,8 @@ import type { ZType } from '../zombies';
 import { HARBOUR } from '../floors';
 import { HARBOUR_AT } from './spots';
 import { glow, lamp } from './harbour-parts';
-import { buildRoadEnd, buildTown, buildYard, parkBus } from './harbour-yard';
+import { minibus } from '../interiors/bus';
+import { buildRoadEnd, buildTown, buildYard } from './harbour-yard';
 import { buildShed, FLARE_Y } from './harbour-shed';
 import { buildFerry, buildJetty, buildQuay, buildWater } from './harbour-quay';
 
@@ -33,7 +34,7 @@ export function buildHarbour(L: Level) {
   L.box(-60, 0, -2.2, -0.02, -10, 90, mat(0x3a3e40, 'grunge'), false); L.box(0, 70, -2.2, -0.02, 36, 90, mat(0x3a3e40, 'grunge'), false);
   buildWater(L); buildTown(L);
   buildRoadEnd(L); buildYard(L, warm, red, lit, alarm);
-  const { bus } = HARBOUR_AT; parkBus(L, (bus.x0 + bus.x1) / 2, (bus.z0 + bus.z1) / 2);
+  const { bus } = HARBOUR_AT; minibus(L, (bus.x0 + bus.x1) / 2, (bus.z0 + bus.z1) / 2);
   buildShed(L, warm, lit);
   buildQuay(L, warm, red, lit, alarm); buildJetty(L, warm, red, lit, alarm); buildFerry(L);
   glow(L.group, lamp(0xfff0c8, 0xffe2a8, 1.7), lit); glow(L.group, lamp(0x8a2018, 0xff2a18, 1.6), alarm);

@@ -14,7 +14,7 @@ export const NEWCOMERS: Record<'driver' | 'mechanic' | 'conductor' | 'cleaner', 
     name: 'Nena',
     meet: () => ['Hi. Nena. Sorry about the driving, there was a guy on the windshield for half of it.'],
     remarks: [
-      { id: 'fuse', when: (g) => g.items.has('fuse') && !from(g, 'hold'), say: 'You found one? Great. The panel\'s in the control room, last door on the right.' },
+      { id: 'fuse', when: (g) => g.items.has('fuse') && !from(g, 'hold'), say: 'You found one? Great. The panel\'s in the control room, that\'s the door next to the gate that\'s stuck.' },
       { id: 'water', when: (g) => from(g, 'harbour'), say: 'So this is as far as the bus goes. The bridge is blocked, I can see it from here.' },
     ],
     hello: ['Hey. We good?', 'I\'m not leaving anybody behind, don\'t worry.', 'Yeah, what\'s up?'],
@@ -28,7 +28,7 @@ export const NEWCOMERS: Record<'driver' | 'mechanic' | 'conductor' | 'cleaner', 
     nodes: {
       gate: { say: (g) => from(g, 'harbour')
         ? ['There\'s a ferry that still runs. My cousin works on it. He only comes in if somebody gives him a signal.', 'We need a flare. They keep them in the customs shed, straight up through the containers.']
-        : ['We drove in the back, and the front gate won\'t open. No power on it, the fuse is gone.', 'There should be spare ones in the workshop. That\'s the first door on the left. I\'d go, but I heard something in there.'] },
+        : ['We drove in the back, and the front gate won\'t open. No power on it, the fuse is gone.', 'There should be spare ones in the workshop. That\'s the last door, by the gate we came in. I\'d go, but I heard something in there.'] },
       gateAgain: { say: (g) => [from(g, 'harbour') ? 'Get a flare from the customs shed, then fire it from the tower on the jetty.'
         : g.items.has('fuse') ? 'Put the fuse in the panel. It\'s in the control room.' : 'Fuse from the workshop, then the panel in the control room. Then we\'re out of here.'] },
       who: { say: (g) => from(g, 'gate') ? ['Ben was the mechanic. Carlo sold the tickets. I worked with them for six years.', 'I don\'t want to talk about it right now.']
@@ -74,8 +74,8 @@ export const NEWCOMERS: Record<'driver' | 'mechanic' | 'conductor' | 'cleaner', 
     nodes: {
       ben: { say: ['I don\'t know. He\'s sweating a lot and he won\'t let anyone look at his arm.', 'I\'ll keep an eye on him.'] },
       benAgain: { say: ['I\'ll stay with him, don\'t worry.'] },
-      loot: { say: ['There\'s an axe in the locker room, on the wall. And I put some bottles on the counter there. They burn really well.'] },
-      lootAgain: { say: ['The axe is in the locker room. The bottles are on the counter.'] },
+      loot: { say: ['There\'s an axe in the locker room, on the wall. And there are some bottles on the counter here. They burn really well.'] },
+      lootAgain: { say: ['The axe is in the locker room. The bottles are here on the counter.'] },
       self: { say: ['I was just covering a shift for somebody. One day! I\'m not even supposed to be here.'] },
       selfAgain: { say: ['Covering a shift. Never again.'] },
     },

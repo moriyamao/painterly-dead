@@ -35,7 +35,7 @@ test('Act 4 on foot: the driver, the fuse, two people who turn, the gate and the
   await page.evaluate(() => { const g = window.__game, k = g.getState().people.find((p: any) => p.id === 'driver'); g.killAllZombies(); g.teleportPlayer(k.x, 0, k.z + 1.4); g.lookAt(k.x, k.z, 1.6); g.advance(0.2); g.interact(); g.choose(-1);
     g.choose(g.getState().talk.replies.findIndex((r: string) => r.includes('do we do now'))); g.choose(-1); g.choose(g.getState().talk.replies.length - 1); g.advance(0.2); });
   expect((await state(page)).objective.step).toBe('fuse');
-  expect(await walk(page, ...D(5, 32), 1)).toBeLessThan(40);
+  expect(await walk(page, ...D(5, 31.8), 1)).toBeLessThan(40);
   await page.evaluate(() => { const g = window.__game, k = g.getState().pickups.find((p: any) => p.type === 'fuse'); if (k) { g.botWalkTo(k.x, k.z); g.advance(2); } });
   s = await state(page);
   expect(s.player.items).toContain('fuse');

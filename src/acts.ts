@@ -178,6 +178,7 @@ export class Acts {
       if (id === 'hold') this.shutters = Math.min(0.92, this.holdT / HOLD.end);
       gates.east.position.y = this.shutters * 3.6;
       const burst = id === 'hold' && this.pushes > 0 || at(id) > at('hold');
+      gates.east.userData.bus.visible = at(id) >= at('hold');
       gates.west.userData.burst.visible = burst; gates.west.userData.shut.visible = !burst;
     }
     if (this.scene === HARBOUR && ferry) {
