@@ -43,7 +43,7 @@ pull request and is played before the next one starts.
 - **Quiet climb:** the enemies on the second and third floors (storeys 1 and 2) are held back until the survivors send the player on the errand,
   the spare key or the battery is taken, or 150 seconds pass (`QUIET_STOREYS`, `QUIET_CLIMB` in `src/game.ts`). The way up to 3B belongs to the dark and to `src/dread.ts`.
 - **Errand:** survivors in 3B, spare key in 2B, battery in 2C, radio in 4A. Taking the battery brings Mr. Pruitt down:
-  he hunts for up to a minute, or until he is at 40 %. This is the meeting to get away from, not to win. Using the radio sends him up to his own floor to wait; there is no fight there.
+  he hunts for up to 40 seconds (`CHASE`), or until he is at 40 %. His keys jingle wherever he walks, and he mutters what a caretaker says (`MUTTERS`). This is the meeting to get away from, not to win. Using the radio sends him up to his own floor to wait; there is no fight there.
 - One boss exists at a time. `superStage` says where he is in the story, and `least` is the health at which he leaves.
 
 ## Act 3

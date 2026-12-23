@@ -141,7 +141,7 @@ export const TALKS: Record<PersonId, Script> = {
       { id: 'power', met: true, when: (g) => g.powerOn, say: 'The fridge is humming again. Best sound I have ever heard, and I\'ve heard a lot of sounds.' },
       { id: 'hurt', met: true, when: (g) => hurt(g, 35), say: 'Ines? Ines! Okay, nobody panic. I\'m panicking. Ines!' },
     ],
-    hello: ['Still nothing on the radio. Just hiss. Nice hiss, though.', 'Oh. You. My heart.', 'Shh. Listen. No. Nothing. I thought I heard keys.'],
+    hello: ['The radio\'s on the emergency loop. "Stay indoors. Do not travel." Same lady, every ten minutes.', 'The army channel stopped an hour ago. Mid-sentence. Just gone.', 'Shh. Listen. No. Nothing. I thought I heard keys.'],
     asides: [
       { text: 'I cut the shed open with your bolt cutters.', to: 'chain', when: (g) => shedCut(g) },
       { text: 'I have the bolt cutters you borrowed.', to: 'cutters', when: (g) => g.items.has('cutters') && !shedCut(g) },

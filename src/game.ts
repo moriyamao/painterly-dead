@@ -28,6 +28,18 @@ import { bring, heightAt, floorAt, inCondo, outdoors, DEPOT, HARBOUR, OFFSET, CO
 
 /** Storeys 1 and 2 (the way up and the floor of 3B) stay empty on the first climb, for at most this many seconds. */
 const QUIET_STOREYS = 2, QUIET_CLIMB = 150;
+/** Seconds Mr. Pruitt hunts the second floor before he gives up. Chases stay short. */
+const CHASE = 40;
+/** What the caretaker still says on his rounds. */
+const MUTTERS = ['Residents only. Residents only after ten.', 'Who moved the furniture? Who moved my furniture?', '3B. Not returned. Not returned.', 'Lights out. Everybody in. Everybody in.', 'I have a key. I have a key for every door.', 'No running in the halls.'];
+/** What each of them says when the player is badly hurt. */
+const WORRY: Partial<Record<PersonId, string>> = {
+  nurse: 'You\'re losing blood. Get behind me, now.',
+  student: 'You don\'t look good. Like, really, really don\'t.',
+  groundskeeper: 'Easy. Breathe. I have you.',
+  driver: 'Don\'t you dare die on my route.',
+  cleaner: 'Oh, dear. Sit down the second this is over.',
+};
 
 export type Phase = 'title' | 'playing' | 'paused' | 'dead' | 'won';
 export type PickType = 'fuel' | 'health' | 'ammo' | 'board' | 'shotgun' | 'shells' | 'bottle' | 'bandage' | 'axe' | Item;
@@ -98,6 +110,8 @@ export class Game {
   superStage = 0; private huntT = 0;
   /** Upstairs enemies kept back so the first climb is quiet, and when they were kept. */
   private held: { type: ZType; x: number; z: number }[] = []; private heldAt = 0;
+  /** Mr. Pruitt's keys and voice while he is about, and when a survivor may next call out about the player's wounds. */
+  private jingleT = 0; private mutterT = 6; private muttered = 0; private worryAt = 0;
   reachedRefuge = false; batteryAsked = false; radioUsed = false;
   escorting = false; inLobby = false; siegeT = 0; private pushes = 0; private runT = 0; private dawn = 0; private downT = 0;
   kills = 0; winT = -1; shots = 0; hits = 0; headshots = 0;
@@ -795,7 +809,8 @@ export class Game {
 
   private updateSuper(dt: number) {
     const b = this.boss, p = this.player;
-    if (this.superStage === 2 && b && b.state !== 'flee') { this.huntT += dt; if (this.huntT > 60) this.superFlees(); }
+    if (b && b.type === 'boss' && b.state !== 'dead') this.voiceSuper(b, dt);
+    if (this.superStage === 2 && b && b.state !== 'flee') { this.huntT += dt; if (this.huntT > CHASE) this.superFlees(); }
     // At the end he always knows where the player went.
     if (this.superStage === 6 && b && (b.state === 'wander' || b.state === 'investigate') && Math.floor(this.time / 2) !== Math.floor((this.time - dt) / 2)) b.investigate(p.x, p.z);
     if (!b || b.state !== 'flee') return;
@@ -811,6 +826,26 @@ export class Game {
       }
       if (floorAt(b.x, b.z) > 0 || this.huntT > 32) this.superGone(1);
     } else if (floorAt(b.x, b.z) === 2 || this.huntT > 20) this.superGone(this.superStage + 1);
+  }
+
+  /** He is still the caretaker. His keys say where he is, never where he is not, and he says what he always said. */
+  private voiceSuper(b: Zombie, dt: number) {
+    const p = this.player;
+    if ((this.jingleT -= dt) <= 0) { this.jingleT = 2.2; this.audio.play('keys', b.x, b.z, { gain: 0.45, max: 30, spare: 4 }); }
+    if ((this.mutterT -= dt) > 0 || this.messageT > 0 || Math.hypot(b.x - p.x, b.z - p.z) > 22) return;
+    this.mutterT = 10 + this.rnd() * 6;
+    this.say(`Mr. Pruitt: "${MUTTERS[this.muttered++ % MUTTERS.length]}"`, 3.2);
+  }
+  /** Badly hurt with somebody beside you: the nearest of them says so, in their own way, now and then. */
+  private worry() {
+    const p = this.player;
+    if (p.dead || p.health >= 30 || this.time < this.worryAt || this.messageT > 0) return;
+    let best: Person | null = null, d = 12;
+    for (const k of this.people) { const e = Math.hypot(k.x - p.x, k.z - p.z); if (!k.turning && WORRY[k.id] && e < d) { best = k; d = e; } }
+    if (!best) return;
+    this.worryAt = this.time + 40;
+    this.say(`${nameOf(best.id)}: "${WORRY[best.id]}"`, 3.4);
+    best.speak();
   }
 
   private superGone(stage: number) {
@@ -1355,6 +1390,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
 
     for (const z of zs) if (z.state !== 'dead' && z.hp < z.maxHp * 0.5 && this.rnd() < dt * 3) this.vfx.drip(z.x, 1.1 * z.scale * z.lift, z.z);
     this.updateSuper(dt);
+    if (!this.waveMode && this.people.length) this.worry();
     if (this.held.length && (this.items.has('flatkey') || this.items.has('battery') || this.time - this.heldAt > QUIET_CLIMB)) this.releaseFloors();
     if (!this.reachedRefuge && this.storey === 2 && p.x > OFFSET[2].x + 20 && p.z > OFFSET[2].z + 22.3) this.reachedRefuge = true;
     if (!this.waveMode) this.updateEscape(dt);
