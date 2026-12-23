@@ -52,6 +52,7 @@ const FX = {
   smoke: { grav: -0.3, drag: 2.5 },
   chunk: { stick: true, stretch: 0.08 },
   drop: { stick: true, stretch: 0.03 },
+  bile: { stick: true, stretch: 0.05, drag: 0.8 },
   dust: { grav: 0.4, drag: 2 },
   glint: { glow: true, grav: 2, drag: 1.5 },
   generator: { glow: true, stretch: 0.05, drag: 0.3 },
@@ -234,6 +235,17 @@ export class Vfx {
   /** Sea water running off something. */
   water(x: number, y: number, z: number) {
     this.spawn(x, y, z, 0, -0.4, 0, 1, rnd(0.03, 0.055), 0.2, 0.3, 0.32, FX.drop);
+  }
+  /** Thick yellow-green stuff, `n` drops thrown about at up to `speed`. */
+  bile(x: number, y: number, z: number, n: number, speed: number) {
+    for (let i = 0; i < Math.max(1, n * quality.density); i++) {
+      const a = Math.random() * Math.PI * 2, s = rnd(0.2, 1) * speed, v = rnd(0.6, 1.1);
+      this.spawn(x + rnd(-0.1, 0.1), y + rnd(-0.1, 0.1), z + rnd(-0.1, 0.1), Math.cos(a) * s, rnd(0, 0.9) * speed, Math.sin(a) * s, rnd(0.7, 1.4), rnd(0.04, 0.09), 0.4 * v, 0.44 * v, 0.12 * v, FX.bile);
+    }
+  }
+  /** Something heavy going into the sea, or coming out of it. */
+  splash(x: number, y: number, z: number, n: number) {
+    for (let i = 0; i < n * quality.density; i++) { const a = Math.random() * Math.PI * 2, s = rnd(0.4, 1.8); this.spawn(x + Math.cos(a) * 0.3, y, z + Math.sin(a) * 0.3, Math.cos(a) * s, rnd(2, 5.5), Math.sin(a) * s, rnd(0.6, 1.1), rnd(0.05, 0.12), 0.42, 0.5, 0.5, FX.drop); }
   }
   /** A ring of spray and grit racing out along the floor, drawn anew each frame at its present radius. */
   ring(x: number, z: number, r: number, open: (x: number, z: number) => boolean) {
