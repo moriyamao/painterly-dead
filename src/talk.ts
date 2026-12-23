@@ -242,6 +242,23 @@ export const TALKS: Record<PersonId, Script> = {
       selfAgain: { say: ['My wife, yes. She\'s with her sister. I\'m sure they\'re fine.'] },
     },
   },
+  // Placeholders until the story writes them.
+  driver: {
+    name: 'Nena', meet: () => ['I\'m Nena. I drive the bus.'], remarks: [], hello: ['Hello again.'], asides: [], bye: 'Bye.',
+    topics: [{ text: 'What now?', to: 'plan' }], nodes: { plan: { say: ['Stay close.'] } },
+  },
+  mechanic: {
+    name: 'Ben', meet: () => ['Ben. I fix things.'], remarks: [], hello: ['What is it?'], asides: [], bye: 'Bye.',
+    topics: [{ text: 'What now?', to: 'plan' }], nodes: { plan: { say: ['Stay close.'] } },
+  },
+  conductor: {
+    name: 'Carlo', meet: () => ['Hi. I\'m Carlo.'], remarks: [], hello: ['Hey.'], asides: [], bye: 'Bye.',
+    topics: [{ text: 'What now?', to: 'plan' }], nodes: { plan: { say: ['Stay close.'] } },
+  },
+  cleaner: {
+    name: 'Joy', meet: () => ['I\'m Joy.'], remarks: [], hello: ['Hello.'], asides: [], bye: 'Bye.',
+    topics: [{ text: 'What now?', to: 'plan' }], nodes: { plan: { say: ['Stay close.'] } },
+  },
 };
 
 /** The flag set by something with a memory: a topic, an aside or a remark. */

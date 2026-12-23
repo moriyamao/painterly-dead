@@ -1,9 +1,10 @@
 import type { Game } from './game';
-import type { ZType } from './zombies';
+import { WORN, type ZType } from './zombies';
 import { difficulty } from './progression';
 import { SHOTGUN, type WeaponId } from './player';
 import { knownFlag } from './talk';
 import { OFFSET } from './floors';
+import type { PersonId } from './people';
 
 /** A place on an upper storey: 1 is the second floor. Coordinates are those of the plan. */
 export const up = (storey: number, x: number, z: number) => ({ x: x + OFFSET[storey].x, z: z + OFFSET[storey].z });
@@ -166,10 +167,10 @@ export interface Save {
   /** What has been talked about, as flags of src/talk.ts. */
   said: string[];
   doors: { name: string; open: boolean; barricaded: boolean; locked: boolean; tried: boolean }[];
-  zombies: { type: ZType; x: number; z: number; hp: number; pink?: true }[];
+  zombies: { type: ZType; x: number; z: number; hp: number; pink?: true; /** Who it used to be. */ was?: PersonId }[];
 }
 
-const KEY = 'pd.save', TYPES = ['walker', 'runner', 'brute'];
+const KEY = 'pd.save', TYPES = ['walker', 'runner', 'brute', 'screamer'];
 const num = (...n: unknown[]) => n.every(v => typeof v === 'number' && Number.isFinite(v));
 const count = (...n: unknown[]) => n.every(v => Number.isSafeInteger(v) && (v as number) >= 0);
 
@@ -193,7 +194,8 @@ export function loadSave(): Save | null {
       && s.read.every((k: unknown) => NOTES.some(n => n.id === k))
       && Array.isArray(s.said) && s.said.every(knownFlag) && new Set(s.said).size === s.said.length
       && s.doors.every((d: any) => typeof d.name === 'string' && [d.open, d.barricaded, d.locked, d.tried].every(b => typeof b === 'boolean'))
-      && s.zombies.length <= 60 && s.zombies.every((z: any) => TYPES.includes(z.type) && num(z.x, z.z, z.hp) && z.hp > 0 && (z.pink === undefined || z.pink === true));
+      && s.zombies.length <= 60 && s.zombies.every((z: any) => TYPES.includes(z.type) && num(z.x, z.z, z.hp) && z.hp > 0 && (z.pink === undefined || z.pink === true)
+        && (z.was === undefined || (typeof z.was === 'string' && Object.hasOwn(WORN, z.was) && WORN[z.was as PersonId].type === z.type)));
     return ok ? s : null;
   } catch { return null; }
 }
