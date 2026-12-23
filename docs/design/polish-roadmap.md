@@ -61,3 +61,24 @@ Run the complete build and browser suite on the candidate head. Play Easy, Norma
 - Keep reinforcements until boarding for the control. The alternate ending test in the pacing sheet can remove new arrivals separately. No expansion beyond the ferry.
 - Reject compulsory personal-item collection. Validate a tiny remembered choice before introducing any additional saved variable.
 - Defer production voice work and true per-object brush freezing. Human tests decide whether the quieter cut, the withheld doorway reveal and the final pause read as intended.
+
+## Local review log
+
+The audits describe the release at `3422a3b`. This log records subsequent work on `codex/campaign-direction`. Cards 0B and 0C are separate local commits in the isolated review worktree. Neither is approved for release.
+
+| Review | Change | Evidence and decision |
+|---|---|---|
+| 0A · 3422a3b → 4d754a3 | Set direction and catalogue the release before editing gameplay. | Build passed. Checked the five documents, 22 local links, table structure and 25 story steps. Historical design references retained. |
+| 0B · 4d754a3 → 51a7e72 | Carlo → Nena on dive two. Theo arrives driving and hands off to Nena. Correct stale post-turn advice and change the lobby prompt from barricading the exit to watching the corridor and stairs. | Build passed. Edge passed 22 tests in act3, dread, later and people. The added regression forces both dives and asserts Theo then Nena. Keep for review. No balance changes. |
+| 0C · 51a7e72 → 3d32602 | Replace the four-hour cut with Monday evening to Thursday night. Update shop times and witness accounts. Hold on the tenant hearing keys instead of showing a kill. | Build passed. Edge passed 23 tests in act2, people, scenes and story. Five people tests repeat from 0B. All nine films complete and skip in the suite. A separate muted skip 7.2 seconds into the entrance shot showed the key caption and one actor, then returned to playing with the front door shut. Retain as a comparison cut until tested with viewers. |
+
+Used a temporary Edge config on isolated localhost port 5392 with one worker. The first config failed to load because Node refused TypeScript inside node_modules. The JavaScript runner loaded. Vite still warns about a large bundle. No full suite or unassisted campaign run in this review.
+
+**Matched entrance sample.** Edge on Intel Iris Xe D3D11, Medium 1280×720, test mode with films enabled, brush boil off. On the penultimate opening shot advance 7.2 seconds, warm 15 draws, then advance one 60 Hz tick and draw per animation frame for 72 frames. At 8.417 seconds compare the same camera. Local captures are pd-entrance-before.png and pd-entrance-after.png beside the worktree.
+
+| Shot | Mean interval | Median | p95 | Last draw calls | Last triangles | Staged actors |
+|---|---:|---:|---:|---:|---:|---:|
+| Release | 16.669 ms | 16.7 ms | 16.8 ms | 205 | 598,209 | 2 |
+| Closed door | 16.668 ms | 16.7 ms | 16.8 ms | 202 | 597,057 | 1 |
+
+Frame intervals are refresh limited here. No meaningful speed difference is established. Test sustained play separately. The revised caption fits at 720p. The tenant has his back to us and still uses the conductor model. Ask first-time viewers if they confuse him with Carlo, whether the hold feels stalled and what they heard. If confusion persists, trial a small change in pose or wardrobe before approving the shot. Keep the textual chronology if the staging needs revision. Next work is 0D, followed by the single Blackout route in 1A.
