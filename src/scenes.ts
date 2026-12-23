@@ -22,7 +22,7 @@ export const SCENES: Record<string, Shot[]> = {
   opening: [
     { // An ordinary evening. One of them is not walking right.
       secs: 7, place: 0, night: 0.9, light: 2.6, fadeIn: 1.4, from: [-13.2, 1.7, 41], to: [-12.6, 1.9, 37.5], look: [-9, 1.4, 22], fov: 50,
-      title: { name: 'Marrow Court', when: '6:40 in the evening' }, titleAt: 0.8,
+      title: { name: 'Marrow Court', when: 'Monday, 6:40 pm' }, titleAt: 0.8,
       start: (s) => {
         s.go(s.person('cleaner', -10.6, 22, N, 0.6), 1.5, [-10.9, 36]); s.go(s.person('conductor', -11.5, 21.6, N, 0.45), 1.5, [-11.8, 36]);
         s.go(s.person('driver', -4.6, 34, S, 0.55), 1.4, [-4.6, 20]); s.go(s.person('student', -16.8, 18, N, 0.3), 1.6, [-19.6, 27], [-19.6, 40]);
@@ -87,21 +87,17 @@ export const SCENES: Record<string, Shot[]> = {
     },
     { // Home, nearly.
       secs: 9.4, place: 0, night: 0.3, light: 6, from: [-4.6, 1.35, 18.2], to: [-2.4, 1.3, 18.9], look: [2, 1.3, 20.1], fov: 50, fadeOut: 0.35,
-      start: (s) => { swing(s, 0); extra = [s.person('conductor', -9, 23.6, E, 0.9)]; extra[0].mood = 'flee'; s.go(extra[0], 4.4, [-3, 20.4], [1.15, 20.05]); extra[0].face = E; extra.push(s.zombie('boss', 5.4, 20, W)); },
-      tick: (s, t) => {
-        const man = extra[0], big = extra[1];
+      start: (s) => { swing(s, 0); extra = [s.person('conductor', -9, 23.6, E, 0.9)]; extra[0].mood = 'flee'; s.go(extra[0], 4.4, [-3, 20.4], [1.15, 20.05]); extra[0].face = E; },
+      tick: (s) => {
+        const man = extra[0];
         if (s.cue(2.6)) { man.mood = 'bang'; s.g.say('Man: "Mr. Pruitt! Open up! It\'s me, from 2D!"', 3); }
         for (const k of [2.7, 3, 3.3, 3.6, 4.4, 4.7]) if (s.cue(k)) { const q = s.at(2, 20); s.g.audio.pound(q.x, q.z); }
-        if (s.cue(5.1)) { s.sound('keys', 3, 20, 1); man.mood = ''; }
-        if (t > 5.7) swing(s, Math.min(1, (t - 5.7) / 1.1));
-        if (s.cue(5.8)) s.g.say('Man: "Oh, thank God. Mr. Pruitt? ...Mr. Pruitt?"', 2.8);
-        if (s.cue(6.4)) { s.go(big, 1.3, [2.9, 20]); big.duck = 1; }
-        if (s.cue(8)) { big.act = 'bite'; man.mood = 'held'; s.g.audio.speak(big.who as never, 'roar'); s.go(man, 0.8, [0.5, 20]); }
-        if (s.cue(8.9)) { s.blood(1.2, 1.5, 20, 2.4); s.sound('crack', 1.2, 20, 1.2); s.shake(0.7); }
+        if (s.cue(5.1)) { s.sound('keys', 7, 20, 1); man.mood = ''; }
+        if (s.cue(5.8)) s.g.say('Man: "I can hear your keys. Mr. Pruitt?"', 3);
       },
       end: doorBack,
     },
-    { secs: 3.8, place: 0, night: 0, fadeIn: 2.2, from: [-10, 0.7, 20], to: [-10, 1.65, 20], look: [-4, 0.9, 20], lookTo: [0, 1.65, 20], fov: 72, title: { act: 'Act 1', name: 'Blackout', when: 'Four hours later' }, titleAt: 0 },
+    { secs: 3.8, place: 0, night: 0, fadeIn: 2.2, from: [-10, 0.7, 20], to: [-10, 1.65, 20], look: [-4, 0.9, 20], lookTo: [0, 1.65, 20], fov: 72, title: { act: 'Act 1', name: 'Blackout', when: 'Thursday, 10:40 pm' }, titleAt: 0 },
   ],
 
   climb: [

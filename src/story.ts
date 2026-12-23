@@ -196,13 +196,13 @@ export const NOTES: Note[] = [
   { id: 'student', x: 10.12, y: 1.4, z: 11.68, wall: '+x', title: 'Note to self', text: [
     'The groundskeeper lent me his bolt cutters for the bike lock. I promised to bring them back tonight.',
     'He looked scared. He said he was going to chain up the shed and go home.'] },
-  { id: 'shopbook', x: -37.42, y: 1, z: 20.72, title: 'Shop book', text: [
-    '9:10  Sold the last of the batteries.', '9:40  Lights out across the whole block.',
-    '10:05  A man by the pumps. Not buying. Just standing there.', '10:20  Four of them now.',
+  { id: 'shopbook', x: -37.42, y: 1, z: 20.72, title: 'Shop book, Monday', text: [
+    '18:10  Sold the last of the batteries.', '18:40  Lights out across the whole block.',
+    '19:05  A man by the pumps. Not buying. Just standing there.', '19:20  Four of them now.',
     'Key is still in my work shirt, down in the laundry. Pulled the door shut behind me. Back in ten.'] },
   { id: 'groundskeeper', x: 69.32, y: 1.5, z: 30.6, wall: '-x', title: 'Third night', text: [
-    'That big thing came through the park again last night. I could hear keys. It walked right over the flower beds.',
-    'I shouted at it. It turned around and looked at me.', 'I\'m putting a chain on this door and going home.'] },
+    'The flower beds were flat again this morning. Last night I heard keys across the pond.',
+    'I called out. Nobody answered.', 'I\'m putting a chain on this door and going home.'] },
   { id: 'super', x: 29.14, y: 1.45, z: 28.83, wall: '+x', title: 'Whoever fixes the power', text: [
     'The stairwell door locks when the power is out. I\'m going in there so I can\'t get to anybody.',
     'I got bitten on the arm and it\'s getting worse. I feel really big. I know how that sounds.',
@@ -213,13 +213,13 @@ export const NOTES: Note[] = [
   { id: 'watch', ...up(2, 28.1, 28.3), y: 0.83, title: 'Watch list', text: [
     'Ines, ten to two. Theo, two to six. Okafor, whenever he likes, he does not sleep.',
     'The shotgun stays in 3C with whoever is on watch. Nobody has been in 3C since Tuesday.',
-    'If Mr. Pruitt comes up: lights off, no talking. He tries every door.'] },
+    'If you hear keys on the stairs, lights off. No talking.'] },
   { id: 'log', ...up(3, 10, 33.4), y: 0.83, title: 'Radio log', text: [
     'Mon  Fire station. No answer.', 'Tue  Hospital. A recording.', 'Wed  Transit office at the end of the park walk. A voice! Bus outside the office. Driver at the depot.',
     'Thu  Battery flat before I could say how many of us there are.'] },
   { id: 'ledger', ...up(3, 20.55, 25.9), y: 0.85, title: 'Keys', text: [
     '1 to 6, returned. 2A, returned. 2B, returned. 2D, returned.', '3B, not returned. 3B not returned. 3B 3B 3B',
-    'why is there furniture on my stairs'] },
+    '3B. Knock loud. Bell still broken.'] },
 ];
 
 export interface Save {
