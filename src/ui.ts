@@ -21,7 +21,7 @@ export function loadRecord(key = REC_KEY): Record_ | null {
 function saveRecord(r: Record_, key = REC_KEY) { try { localStorage.setItem(key, JSON.stringify(r)); } catch { /* storage refused */ } }
 export const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
-const DEATH_LINES = ['The floor keeps you.', 'Marrow Court claims another tenant.', 'The paint dries over you.', 'Lights out. For good.'];
+const DEATH_LINES = ['The floor keeps you.', 'Marrow Court claims another tenant.', 'The paint dries over you.', 'Lights out. For good.', 'Somebody will try your door tonight.'];
 
 /** DOM HUD + screens. Values are cached so the DOM is only touched when something changes. */
 export class UI {
@@ -104,7 +104,7 @@ export class UI {
       e.deathStats.innerHTML = cell(st.clock, 'Survived') + cell(st.kills, 'Put to rest') + (g.waveMode ? cell(waves, 'Waves survived') : cell(`${st.fuel}/3`, 'Fuel poured')) + cell(st.accuracy + '%', 'Accuracy');
     }
     if (p === 'won') {
-      $('winText').textContent = g.waveMode ? 'The tenth wave has fallen. Marrow Court stands.' : 'You made it onto the ferry. The others are all here, and it\'s getting light.';
+      $('winText').textContent = g.waveMode ? 'The tenth wave has fallen. Marrow Court stands.' : 'You made it onto the ferry. Five of you. It\'s getting light.';
       e.winStats.innerHTML = cell(st.clock, 'Time') + cell(st.kills, 'Put to rest') + cell(st.accuracy + '%', 'Accuracy') + (g.waveMode ? cell(waves, 'Waves survived') : cell(st.health, 'Health left') + cell(st.notes, 'Notes read'));
       if (g.waveMode) return;
       const r = loadRecord();

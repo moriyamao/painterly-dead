@@ -11,7 +11,7 @@ async function boot(page: Page) {
 }
 const to = (page: Page, step: string) => page.evaluate((step) => {
   const g = window.__game;
-  for (let i = 0; i < 14 && g.getState().objective.step !== step; i++) { g.completeObjectiveStep(); g.advance(0.1); }
+  for (let i = 0; i < 24 && g.getState().objective.step !== step; i++) { g.completeObjectiveStep(); g.advance(0.1); }
   return g.getState();
 }, step);
 const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('pd.save') || 'null'));
@@ -40,7 +40,8 @@ test('the lights wake the building, and a hurt Super breaks through the stairs i
   expect(r.s.objective).toMatchObject({ step: 'climb', superStage: 1, bossDead: false });
   expect(r.s.doors.find((d: any) => d.name === 'stairs')).toMatchObject({ locked: false, open: true });
   expect(r.s.zombies.some((z: any) => z.type === 'boss')).toBe(false);
-  expect(r.s.zombies.filter((z: any) => z.x > 85).length).toBe(22);
+  // The way up to 3B is quiet: only the top floor and the listener are awake.
+  expect(r.s.zombies.filter((z: any) => z.x > 85).length).toBe(9);
   expect((await saved(page)).step).toBe('climb');
   expect(errors).toEqual([]);
 });
@@ -107,5 +108,38 @@ test('every Act 2 checkpoint can be continued', async ({ page }) => {
     expect([...s.player.items].sort()).toEqual([...before.player.items].sort());
     expect(s.doors.find((d: any) => d.name === 'stairs').locked).toBe(false);
   }
+  expect(errors).toEqual([]);
+});
+
+test('the way up is quiet until the errand, and a continued run never fills it twice', async ({ page }) => {
+  const errors = await boot(page);
+  const up = () => page.evaluate(() => window.__game.getState().zombies.filter((z: any) => z.x > 85 && z.state !== 'dead').length);
+  const again = async () => { await page.reload(); await page.waitForFunction(() => !!window.__game); await page.click('#continueBtn'); await page.evaluate(() => { window.__game.setGodMode(true); window.__game.advance(0.1); }); };
+  await to(page, 'climb');
+  await again();
+  expect((await saved(page)).quiet).toBe(true); expect(await up()).toBe(9);
+  // Too long on the way: everybody wakes, and the next checkpoint keeps them once.
+  await page.evaluate(() => { for (let i = 0; i < 155; i++) window.__game.advance(1); });
+  expect(await up()).toBe(22);
+  await to(page, 'refuge');
+  expect((await saved(page)).quiet).toBeUndefined();
+  await again();
+  expect(await up()).toBe(22);
+  await to(page, 'battery');
+  await page.evaluate(() => window.__game.advance(0.5));
+  expect(await up()).toBeLessThanOrEqual(25);
+  expect(errors).toEqual([]);
+});
+
+test('the harbour is quiet until the flare is found', async ({ page }) => {
+  const errors = await boot(page);
+  const here = () => page.evaluate(() => window.__game.getState().zombies.filter((z: any) => z.x > 195 && z.state !== 'dead').length);
+  await to(page, 'leave'); await page.evaluate(() => { const g = window.__game; g.completeObjectiveStep(); g.advance(0.3); });
+  for (let i = 0; i < 2; i++) {
+    expect((await page.evaluate(() => window.__game.getState())).objective.step).toBe('harbour'); expect(await here()).toBe(0);
+    if (!i) { await page.reload(); await page.waitForFunction(() => !!window.__game); await page.click('#continueBtn'); await page.evaluate(() => { window.__game.setGodMode(true); window.__game.advance(0.2); }); }
+  }
+  await page.evaluate(() => { const g = window.__game; g.completeObjectiveStep(); g.advance(1); });
+  expect(await here()).toBeGreaterThan(5);
   expect(errors).toEqual([]);
 });

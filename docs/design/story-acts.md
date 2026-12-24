@@ -55,6 +55,8 @@ story could be walked in about 70 seconds without fighting. The table records th
   28 seconds), the three survivors call out the pushes. They cannot be hurt. Nobody talks to the player during this part.
 - **Last fight:** Mr. Pruitt comes down once more and stays until he is dead. Then the sky warms, the street is
   open and the survivors run for the bus. Reaching it leads to Act 4.
+- **Quiet stretches:** the enemies on storeys 1 and 2 stay away until the errand starts, the spare key or battery is taken, or 150 seconds pass; the harbour's until the flare is found, or 90 seconds (`QUIET` in `src/game.ts`).
+  They only appear out of the player's sight. `quiet` in a save says they have not come yet.
 - **Nena** is the voice on the radio. She waited at the transit office with her bus, stands at its door during the run (`NENA_AT`), and drives to the depot, her base.
 - `superStage` 5 is his flight from the fourth floor and 6 the last fight.
 

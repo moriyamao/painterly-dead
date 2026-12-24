@@ -40,43 +40,43 @@ export const STEPS: Step[] = [
   { id: 'fuel', act: 'Blackout', text: g => g.fuelText(), target: g => g.fuelTarget(), done: g => g.powerOn },
   {
     id: 'boss', act: 'The caretaker', checkpoint: true,
-    text: g => g.boss?.loose ? '<b>Mr. Pruitt</b> got out of the stairwell. Stop him.' : 'The caretaker, <b>Mr. Pruitt</b>, is in the stairwell lobby, behind the red door at the far end of the corridor. Fight him off.',
+    text: g => g.boss?.loose ? '<b>Mr. Pruitt</b> is out of the stairwell.' : 'The caretaker, <b>Mr. Pruitt</b>, is behind the red door at the end of the corridor.',
     target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, BIG) : null,
     done: g => g.superStage > 0,
   },
   {
     id: 'climb', act: 'The building wakes up', checkpoint: true,
-    text: () => 'Mr. Pruitt broke through the barricade on the stairs. Go up after him.',
+    text: () => 'Go up after <b>Mr. Pruitt</b>.',
     target: g => g.pointAt(PLACES.refuge, 'Upstairs'), done: g => g.reachedRefuge,
   },
   {
     id: 'refuge', act: 'The building wakes up', checkpoint: true,
-    text: () => 'There are people alive in <b>flat 3B</b>. Talk to them.',
+    text: () => 'Somebody is alive in <b>flat 3B</b>.',
     target: g => g.pointAt(PLACES.theo, 'Survivors'), done: g => g.batteryAsked || g.items.has('battery'),
   },
   {
     id: 'battery', act: 'The building wakes up', checkpoint: true,
-    text: g => g.items.has('flatkey') ? 'Take the pump battery from the fish keeper\u2019s <b>flat 2C</b>, on the second floor.' : 'The radio needs a battery. The fish keeper in <b>2C</b> has one, and the family in <b>2B</b> kept the spare key.',
+    text: g => g.items.has('flatkey') ? 'Get the pump battery from <b>flat 2C</b>, on the second floor.' : 'The radio needs a battery. <b>2C</b> has one. The family in <b>2B</b> kept the spare key.',
     target: g => g.items.has('flatkey') ? g.pointAt(PLACES.battery, 'Battery') : g.pointAt(PLACES.flatkey, 'Flat 2B'), done: g => g.items.has('battery'),
   },
   {
     id: 'radio', act: 'The building wakes up', checkpoint: true,
-    text: g => g.superStage === 2 ? '<b>Mr. Pruitt</b> heard you. Get away from him, or hurt him until he backs off. Then take the battery to the <b>radio room, 4A</b>.' : 'Take the battery to the <b>radio room, 4A</b>, on the fourth floor.',
+    text: g => g.superStage === 2 ? 'Keys, close by. Lose <b>Mr. Pruitt</b> or hurt him, then take the battery to <b>4A</b>.' : 'Take the battery to the <b>radio room, 4A</b>, on the fourth floor.',
     target: g => g.pointAt(PLACES.radio, 'Radio'), done: g => g.radioUsed,
   },
   {
     id: 'hunt', act: 'The building wakes up', checkpoint: true,
-    text: () => '<b>Mr. Pruitt</b> is on this floor. Fight him off.',
+    text: () => 'He heard the radio. <b>Mr. Pruitt</b> is on this floor.',
     target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, BIG) : null, done: g => g.superStage > 4,
   },
   {
     id: 'gather', act: 'The last bus', checkpoint: true,
-    text: () => '<b>Nena</b> is waiting with her bus at the transit office. Fetch the others from <b>flat 3B</b>.',
+    text: () => '<b>Nena</b> is waiting with her bus at the transit office. Get the others from <b>flat 3B</b>.',
     target: g => g.pointAt(PLACES.refuge, 'Survivors'), done: g => g.escorting,
   },
   {
     id: 'down', act: 'The last bus', checkpoint: true,
-    text: () => 'Lead them down to the <b>lobby</b>. They will keep up with you.',
+    text: () => 'Take them down to the <b>lobby</b>.',
     target: g => g.pointAt(PLACES.lobby, 'Lobby'), done: g => g.inLobby,
   },
   {
@@ -86,27 +86,27 @@ export const STEPS: Step[] = [
   },
   {
     id: 'final', act: 'The last bus', checkpoint: true,
-    text: () => '<b>Mr. Pruitt</b> is between you and the street. Finish him.',
+    text: () => '<b>Mr. Pruitt</b> is between you and the street.',
     target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, BIG) : null, done: g => g.bossDead,
   },
   {
     id: 'run', act: 'The last bus', checkpoint: true,
-    text: () => 'The street is full of them. Do not fight. <b>Run for the bus.</b>',
+    text: () => 'Don\'t fight. <b>Run for the bus.</b>',
     target: g => g.pointAt(PLACES.bus, 'Bus'), done: g => Math.hypot(g.player.x - PLACES.bus.x, g.player.z - PLACES.bus.z) < 3.2,
   },
   {
     id: 'depot', act: 'The depot', checkpoint: true,
-    text: () => 'The bus is stuck in the depot. Talk to <b>Nena</b>, the driver.',
+    text: () => 'Talk to <b>Nena</b>.',
     target: g => g.pointAt(up(DEPOT, ...DEPOT_AT.driver), 'Nena'), done: g => g.said.has('driver:gate'),
   },
   {
     id: 'fuse', act: 'The depot', checkpoint: true,
-    text: () => 'The gate has no power. Get a <b>fuse</b> from the workshop.',
+    text: () => 'Get a <b>fuse</b> from the workshop.',
     target: g => g.pointAt(up(DEPOT, ...DEPOT_AT.fuse), 'Fuse'), done: g => g.items.has('fuse'),
   },
   {
     id: 'turned', act: 'The depot', checkpoint: true,
-    text: () => 'Something is wrong with Ben. Go and see. If they turn, <b>stop them</b>.',
+    text: g => g.zombies.some(z => z.was && z.state !== 'dead') ? '<b>Stop them.</b>' : 'Carlo is shouting for help.',
     target: g => { const k = g.people.find(p => p.id === 'mechanic') ?? g.zombies.find(z => z.was && z.state !== 'dead') ?? g.people.find(p => p.id === 'conductor'); return k ? g.pointAt(k, nameOf('was' in k && k.was ? k.was : (k as Person).id)) : null; },
     done: g => g.acts.bothDown,
   },
@@ -117,22 +117,22 @@ export const STEPS: Step[] = [
   },
   {
     id: 'hold', act: 'The depot', checkpoint: true,
-    text: g => `The gate is opening. Keep them off the bus: <b>${Math.max(0, Math.ceil(HOLD.end - g.acts.holdT))} s</b>`,
+    text: g => `Keep them off the bus while the gate opens: <b>${Math.max(0, Math.ceil(HOLD.end - g.acts.holdT))} s</b>`,
     target: () => null, done: g => g.acts.holdT >= HOLD.end,
   },
   {
     id: 'leave', act: 'The depot', checkpoint: true,
-    text: () => 'The gate is open. <b>Get on the bus.</b>',
+    text: () => '<b>Get on the bus.</b>',
     target: g => g.pointAt(up(DEPOT, ...DEPOT_AT.board), 'Bus'), done: g => g.acts.boarded,
   },
   {
     id: 'harbour', act: 'The harbour', checkpoint: true,
-    text: () => 'The road ends here. There is a ferry, but it needs a signal. Find a <b>flare</b> in the customs shed.',
+    text: () => 'The ferry needs a signal. Find a <b>flare</b> in the customs shed.',
     target: g => g.pointAt(up(HARBOUR, ...HARBOUR_AT.flare), 'Flare'), done: g => g.items.has('flare'),
   },
   {
     id: 'goodbye', act: 'The harbour', checkpoint: true,
-    text: g => g.people.some(k => k.id === 'groundskeeper' && !k.turning) ? 'Mr. Okafor does not look good. <b>Talk to him.</b>' : 'Mr. Okafor has turned. <b>Stop him.</b>',
+    text: g => g.people.some(k => k.id === 'groundskeeper' && !k.turning) ? 'Something is wrong with <b>Mr. Okafor</b>.' : 'Mr. Okafor has turned. <b>Stop him.</b>',
     target: g => { const k = g.people.find(p => p.id === 'groundskeeper') ?? g.zombies.find(z => z.was === 'groundskeeper' && z.state !== 'dead'); return k ? g.pointAt(k, 'Mr. Okafor') : null; },
     done: g => g.acts.okaforGone,
   },
@@ -143,17 +143,17 @@ export const STEPS: Step[] = [
   },
   {
     id: 'signal', act: 'The harbour', checkpoint: true,
-    text: g => `The ferry saw it. Hold the jetty: <b>${Math.max(0, Math.ceil(SIGNAL.end - g.acts.holdT))} s</b>`,
+    text: g => `Hold the jetty until the ferry comes: <b>${Math.max(0, Math.ceil(SIGNAL.end - g.acts.holdT))} s</b>`,
     target: () => null, done: g => g.acts.holdT >= SIGNAL.end,
   },
   {
     id: 'hulk', act: 'The harbour', checkpoint: true,
-    text: () => '<b>The Undertow</b> came out of the water. Kill it.',
+    text: () => '<b>The Undertow</b> is out of the water.',
     target: g => g.boss && g.boss.state !== 'dead' && g.boss.state !== 'under' ? g.pointAt(g.boss, BIGGER) : null, done: g => g.acts.hulkDead,
   },
   {
     id: 'ferry', act: 'The harbour', checkpoint: true,
-    text: () => 'The ferry is here. <b>Get on it.</b>',
+    text: () => '<b>Get on the ferry.</b>',
     target: g => g.pointAt(up(HARBOUR, ...HARBOUR_AT.board), 'Ferry'), done: g => g.acts.aboard,
   },
   { id: 'done', act: 'The harbour', text: () => 'Get in. Get in!', target: () => null, done: () => false },
@@ -236,6 +236,8 @@ export interface Save {
   /** What has been talked about, as flags of src/talk.ts. */
   said: string[];
   doors: { name: string; open: boolean; barricaded: boolean; locked: boolean; tried: boolean }[];
+  /** The dead of this part of the story have not shown themselves yet. */
+  quiet?: true;
   zombies: { type: ZType; x: number; z: number; hp: number; pink?: true; /** Who it used to be. */ was?: PersonId }[];
 }
 
@@ -261,7 +263,7 @@ export function loadSave(): Save | null {
       && typeof s.power === 'boolean' && s.power === (s.step !== 'fuel')
       && num(p.x, p.z, p.yaw, p.health) && p.health > 0 && count(p.mag, p.reserve, p.boards, p.fuel)
       && armed(p) && typeof p.light === 'boolean'
-      && s.taken.every((k: unknown) => typeof k === 'string') && s.items.every((k: any) => ITEMS.includes(k)) && typeof s.asked === 'boolean' && count(s.stage) && s.stage <= 6
+      && s.taken.every((k: unknown) => typeof k === 'string') && s.items.every((k: any) => ITEMS.includes(k)) && typeof s.asked === 'boolean' && (s.quiet === undefined || s.quiet === true) && count(s.stage) && s.stage <= 6
       && s.read.every((k: unknown) => NOTES.some(n => n.id === k))
       && Array.isArray(s.said) && s.said.every(knownFlag) && new Set(s.said).size === s.said.length
       && s.doors.every((d: any) => typeof d.name === 'string' && [d.open, d.barricaded, d.locked, d.tried].every(b => typeof b === 'boolean'))

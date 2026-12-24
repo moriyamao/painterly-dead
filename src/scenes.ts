@@ -208,7 +208,7 @@ export const SCENES: Record<string, Shot[]> = {
     { // The sea, and nowhere further to drive.
       secs: 7, place: HARBOUR, night: 0.25, fadeIn: 1, light: 2.6, from: [35, 11.5, 33], to: [31, 10, 20], look: [21, 1, 2], lookTo: [23, 0, -20], fov: 58,
       start: (s) => { for (const [x, z] of [[9, 12.4], [27.4, 9], [21, 6], [34, 4]] as const) s.go(s.zombie('walker', x, z, W), 0.7, [x - 4, z + 1]); },
-      tick: (s) => { if (s.cue(1)) s.g.say('Nena: "End of the road. We walk from here."', 3.6); },
+      tick: (s) => { if (s.cue(1)) s.g.say('Nena: "The bridge is out. This is as far as the 9 goes."', 3.6); },
     },
     { // Something is under the jetty.
       secs: 6, place: HARBOUR, night: 0.25, light: 2.6, from: [28.7, 1.3, -32], to: [28.9, 1.15, -31.4], look: [32.4, -0.5, -20], fov: 44,
