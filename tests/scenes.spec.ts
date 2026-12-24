@@ -79,9 +79,9 @@ test('nobody walks away from a car that drives into them', async ({ page }) => {
   const r = await page.evaluate(() => {
     const g = window.__game; g.scene('opening'); g.advance(23.6);
     const cast = () => g.cast().filter((z: any) => z.type === 'walker'), start = cast();
-    let high = 0, near = 99;
-    for (let t = 0; t < 4.6; t += 1 / 60) { g.advance(1 / 60); for (const z of cast()) if (z.act === 'thrown') high = Math.max(high, z.rise); else if (z.car !== null) near = Math.min(near, z.car); }
-    return { start: start.length, down: cast().filter((z: any) => z.act === 'thrown').length, high, near };
+    let high = 0; const near = [99, 99, 99];
+    for (let t = 0; t < 4.6; t += 1 / 60) { g.advance(1 / 60); cast().forEach((z: any, i: number) => { if (z.act === 'thrown') { high = Math.max(high, z.rise); near[i] = 99; } else if (z.car !== null) near[i] = Math.min(near[i], z.car); }); }
+    return { start: start.length, down: cast().filter((z: any) => z.act === 'thrown').length, high, near: Math.min(...near) };
   });
   expect(r.start).toBe(3); expect(r.down).toBe(1); expect(r.high).toBeGreaterThan(0.8);
   // The others are out of its way.
