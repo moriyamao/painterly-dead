@@ -58,5 +58,9 @@ export function pollPad(g: Game, dt: number) {
   if (pressed & 32) g.moves.kick();
   if (pressed & 16) g.moves.throwBottle();
   if (pressed & 1 << 13) g.moves.bandage();
+  // Up is a grenade, left a medkit, and right makes one.
+  if (pressed & 1 << 12) g.moves.grenade();
+  if (pressed & 1 << 14) g.moves.useKit();
+  if (pressed & 1 << 15) g.moves.craftKit();
   held = down;
 }

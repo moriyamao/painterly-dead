@@ -6,6 +6,10 @@ export const waterTime = { value: 0 };
 /** 1 draws the red outline round enemies. Scenes leave it out: nobody should know yet who is one of them. */
 export const enemyMark = { value: 1 };
 const weather = { value: 0.65 };
+/** Colour of the mist near the ground, and how high it stands and how far off it is thickest, in metres. The city has smoke lit from below. */
+const MIST = [new THREE.Vector3(0.048, 0.077, 0.125), new THREE.Vector2(12, 65)] as const, SMOKE = [new THREE.Vector3(0.17, 0.082, 0.04), new THREE.Vector2(58, 190)] as const;
+const veilColor = { value: MIST[0].clone() }, veilSize = { value: MIST[1].clone() };
+export function smoky(on: boolean) { const [c, s] = on ? SMOKE : MIST; veilColor.value.copy(c); veilSize.value.copy(s); }
 
 
 // Camera defaults. Perspective reciprocal W gives depth independently of clip planes.
@@ -45,7 +49,7 @@ function patch<T extends THREE.Material>(m: T): T {
   m.onBeforeCompile = (s) => {
     s.uniforms.uTime = waterTime;
     s.uniforms.uMark = enemyMark;
-    s.uniforms.uMist = weather;
+    s.uniforms.uMist = weather; s.uniforms.uVeil = veilColor; s.uniforms.uVeilSize = veilSize;
     s.uniforms.uDetail = { get value() { return quality.shadow / 1024; } };
     s.vertexShader = 'varying vec3 vWorld;\n' + s.vertexShader.replace('#include <project_vertex>', `
       #include <project_vertex>
@@ -60,7 +64,7 @@ function patch<T extends THREE.Material>(m: T): T {
       #endif
     `);
     s.fragmentShader =
-      'varying vec3 vWorld; uniform float uTime, uMist, uDetail, uMark;\nlayout(location = 1) out highp vec4 gND;\n' +
+      'varying vec3 vWorld; uniform float uTime, uMist, uDetail, uMark; uniform vec3 uVeil; uniform vec2 uVeilSize;\nlayout(location = 1) out highp vec4 gND;\n' +
       s.fragmentShader.replace('#include <opaque_fragment>', `
         // Diffuse window fill and floor bounce, with soft furniture footprints.
         if (vWorld.x > 11. && vWorld.x < 20. && vWorld.z > 22. && vWorld.z < 34. && vWorld.y < 3.) {
@@ -103,8 +107,8 @@ function patch<T extends THREE.Material>(m: T): T {
       `).replace('#include <fog_fragment>', `
         #include <fog_fragment>
         #ifdef USE_FOG
-          float veil = uMist * smoothstep(5.,65.,vFogDepth) * (1.-smoothstep(.2,12.,vWorld.y));
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(.048,.077,.125),veil);
+          float veil = uMist * smoothstep(5.,uVeilSize.y,vFogDepth) * (1.-smoothstep(.2,uVeilSize.x,vWorld.y)) * (1.-.62*smoothstep(12.,55.,cameraPosition.y));
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, uVeil,veil);
           // Soft shafts around the two bank lamps, clipped by the nearest opaque surface.
           if (uDetail > 0. && distance(cameraPosition.xz,vec2(52.,34.)) < 24.) {
             vec3 ray = vWorld-cameraPosition;

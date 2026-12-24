@@ -1,6 +1,6 @@
 import type { Actor, Shot, Stage } from './cutscene';
 import { Person } from './people';
-import { DEPOT, HARBOUR } from './floors';
+import { CITY, DEPOT, HARBOUR } from './floors';
 import { HARBOUR_AT } from './areas/spots';
 import { BIG, BIGGER } from './story';
 
@@ -97,6 +97,49 @@ export const SCENES: Record<string, Shot[]> = {
       },
       end: doorBack,
     },
+    { // Three days later, from the open door of a helicopter.
+      secs: 10.5, place: CITY, night: 0, light: 1.5, fadeIn: 1.2, from: [250, 70, 112], look: [120, 20, 20], fov: 68,
+      title: { name: 'Bonifacio Global City', when: 'Thursday, 9:50 pm' }, titleAt: 1.4,
+      fly: (t) => [234 - t * 7.9, 78 - t * 0.9 + Math.sin(t * 0.9) * 0.7, 106 - t * 0.4, Math.PI, 0.66 - t * 0.042, -0.3 + Math.sin(t * 0.4) * 0.06, 0.05 + 0.03 * Math.sin(t * 0.8)],
+      start: (s) => { for (const n of ['north', 'main', 'west', 'south']) s.g.city.set(n, false); },
+      tick: (s) => {
+        if (s.cue(1)) s.g.say('Pilot: "That\'s BGC down there. What\'s left of it."', 3.4);
+        if (s.cue(4.5)) s.g.say('Base: "Sergeant, somebody at Marrow Court was still on the radio this morning. Get them out."', 5);
+      },
+    },
+    { // Low between the towers. The hotel is burning, close enough to feel.
+      secs: 8.5, place: CITY, night: 0, light: 1.5, from: [141, 58, 118], look: [160, 50, 60], fov: 70,
+      fly: (t) => [141 + Math.sin(t * 0.7) * 0.8, 60 - t * 2.6, 116 - t * 12.4, Math.PI / 2, 0.5 - t * 0.06, -0.2 - t * 0.02, -0.04 + 0.05 * Math.sin(t * 1.1)],
+      tick: (s) => {
+        if (s.cue(3.4)) { s.sound('bang', 150, 54, 1); s.shake(0.8); }
+        if (s.cue(4.4)) s.g.say('Pilot: "I can put you down in the park. That\'s as close as I can get."', 3.8);
+      },
+    },
+    { // One goes down right in front of them.
+      secs: 7.6, place: CITY, night: 0, light: 1.5, from: [133, 46, 14], look: [121, 40, -63], fov: 74,
+      fly: (t) => { const away = Math.max(0, t - 4.6); return [134 + away * away * 1.1, 47 + Math.sin(t * 1.1) * 0.6 + away * 1.6, 13 - Math.min(t, 4.6) * 1.1 + away * 2, Math.PI, 0.2 - away * 0.1, -0.04 - t * 0.045, 0.03 * Math.sin(t * 1.6) - Math.min(0.24, away * 0.12)]; },
+      tick: (s) => {
+        if (s.cue(0.3)) s.g.city.bringDown('north');
+        if (s.cue(1)) s.g.say('Pilot: "Look at that. Oh God. Look at that."', 2.8);
+        if (s.cue(4.5)) s.g.say('Pilot: "Hold on to something!"', 2.6);
+      },
+      end: (s) => s.g.city.set('north', true),
+    },
+    { // Down onto the grass.
+      secs: 9, place: CITY, night: 0, light: 1.5, fadeOut: 0.5, from: [163, 40, -6], look: [163, 20, 40], fov: 72,
+      fly: (t) => { const u = Math.min(1, t / 7.6), k = 1 - (1 - u) ** 2.2; return [163 + Math.sin(t) * 0.5 * (1 - u), 41 - 39.95 * k, -6 + Math.cos(t * 0.8) * 0.6 * (1 - u), 0, -0.1 + 0.25 * Math.sin(t * 0.35), -0.5 + 0.42 * u, 0.04 * Math.sin(t * 1.3) * (1 - u)]; },
+      tick: (s, t) => {
+        if (t > 3.4 && t < 8.4) for (let i = 0; i < 2; i++) { const a = Math.random() * 6.3, r = 4 + Math.random() * 4, q = s.at(163 + Math.cos(a) * r, -6 + Math.sin(a) * r); s.g.vfx.cloud(q.x, 0.2, q.z, 1, 0.5, 0.1); }
+        if (s.cue(1.2)) s.g.say('Pilot: "I see a few of them on 28th. Stay off the main road if you can."', 3.6);
+        if (s.cue(7.5)) { s.shake(0.55); s.g.audio.thud(); }
+        if (s.cue(7.7)) s.g.say('Pilot: "Go! Go!"', 1.6);
+      },
+      end: (s) => { s.g.city.set('north', true); s.g.level.city.heli.legs.visible = false; },
+    },
+  ],
+
+  /** On foot from here. */
+  fuel: [
     { secs: 3.8, place: 0, night: 0, fadeIn: 2.2, from: [-10, 0.7, 20], to: [-10, 1.65, 20], look: [-4, 0.9, 20], lookTo: [0, 1.65, 20], fov: 72, title: { act: 'Act 1', name: 'Blackout', when: 'Thursday, 10:40 pm' }, titleAt: 0 },
   ],
 

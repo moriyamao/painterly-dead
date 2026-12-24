@@ -7,17 +7,17 @@ import type { Pt } from './nav';
  */
 export const RISE = 3, TOP = 3;
 /** Where storey 0 (ground) to 3 (the fourth floor) lie. Whole metres, so the nav grids line up. */
-export const OFFSET: readonly Pt[] = [{ x: 0, z: 0 }, { x: 90, z: 0 }, { x: 90, z: 40 }, { x: 90, z: -40 }, { x: 150, z: 0 }, { x: 200, z: 0 }];
+export const OFFSET: readonly Pt[] = [{ x: 0, z: 0 }, { x: 90, z: 0 }, { x: 90, z: 40 }, { x: 90, z: -40 }, { x: 150, z: 0 }, { x: 200, z: 0 }, { x: 290, z: 0 }];
 /** Places away from Marrow Court. Each is a patch of its own, like a storey, but no stairs lead there. */
-export const DEPOT = 4, HARBOUR = 5;
+export const DEPOT = 4, HARBOUR = 5, CITY = 6;
 /** Ground that can be walked on in those places, in their own coordinates: x0, x1, z0, z1. */
-export const GROUNDS: Record<number, [number, number, number, number]> = { [DEPOT]: [2, 38, 4, 34], [HARBOUR]: [0, 44, -36, 36] };
+export const GROUNDS: Record<number, [number, number, number, number]> = { [DEPOT]: [2, 38, 4, 34], [HARBOUR]: [0, 44, -36, 36], [CITY]: [0, 190, -38, 78] };
 /** Under the open sky: moonlight, rain and wet steps. */
-export const outdoors = (floor: number) => floor === 0 || floor === HARBOUR;
+export const outdoors = (floor: number) => floor === 0 || floor === HARBOUR || floor === CITY;
 /** Stair core, inner faces: the west lane climbs to the landing, the east lane comes up from below. */
 export const CORE = { x0: 34.3, x1: 37.8, z0: 4.1, z1: 11.2, mid: 36, landing: 5.9, foot: 10.4 };
 
-export function floorAt(x: number, z: number): number { return x < 80 ? 0 : x > 195 ? HARBOUR : x > 140 ? DEPOT : z > 40 ? 2 : z < 0 ? 3 : 1; }
+export function floorAt(x: number, z: number): number { return x < 80 ? 0 : x > 262 ? CITY : x > 195 ? HARBOUR : x > 140 ? DEPOT : z > 40 ? 2 : z < 0 ? 3 : 1; }
 /** Is this world point inside the condo's outline, on any storey? */
 export function inCondo(x: number, z: number): boolean {
   if (x > 140) return x < 195;   // the depot has a roof too

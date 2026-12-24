@@ -17,9 +17,11 @@ import { PLANS } from './condo/plan';
 import { furnishFloor2 } from './condo/floor2';
 import { furnishFloor3 } from './condo/floor3';
 import { furnishFloor4 } from './condo/floor4';
-import { CORE, DEPOT, HARBOUR, OFFSET, TOP, floorAt } from './floors';
+import { CITY, CORE, DEPOT, HARBOUR, OFFSET, TOP, floorAt } from './floors';
 import { buildDepot } from './areas/depot';
 import { buildHarbour } from './areas/harbour';
+import { buildCity } from './areas/city';
+import type { CityParts } from './areas/city-parts';
 
 export const WALL_H = 3;
 export const DOOR_H = 2.2;
@@ -61,6 +63,8 @@ export class Level {
   emergency: EmergencyLight[] = [];
   /** Moving parts of the depot and the harbour: the roller gates, the ferry, and the beacon's lit lamp. Set by the builders. */
   gates: { west: THREE.Group; east: THREE.Group } | null = null; ferry: THREE.Group | null = null; beacon: THREE.Group | null = null;
+  /** What moves in the city: towers that come down, the clinic gate, the burning street, and the helicopter. */
+  city!: CityParts;
   /** Lamps and cabin of the minibus outside the transit office. */
   busLights: THREE.Group | null = null;
   sky!: THREE.MeshLambertMaterial;
@@ -85,7 +89,7 @@ export class Level {
     this.kit.finish();
     this.batchProps();
     for (let f = 1; f <= TOP; f++) this.buildStorey(f);
-    this.buildArea(DEPOT, buildDepot); this.buildArea(HARBOUR, buildHarbour);
+    this.buildArea(DEPOT, buildDepot); this.buildArea(HARBOUR, buildHarbour); this.buildArea(CITY, buildCity);
     this.homes = this.rig.children.map((l) => l.position.clone());
     this.group = world;
     world.add(...this.storeys, this.rig, this.fireLights);
@@ -473,7 +477,7 @@ export class Level {
     }
     this.solid(x0, x1, 1.55, z0, z1);
   }
-  private tree(x: number, z: number, h = 3.2) {
+  tree(x: number, z: number, h = 3.2) {
     this.box(x - 0.22, x + 0.22, 0, h, z - 0.22, z + 0.22, mat(0x3a2a1c, 'planks'));
     const leaf = mat(0x79a86a, 'canopy'), deep = mat(0x547c56, 'canopy');
     const lean = Math.sin(x + z) * 0.63;
@@ -539,7 +543,7 @@ export class Level {
     this.fires.push({ light, mat: m, phase: x + z * 0.7 });
   }
   /** Park bench along x. `face` is the z direction a sitter looks. */
-  private bench(x: number, z: number, face: 1 | -1) {
+  bench(x: number, z: number, face: 1 | -1) {
     const slat = mat(C.woodDark, 'planks'), iron = mat(0x2c3033, 'planks');
     const part = (x0: number, x1: number, y0: number, y1: number, a: number, b: number, m: THREE.Material) =>
       this.box(x + x0, x + x1, y0, y1, Math.min(z + a * face, z + b * face), Math.max(z + a * face, z + b * face), m, false);

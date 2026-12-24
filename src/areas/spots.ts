@@ -26,3 +26,26 @@ export const HARBOUR_AT = {
   /** Where the last thing comes from: the open quay at the foot of the jetty. */
   hulk: [23, -1] as Spot,
 };
+
+/**
+ * Part of Bonifacio Global City, laid out on its own grid: 26th, 28th and 30th Street run along x, 5th, 7th, 9th and 11th Avenue along z.
+ * The helicopter sets down in the park at the east end. Marrow Court is past the west end of 28th Street.
+ */
+export const CITY_AT = {
+  avenues: { fifth: [40, 50], seventh: [88, 98], ninth: [136, 146], eleventh: [180, 190] } as Record<string, Spot>,
+  streets: { s26: [-38, -28], s28: [16, 26], s30: [68, 78] } as Record<string, Spot>,
+  /** The middle of the landing circle, and where the boots touch the grass. */
+  landing: [163, -6] as Spot, arrive: [160.4, 1.6] as Spot,
+  /** The army checkpoint across 28th Street, and how near sets off the tower behind it. */
+  checkpoint: [133, 21] as Spot, wall: 128,
+  /** The gate card, under the hotel's canopy. The breaker, in the yard on 26th Street. */
+  card: [163, 37.65] as Spot, breaker: [108, -13.6] as Spot,
+  /** The field clinic x 100..134, z 34..60, in from 9th Avenue and out by a roller gate onto 7th. */
+  clinic: { x0: 100, x1: 134, z0: 34, z1: 60 }, gate: [100, 47] as Spot, panel: [101.2, 42.6] as Spot,
+  /** The fire engine on 7th Avenue carries the hydrant key. */
+  valve: [93.2, -13] as Spot,
+  /** High Street x 50..88, z 38..56. A fuel truck burns across it at `blaze`, with a hydrant in front. */
+  hydrant: [64, 40.2] as Spot, blaze: { x0: 53, x1: 58, z0: 38, z1: 56 },
+  /** The west end of 28th Street, at the back fence of Marrow Court. */
+  court: [4, 21] as Spot,
+};

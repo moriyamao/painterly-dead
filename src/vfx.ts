@@ -54,6 +54,7 @@ const FX = {
   drop: { stick: true, stretch: 0.03 },
   bile: { stick: true, stretch: 0.05, drag: 0.8 },
   dust: { grav: 0.4, drag: 2 },
+  cloud: { grav: -0.05, drag: 0.7 },
   glint: { glow: true, grav: 2, drag: 1.5 },
   generator: { glow: true, stretch: 0.05, drag: 0.3 },
   ring: { glow: true, grav: 5, drag: 1, stretch: 0.03 },
@@ -273,6 +274,13 @@ export class Vfx {
     }
   }
 
+  /** Big slow dust or steam, `size` metres to a puff. */
+  cloud(x: number, y: number, z: number, n: number, size: number, tone = 0.3) {
+    for (let i = 0; i < n * Math.max(0.5, quality.density); i++) {
+      const v = tone * rnd(0.75, 1.15), a = Math.random() * Math.PI * 2, s = rnd(0.5, 1.6) * size;
+      this.spawn(x + rnd(-1, 1) * size * 0.5, y + rnd(0, 1) * size * 0.4, z + rnd(-1, 1) * size * 0.5, Math.cos(a) * s, rnd(0.2, 1.1) * size * 0.5, Math.sin(a) * s, rnd(2.5, 5), size * rnd(0.6, 1.2), v, v * 0.95, v * 0.86, FX.cloud);
+    }
+  }
   /** One flame for this frame, `r` wide and `h` high, leaning `lean` radians towards `turn`. */
   flame(x: number, y: number, z: number, r: number, h: number, lean: number, turn: number, kind: number) {
     if (this.fn >= MAX_FLAMES) return;

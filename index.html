@@ -142,6 +142,9 @@
   #tKick { right: 20.6cqw; bottom: 20cqh; width: 9.5cqh; height: 9.5cqh; font-size: 1.9cqh; }
   #tDodge { right: 24.5cqw; bottom: 7cqh; width: 9.5cqh; height: 9.5cqh; font-size: 1.9cqh; }
   #tBottle { right: 12.4cqw; bottom: 37cqh; width: 9.5cqh; height: 9.5cqh; font-size: 1.9cqh; }
+  #tGrenade { right: 26.4cqw; bottom: 32.5cqh; width: 9.5cqh; height: 9.5cqh; font-size: 1.7cqh; }
+  #tKit { right: 19.4cqw; bottom: 44cqh; width: 9.5cqh; height: 9.5cqh; font-size: 1.7cqh; }
+  .slot.mix { border-color: #7fae7a; cursor: pointer; }
   #tBandage { right: 19.4cqw; bottom: 32.5cqh; width: 9.5cqh; height: 9.5cqh; font-size: 1.7cqh; }
   .tb.none { opacity: 0.4; }
   #tBehind { right: 26.4cqw; bottom: 32.5cqh; width: 9.5cqh; height: 9.5cqh; font-size: 1.7cqh; }
@@ -209,7 +212,7 @@
     <div id="stickBase" class="hidden"><div id="stickKnob"></div></div>
     <div class="tb" id="tFire">Fire</div><div class="tb" id="tUse">Use</div><div class="tb" id="tReload">Reload</div>
     <div class="tb" id="tSwap">Swap</div><div class="tb on" id="tLight">Light</div><div class="tb" id="tPause">II</div><div class="tb" id="tBag">Bag</div>
-    <div class="tb" id="tKick">Kick</div><div class="tb" id="tDodge">Dodge</div><div class="tb none" id="tBottle">Bottle</div><div class="tb none" id="tBandage">Bandage</div><div class="tb" id="tBehind">Behind</div>
+    <div class="tb" id="tKick">Kick</div><div class="tb" id="tDodge">Dodge</div><div class="tb none" id="tBottle">Bottle</div><div class="tb none" id="tBandage">Bandage</div><div class="tb none" id="tGrenade">Grenade</div><div class="tb none" id="tKit">Medkit</div><div class="tb" id="tBehind">Behind</div>
   </div>
   <div id="talk" class="hidden"><div id="talkBox"><div id="talkName"></div><p id="talkLine"></p><div id="talkReplies"></div><div id="talkMore"></div></div></div>
   <div id="bench" class="layer hidden"></div>
@@ -225,13 +228,13 @@
     <div><button id="continueBtn" class="hidden">Continue</button><button id="startBtn">Play</button><button id="titleSettings">Settings</button><button id="showCredits">Credits</button></div>
     <div id="titleBest"></div>
     <p class="keys touchOnly">Left thumb: move (push to the rim to sprint) &middot; Right thumb: drag to look &middot; Fire, Use (hold at a door to barricade), Reload, Swap weapon, Light, Kick, Dodge, Bottle (throw), Bandage, Behind (hold to look back)</p>
-    <p class="keys deskOnly controls">WASD move &middot; Mouse look (or drag / arrow keys) &middot; Shift sprint &middot; hold X look behind &middot; Click or Space attack &middot; R reload &middot; 1/2/3/4 weapons &middot; V kick &middot; Q dodge &middot; G fire bottle &middot; H bandage &middot; E interact (hold at a door to barricade) &middot; F flashlight &middot; I inventory &middot; Esc pause &middot; F2 plain render &middot; F3 benchmark</p>
+    <p class="keys deskOnly controls">WASD move &middot; Mouse look (or drag / arrow keys) &middot; Shift sprint &middot; hold X look behind &middot; Click or Space attack &middot; R reload &middot; 1/2/3/4/5 weapons &middot; V kick &middot; Q dodge &middot; G fire bottle &middot; H bandage &middot; T grenade &middot; J medkit &middot; B mix three bandages into a medkit &middot; E interact (hold at a door to barricade) &middot; F flashlight &middot; I inventory &middot; Esc pause &middot; F2 plain render &middot; F3 benchmark</p>
   </div>
   <div id="pause" class="screen hidden">
     <h2 class="rough">Paused</h2>
     <p id="pauseObj"></p>
     <div><button id="resumeBtn" class="rough">Resume</button><button id="pauseSettings">Settings</button><button id="pauseCheckpoint" class="hidden">Last checkpoint</button><button id="quitBtn">Quit to title</button><button id="restartBtn" class="rough">Restart</button></div>
-    <p class="keys deskOnly controls">WASD move &middot; Mouse look &middot; Shift sprint &middot; hold X look behind &middot; Click/Space attack &middot; R reload &middot; 1/2/3/4 weapons &middot; V kick &middot; Q dodge &middot; G fire bottle &middot; H bandage &middot; E interact &middot; F flashlight &middot; I inventory</p>
+    <p class="keys deskOnly controls">WASD move &middot; Mouse look &middot; Shift sprint &middot; hold X look behind &middot; Click/Space attack &middot; R reload &middot; 1/2/3/4/5 weapons &middot; V kick &middot; Q dodge &middot; G fire bottle &middot; H bandage &middot; T grenade &middot; J medkit &middot; B mix three bandages into a medkit &middot; E interact &middot; F flashlight &middot; I inventory</p>
     <p class="keys deskOnly">F3 runs a benchmark and picks the best paint quality for this machine.</p>
   </div>
   <dialog id="credits" aria-labelledby="creditsHeading">

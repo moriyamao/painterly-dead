@@ -568,6 +568,8 @@ export class AudioSys {
   }
 
   gunshot() { this.shoot(); }
+  /** Shorter and sharper than the pistol: it comes three at a time. */
+  rifle() { this.shoot(0.85, 3600, 150, 0.6, 1.1); this.placeholderBurst(0.04, 2600, 0.35, 'highpass', 0.8); }
   /** Somebody else's pistol: smaller than the player's, and placed in the room. */
   pop(x: number, z: number) { const g = this.spatial(x, z, 0.8); if (g) { this.placeholderBurst(0.16, 1900, 0.8, 'lowpass', 1, g, 260); this.placeholderTone(170, 60, 0.1, 0.45, 'square', g); } }
   /** Two rubber bands let go. */
@@ -770,10 +772,10 @@ export class AudioSys {
   /** Claws that found the player. */
   clawed(x: number, z: number) { this.play('claw', x, z, { gain: 0.8, spare: 0, clear: true }); }
   /** A bullet or the pipe lands. Head shots crack; the dead rattle and drop. */
-  wound(z: Speaker, weapon: 'pipe' | 'pistol' | 'shotgun' | 'axe' | 'kick' | 'burn' | 'quiet', head: boolean, died: boolean) {
-    const quiet = weapon === 'quiet', gun = weapon === 'pistol' || weapon === 'shotgun';
+  wound(z: Speaker, weapon: 'pipe' | 'knife' | 'pistol' | 'm16' | 'shotgun' | 'axe' | 'grenade' | 'kick' | 'burn' | 'quiet', head: boolean, died: boolean) {
+    const quiet = weapon === 'quiet', gun = weapon === 'pistol' || weapon === 'm16' || weapon === 'shotgun' || weapon === 'grenade';
     const boss = heavy(z), late = gun ? 0.03 : 0;
-    if (!quiet && weapon !== 'burn') this.play(head ? 'head' : gun ? 'flesh' : 'pipe', z.x, z.z, { gain: head ? 1.1 : 0.85, max: 60, at: late, clear: true });
+    if (!quiet && weapon !== 'burn') this.play(head ? 'head' : gun || weapon === 'knife' ? 'flesh' : 'pipe', z.x, z.z, { gain: head ? 1.1 : 0.85, max: 60, at: late, clear: true });
     if (!quiet) this.speak(z, died ? 'death' : 'hurt', late + (head ? 0.07 : 0.02));
     // The body meets the floor as the falling pose does.
     if (died) this.play(boss ? 'crumple' : 'fall', z.x, z.z, { gain: boss ? 1.1 : z.type === 'brute' ? 0.95 : 0.7, max: 30, at: 0.5, spare: 5, rate: z.type === 'brute' ? 0.82 : 1 });
@@ -803,6 +805,17 @@ export class AudioSys {
   }
   /** Break off whatever this one is saying. */
   cut(z: Speaker) { const m = this.mouths.find(m => m.who!.id === z.id); if (m) this.hush(m); }
+  /** One beat of the helicopter's blades. */
+  chop(x: number, z: number, gain: number) { const g = this.spatial(x, z, gain * 1.5, 130); if (g) { this.placeholderBurst(0.075, 420, 0.55, 'lowpass', 1.2, g, 130); this.placeholderTone(74, 42, 0.07, 0.5, 'sine', g); } }
+  /** A tower coming down: a long low roar with things breaking in it. Heard all over the city. */
+  collapse(x: number, z: number, k = 1) {
+    const d = Math.hypot(x - this.lx, z - this.lz), g = this.spatial(x, z, 1, 1e4); if (!g) return;
+    g.gain.value = k * Math.max(0.25, 1 - d / 160);
+    this.placeholderBurst(7, 240, 1, 'lowpass', 0.8, g, 70); this.placeholderBurst(5, 900, 0.3, 'lowpass', 0.7, g, 160, 0.5); this.placeholderTone(46, 24, 6, 0.8, 'sine', g);
+    for (let i = 0; i < 9; i++) this.placeholderBurst(0.35, 1500 - i * 70, 0.4, 'lowpass', 1, g, 240, 0.3 + i * 0.55 + Math.random() * 0.3);
+  }
+  /** Water on fire. */
+  hiss(x: number, z: number) { const g = this.spatial(x, z, 0.8, 50); if (g) this.placeholderBurst(1.4, 5200, 0.35, 'highpass', 0.6, g, 2400); }
   chain(x: number, z: number) { this.play('chain', x, z, { gain: 0.6, max: 26, spare: 6 }); }
   slam(x: number, z: number) { this.play('slam', x, z, { gain: 1.2, max: 40, clear: true }); }
   /** The Super winds up a charge: his keys jump once over the roar. */

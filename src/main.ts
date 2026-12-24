@@ -31,8 +31,10 @@ renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 
 const scenes = !testMode || params.has('scenes');
+/** Most tests begin at Marrow Court, as the story once did. */
+const campaign = !testMode || params.has('city');
 let game = new Game(settings.waveMode, settings.difficulty);
-game.cinema.enabled = scenes;
+game.cinema.enabled = scenes; game.campaign = campaign;
 const painter = new Painter(renderer);
 const ui = new UI();
 const $ = (id: string) => document.getElementById(id)!;
@@ -91,6 +93,13 @@ if (testMode || reviewMode) painter.adaptive = false;
   scene: (name: string) => game.cinema.play(name),
   skipScene: () => game.cinema.skip(),
   start: () => game.start(),
+  /** From the helicopter, without the opening. */
+  city: () => game.city.begin(),
+  /** Put the camera somewhere for one picture. */
+  eye: (x: number, y: number, z: number, tx: number, ty: number, tz: number) => { const c = game.player.camera; c.position.set(x, y, z); c.rotation.set(0, 0, 0); c.lookAt(tx, ty, tz); game.player.lowerHands(); },
+  /** The way a zombie would walk to that spot, or null. */
+  route: (x: number, z: number) => game.level.nav.findPath(game.player.x, game.player.z, x, z, () => 1),
+  collapse: (name: string) => game.city.bringDown(name),
   advance: (s: number) => game.advance(s),
   lookAt: (x: number, z: number, y?: number) => game.lookAt(x, z, y),
   attack: () => game.attack(),
@@ -100,6 +109,9 @@ if (testMode || reviewMode) painter.adaptive = false;
   kick: () => game.moves.kick(),
   dodge: () => game.moves.dodge(),
   throwBottle: () => game.moves.throwBottle(),
+  grenade: () => game.moves.grenade(),
+  craftKit: () => game.moves.craftKit(),
+  useKit: () => game.moves.useKit(),
   bandage: () => game.moves.bandage(),
   interact: () => game.tap(),
   /** Hear the person out, then give reply `i`. */
@@ -166,6 +178,8 @@ function releaseScene(scene: THREE.Scene) {
   });
   for (const resource of resources) resource.dispose();
 }
+/** The same start without the opening. */
+function restart() { if (campaign) { if (game.waveMode) game.player.equip(); else game.city.begin(); } }
 /** Time after a checkpoint still counts when the player dies, quits or goes back to it. */
 function keepClock(g: Game) {
   if (!g.checkpoint) return;
@@ -180,7 +194,7 @@ function resetRun(play: boolean, save: Save | null = null) {
   old.batch.dispose();
   releaseScene(old.scene);
   game = save ? new Game(false, save.mode) : new Game(settings.waveMode, settings.difficulty);
-  game.onPhase = onPhase; game.cinema.enabled = scenes;
+  game.onPhase = onPhase; game.cinema.enabled = scenes; game.campaign = campaign;
   game.onCheckpoint = storeSave;
   game.onTalk = talkOpened;
   applySettings(game, painter);
@@ -190,6 +204,11 @@ function resetRun(play: boolean, save: Save | null = null) {
 function startRun() {
   if (game.waveMode !== settings.waveMode || game.mode !== settings.difficulty) resetRun(true);
   else { game.start(); lock(); }
+  begin();
+}
+/** Everybody is the soldier now. The story begins in the helicopter; ten waves begin at Marrow Court with the same gear. */
+function begin() {
+  if (campaign) { if (game.waveMode) game.player.equip(); else game.city.begin(); }
   game.cinema.play('opening');
 }
 $('startBtn').addEventListener('click', startRun);
@@ -199,11 +218,11 @@ $('talk').addEventListener('click', (e) => {
   if (reply) game.choose(Number(reply.value));
   else if (!game.talk?.asking) { game.interactPress(); game.interactRelease(); }
 });
-$('bag').addEventListener('click', () => { if (game.bag) game.toggleBag(); });
+$('bag').addEventListener('click', (e) => { if (!game.bag) return; if ((e.target as HTMLElement).closest('.mix')) game.moves.craftKit(); else game.toggleBag(); });
 $('cineSkip').addEventListener('click', () => game.cinema.skip());
 $('quitBtn').onclick = () => resetRun(false);
-for (const id of ['restartBtn', 'retryBtn']) $(id).onclick = () => resetRun(true);
-$('againBtn').onclick = () => { resetRun(true); game.cinema.play('opening'); };
+for (const id of ['restartBtn', 'retryBtn']) $(id).onclick = () => { resetRun(true); restart(); };
+$('againBtn').onclick = () => { resetRun(true); begin(); };
 $('continueBtn').onclick = () => resetRun(true, loadSave());
 for (const id of ['pauseCheckpoint', 'deathCheckpoint']) $(id).onclick = () => resetRun(true, game.checkpoint);
 
@@ -254,12 +273,12 @@ addEventListener('keydown', (e) => {
   if (code === 'KeyP' || code === 'Escape') { if (game.phase === 'playing') game.pause(); else if (game.phase === 'paused') { game.resume(); lock(); } return; }
   if (game.phase !== 'playing') {
     if (code === 'Enter' && game.phase === 'title') startRun();
-    else if (code === 'Enter' && (game.phase === 'dead' || game.phase === 'won')) resetRun(true, game.phase === 'dead' ? game.checkpoint : null);
+    else if (code === 'Enter' && (game.phase === 'dead' || game.phase === 'won')) { const from = game.phase === 'dead' ? game.checkpoint : null; resetRun(true, from); if (!from) restart(); }
     return;
   }
   if (game.cinema.on) { if (code === 'Space' || code === 'Enter' || code === 'KeyE') game.cinema.skip(); return; }
   if (code === 'KeyI') { game.toggleBag(); return; }
-  if (game.bag) { if (code === 'KeyE') game.interactPress(); return; }
+  if (game.bag) { if (code === 'KeyE') game.interactPress(); else if (code === 'KeyB') game.moves.craftKit(); return; }
   if (game.talk) {
     e.preventDefault();
     if (/^(Digit|Numpad)[1-4]$/.test(e.code)) game.choose(Number(e.code.slice(-1)) - 1);
@@ -273,10 +292,14 @@ addEventListener('keydown', (e) => {
   if (code === 'KeyE') game.interactPress();
   else if (code === 'Space') game.wantFire = true;
   else if (code === 'KeyR') game.reload();
-  else if (code === 'Digit1') game.switchWeapon('pipe');
+  else if (code === 'Digit1') game.switchWeapon(game.player.soldier ? 'knife' : 'pipe');
   else if (code === 'Digit2') game.switchWeapon('pistol');
   else if (code === 'Digit3') game.switchWeapon('shotgun');
   else if (code === 'Digit4') game.switchWeapon('axe');
+  else if (code === 'Digit5') game.switchWeapon('m16');
+  else if (code === 'KeyT') game.moves.grenade();
+  else if (code === 'KeyJ') game.moves.useKit();
+  else if (code === 'KeyB') game.moves.craftKit();
   else if (code === 'KeyV') game.moves.kick();
   else if (code === 'KeyQ') game.moves.dodge();
   else if (code === 'KeyG') game.moves.throwBottle();
@@ -344,6 +367,8 @@ tbtn('tKick', () => { game.moves.kick(); });
 tbtn('tDodge', () => { game.moves.dodge(); });
 tbtn('tBottle', () => { game.moves.throwBottle(); });
 tbtn('tBandage', () => { game.moves.bandage(); });
+tbtn('tGrenade', () => { game.moves.grenade(); });
+tbtn('tKit', () => { game.moves.useKit(); });
 tbtn('tLight', () => { game.player.flashlightOn = !game.player.flashlightOn; $('tLight').classList.toggle('on', game.player.flashlightOn); });
 tbtn('tBehind', () => { game.player.wantBack = true; }, () => { game.player.wantBack = false; });
 tbtn('tBag', () => { resetStick(); lookId = -1; game.toggleBag(); });

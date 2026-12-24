@@ -20,6 +20,8 @@ export interface Shot {
   /** Seconds of black at the start and the end. Without them it is a hard cut. */
   fadeIn?: number; fadeOut?: number;
   title?: Title; titleAt?: number;
+  /** From the seat of the helicopter: where its floor is, which way its nose points, how far the head is turned from the door, up or down, and its bank. */
+  fly?: (t: number) => [x: number, y: number, z: number, yaw: number, turn: number, pitch: number, bank: number];
   start?: (s: Stage) => void;
   /** Every frame, with the seconds into the shot. */
   tick?: (s: Stage, t: number) => void;
@@ -152,7 +154,7 @@ export class Cinema {
 
   private next() {
     this.shot?.end?.(this.stage);
-    this.stage.clear(); this.title = null;
+    this.stage.clear(); this.title = null; this.g.level.city.heli.legs.visible = this.g.level.city.heli.group.visible = false;
     const s = this.list[++this.n];
     if (!s) { this.finish(); return; }
     this.shot = s; this.stage.place = s.place; this.black = s.fadeIn ? 1 : 0;
@@ -184,15 +186,28 @@ export class Cinema {
     g.sceneTick(dt, this.clock, this.at);
     if (t >= s.secs) this.next();
   }
+  private bank = 0;
+  /** Sit in the door of the helicopter, boots over the edge, and look out. Leaves the point looked at in `a`. */
+  private ride(s: Shot, o: Pt) {
+    const { group, legs } = this.g.level.city.heli, cam = this.g.player.camera, [x, y, z, yaw, turn, pitch, bank] = s.fly!(this.stage.t);
+    group.visible = legs.visible = true; group.position.set(x, y, z); group.rotation.set(bank, yaw, 0, 'YXZ');
+    legs.position.set(0, 0, 0.62); legs.rotation.y = Math.PI;
+    group.updateMatrix(); this.a.set(0, 1.16, 0.66).applyMatrix4(group.matrix);
+    cam.position.set(this.a.x + o.x, this.a.y, this.a.z + o.z); this.at.x = cam.position.x; this.at.z = cam.position.z;
+    const out = yaw + turn, c = Math.cos(pitch);   // the door looks along the machine's own +z
+    this.a.set(cam.position.x - o.x + Math.sin(out) * c * 10, cam.position.y + Math.sin(pitch) * 10, cam.position.z - o.z + Math.cos(out) * c * 10); this.bank = -bank;
+  }
   private aim(k: number) {
     const s = this.shot!, e = k * k * (3 - 2 * k) * 0.5 + k * 0.5, cam = this.g.player.camera, o = up(s.place, 0, 0), a = this.a, b = this.b;
     a.fromArray(s.from); if (s.to) a.lerp(b.fromArray(s.to), e);
     cam.position.set(a.x + o.x, a.y, a.z + o.z); this.at.x = cam.position.x; this.at.z = cam.position.z;
     a.fromArray(s.look); if (s.lookTo) a.lerp(b.fromArray(s.lookTo), e);
+    if (s.fly) this.ride(s, o);
     const dx = a.x + o.x - cam.position.x, dy = a.y - cam.position.y, dz = a.z + o.z - cam.position.z;
     // The breath of somebody holding the camera, and any knock.
     const c = this.clock, h = this.g.player.shakeScale, j = Math.min(1, this.shake) ** 2 * h;
     cam.rotation.set(Math.atan2(dy, Math.hypot(dx, dz)) + h * 0.004 * Math.sin(c * 1.3) + j * 0.05 * Math.sin(c * 61), Math.atan2(-dx, -dz) + h * 0.005 * Math.sin(c * 0.9 + 1) + j * 0.05 * Math.sin(c * 53), j * 0.05 * Math.sin(c * 47));
+    if (s.fly) cam.rotation.z += this.bank;
     const fov = s.fov ?? 55; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
     this.g.player.lowerHands(); this.g.player.flashlight.intensity = 0; this.g.player.muzzle.intensity = 0;
     this.g.audio.setListener(cam.position.x, cam.position.z, cam.rotation.y);

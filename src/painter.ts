@@ -523,8 +523,8 @@ export class Painter {
     const r = this.renderer;
     if (r.getContext().isContextLost()) return;
     r.info.reset();
-    if (camera instanceof THREE.PerspectiveCamera && camera.far !== quality.far) {
-      camera.far = quality.far;
+    if (camera instanceof THREE.PerspectiveCamera && camera.far !== (scene.userData.far || quality.far)) {
+      camera.far = scene.userData.far || quality.far;
       camera.updateProjectionMatrix();
     }
     // The moon's map is drawn from the street. A run continued upstairs draws it on the way down.
