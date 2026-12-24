@@ -96,6 +96,7 @@ test('climb, key, battery, ambush, radio and the last fight can be walked throug
 });
 
 test('every Act 2 checkpoint can be continued', async ({ page }) => {
+  test.setTimeout(300_000);   // loads the game many times over
   const errors = await boot(page);
   for (const id of ['climb', 'refuge', 'battery', 'radio', 'hunt']) {
     const before = await to(page, id);
