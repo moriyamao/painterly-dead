@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+import { boxGeo, mat } from './materials';
 import type { Actor, Shot, Stage } from './cutscene';
 import { Person } from './people';
 import { CITY, DEPOT, HARBOUR } from './floors';
@@ -13,6 +15,8 @@ const gateShut = (s: Stage) => { s.g.level.gates!.west.position.y = 0; };
 const ferryAt = (s: Stage, z: number) => { const f = s.g.level.ferry!; f.visible = true; f.position.z = z; };
 
 let hurt: Actor, sick: Actor, last: Actor, extra: Actor[] = [];
+/** The one the car runs into: when, and where he was. */
+let struck = { t: -1, x: 0, z: 0 };
 
 /**
  * The scenes, by the step they come before, plus the opening. Extras are the game's own people in other colours.
@@ -76,13 +80,30 @@ export const SCENES: Record<string, Shot[]> = {
       secs: 5.6, place: 0, night: 0.7, light: 2.4, from: [-9.4, 1.5, 19.6], to: [-9.8, 1.6, 20.4], look: [-9.4, 1, 34], lookTo: [-7.4, 1.1, 29], fov: 54, fadeOut: 0.5,
       start: (s) => {
         const car = s.car(0x7d2f2a); car.name = 'cut-car'; s.put(car, -11, 58, S / 2);
-        for (const [x, z] of [[-10.2, 41], [-8.4, 46], [-13.5, 38]] as const) s.go(s.zombie('walker', x, z, S), 1.1, [x, 24]);
+        extra = ([[-10.75, 41], [-7.6, 45], [-13.9, 38]] as const).map(([x, z]) => { const a = s.zombie('walker', x, z, S); s.go(a, 1.1, [x, 24]); return a; });
+        struck = { t: -1, x: 0, z: 0 };
       },
       tick: (s, t) => {
         const car = s.g.scene.getObjectByName('cut-car'), k = Math.min(1, t / 2.9), v = k * (1.35 - 0.35 * k);
         // Straight down the road, then across it and into the lamp post.
         const z = 58 - 27.8 * v, off = Math.max(0, (46 - z) / 15.8), x = -11 + 4.9 * off * off;
         if (car) s.put(car, x, z, Math.PI / 2 - 0.5 * off * Math.min(1, off * 1.6) + (t > 2.9 ? 0.12 : 0));
+        // He is right in its way. It goes through him: up over the bonnet, and down on the road ahead.
+        const him = extra[0], o = s.at(0, 0);
+        if (struck.t < 0 && z - 2.35 <= him.z - o.z) {
+          struck = { t, x: him.x - o.x, z: him.z - o.z }; him.act = 'thrown'; him.route = [];
+          s.g.audio.runOver(him.x, him.z); s.shake(0.75); for (const y of [0.7, 1.1, 1.5]) s.blood(struck.x, y, struck.z, 1.5);
+          s.g.vfx.sparkle(him.x, 0.8, him.z, 3, 0.7, 0.3);
+          if (car) { const m = new THREE.Mesh(boxGeo(0.95, 0.02, 1.05), mat(0x3a0807)); m.position.set(1.6, 0.985, 0.1); car.add(m); const dent = new THREE.Mesh(boxGeo(0.08, 0.44, 1.2), mat(0x24100f)); dent.position.set(2.13, 0.72, 0.1); car.add(dent); }
+        }
+        if (struck.t >= 0) {
+          const u = t - struck.t, air = 0.92, w = Math.min(u, air), slid = Math.max(0, u - air), slide = 2.6 * (1 - Math.exp(-slid * 2.6));
+          him.who.x = o.x + struck.x - 0.45 * w - 0.1 * slide; him.who.z = o.z + struck.z - 10.2 * w - slide;
+          him.rise = Math.max(0, 0.45 + 4.6 * w - 5.45 * w * w) * (u < air ? 1 : 0); him.roll = -Math.PI * 2 * Math.min(1, w / air); him.who.yaw = S + 0.9 * Math.min(1, u / 1.3);
+          if (car) { car.rotation.z = -0.07 * Math.exp(-u * 5) * Math.cos(u * 17); car.position.y = 0.05 * Math.exp(-u * 6); }
+          if (s.cue(struck.t + air)) { const x = struck.x - 0.45 * air, zz = struck.z - 10.2 * air; s.sound('crumple', x, zz, 1.3); s.sound('fall', x, zz, 1.4); s.blood(x, 0.25, zz, 1.8); s.g.vfx.dust(him.x, 0.15, him.z, 8); s.shake(0.3); }
+          for (const k of [0.18, 0.4, 0.7]) if (s.cue(struck.t + air + k)) s.blood(him.x - o.x, 0.12, him.z - o.z, 0.5);
+        }
         if (s.cue(1.1)) s.sound('person.turn', -10, 36, 0.7, 1.4);
         if (s.cue(2.9)) { const q = s.at(-5.8, 28.6); s.g.audio.crash(q.x, q.z); s.g.audio.smash(q.x, q.z); s.g.vfx.dust(q.x, 0.8, q.z, 34); s.g.vfx.sparkle(q.x, 1.1, q.z, 3, 1.4, 0.4); s.shake(1); }
         if (t > 3.1) s.g.setNight(Math.max(0, 0.7 - (t - 3.1) * 0.6));

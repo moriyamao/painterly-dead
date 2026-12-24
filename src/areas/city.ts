@@ -7,6 +7,7 @@ import { CITY_AT } from './spots';
 import { inGroup, local, patch, puddle } from './harbour-parts';
 import { ASPHALT, GLASS, KHAKI, OLIVE, PAVING, ablaze, barriers, burning, covered, falling, hash, helicopter, lampPost, parkedBus, sandbags, shops, sign, tent, truck, wreck, type Blaze, type CityParts } from './city-parts';
 import { Kit } from '../interiors/kit';
+import { Jet } from '../hydrant';
 import { Tall, fronts, type Pickup, type Spawns } from './bgc/common';
 import { buildFences } from './bgc/fences';
 import * as park from './bgc/park';
@@ -70,8 +71,8 @@ export function buildCity(L: Level) {
   for (let z = B.z0 + 1; z < B.z1; z += 1.9) for (const x of [54.4, 56.8]) fires.push({ x: x + hash(x, z) * 0.8, y: 0.05, z, w: 1.5, size: 2.6 + hash(z, x) * 1.6, lit: z > zc - 3 && z < zc + 3, smoke: x < 55 && z % 3 < 2, out: false });
   L.solid(B.x0, B.x1, 2, B.z0, B.z1); const blazeBar = L.colliders[L.colliders.length - 1];
   const H = CITY_AT.hydrant; k.rings(H[0], 0, H[1] - 1, [[0, 0.5, 0.5], [0.1, 0.5, 0.5], [0.12, 0.3, 0.3], [0.7, 0.3, 0.3], [0.86, 0.12, 0.12]], 0xa8842c, 'grunge', 0.4); k.box(H[0], 0.45, H[1] - 1, 0.52, 0.16, 0.16, 0x8a8f8c); L.solid(H[0] - 0.25, H[0] + 0.25, 0.9, H[1] - 1.25, H[1] - 0.75);
-  const water = inGroup(L, H[0], H[1] - 1, (q) => { for (let i = 0; i < 7; i++) q.box(-0.6 - i * 0.95, 0.5 + 2.4 * Math.sin((i + 0.5) / 7 * Math.PI), 0.3 + i * 0.9, 1.4, 0.26 + i * 0.05, 0.26 + i * 0.05, i % 2 ? 0x9fb8c6 : 0x7f9bab, 'flat', { ry: 0.76, rz: -0.95 + i * 0.32 }); puddle(q, -3.4, 5, 5.4, 7, 0x2a3a44, 0.02); });
-  water.visible = false;
+  // It is turned towards the truck, which is ten metres off.
+  const water = new Jet(-7.4, 6.4); water.group.position.set(H[0], 0, H[1] - 1); L.group.add(water.group);
   // Beside the gate: the reader, with its lamp.
   const P = CITY_AT.panel; k.box(P[0] - 1.02, 1, P[1], 0.14, 0.62, 0.44, 0x3b4145, 'grunge'); const lamp = uniqueMat(0x401010, 'none', 0xff2010, 0); L.box(P[0] - 0.96, P[0] - 0.92, 1.42, 1.52, P[1] - 0.12, P[1] + 0.12, lamp, false);
   L.city = { ...L.city, gates, falls: Object.fromEntries(falls.map((f) => [f.name, f])), gate, blaze, water, lamp, heli: helicopter(L), bars: { gate: gateBar, blaze: blazeBar } };

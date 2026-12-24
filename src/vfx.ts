@@ -1,5 +1,6 @@
 import { heightAt } from './floors';
 import * as THREE from 'three';
+import { Puffs } from './puffs';
 import { uniqueMat } from './materials';
 import { quality } from './quality';
 import type { FireLight } from './level';
@@ -54,13 +55,12 @@ const FX = {
   drop: { stick: true, stretch: 0.03 },
   bile: { stick: true, stretch: 0.05, drag: 0.8 },
   dust: { grav: 0.4, drag: 2 },
-  cloud: { grav: -0.05, drag: 0.7 },
   glint: { glow: true, grav: 2, drag: 1.5 },
   generator: { glow: true, stretch: 0.05, drag: 0.3 },
   ring: { glow: true, grav: 5, drag: 1, stretch: 0.03 },
   ember: { glow: true, grav: -0.25, drag: 0.5 },
 };
-const MAX = 1400;
+const MAX = 1400, AIR = 90;
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -80,6 +80,9 @@ export class Vfx {
   private stretch = new Float32Array(MAX); private glow = new Uint8Array(MAX); private stick = new Uint8Array(MAX);
   private dummy = new THREE.Object3D();
   private col = new THREE.Color();
+
+  // ---- soft puffs: steam, dust -------------------------------------------------------------
+  private air: { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; tone: number; turn: number }[] = []; private airN = -1; private puffs = new Puffs(AIR);
 
   // ---- blood pools (ring buffer of flat discs that grow, then stay) -------------------
   private pools: THREE.InstancedMesh;
@@ -106,6 +109,7 @@ export class Vfx {
     this.pm.instanceColor.setUsage(THREE.DynamicDrawUsage);
     this.pm.frustumCulled = false; this.pm.count = 0;
     scene.add(this.pm);
+    scene.add(this.puffs.mesh);
     const lmat = uniqueMat(0xffffff, 'none', 0x1a0806, 1);
     this.lm = new THREE.InstancedMesh(g, lmat, MAX);
     this.lm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -277,8 +281,8 @@ export class Vfx {
   /** Big slow dust or steam, `size` metres to a puff. */
   cloud(x: number, y: number, z: number, n: number, size: number, tone = 0.3) {
     for (let i = 0; i < n * Math.max(0.5, quality.density); i++) {
-      const v = tone * rnd(0.75, 1.15), a = Math.random() * Math.PI * 2, s = rnd(0.5, 1.6) * size;
-      this.spawn(x + rnd(-1, 1) * size * 0.5, y + rnd(0, 1) * size * 0.4, z + rnd(-1, 1) * size * 0.5, Math.cos(a) * s, rnd(0.2, 1.1) * size * 0.5, Math.sin(a) * s, rnd(2.5, 5), size * rnd(0.6, 1.2), v, v * 0.95, v * 0.86, FX.cloud);
+      const a = Math.random() * Math.PI * 2, s = rnd(0.3, 1.1) * size;
+      this.air[this.airN = (this.airN + 1) % AIR] = { x: x + rnd(-1, 1) * size * 0.5, y: y + rnd(0, 1) * size * 0.4, z: z + rnd(-1, 1) * size * 0.5, vx: Math.cos(a) * s, vy: rnd(0.35, 1.1) * size * 0.8, vz: Math.sin(a) * s, age: 0, life: rnd(2.4, 4.6), size: size * rnd(0.7, 1.2), tone: tone * rnd(0.75, 1.1), turn: a };
     }
   }
   /** One flame for this frame, `r` wide and `h` high, leaning `lean` radians towards `turn`. */
@@ -353,6 +357,12 @@ export class Vfx {
       V[k] *= dr; V[k + 2] *= dr; V[k + 1] = V[k + 1] * dr - this.grav[i] * dt;
       P[k] += V[k] * dt; P[k + 1] += V[k + 1] * dt; P[k + 2] += V[k + 2] * dt;
     }
+    // Steam slows down as it spreads, goes on rising, and thins to nothing.
+    this.air.forEach((k, i) => {
+      if (k.age >= k.life) return; k.age += dt; const u = Math.min(1, k.age / k.life), slow = Math.exp(-1.1 * dt); k.vx *= slow; k.vz *= slow; k.x += k.vx * dt; k.y += k.vy * dt; k.z += k.vz * dt;
+      this.puffs.put(i, k.x, k.y, k.z, k.size * (0.7 + 1.7 * Math.sqrt(u)), k.tone, k.tone * 0.97, k.tone * 0.94, 0.62 * Math.min(1, u * 8) * (1 - u) ** 1.3, k.turn + k.age * 0.2);
+    });
+    this.puffs.mesh.count = Math.max(1, this.air.length); this.puffs.send();
     let ng = 0, nl = 0;
     for (let i = 0; i < this.n; i++) {
       const k = i * 3, f = this.life[i] / this.maxLife[i];

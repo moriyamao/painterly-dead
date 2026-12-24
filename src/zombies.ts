@@ -13,7 +13,7 @@ import { LISTEN } from './monsters/listener';
 
 export type ZType = 'walker' | 'runner' | 'brute' | 'boss' | 'screamer' | 'hulk' | 'listener' | 'bilge' | 'drowned' | 'dog';
 /** What one of them does in a cutscene. */
-export type StageMood = 'walk' | 'idle' | 'bite' | 'feed' | 'roar';
+export type StageMood = 'walk' | 'idle' | 'bite' | 'feed' | 'roar' | 'thrown';
 export type ZState = 'wander' | 'investigate' | 'chase' | 'attack' | 'stagger' | 'dead' | 'telegraph' | 'charge' | 'recover' | 'flee' | 'scream' | 'swing' | 'slam'
   | 'lunge' | 'bite' | 'lie' | 'down' | 'rise' | 'climb' | 'listen' | 'circle' | 'crouch' | 'leap' | 'away' | 'spit' | 'tear' | 'drag' | 'under';
 /** What a monster of its own kind is told each frame: the player's place as seen from here, and whether it sees them. */
@@ -772,7 +772,12 @@ export class Zombie {
     to(this.upper, 0.86 + 0.07 * pull, 0.1 * Math.sin(t * 2.3)); to(this.head, 0.25 + gnaw, 0.16 * Math.sin(t * 3.1), 0.12 * pull);
     to(this.armL, -0.95 + 0.22 * pull, 0, 0.1); to(this.armR, -0.95 - 0.22 * pull, 0, -0.1); to(this.foreL, -0.35); to(this.foreR, -0.35);
   }
-  stage(dt: number, g: Game, x: number, z: number, yaw: number, mood: StageMood) {
+  stage(dt: number, g: Game, x: number, z: number, yaw: number, mood: StageMood, roll = 0) {
+    if (mood === 'thrown') {
+      // Limp, and turning over in the air: `roll` is how far.
+      this.x = x; this.z = z; this.yaw = yaw; this.state = 'dead'; this.deadT += dt; this.fall(dt);
+      this.group.rotation.y = yaw; this.group.rotation.x = roll; this.rest(); return;
+    }
     const speed = dt > 0 ? Math.hypot(x - this.x, z - this.z) / dt : 0;
     this.x = x; this.z = z; this.yaw = yaw; this.stateT += dt;
     if (speed > 0.01) this.stepAhead(dt, this.type === 'walker' ? speed * WALKER_CADENCE : 2.5 + speed * 2.2, g);

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Level } from '../level';
 import type { Box } from '../nav';
 import { boxGeo, mat, signMaterial } from '../materials';
+import type { Jet } from '../hydrant';
 import { planeGeo } from '../interiors/common';
 import { Kit } from '../interiors/kit';
 import { YAW, dim, inGroup, local, patch, type Face } from './harbour-parts';
@@ -18,7 +19,7 @@ export interface CityParts {
   /** Ground with a roof over it: x0, x1, z0, z1. */
   roofs: [number, number, number, number][]; lights: Glow[]; gates: Record<GateName, Gate>;
   fires: Blaze[]; falls: Record<string, Fall>;
-  gate: THREE.Group; blaze: THREE.Group; water: THREE.Group; lamp: THREE.MeshLambertMaterial; heli: Heli;
+  gate: THREE.Group; blaze: THREE.Group; water: Jet; lamp: THREE.MeshLambertMaterial; heli: Heli;
   /** Hit boxes that go away once the way is open. */
   bars: Record<'gate' | 'blaze', Box>;
 }

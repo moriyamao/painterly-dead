@@ -161,6 +161,46 @@ function* strike(layers: Layer[], seed: number, opts: { room?: number; level?: n
   return yield* finish(out, opts.fadeIn ?? 0.0005, 0.012, opts.room ?? 0, opts.level);
 }
 
+/** Water: `jet` is a hydrant at full pressure (a hard hiss, a body under it, and slaps where it lands), `pool` hardly moves. */
+function* stream(seed: number, seconds: number, kind: 'jet' | 'pool'): Render {
+  const rnd = dice(seed), n = Math.floor(seconds * RATE), out = new Float32Array(n), jet = kind === 'jet';
+  let a = 0, b = 0, c = 0, slap = 0, sl = 0, sway = 0.8, to = 0.8; const drops = Array.from({ length: jet ? 9 : 3 }, () => ({ p: 0, f: 0, g: 0, u: 0 }));
+  for (let i = 0; i < n; i++) {
+    if (i % 1024 === 1023) yield;
+    if (i % 900 === 0) to = 0.7 + rnd() * 0.3;
+    sway += (to - sway) * 0.0012;
+    const x = rnd() * 2 - 1; a += (x - a) * 0.52; b += (x - b) * 0.16; c += (x - c) * 0.035;
+    if (rnd() < (jet ? 16 : 0.7) / RATE) slap = 0.5 + rnd() * 0.5;
+    slap *= 0.9989; sl += (x * slap - sl) * 0.24;
+    // Single drops: a short note that climbs, as a bubble does when it closes.
+    let ring = 0; for (const k of drops) { if (k.g < 0.01 && rnd() < (jet ? 26 : 1.6) / RATE / 3) { k.f = 500 + rnd() * 1500; k.g = 0.4 + rnd() * 0.6; k.u = 0; } if (k.g > 0.01) { k.p += k.f * (1 + k.u * 7) / RATE; k.u += 1 / RATE; k.g *= 0.9983; ring += Math.sin(k.p * 6.283) * k.g; } }
+    out[i] = jet ? ((x - a) * 0.34 + (a - b) * 0.75 + (b - c) * 1.1 + c * 1.6) * sway + sl * 1.7 + ring * 0.11 : (b - c) * 0.16 * sway + c * 0.5 * sway + ring * 0.3 + sl * 0.1;
+  }
+  yield;
+  return yield* finish(out, 0.01, 0.01, 0, jet ? 0.2 : 0.07);
+}
+/** A tower giving way: steel and concrete that crack faster and faster over a roar that grows, until it lands (`land`: the blow, and then stone and glass for as long as it takes). */
+function* ruin(seed: number, land: boolean): Render {
+  const rnd = dice(seed), secs = land ? 8.5 : 6.2, n = Math.floor(secs * RATE), out = new Float32Array(n);
+  let low = 0, mid = 0, hi = 0, crack = 0, cl = 0, cf = 0.3, thump = 0, tp = 0, tf = 0, slab = 0, grit = 0, gust = 0.7, to = 0.7; const shards = Array.from({ length: 12 }, () => ({ p: 0, f: 0, g: 0 }));
+  for (let i = 0; i < n; i++) {
+    if (i % 1024 === 1023) yield;
+    const s = i / RATE, u = s / secs, x = rnd() * 2 - 1;
+    if (i % 1400 === 0) to = 0.55 + rnd() * 0.45; gust += (to - gust) * 0.002;
+    const roar = land ? Math.min(1, s / 0.05) * Math.exp(-s * 0.55) + 0.1 * Math.exp(-s * 0.18) : 0.05 + 0.95 * u * u * Math.min(1, (secs - s) * 4);
+    low += (x - low) * 0.022; mid += (x - mid) * 0.11; hi += (x - hi) * 0.42;
+    // Things that break: each a dry crack with a dull knock under it.
+    const rate = land ? 26 * Math.exp(-s * 0.62) + 1.4 : 1.6 + 24 * u * u;
+    if (rnd() < rate / RATE) { crack = 0.45 + rnd() * 0.75; cf = 0.12 + rnd() * 0.5; if (rnd() < 0.55) { thump = 0.6 + rnd() * 0.6; tf = 44 + rnd() * 60; } }
+    crack *= 0.9972; cl += (x * crack - cl) * cf; thump *= 0.99965; tp += tf / RATE; tf *= 0.99996;
+    if (land && i === 0) { slab = 1.6; } slab *= 0.99986;
+    grit += (x * (rnd() < 0.02 + 0.1 * roar ? 1 : 0) - grit) * 0.5;
+    let glass = 0; for (const k of shards) { if (k.g < 0.01 && rnd() < (land ? 9 * Math.exp(-s * 0.5) : 7 * u) / RATE) { k.f = 2100 + rnd() * 4300; k.g = 0.3 + rnd() * 0.7; } if (k.g > 0.01) { k.p += k.f / RATE; k.g *= 0.9985; glass += Math.sin(k.p * 6.283) * k.g; } }
+    out[i] = (low * 5.2 + (mid - low) * 1.5 + (hi - mid) * 0.3) * roar * gust + cl * 1.25 + Math.sin(tp * 6.283) * thump * 0.5 + Math.sin(s * 6.283 * (38 - 9 * Math.min(1, s / 2))) * slab * 0.8 + grit * 0.9 * (0.15 + roar) + glass * 0.075;
+  }
+  yield;
+  return yield* finish(out, land ? 0.004 : 0.25, land ? 2.2 : 0.1, 0.13, land ? 0.27 : 0.23);
+}
 /** A long quiet bed: a fire close by (roar, and wood that cracks), or a burning city (wind between towers, and a rumble far off). */
 function* bed(seed: number, seconds: number, kind: 'fire' | 'city'): Render {
   const rnd = dice(seed), n = Math.floor(seconds * RATE), out = new Float32Array(n), fire = kind === 'fire';
@@ -358,6 +398,10 @@ const recipes: Record<string, ((seed: number) => Render)[]> = {
   // ---- things that never stop ----
   'loop.fire': [(seed) => bed(seed, 7, 'fire')],
   'loop.city': [(seed) => bed(seed, 11, 'city')],
+  'loop.jet': [(seed) => stream(seed, 6, 'jet')],
+  'loop.pool': [(seed) => stream(seed, 9, 'pool')],
+  'tower.break': [(seed) => ruin(seed, false), (seed) => ruin(seed + 5, false)],
+  'tower.land': [(seed) => ruin(seed, true), (seed) => ruin(seed + 5, true)],
   /** A door that somebody opens slowly, so as not to be heard. */
   creak: hits(3, r => { const f = r(250, 330); let at = 0; return Array.from({ length: 22 }, (_, i) => { at += r(0.035, 0.05) + 0.03 * Math.sin(i / 21 * Math.PI); const k = f * (1 + i * 0.022 + r(-0.02, 0.02)); return [{ at, dur: 0.05, gain: 0.55, tone: [k, k * 0.985] as [number, number] }, { at, dur: 0.035, gain: 0.5, noise: [k * 5, k * 4.4] as [number, number], q: 6 }]; }).flat(); }, { level: 0.2, room: 0.25, tail: 0.3 }),
   /** A joint giving way. */
@@ -415,7 +459,7 @@ function hurry(name: string): AudioBuffer[] | undefined {
  * They lie over the rendered sounds, never in place of them, so the game is whole while they load or if they never do.
  */
 export const RECORDED: Record<string, number> = { breath: 6, crack: 4, laugh: 3, roar: 3, growl: 3, scream: 5, moan: 3, gate: 1, crows: 1, low: 4, sting: 4, wail: 2, puke: 1, stomp: 1, slime: 1, chomp: 1 };
-const LOOPS: [string, string, number][] = [['rec.loop-condo', 'condo', 0.5], ['rec.loop-drip', 'condo', 0.3], ['rec.loop-street', 'street', 0.42], ['rec.loop-depot', 'depot', 0.4], ['rec.loop-deep', 'deep', 0.7], ['loop.city', 'city', 0.55], ['loop.fire', 'fire', 1]];
+const LOOPS: [string, string, number][] = [['rec.loop-condo', 'condo', 0.5], ['rec.loop-drip', 'condo', 0.3], ['rec.loop-street', 'street', 0.42], ['rec.loop-depot', 'depot', 0.4], ['rec.loop-deep', 'deep', 0.7], ['loop.city', 'city', 0.55], ['loop.fire', 'fire', 1.7], ['loop.jet', 'water', 1.5], ['loop.pool', 'pond', 1.3]];
 /** What lies under which sound: its name, share of the gain, how often, and its rate. */
 const UNDER: Record<string, [string, number, number, number?]> = {
   'hulk.roar': ['rec.roar', 0.6, 1, 0.68], 'hulk.charge': ['rec.growl', 0.5, 1, 0.7], 'hulk.death': ['rec.roar', 0.7, 1, 0.5], 'boss.roar': ['rec.roar', 0.5, 1, 0.85], 'boss.charge': ['rec.growl', 0.45, 1, 0.85],
@@ -655,6 +699,14 @@ export class AudioSys {
   }
   click() { this.placeholderBurst(0.04, 2500, 0.25, 'highpass'); }
   swing() { this.placeholderBurst(0.22, 500, 0.25, 'bandpass', 1.2, undefined, 1800); }
+  /** A car into somebody: a dull heavy blow, tin giving way, glass, and then the tyres. */
+  runOver(x: number, z: number) {
+    const g = this.spatial(x, z, 2.2, 60); if (!g) return;
+    this.placeholderTone(105, 32, 0.34, 1, 'sine', g); this.placeholderBurst(0.13, 520, 1, 'lowpass', 0.9, g, 160); this.placeholderBurst(0.3, 1500, 0.45, 'bandpass', 1.4, g, 420, 0.03);
+    this.placeholderTone(310, 180, 0.22, 0.2, 'triangle', g, 0.02);
+    this.placeholderBurst(0.95, 2150, 0.42, 'bandpass', 14, g, 1500, 0.22); this.placeholderBurst(0.95, 1430, 0.34, 'bandpass', 16, g, 1080, 0.25);
+    this.play('crumple', x, z, { gain: 1.4, max: 60, clear: true, spare: 0 }); this.play('glass', x, z, { gain: 0.6, max: 60, at: 0.05, clear: true, spare: 0 });
+  }
   thud() { this.placeholderTone(110, 45, 0.16, 0.6); this.placeholderBurst(0.09, 700, 0.3); }
   /** Trousers snapping through the air, then the sole: a low thump with a slap on it. */
   kickSwing() { this.placeholderBurst(0.2, 260, 0.3, 'bandpass', 0.9, undefined, 1100, 0.06); }
@@ -833,6 +885,8 @@ export class AudioSys {
   setPlace(place: string) { this.at = place; }
   /** How much of the nearest fire can be heard, 0 to 1. */
   heat = 0;
+  /** The same for the open hydrant, and for the pond in the park. */
+  water = 0; pond = 0;
   /** One of the player's own things, at the ear. */
   own(name: string, gain = 0.6, at = 0, rate = 1) { this.play(name, this.lx, this.lz, { gain, at, rate, clear: true, spare: 4 }); }
   /** Old magazine out, new one in, and on the rifle the bolt. */
@@ -842,9 +896,9 @@ export class AudioSys {
   private playLoops(c: AudioContext) {
     for (const [name, where, level] of LOOPS) {
       const buffer = bank.get(name)?.[0]; if (!buffer) continue;
-      let l = this.loops.get(name); const on = where === 'fire' ? this.heat > 0.02 : where === this.at;
-      if (!l) { if (!on) continue; const gain = c.createGain(); gain.gain.value = 0; gain.connect(this.bed); this.loops.set(name, l = { gain, next: 0 }); }
-      l.gain.gain.setTargetAtTime(on ? where === 'fire' ? this.heat * 0.8 : level : 0, c.currentTime, where === 'fire' ? 0.5 : 1.6);
+      let l = this.loops.get(name); const near = where === 'fire' ? this.heat : where === 'water' ? this.water : where === 'pond' ? this.pond : -1, on = near < 0 ? where === this.at : near > 0.01;
+      if (!l) { if (!on) continue; const gain = c.createGain(); gain.gain.value = 0; gain.connect(near < 0 ? this.bed : this.ambient); this.loops.set(name, l = { gain, next: 0 }); }
+      l.gain.gain.setTargetAtTime(on ? near < 0 ? level : near * level : 0, c.currentTime, near < 0 ? 1.6 : 0.3);
       if (!on || c.currentTime < l.next - 0.5) continue;
       // Each round begins as the last one fades, so there is never a seam.
       const fade = Math.min(2.5, buffer.duration * 0.12), t = Math.max(c.currentTime + 0.02, l.next), src = c.createBufferSource(), g = c.createGain(), end = t + buffer.duration;
@@ -856,13 +910,19 @@ export class AudioSys {
   cut(z: Speaker) { const m = this.mouths.find(m => m.who!.id === z.id); if (m) this.hush(m); }
   /** One beat of the helicopter's blades. */
   chop(x: number, z: number, gain: number) { const g = this.spatial(x, z, gain * 1.5, 130); if (g) { this.placeholderBurst(0.075, 420, 0.55, 'lowpass', 1.2, g, 130); this.placeholderTone(74, 42, 0.07, 0.5, 'sine', g); } }
-  /** A tower coming down: a long low roar with things breaking in it. Heard all over the city. */
-  collapse(x: number, z: number, k = 1) {
-    const d = Math.hypot(x - this.lx, z - this.lz), g = this.spatial(x, z, 1, 1e4); if (!g) return;
-    g.gain.value = k * Math.max(0.25, 1 - d / 160);
-    this.placeholderBurst(7, 240, 1, 'lowpass', 0.8, g, 70); this.placeholderBurst(5, 900, 0.3, 'lowpass', 0.7, g, 160, 0.5); this.placeholderTone(46, 24, 6, 0.8, 'sine', g);
-    for (let i = 0; i < 9; i++) this.placeholderBurst(0.35, 1500 - i * 70, 0.4, 'lowpass', 1, g, 240, 0.3 + i * 0.55 + Math.random() * 0.3);
+  /** Something so big that the whole city hears it: it never drops below a third, and from far off only the low part arrives. */
+  private vast(name: string, x: number, z: number, gain: number, at = 0) {
+    const c = this.ctx, takes = bank.get(name) ?? hurry(name); if (!c || !takes) return;
+    const d = Math.hypot(x - this.lx, z - this.lz), src = c.createBufferSource(), g = c.createGain(), lp = c.createBiquadFilter(), pan = c.createStereoPanner(), i = Math.floor(Math.random() * takes.length);
+    src.buffer = takes[i]; src.playbackRate.value = 0.92 + Math.random() * 0.1; g.gain.value = gain * Math.max(0.34, 1 - d / 170); lp.type = 'lowpass'; lp.Q.value = 0.4; lp.frequency.value = Math.max(900, 11000 - d * 85); pan.pan.value = this.bearing(x, z, d) * 0.7;
+    src.connect(lp).connect(g).connect(pan).connect(this.sfx); src.start(c.currentTime + at); this.onSound?.(name, d, false, i);
   }
+  /** A tower begins to go. */
+  collapse(x: number, z: number) { this.vast('tower.break', x, z, 1.15, 0.2); this.placeholderTone(44, 27, 6, 0.4); }
+  /** And there it is. */
+  lands(x: number, z: number) { this.vast('tower.land', x, z, 1.5); this.placeholderTone(52, 20, 3.4, 0.85); }
+  /** The hydrant coughs, and then the pressure is there. */
+  gush(x: number, z: number) { this.play('splash', x, z, { gain: 1.3, max: 40, clear: true }); this.play('splash', x, z, { gain: 1.5, max: 40, at: 0.7, rate: 0.8, clear: true }); }
   /** Water on fire. */
   hiss(x: number, z: number) { const g = this.spatial(x, z, 0.8, 50); if (g) this.placeholderBurst(1.4, 5200, 0.35, 'highpass', 0.6, g, 2400); }
   chain(x: number, z: number) { this.play('chain', x, z, { gain: 0.6, max: 26, spare: 6 }); }

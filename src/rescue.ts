@@ -3,6 +3,7 @@ import type { Game } from './game';
 import type { Use } from './acts';
 import type { Box, Pt } from './nav';
 import type { ZType } from './zombies';
+import { Puffs } from './puffs';
 import { CITY, SEAM, floorAt } from './floors';
 import { STEPS, up } from './story';
 import { CITY_AT, type Spot } from './areas/spots';
@@ -20,21 +21,19 @@ const EAST: Spot[] = [[139, 47], [140, 40], [139.4, 55], [141.5, 34]];
 /** The prologue: from the helicopter to the gate of Marrow Court. Also everything in the city that burns, falls or flies. */
 export class City {
   fell = false; power = false; open = false; wet = false;
-  gateT = -1; private pushes = 0; private blazeT = 0; private heliT = -1; private chopT = 0;
-  private frame = 0; private flames: THREE.InstancedMesh; private smoke: THREE.InstancedMesh; private chimneys: number[] = [];
+  gateT = -1; private pushes = 0; private blazeT = 0; private jetT = 0; private heliT = -1; private chopT = 0;
+  private frame = 0; private flames: THREE.InstancedMesh; private smoke: Puffs; private chimneys: number[] = [];
   private d = new THREE.Object3D(); private col = new THREE.Color(); private kept: { color: THREE.Color; distance: number; decay: number }[] | null = null;
   private heard = new Set<string>();
   /** What the last tower to fall sends down the street. */
-  private dust: THREE.InstancedMesh; private dusty: Fall | null = null; private dustT = 0;
+  private dust = new Puffs(DUST); private dusty: Fall | null = null; private dustT = 0;
 
   constructor(private g: Game) {
     const { fires } = g.level.city, home = g.level.storeys[CITY];
     fires.forEach((f, i) => { if (f.smoke) this.chimneys.push(i); });
     this.flames = new THREE.InstancedMesh(tongue, glowMat(0xffffff, { vertexColors: true }), fires.length * TONGUES);
-    this.smoke = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), glowMat(0xffffff), this.chimneys.length * PUFFS);
-    this.smoke.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.chimneys.length * PUFFS * 3), 3);
-    this.dust = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), glowMat(0x2e251e), DUST); this.dust.visible = false;
-    for (const m of [this.flames, this.smoke, this.dust]) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; home.add(m); }
+    this.smoke = new Puffs(this.chimneys.length * PUFFS); this.dust.mesh.visible = false;
+    this.flames.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.flames.frustumCulled = false; home.add(this.flames, this.smoke.mesh, this.dust.mesh);
   }
 
   /** Is there a roof over this point of the city? */
@@ -61,6 +60,7 @@ export class City {
     if (resumed) {
       this.fell = n >= at('card'); this.power = n >= at('ward'); this.open = n >= at('valve'); this.wet = n >= at('court');
       this.set('north', true); this.set('main', this.fell); this.set('south', n >= at('court')); this.set('west', false);
+      this.jetT = 20; parts.water.stop();
       if (this.open) this.clear('gate'); if (this.wet) this.clear('blaze');
       this.gate('lobby', n >= at('card'), true); this.gate('north', n >= at('ward'), true); this.gate('south', n >= at('ward'), true);
       this.gateT = -1; this.blazeT = this.wet ? 9 : 0; parts.heli.group.visible = false;
@@ -142,7 +142,6 @@ export class City {
     const { fires } = this.parts, B = CITY_AT.blaze, o = up(CITY, 0, 0);
     for (const f of fires) if (!f.out && f.x > B.x0 && f.x < B.x1 + 1 && f.z > B.z0 && f.z < B.z1 && f.z < B.z0 + (this.blazeT - 0.6) * 2.7) { f.out = true; g.vfx.cloud(f.x + o.x, 0.8, f.z, 5, 1.1, 0.42); g.audio.hiss(f.x + o.x, f.z); }
     if (before < 7.5 && this.blazeT >= 7.5) this.clear('blaze');
-    if (this.blazeT >= 9) this.parts.water.scale.setScalar(1);
   }
   /** One of the gates in the army's fence, or the hotel doors. `now` puts it there without the wait. */
   gate(name: GateName, open: boolean, now = false) {
@@ -157,13 +156,20 @@ export class City {
       const e = k.open * k.open * (3 - 2 * k.open); if (k.wreck) { k.panel.visible = k.open < 0.5; k.wreck.visible = !k.panel.visible; } else { k.panel.position.x = k.x + k.slide[0] * e; }
     }
   }
+  /** The hydrant, once it is open: the water itself, steam while there is fire under it, and how loud it is from here. */
+  private pour(dt: number, ex: number, ez: number) {
+    const w = this.parts.water, g = this.g; if (!this.wet) { g.audio.water = 0; if (w.group.visible) w.stop(); return; }
+    this.jetT += dt; const near = Math.hypot(w.group.position.x - ex, w.group.position.z - ez); if (near < 90) w.update(dt, this.jetT);
+    const l = w.landing, x = w.group.position.x + l.x, z = w.group.position.z + l.z, d = Math.min(near, Math.hypot(x - ex, z - ez)); g.audio.water = Math.max(0, 1 - d / 34) ** 1.6 * w.force;
+    if (this.blazeT > 0.8 && this.blazeT < 9 && Math.random() < dt * 7) { const o = up(CITY, 0, 0); g.vfx.cloud(x + o.x + (Math.random() - 0.7) * 3, 0.5, z + (Math.random() - 0.5) * 7, 2, 1.3, 0.34); }
+  }
   /** A way that was shut is open from now on. */
   private clear(name: 'gate' | 'blaze') {
     const { level } = this.g, b = this.parts.bars[name], o = up(CITY, 0, 0), same = (k: Box) => Math.abs(k.minX - b.minX - o.x) < 1e-6 && Math.abs(k.maxX - b.maxX - o.x) < 1e-6 && k.minZ === b.minZ + o.z && k.maxZ === b.maxZ + o.z && k.maxY === b.maxY;
     const i = level.colliders.findIndex(same);
     if (i >= 0) { level.colliders.splice(i, 1); level.nav.build(level.colliders, level.doors); }
     if (name === 'gate') this.parts.gate.position.y = 3.35;
-    else { for (const f of this.parts.fires) if (f.x > CITY_AT.blaze.x0 && f.x < CITY_AT.blaze.x1 + 1 && f.z > CITY_AT.blaze.z0 && f.z < CITY_AT.blaze.z1) f.out = true; this.parts.water.visible = true; }
+    else { for (const f of this.parts.fires) if (f.x > CITY_AT.blaze.x0 && f.x < CITY_AT.blaze.x1 + 1 && f.z > CITY_AT.blaze.z0 && f.z < CITY_AT.blaze.z1) f.out = true; }
   }
 
   // ---- things to press E at ----------------------------------------------------------------
@@ -191,7 +197,7 @@ export class City {
   }
   private flood() {
     const g = this.g, q = up(CITY, ...CITY_AT.hydrant);
-    this.wet = true; this.blazeT = 0; this.parts.water.visible = true; g.audio.hiss(q.x, q.z); g.vfx.splash(q.x, 1, q.z - 1, 40);
+    this.wet = true; this.blazeT = 0; this.jetT = 0; g.audio.chain(q.x, q.z); g.audio.gush(q.x, q.z - 1); 
   }
   /** The hydrant is on and the fire is out of the way. */
   get through() { return this.wet && this.blazeT >= 7.5; }
@@ -225,9 +231,9 @@ export class City {
       if (Math.floor(was / 0.16) !== Math.floor(f.t / 0.16)) {
         this.jolt(f, 0.45 + 0.6 * (f.t / FALL_T));
       }
-      if (was < FALL_T * 0.72 && f.t >= FALL_T * 0.72) { this.g.audio.collapse(f.x + o.x, f.z, 1.3); }
+      if (was < FALL_T * 0.72 && f.t >= FALL_T * 0.72) { this.g.audio.lands(f.x + o.x, f.z); }
     }
-    this.roll(dt, ex, ez, cam.y); this.slide(dt);
+    this.roll(dt); this.slide(dt); this.pour(dt, ex, ez);
     // Flames far off are moved every fourth frame: nobody can tell.
     parts.fires.forEach((f, i) => {
       const near = Math.abs(f.x - ex) < NEAR && Math.abs(f.z - ez) < NEAR; if (!still && !near && (i + this.frame) % 4) return;
@@ -244,12 +250,12 @@ export class City {
       for (let j = 0; j < PUFFS; j++) {
         const u = (t * 0.045 + j / PUFFS + c * 0.37) % 1, grow = (0.7 + u * 4.2) * (0.6 + f.size * 0.17) * Math.min(1, (1 - u) * 4, u * 14) * (f.out ? 0 : 1), hot = Math.max(0, 1 - u * 5.5), v = 0.006 + 0.009 * u + 0.002 * Math.sin(j * 5 + c);
         d.position.set(f.x + u ** 1.4 * 20 + Math.sin(c + j * 2 + t * 0.2) * u * 2.4, f.y + f.size * 0.9 + u * 32, f.z + u * 6 + Math.cos(c * 2 + j) * u * 2.4);
-        d.rotation.set(c + j + t * 0.1, j * 2, 0); d.scale.setScalar(grow * Math.min(1, Math.max(0, (Math.hypot(d.position.x - ex, d.position.y - cam.y, d.position.z - ez) - grow - 3) / 14))); d.updateMatrix(); this.smoke.setMatrixAt(c * PUFFS + j, d.matrix); this.smoke.setColorAt(c * PUFFS + j, this.col.setRGB(v + 0.05 * hot * hot, v * 0.92 + 0.014 * hot * hot, v * 0.95));
+        const q = d.position; this.smoke.put(c * PUFFS + j, q.x, q.y, q.z, grow * 1.35, v + 0.07 * hot * hot, v * 0.92 + 0.02 * hot * hot, v * 0.95, 0.72 * Math.min(1, u * 9) * (1 - u) ** 0.8, c * 1.7 + j * 2.3 + t * 0.05);
       }
     });
-    this.smoke.instanceMatrix.needsUpdate = this.smoke.instanceColor!.needsUpdate = true;
-    let heat = 0; for (const f of parts.fires) if (!f.out && f.y < 14) heat = Math.max(heat, (1 - Math.hypot(f.x - ex, f.z - ez, f.y - cam.y) / 17) * Math.min(1, f.size / 3.2));
-    this.g.audio.heat = heat; this.distant(dt, ex + o.x, ez);
+    this.smoke.send();
+    let heat = 0; for (const f of parts.fires) if (!f.out && f.y < 14) heat = Math.max(heat, Math.max(0, 1 - Math.hypot(f.x - ex, f.z - ez, f.y - cam.y) / 27) ** 1.7 * Math.min(1, f.size / 3.2));
+    this.g.audio.heat = Math.min(1, heat); this.g.audio.pond = Math.max(0, 1 - Math.max(0, Math.hypot(ex + o.x - 52, ez - 30) - 4) / 15) ** 1.6; this.distant(dt, ex + o.x, ez);
     if (!this.here) return;
     // The condo's own lamps are lent to whatever burns nearest, so the city costs no light of its own.
     const lamps = level.ceiling; this.kept ??= lamps.map((c) => ({ color: c.light.color.clone(), distance: c.light.distance, decay: c.light.decay }));
@@ -274,17 +280,16 @@ export class City {
   }
 
   /** Dust boils out of the foot of the falling tower, rolls away on all sides and hangs there. */
-  private roll(dt: number, ex: number, ez: number, ey: number) {
-    const f = this.dusty, d = this.d; this.dust.visible = !!f; if (!f) return;
+  private roll(dt: number) {
+    const f = this.dusty, d = this.d; this.dust.mesh.visible = !!f; if (!f) return;
     const t = this.dustT += dt; if (t > 19) { this.dusty = null; return; }
     for (let i = 0; i < DUST; i++) {
       const age = t - 0.5 - (i / DUST) * FALL_T, life = 6 + (i * 7 % 5), u = age / life, a = i * 2.4, out = 1 - Math.exp(-age * 0.42);
-      let grow = u <= 0 || u >= 1 ? 0 : (3 + (i % 4) + out * 6) * Math.min(1, u * 9, (1 - u) * 2.2);
+      const grow = u <= 0 || u >= 1 ? 0 : (3 + (i % 4) + out * 6) * Math.min(1, u * 9, (1 - u) * 2.2);
       d.position.set(f.x + f.lean[0] * 0.5 + Math.cos(a) * (f.w * 0.42 + out * (17 + i % 7 * 2)), 1.5 + (i % 5) * 2.2 + age * 1.3, f.z + f.lean[1] * 0.5 + Math.sin(a) * (f.d * 0.42 + out * (17 + i % 7 * 2)));
-      grow *= Math.min(1, Math.max(0, (Math.hypot(d.position.x - ex, d.position.y - ey, d.position.z - ez) - grow - 1) / 9));
-      d.rotation.set(i, a + t * 0.1, 0); d.scale.set(grow, grow * 0.8, grow); d.updateMatrix(); this.dust.setMatrixAt(i, d.matrix);
+      const q = d.position, v = 0.05 + 0.025 * (i % 3); this.dust.put(i, q.x, q.y, q.z, grow * 1.3, v * 1.15, v, v * 0.86, u <= 0 || u >= 1 ? 0 : 0.85 * Math.min(1, u * 7, (1 - u) * 1.6), a + t * 0.06 * (i % 2 ? 1 : -1));
     }
-    this.dust.instanceMatrix.needsUpdate = true;
+    this.dust.send();
   }
 
   /** The helicopter turns its blades, and once the player is down it goes. */

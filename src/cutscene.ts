@@ -37,6 +37,8 @@ export class Actor {
   rise = 0;
   /** 1 is bent low, to get under a door frame. */
   duck = 0;
+  /** How far a thrown body has turned over. */
+  roll = 0;
   constructor(public who: Person | Zombie) {}
   get x() { return this.who.x; } get z() { return this.who.z; }
 }
@@ -113,7 +115,7 @@ export class Stage {
           const k = Zombie.wearing(a.who.id, a.who.x, a.who.z, this.rnd, a.who);
           this.people.splice(this.people.indexOf(a.who), 1); this.zombies.push(k); a.who = k;
         }
-      } else { a.who.stage(dt, this.g, x, z, yaw, a.act); a.who.sink = a.rise + a.who.kneeling; a.who.duck += (a.duck - a.who.duck) * Math.min(1, dt * 4); }
+      } else { a.who.stage(dt, this.g, x, z, yaw, a.act, a.roll); a.who.sink = a.rise + (a.act === 'thrown' ? a.who.sink : a.who.kneeling); a.who.duck += (a.duck - a.who.duck) * Math.min(1, dt * 4); }
     }
   }
   clear() {

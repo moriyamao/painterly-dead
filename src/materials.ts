@@ -95,16 +95,31 @@ function patch<T extends THREE.Material>(m: T): T {
           }
         #endif
         #ifdef POND
+          // Dark water: what stands round it is seen in it, broken by slow ripples, and the mud shows at the edge.
           vec2 p = vWorld.xz - vec2(52.,30.);
           float t = uDetail > 0. ? uTime : 0.;
-          float ripple = sin(p.y*19.+t*2.+sin(p.x*5.+t));
-          float lace = ripple + sin(p.x*3.-p.y*4.-t + 2.*sin(p.y*2.+p.x)) + .7*sin(p.x*5.+p.y+t);
-          outgoingLight += vec3(.029,.066,.105)*smoothstep(1.05,2.5,lace);
-          // Project the mirrored bank lights onto the water, breaking up their trails.
+          vec2 slope = .05*vec2(cos(p.x*2.3+p.y*1.1+t*.9), cos(p.y*2.7-p.x*.8+t*.7)) + .035*vec2(cos(p.x*6.1-p.y*3.7-t*1.6), cos(p.y*7.3+p.x*2.9+t*1.3)) + .018*vec2(cos(p.x*15.+p.y*9.+t*2.6), cos(p.y*17.-p.x*7.-t*2.2));
+          vec3 eye = normalize(cameraPosition-vWorld), up3 = normalize(vec3(slope.x,1.,slope.y)), R = reflect(-eye,up3);
+          float glance = .06+.94*pow(1.-clamp(dot(eye,up3),0.,1.),3.2), rise = clamp(R.y,0.,1.);
+          vec3 seen = mix(vec3(.115,.06,.042),vec3(.026,.032,.052),smoothstep(.02,.55,rise));
+          // The blocks across the park, and their lit windows drawn out into streaks.
+          float turn = atan(R.z,R.x)*9.55, skyline = .2+.16*fract(sin(floor(turn*.8)*91.7)*437.5);
+          float wall = 1.-smoothstep(skyline-.02,skyline+.02,rise); seen = mix(seen,vec3(.02,.019,.024),wall*.85);
+          // Each lit window is one long broken streak, brightest far off.
+          vec3 level = reflect(-eye,vec3(0.,1.,0.)); float across = atan(level.z,level.x)*7.+slope.x*1.6, column = floor(across), side = fract(across), on = fract(sin(column*91.17)*4373.7);
+          float lit = step(.62,on)*smoothstep(.1,.42,side)*smoothstep(.9,.58,side)*smoothstep(-.035,.05,slope.y+.03*sin(p.y*1.9+column));
+          seen += mix(vec3(.5,.27,.09),vec3(.2,.27,.36),step(.9,on))*lit*smoothstep(.5,.1,level.y)*.75;
+          vec3 deep = vec3(.007,.014,.013)+outgoingLight*.12;
+          outgoingLight = mix(deep,seen,glance);
+          outgoingLight += vec3(.05,.06,.065)*smoothstep(.085,.13,length(slope))*glance;
           vec2 image = vWorld.xz + (vWorld.xz-cameraPosition.xz)*(.86/max(.2,cameraPosition.y));
           vec2 d = abs(image-vec2(52.,34.18));
-          d.x = abs(d.x-3.+ripple*.17);
-          outgoingLight += vec3(.42,.66,.8)*(1.-smoothstep(.08,.57,length(d*vec2(1.,.55))));
+          d.x = abs(d.x-3.+slope.x*2.2);
+          outgoingLight += vec3(.34,.52,.62)*(1.-smoothstep(.05,.5,length(d*vec2(1.,.4))));
+          // No pond is square.
+          vec2 q = abs(p)/3.95; float shore = pow(q.x,3.2)+pow(q.y,3.2)+.13*sin(p.x*2.1+p.y*1.3)+.09*sin(p.y*3.7-p.x*2.6);
+          outgoingLight = mix(outgoingLight,vec3(.016,.015,.009)+slope.x*.03,smoothstep(.8,.93,shore));
+          outgoingLight += vec3(.03,.034,.03)*smoothstep(.74,.8,shore)*(1.-smoothstep(.8,.86,shore));
         #endif
         #include <opaque_fragment>
       `).replace('#include <fog_fragment>', `
