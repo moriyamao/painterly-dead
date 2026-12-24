@@ -16,8 +16,8 @@ import { Acts, type Use } from './acts';
 import { DEPOT_PICKUPS, DEPOT_Y, DEPOT_ZOMBIES } from './areas/depot';
 import { HARBOUR_FLARE_Y, HARBOUR_PICKUPS, HARBOUR_ZOMBIES } from './areas/harbour';
 import { DEPOT_AT, HARBOUR_AT } from './areas/spots';
-import { STEPS, LOCKS, NOTES, ITEMS, PLACES, SIEGE, POSTS, GUARD, up, type Save, type Item, type Note } from './story';
-import { PeopleBatch, spawnPeople, type Person, type PersonId } from './people';
+import { STEPS, LOCKS, NOTES, ITEMS, PLACES, NENA_AT, SIEGE, POSTS, GUARD, up, type Save, type Item, type Note } from './story';
+import { PeopleBatch, spawnPeople, Person, type PersonId } from './people';
 import { Conversation, nameOf } from './talk';
 import { Moves, FIRE, BANDAGE, AXE } from './moves';
 import { CHOP, flask, fireAxe } from './hands';
@@ -25,6 +25,9 @@ import type { Pt, Box } from './nav';
 import { bagItems, NAMES } from './bag';
 import { Cinema } from './cutscene';
 import { bring, heightAt, floorAt, inCondo, outdoors, DEPOT, HARBOUR, OFFSET, CORE } from './floors';
+
+/** The way up to 3B and the harbour are empty at first, for at most this many seconds. Storeys 1 and 2 are the way up. */
+const QUIET_STOREYS = 2, QUIET = { climb: 150, harbour: 90 };
 
 export type Phase = 'title' | 'playing' | 'paused' | 'dead' | 'won';
 export type PickType = 'fuel' | 'health' | 'ammo' | 'board' | 'shotgun' | 'shells' | 'bottle' | 'bandage' | 'axe' | Item;
@@ -94,7 +97,7 @@ export class Game {
   /** The Super: 0 in the stairwell, 1 fled upstairs, 2 hunting on the second floor, 3 fled again, 4 on his own floor, 5 fled a third time, 6 the last fight. */
   superStage = 0; private huntT = 0;
   reachedRefuge = false; batteryAsked = false; radioUsed = false;
-  escorting = false; inLobby = false; siegeT = 0; private pushes = 0; private runT = 0; private dawn = 0; private downT = 0;
+  escorting = false; inLobby = false; siegeT = 0; private pushes = 0; private runT = 0; private called = false; private dawn = 0; private downT = 0;
   kills = 0; winT = -1; shots = 0; hits = 0; headshots = 0;
   /** seconds left on the crosshair hit marker; headshot marks it red */
   hitT = 0; hitHead = false; killT = 0;
@@ -391,7 +394,7 @@ export class Game {
   private superFalls(zb: Zombie) {
     this.bossDead = true;
     this.audio.setBoss(false);
-    this.say('He\'s dead. He\'s actually dead.', 5);
+    this.say('His keys hit the floor. Then nothing.', 5);
     this.player.shake = 1.3;
     this.vfx.dust(zb.x, 0.2, zb.z, 30);
     this.vfx.blood(zb.x, 1.9, zb.z, 0, 0, 2.6);
@@ -755,7 +758,7 @@ export class Game {
     // The lights wake the building: rooms the player has cleared fill up again.
     this.rouse([['walker', 6.5, 26], ['walker', 15.5, 26], ['walker', 24.5, 26], ['walker', 6, 14], ['walker', 14, 14], ['runner', 22, 14], ['brute', 5, 20]]);
     this.player.shake = Math.max(this.player.shake, 0.5);
-    this.say('Power restored. Something heavy is moving in the stairwell.', 6);
+    this.say('Power restored. Somewhere in the stairwell, a lock clicks open.', 6);
     this.advanceStory();
   }
 
@@ -785,7 +788,7 @@ export class Game {
     const first = this.superStage === 0, at = first ? { x: 35.1, z: 12.3 } : up(2, 35.1, 9);
     b.tx = at.x; b.tz = at.z;
     this.audio.speak(b, 'roar');
-    this.say(first ? 'He\'s running for the stairs!' : 'He\'s backing off.', 4);
+    this.say(first ? 'He runs for the stairs, keys swinging.' : 'He\'s backing off.', 4);
   }
 
   private updateSuper(dt: number) {
@@ -813,7 +816,7 @@ export class Game {
     this.boss = null; this.superStage = stage; this.huntT = 0;
     this.audio.setBoss(false);
     if (stage === 1) { this.openStairs(); this.populateFloors(); this.say('It smashed right through. The whole building heard that.', 6); }
-    else this.say('He\'s gone. For now.', 4);
+    else this.say('You hear his keys going up. Then it\'s quiet.', 4);
   }
 
   // ---- Act 3: down to the lobby, the siege, the last fight, the bus --------------------
@@ -824,7 +827,7 @@ export class Game {
     if (id === 'siege' || id === 'final') for (const k of this.people) if (k.state === 'idle') k.guard(...GUARD[k.id]);
     if (id === 'gather' && this.storey === 2 && p.x > OFFSET[2].x + 20 && p.z > OFFSET[2].z + 22.3) {
       this.escorting = true; this.escort(true);
-      this.say('Theo: "There\'s a bus? Okay, let\'s go, let\'s go!"', 5);
+      this.say('Theo: "I heard her! She\'s got a bus! Okay, let\'s go, let\'s go!"', 5);
     } else if (id === 'down' && this.storey === 0 && p.x > 26 && p.z < 17.5) {
       this.downT += dt;
       // Wait for the slowest, but not for ever.
@@ -868,7 +871,7 @@ export class Game {
       const t = ((p.x - k.x) * dx + (p.z - k.z) * dz) / (d * d);
       if (arm.shot && t > 0 && t < 1 && Math.hypot(k.x + dx * t - p.x, k.z + dz * t - p.z) < 0.5) continue;
       this.armT[k.id] = arm.every * (0.9 + 0.2 * this.luck());
-      if (!this.fought && k.id === 'nurse') { this.fought = true; this.say('Ines: "What? Yes, I have a gun. Shoot!"', 4); }
+      if (!this.fought && k.id === 'nurse') { this.fought = true; this.say('Ines: "Yes, I have a gun. Don\'t look at me, shoot!"', 4); }
       if (arm.shot) {
         k.shoot(); this.audio[arm.shot](k.x, k.z);
         const hit = this.luck() < arm.aim, y = heightAt(k.x, k.z) + 1.4, s = hit ? 0 : 0.5, far = hit ? 1 : 1.3, ux = dx / d, uz = dz / d;
@@ -924,7 +927,7 @@ export class Game {
   private updateSiege(dt: number) {
     const p = this.player, before = this.siegeT;
     this.siegeT += dt;
-    if (!before) this.say('Glass breaks at the far end of the corridor. Here they come.', 5);
+    if (!before) this.say('Glass breaks at the far end of the corridor.', 5);
     if (this.pushes < SIEGE.pushes.length && this.siegeT >= SIEGE.pushes[this.pushes]) {
 const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
       // The corridor fills from the street door, the stairs from the floor above. Each push brings something the last one did not.
@@ -965,7 +968,9 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     if (!this.runT) {
       const exit = this.level.doors.find((d) => d.isExit)!;
       exit.barricaded = false; exit.open = true; this.level.setDoorVisual(exit);
-      for (const k of this.people) { k.hurry = 4.4; k.walkTo(PLACES.bus.x, PLACES.bus.z, this); }
+      for (const k of this.people) if (k.id !== 'driver') { k.hurry = 4.4; k.walkTo(PLACES.bus.x, PLACES.bus.z, this); }
+      // Nena stands at the door of her bus until the last of them is in.
+      const nena = new Person('driver', NENA_AT.x, NENA_AT.z, -Math.PI / 3); this.people.push(nena); this.called = false;
       this.say('You can hear the bus, out past the park. Go!', 5);
       // A crowd along the way, never on the line itself, so there is always a way through.
       const path = nav.findPath(-8, 20, PLACES.bus.x, PLACES.bus.z, () => 1) ?? [];
@@ -977,6 +982,11 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     }
     // They get on as they arrive.
     this.people = this.people.filter((k) => Math.hypot(k.x - PLACES.bus.x, k.z - PLACES.bus.z) > 1.1);
+    if (this.people.length === 1 && this.people[0].id === 'driver') this.people.length = 0;
+    if (!this.called && Math.hypot(p.x - PLACES.bus.x, p.z - PLACES.bus.z) < 20) {
+      this.called = true; this.people.find((k) => k.id === 'driver')?.speak();
+      this.say('Nena: "Over here! Come on, come on!"', 4);
+    }
     const before = this.runT; this.runT += dt; this.level.busLights!.visible = true;
     if (this.dawn < 1) { this.dawn = Math.min(1, this.dawn + dt / 25); this.setDawn(this.dawn); }
     // More follow out of the building behind the player.
@@ -988,7 +998,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
 
   /** How far the night has gone: 0 is dark, 1 is first light. */
   setNight(t: number) { this.dawn = t; this.setDawn(t); }
-  clearZombies() { for (const z of this.zombies) this.scene.remove(z.group); this.zombies.length = 0; this.boss = null; }
+  clearZombies() { for (const z of this.zombies) this.scene.remove(z.group); this.zombies.length = 0; this.asleep = []; this.waking = false; this.boss = null; }
   /** First light: the cold moon warms and the fog lifts a little. */
   private setDawn(t: number) {
     const fog = this.scene.fog as THREE.FogExp2;
@@ -1016,8 +1026,30 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
 
   /** The upper storeys stay empty until the stairs are open. */
   private populateFloors() {
-    for (const f of PLANS) for (const z of f.zombies) { const at = up(f.level - 1, z.x, z.z); this.spawnZombie(z.type, at.x, at.z); }
+    this.sleepFloors();
+    for (const f of PLANS) if (f.level - 1 > QUIET_STOREYS) for (const z of f.zombies) { const at = up(f.level - 1, z.x, z.z); this.spawnZombie(z.type, at.x, at.z); }
     const q = up(3, 9, 20); this.spawnZombie('listener', q.x, q.z);
+  }
+
+  /** Kept back so that a place is quiet at first, and since when. Once `waking`, each appears as soon as the player would not see it happen. */
+  private asleep: { type: ZType; x: number; z: number }[] = []; private asleepAt = 0; private waking = false;
+  private sleep(list: { type: ZType; x: number; z: number }[]) { this.asleep = list; this.asleepAt = this.time; this.waking = false; }
+  private sleepFloors() { this.sleep(PLANS.filter((f) => f.level - 1 <= QUIET_STOREYS).flatMap((f) => f.zombies.map((z) => ({ type: z.type, ...up(f.level - 1, z.x, z.z) })))); }
+  sleepHarbour() { this.sleep(HARBOUR_ZOMBIES.map(([type, x, z]) => ({ type, ...up(HARBOUR, x, z) }))); }
+  /** Nobody else is coming: whoever has not appeared by now stays away. */
+  callOff() { this.sleep([]); }
+  /** The errand has started, the flare is found, or it has been quiet for long enough. */
+  private stir() {
+    if (!this.asleep.length) return;
+    const p = this.player, id = STEPS[this.step].id, first = ['boss', 'climb', 'refuge'].includes(id);
+    this.waking ||= first ? this.batteryAsked || this.items.has('flatkey') || this.items.has('battery') || this.time - this.asleepAt > QUIET.climb
+      : id !== 'harbour' || this.items.has('flare') || this.time - this.asleepAt > QUIET.harbour;
+    if (!this.waking) return;
+    this.asleep = this.asleep.filter((z) => {
+      const d = Math.hypot(z.x - p.x, z.z - p.z);
+      if (d < 7 || (d < 24 && !this.sightBlocked(p.x, p.z, z.x, z.z))) return true;
+      this.spawnZombie(z.type, z.x, z.z); return false;
+    });
   }
 
   /** Theo's request. Called from the conversation. */
@@ -1035,7 +1067,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     this.superStage = 4;
     this.callSuper(PLACES.hall.x, PLACES.hall.z, 0.6, 0.25).investigate(this.player.x, this.player.z);
     this.advanceStory();
-    this.say('"Hello? Yes, we hear you! We have a bus, get here if you can!" Then keys, out in the corridor.', 7);
+    this.say('Radio: "Hello? Oh my god, hello! I\'m Nena, I drive the number 9. I\'ve still got my bus. Get here and I\'ll take you!"', 7);
   }
 
   // ---- story steps and checkpoints ------------------------------------------------
@@ -1060,7 +1092,9 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
         ...(p.bottles && { bottles: p.bottles }), ...(p.bandages && { bandages: p.bandages }), ...(p.hasAxe && { axe: true as const }) },
       taken: this.pickups.filter((k) => k.taken && !k.drop).map(pickKey), items: [...this.items], read: [...this.read], said: [...this.said], asked: this.batteryAsked, stage: this.superStage,
       doors: this.level.doors.map((d) => ({ name: d.name, open: d.open, barricaded: d.barricaded, locked: d.locked, tried: d.tried })),
-      zombies: this.zombies.filter((z) => z.state !== 'dead' && !z.giant).map((z) => ({ type: z.type, x: z.x, z: z.z, hp: z.hp, ...(z.pink && { pink: true as const }), ...(z.was && { was: z.was }), ...(z.state === 'lie' && { lie: true as const }) })),
+      ...(this.asleep.length > 0 && !this.waking && { quiet: true as const }),
+      zombies: [...this.zombies.filter((z) => z.state !== 'dead' && !z.giant).map((z) => ({ type: z.type, x: z.x, z: z.z, hp: z.hp, ...(z.pink && { pink: true as const }), ...(z.was && { was: z.was }), ...(z.state === 'lie' && { lie: true as const }) })),
+        ...(this.waking ? this.asleep.map((z) => ({ ...z, hp: 1e4 })) : [])],
     };
     this.onCheckpoint?.(this.checkpoint);
     this.feed = this.feed.filter((f) => f.text !== 'Checkpoint'); this.got('Checkpoint');
@@ -1118,6 +1152,8 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     else if (s.step === 'hunt') this.callSuper(PLACES.hall.x, PLACES.hall.z, 0.6, 0.25).investigate(p.x, p.z);
     else if (s.step === 'final') this.lastFight();
     else if (s.stage === 2) this.superStage = 3;            // he does not wait beside a checkpoint
+    this.asleep = []; this.waking = false;
+    if (s.quiet) { if (s.step === 'harbour') this.sleepHarbour(); else this.sleepFloors(); }
     this.acts.enter(s.step, true);
     p.syncCamera(0);
     this.say('Back at the last checkpoint.');
@@ -1339,6 +1375,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     this.updateSuper(dt);
     if (!this.reachedRefuge && this.storey === 2 && p.x > OFFSET[2].x + 20 && p.z > OFFSET[2].z + 22.3) this.reachedRefuge = true;
     if (!this.waveMode) this.updateEscape(dt);
+    this.stir();
     this.advanceStory();
     this.updateDoors(dt);
     this.updatePickups();

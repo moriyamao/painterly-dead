@@ -1,19 +1,20 @@
 # Story: five acts
 
-Target length 25 to 35 minutes (estimate, to be checked by playtests). Before this work the
-story could be walked in about 70 seconds without fighting. Each stage below ships as its own
-pull request and is played before the next one starts.
+[Five-act review and polish order](polish-roadmap.md) · [Timeline and script audit](narrative-audit.md)
+
+Original planning target for length 25 to 35 minutes (estimate, to be checked by playtests). Before this work the
+story could be walked in about 70 seconds without fighting. The table records the original milestones.
 
 | Stage | Adds | Status |
 |---|---|---|
 | 0. Foundations | Story step list (`src/story.ts`), checkpoints, continue after death | done |
 | 1. Blackout | Chained park shed (needs the bolt cutters missing from its pegboard), locked kiosk (needs a key from the laundry room), six notes to read | done |
 | 2. The building wakes up | Power-on repopulates cleared rooms, Brutes in the story, Mr. Pruitt hunts and then retreats, floors 2 to 4, survivors to talk to, shotgun | done |
-| 3. Last night | Radio call, lobby siege, final boss fight, run across the changed street to the bus | done |
+| 3. The last bus | Radio call, lobby siege, final fight with Mr. Pruitt, run across the changed street to the bus | done |
 | 4. The depot | Bus depot, four new people, two of whom turn, a fuse, a gate to hold | done |
 | 5. The harbour | Container yard, a flare, Mr. Okafor's goodbye, the jetty, a last boss, the ferry | done |
-| Scenes and monsters | An opening, a scene between the acts, four new monsters, a bigger siege | this change |
-| Waves | Endless option after wave 10 | |
+| Scenes and monsters | An opening, a scene between the acts, four new monsters, a bigger siege | done |
+| Waves | Endless option after wave 10 | Deferred. Waves ends after ten. |
 
 ## Rules for every stage
 - **Placement:** the approved object standard holds. Aligned to walls, nothing overlapping or
@@ -46,14 +47,17 @@ pull request and is played before the next one starts.
 
 ## Act 3
 - **The last bus:** at 25 % health Mr. Pruitt leaves the fourth floor. Walk into 3B and the three survivors come along; they follow over the stairs.
-- **Lobby:** the siege starts when everybody is down, or after 14 seconds at most. 15 seconds to board up, then five
+- **Lobby:** the siege starts when everybody is down, or after 14 seconds at most. 15 seconds to prepare for the corridor and stairs, then five
   pushes from the corridor and the stairs, until 110 seconds have passed (`SIEGE` in `src/story.ts`). At most 22 are alive at once.
 - **The survivors fight** wherever they are, from Act 2 on (`ARMS` in `src/game.ts`): Mr. Okafor with the spade, Ines with a pistol,
   Theo with a slingshot. They only take on zombies that already know about the player, and leave the last blow at Mr. Pruitt to them.
 - **In the lobby** Ines gives 30 health when the player is below 45 (once in
-  28 seconds), Theo calls out each push. They cannot be hurt. Nobody talks to the player during this part.
+  28 seconds), the three survivors call out the pushes. They cannot be hurt. Nobody talks to the player during this part.
 - **Last fight:** Mr. Pruitt comes down once more and stays until he is dead. Then the sky warms, the street is
   open and the survivors run for the bus. Reaching it leads to Act 4.
+- **Quiet stretches:** the enemies on storeys 1 and 2 stay away until the errand starts, the spare key or battery is taken, or 150 seconds pass; the harbour's until the flare is found, or 90 seconds (`QUIET` in `src/game.ts`).
+  They only appear out of the player's sight. `quiet` in a save says they have not come yet.
+- **Nena** is the voice on the radio. She waited at the transit office with her bus, stands at its door during the run (`NENA_AT`), and drives to the depot, her base.
 - `superStage` 5 is his flight from the fourth floor and 6 the last fight.
 
 ## Acts 4 and 5
@@ -68,7 +72,7 @@ pull request and is played before the next one starts.
 
 ## The two bosses
 - **Mr. Pruitt** (`boss`) was the caretaker. Acts 1 to 3 are about him; people speak of him as he.
-- **The Undertow** (`hulk`) comes out of the harbour at the end of Act 5. He takes about 25 to 30 shotgun shells. At three quarters and at one quarter of his health he goes under: the torch dies, it is quiet, and he comes up behind the player. At half his arm tears open, and after a slam it is his weak spot. Each time somebody finds more ammunition. No boss has a health bar.
+- **The Undertow** (`hulk`) comes out of the harbour at the end of Act 5. At full health on Normal, 30 capped closed-arm shotgun hits would deal 2,100 damage. Actual shell use depends on range, aim, exposed-arm hits and other damage. At three quarters and at one quarter of his health he goes under: the torch dies, it is quiet, and he comes up behind the player. At half his arm tears open, and after a slam it is his weak spot. Each time somebody finds more ammunition. No boss has a health bar.
 
 ## Scenes
 - `src/cutscene.ts` plays them, `src/scenes.ts` holds the shots. A scene has its own actors, so the run stands still and is

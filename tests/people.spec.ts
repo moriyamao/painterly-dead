@@ -138,7 +138,7 @@ test('what people say follows the run, and gifts are given once', async ({ page 
   // Once he is dead everybody runs for the bus, and nobody stops for a chat.
   await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 9 && !g.getState().objective.bossDead; i++) { g.completeObjectiveStep(); g.advance(0.05); } g.killAllZombies(); });
   expect((await state(page)).objective).toMatchObject({ bossDead: true, step: 'run' });
-  expect((await state(page)).people.length).toBe(3);
+  expect((await state(page)).people.map((p: any) => p.id)).toEqual(['nurse', 'student', 'groundskeeper', 'driver']);   // Nena is at her bus
   expect(await visit(page, 'nurse')).not.toContain('Talk');
   await page.evaluate(() => window.__game.interact());
   expect((await state(page)).talk).toBeNull();

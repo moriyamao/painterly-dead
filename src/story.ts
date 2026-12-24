@@ -12,6 +12,8 @@ import { FIRE, BANDAGE } from './moves';
 /** A place on an upper storey: 1 is the second floor. Coordinates are those of the plan. */
 export const up = (storey: number, x: number, z: number) => ({ x: x + OFFSET[storey].x, z: z + OFFSET[storey].z });
 export const PLACES = { refuge: up(2, 29, 25), theo: up(2, 29, 29.8), radio: up(3, 3.1, 24.8), hall: up(3, 20, 13), flatkey: up(1, 26, 25), battery: up(1, 34, 28.3), lobby: up(0, 30, 13), bus: up(0, 57.4, 55.3) };
+/** Beside the door of her bus, outside the transit office. */
+export const NENA_AT = up(0, 56.1, 54.3);
 /** Seconds into the siege: when the first of them arrive, when each push starts, and when the bus is ready. */
 /** Where the three make their stand, on the lobby side away from both ways in. */
 export const POSTS: Record<string, [number, number]> = { nurse: [27.6, 7.2], student: [29.2, 6.2], groundskeeper: [30.2, 9.6] };
@@ -38,73 +40,73 @@ export const STEPS: Step[] = [
   { id: 'fuel', act: 'Blackout', text: g => g.fuelText(), target: g => g.fuelTarget(), done: g => g.powerOn },
   {
     id: 'boss', act: 'The caretaker', checkpoint: true,
-    text: g => g.boss?.loose ? '<b>Mr. Pruitt</b> got out of the stairwell. Stop him.' : 'The caretaker, <b>Mr. Pruitt</b>, is in the stairwell lobby, behind the red door at the far end of the corridor. Kill him.',
+    text: g => g.boss?.loose ? '<b>Mr. Pruitt</b> is out of the stairwell.' : 'The caretaker, <b>Mr. Pruitt</b>, is behind the red door at the end of the corridor.',
     target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, BIG) : null,
     done: g => g.superStage > 0,
   },
   {
     id: 'climb', act: 'The building wakes up', checkpoint: true,
-    text: () => 'Mr. Pruitt broke through the barricade on the stairs. Go up after him.',
+    text: () => 'Go up after <b>Mr. Pruitt</b>.',
     target: g => g.pointAt(PLACES.refuge, 'Upstairs'), done: g => g.reachedRefuge,
   },
   {
     id: 'refuge', act: 'The building wakes up', checkpoint: true,
-    text: () => 'There are people alive in <b>flat 3B</b>. Talk to them.',
+    text: () => 'Somebody is alive in <b>flat 3B</b>.',
     target: g => g.pointAt(PLACES.theo, 'Survivors'), done: g => g.batteryAsked || g.items.has('battery'),
   },
   {
     id: 'battery', act: 'The building wakes up', checkpoint: true,
-    text: g => g.items.has('flatkey') ? 'Take the pump battery from the fish keeper\u2019s <b>flat 2C</b>, on the second floor.' : 'The radio needs a battery. The fish keeper in <b>2C</b> has one, and the family in <b>2B</b> kept the spare key.',
+    text: g => g.items.has('flatkey') ? 'Get the pump battery from <b>flat 2C</b>, on the second floor.' : 'The radio needs a battery. <b>2C</b> has one. The family in <b>2B</b> kept the spare key.',
     target: g => g.items.has('flatkey') ? g.pointAt(PLACES.battery, 'Battery') : g.pointAt(PLACES.flatkey, 'Flat 2B'), done: g => g.items.has('battery'),
   },
   {
     id: 'radio', act: 'The building wakes up', checkpoint: true,
-    text: g => g.superStage === 2 ? '<b>Mr. Pruitt</b> heard you. Get away from him, or hurt him until he backs off. Then take the battery to the <b>radio room, 4A</b>.' : 'Take the battery to the <b>radio room, 4A</b>, on the fourth floor.',
+    text: g => g.superStage === 2 ? 'Keys, close by. Lose <b>Mr. Pruitt</b> or hurt him, then take the battery to <b>4A</b>.' : 'Take the battery to the <b>radio room, 4A</b>, on the fourth floor.',
     target: g => g.pointAt(PLACES.radio, 'Radio'), done: g => g.radioUsed,
   },
   {
     id: 'hunt', act: 'The building wakes up', checkpoint: true,
-    text: () => '<b>Mr. Pruitt</b> is on this floor. Fight him off.',
+    text: () => 'He heard the radio. <b>Mr. Pruitt</b> is on this floor.',
     target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, BIG) : null, done: g => g.superStage > 4,
   },
   {
     id: 'gather', act: 'The last bus', checkpoint: true,
-    text: () => 'There is a bus at the transit office. Fetch the others from <b>flat 3B</b>.',
+    text: () => '<b>Nena</b> is waiting with her bus at the transit office. Get the others from <b>flat 3B</b>.',
     target: g => g.pointAt(PLACES.refuge, 'Survivors'), done: g => g.escorting,
   },
   {
     id: 'down', act: 'The last bus', checkpoint: true,
-    text: () => 'Lead them down to the <b>lobby</b>. They will keep up with you.',
+    text: () => 'Take them down to the <b>lobby</b>.',
     target: g => g.pointAt(PLACES.lobby, 'Lobby'), done: g => g.inLobby,
   },
   {
     id: 'siege', act: 'The last bus', checkpoint: true,
-    text: g => g.siegeT < SIEGE.ready ? `They heard you. Board up the lobby door: <b>${Math.ceil(SIEGE.ready - g.siegeT)} s</b>` : `Hold the lobby until the bus is running: <b>${Math.max(0, Math.ceil(SIEGE.end - g.siegeT))} s</b>`,
+    text: g => g.siegeT < SIEGE.ready ? `Watch the corridor and the stairs: <b>${Math.ceil(SIEGE.ready - g.siegeT)} s</b>` : `Hold the lobby until the bus is running: <b>${Math.max(0, Math.ceil(SIEGE.end - g.siegeT))} s</b>`,
     target: () => null, done: g => g.siegeT >= SIEGE.end,
   },
   {
     id: 'final', act: 'The last bus', checkpoint: true,
-    text: () => '<b>Mr. Pruitt</b> is between you and the street. Finish him.',
+    text: () => '<b>Mr. Pruitt</b> is between you and the street.',
     target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, BIG) : null, done: g => g.bossDead,
   },
   {
     id: 'run', act: 'The last bus', checkpoint: true,
-    text: () => 'The street is full of them. Do not fight. <b>Run for the bus.</b>',
+    text: () => 'Don\'t fight. <b>Run for the bus.</b>',
     target: g => g.pointAt(PLACES.bus, 'Bus'), done: g => Math.hypot(g.player.x - PLACES.bus.x, g.player.z - PLACES.bus.z) < 3.2,
   },
   {
     id: 'depot', act: 'The depot', checkpoint: true,
-    text: () => 'The bus is stuck in the depot. Talk to <b>Nena</b>, the driver.',
+    text: () => 'Talk to <b>Nena</b>.',
     target: g => g.pointAt(up(DEPOT, ...DEPOT_AT.driver), 'Nena'), done: g => g.said.has('driver:gate'),
   },
   {
     id: 'fuse', act: 'The depot', checkpoint: true,
-    text: () => 'The gate has no power. Get a <b>fuse</b> from the workshop.',
+    text: () => 'Get a <b>fuse</b> from the workshop.',
     target: g => g.pointAt(up(DEPOT, ...DEPOT_AT.fuse), 'Fuse'), done: g => g.items.has('fuse'),
   },
   {
     id: 'turned', act: 'The depot', checkpoint: true,
-    text: () => 'Something is wrong with Ben. Go and see. If they turn, <b>stop them</b>.',
+    text: g => g.zombies.some(z => z.was && z.state !== 'dead') ? '<b>Stop them.</b>' : 'Carlo is shouting for help.',
     target: g => { const k = g.people.find(p => p.id === 'mechanic') ?? g.zombies.find(z => z.was && z.state !== 'dead') ?? g.people.find(p => p.id === 'conductor'); return k ? g.pointAt(k, nameOf('was' in k && k.was ? k.was : (k as Person).id)) : null; },
     done: g => g.acts.bothDown,
   },
@@ -115,22 +117,22 @@ export const STEPS: Step[] = [
   },
   {
     id: 'hold', act: 'The depot', checkpoint: true,
-    text: g => `The gate is opening. Keep them off the bus: <b>${Math.max(0, Math.ceil(HOLD.end - g.acts.holdT))} s</b>`,
+    text: g => `Keep them off the bus while the gate opens: <b>${Math.max(0, Math.ceil(HOLD.end - g.acts.holdT))} s</b>`,
     target: () => null, done: g => g.acts.holdT >= HOLD.end,
   },
   {
     id: 'leave', act: 'The depot', checkpoint: true,
-    text: () => 'The gate is open. <b>Get on the bus.</b>',
+    text: () => '<b>Get on the bus.</b>',
     target: g => g.pointAt(up(DEPOT, ...DEPOT_AT.board), 'Bus'), done: g => g.acts.boarded,
   },
   {
     id: 'harbour', act: 'The harbour', checkpoint: true,
-    text: () => 'The road ends here. There is a ferry, but it needs a signal. Find a <b>flare</b> in the customs shed.',
+    text: () => 'The ferry needs a signal. Find a <b>flare</b> in the customs shed.',
     target: g => g.pointAt(up(HARBOUR, ...HARBOUR_AT.flare), 'Flare'), done: g => g.items.has('flare'),
   },
   {
     id: 'goodbye', act: 'The harbour', checkpoint: true,
-    text: g => g.people.some(k => k.id === 'groundskeeper' && !k.turning) ? 'Mr. Okafor does not look good. <b>Talk to him.</b>' : 'Mr. Okafor has turned. <b>Stop him.</b>',
+    text: g => g.people.some(k => k.id === 'groundskeeper' && !k.turning) ? 'Something is wrong with <b>Mr. Okafor</b>.' : 'Mr. Okafor has turned. <b>Stop him.</b>',
     target: g => { const k = g.people.find(p => p.id === 'groundskeeper') ?? g.zombies.find(z => z.was === 'groundskeeper' && z.state !== 'dead'); return k ? g.pointAt(k, 'Mr. Okafor') : null; },
     done: g => g.acts.okaforGone,
   },
@@ -141,17 +143,17 @@ export const STEPS: Step[] = [
   },
   {
     id: 'signal', act: 'The harbour', checkpoint: true,
-    text: g => `The ferry saw it. Hold the jetty: <b>${Math.max(0, Math.ceil(SIGNAL.end - g.acts.holdT))} s</b>`,
+    text: g => `Hold the jetty until the ferry comes: <b>${Math.max(0, Math.ceil(SIGNAL.end - g.acts.holdT))} s</b>`,
     target: () => null, done: g => g.acts.holdT >= SIGNAL.end,
   },
   {
     id: 'hulk', act: 'The harbour', checkpoint: true,
-    text: () => '<b>The Undertow</b> came out of the water. Kill it.',
+    text: () => '<b>The Undertow</b> is out of the water.',
     target: g => g.boss && g.boss.state !== 'dead' && g.boss.state !== 'under' ? g.pointAt(g.boss, BIGGER) : null, done: g => g.acts.hulkDead,
   },
   {
     id: 'ferry', act: 'The harbour', checkpoint: true,
-    text: () => 'The ferry is here. <b>Get on it.</b>',
+    text: () => '<b>Get on the ferry.</b>',
     target: g => g.pointAt(up(HARBOUR, ...HARBOUR_AT.board), 'Ferry'), done: g => g.acts.aboard,
   },
   { id: 'done', act: 'The harbour', text: () => 'Get in. Get in!', target: () => null, done: () => false },
@@ -196,12 +198,12 @@ export const NOTES: Note[] = [
   { id: 'student', x: 10.12, y: 1.4, z: 11.68, wall: '+x', title: 'Note to self', text: [
     'The groundskeeper lent me his bolt cutters for the bike lock. I promised to bring them back tonight.',
     'He looked scared. He said he was going to chain up the shed and go home.'] },
-  { id: 'shopbook', x: -37.42, y: 1, z: 20.72, title: 'Shop book', text: [
-    '9:10  Sold the last of the batteries.', '9:40  Lights out across the whole block.',
-    '10:05  A man by the pumps. Not buying. Just standing there.', '10:20  Four of them now.',
+  { id: 'shopbook', x: -37.42, y: 1, z: 20.72, title: 'Shop book, Monday', text: [
+    '18:10  Sold the last of the batteries.', '18:40  Lights out across the whole block.',
+    '19:05  A man by the pumps. Not buying. Just standing there.', '19:20  Four of them now.',
     'Key is still in my work shirt, down in the laundry. Pulled the door shut behind me. Back in ten.'] },
   { id: 'groundskeeper', x: 69.32, y: 1.5, z: 30.6, wall: '-x', title: 'Third night', text: [
-    'That big thing came through the park again last night. I could hear keys. It walked right over the flower beds.',
+    'The flower beds were flat again this morning. Last night I heard keys again, and something big was standing by the pond.',
     'I shouted at it. It turned around and looked at me.', 'I\'m putting a chain on this door and going home.'] },
   { id: 'super', x: 29.14, y: 1.45, z: 28.83, wall: '+x', title: 'Whoever fixes the power', text: [
     'The stairwell door locks when the power is out. I\'m going in there so I can\'t get to anybody.',
@@ -213,9 +215,9 @@ export const NOTES: Note[] = [
   { id: 'watch', ...up(2, 28.1, 28.3), y: 0.83, title: 'Watch list', text: [
     'Ines, ten to two. Theo, two to six. Okafor, whenever he likes, he does not sleep.',
     'The shotgun stays in 3C with whoever is on watch. Nobody has been in 3C since Tuesday.',
-    'If Mr. Pruitt comes up: lights off, no talking. He tries every door.'] },
+    'If you hear keys on the stairs: lights off, no talking. On Monday he tried every door.'] },
   { id: 'log', ...up(3, 10, 33.4), y: 0.83, title: 'Radio log', text: [
-    'Mon  Fire station. No answer.', 'Tue  Hospital. A recording.', 'Wed  Transit office at the end of the park walk. A voice! They still have a bus and a driver.',
+    'Mon  Fire station. No answer.', 'Tue  Hospital. A recording.', 'Wed  Transit office at the end of the park walk. A voice! She drives the number 9. She still has the bus.',
     'Thu  Battery flat before I could say how many of us there are.'] },
   { id: 'ledger', ...up(3, 20.55, 25.9), y: 0.85, title: 'Keys', text: [
     '1 to 6, returned. 2A, returned. 2B, returned. 2D, returned.', '3B, not returned. 3B not returned. 3B 3B 3B',
@@ -234,6 +236,8 @@ export interface Save {
   /** What has been talked about, as flags of src/talk.ts. */
   said: string[];
   doors: { name: string; open: boolean; barricaded: boolean; locked: boolean; tried: boolean }[];
+  /** The dead of this part of the story have not shown themselves yet. */
+  quiet?: true;
   zombies: { type: ZType; x: number; z: number; hp: number; pink?: true; /** Who it used to be. */ was?: PersonId }[];
 }
 
@@ -259,7 +263,7 @@ export function loadSave(): Save | null {
       && typeof s.power === 'boolean' && s.power === (s.step !== 'fuel')
       && num(p.x, p.z, p.yaw, p.health) && p.health > 0 && count(p.mag, p.reserve, p.boards, p.fuel)
       && armed(p) && typeof p.light === 'boolean'
-      && s.taken.every((k: unknown) => typeof k === 'string') && s.items.every((k: any) => ITEMS.includes(k)) && typeof s.asked === 'boolean' && count(s.stage) && s.stage <= 6
+      && s.taken.every((k: unknown) => typeof k === 'string') && s.items.every((k: any) => ITEMS.includes(k)) && typeof s.asked === 'boolean' && (s.quiet === undefined || s.quiet === true) && count(s.stage) && s.stage <= 6
       && s.read.every((k: unknown) => NOTES.some(n => n.id === k))
       && Array.isArray(s.said) && s.said.every(knownFlag) && new Set(s.said).size === s.said.length
       && s.doors.every((d: any) => typeof d.name === 'string' && [d.open, d.barricaded, d.locked, d.tried].every(b => typeof b === 'boolean'))
