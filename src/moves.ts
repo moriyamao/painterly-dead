@@ -4,6 +4,7 @@ import { HULK, type Zombie } from './zombies';
 import type { Door } from './level';
 import type { Pt } from './nav';
 import { ACTS, flask } from './hands';
+import { grenadeMesh } from './grenade';
 import { Bile } from './monsters/bile';
 import { rayBox } from './physics';
 import { bring, floorAt, heightAt, inCondo, inCore, warp, RISE } from './floors';
@@ -12,7 +13,9 @@ import { bring, floorAt, heightAt, inCondo, inCore, warp, RISE } from './floors'
 export const KICK = { cost: 20, damage: 12, reach: 1.6, cos: Math.cos(50 * Math.PI / 180), push: 1.2, stagger: 0.75 };
 export const DODGE = { cost: 25, time: 0.28, dist: 2.6, safe: 0.22, again: 0.8 };
 export const FIRE = { max: 4, speed: 11.5, lift: 2.4, radius: 2.2, time: 6, zombie: 22, player: 10, after: 2, noise: 22 };
-export const BANDAGE = { max: 3, heal: 35 };
+export const BANDAGE = { max: 3, heal: 35, fraction: 0.25 };
+export const MEDKIT = { cost: 3, max: 3 };
+export const GRENADE = { radius: 4, damage: 200, self: 60, noise: 38, max: 3 };
 export const AXE = { damage: 70, reach: 2.2, cost: 22, targets: 2 };
 export const SNEAK = { reach: 1.5, back: -0.5 };
 /**
@@ -23,7 +26,7 @@ export const GRAB = { time: 1.6, second: 0.85, bites: [5, 4, 13], pushes: 5, sla
 /** Too big to be thrown about or to burn well: The Super, and anything else as tough. */
 export const huge = (z: Zombie) => z.maxHp > 400;
 
-interface Flask { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; side: Pt; mesh: THREE.Group }
+interface Flask { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; side: Pt; mesh: THREE.Group; grenade: boolean }
 interface Fire { x: number; z: number; t: number; look: number; crack: number; spots: { x: number; y: number; z: number; far: number; seed: number }[] }
 
 export class Moves {
@@ -32,6 +35,7 @@ export class Moves {
   victim: Zombie | null = null;
   private scorch = 0; private glow = 0; private clock = 0;
   private spare: THREE.Group[] = [];
+  private usingKit = false;
   private v = new THREE.Vector3(); private pt: Pt = { x: 0, z: 0 };
 
   /** What the bilge leaves about. */
@@ -126,19 +130,39 @@ export class Moves {
     const { g } = this, p = g.player;
     if (!this.ready || this.grip) return false;
     if (p.bottles <= 0) { g.say('No fire bottles.', 1.5); return false; }
-    p.reloadT = 0;
+    p.reloadT = 0; p.throwingGrenade = false;
     p.begin('throw');
     g.audio.lightRag();
     return true;
   }
-  bandage(): boolean {
+  grenade(): boolean {
     const { g } = this, p = g.player;
-    if (!this.ready || p.act || this.grip) return false;
-    if (p.bandages <= 0) { g.say('No bandages.', 1.5); return false; }
+    if (!p.soldier || !this.ready || this.grip || g.bag || g.cinema.on || g.acts.card) return false;
+    if (p.grenades <= 0) { g.say('No grenades.', 1.5); return false; }
+    p.reloadT = 0; p.throwingGrenade = true;
+    p.begin('throw');
+    return true;
+  }
+  craftKit(): boolean {
+    const { g } = this, p = g.player;
+    if (!p.soldier || !this.ready || p.act || this.grip || g.cinema.on || g.acts.card) return false;
+    if (p.bandages < MEDKIT.cost) { g.say('You need three bandages.', 1.5); return false; }
+    if (p.medkits >= MEDKIT.max) { g.say('No room for another medkit.', 1.5); return false; }
+    p.bandages -= MEDKIT.cost; p.medkits++;
+    g.audio.cloth(); g.got('Medkit');
+    return true;
+  }
+  bandage() { return this.wrap(false); }
+  useKit() { return this.g.player.soldier && this.wrap(true); }
+  private wrap(kit: boolean): boolean {
+    const { g } = this, p = g.player;
+    if (!this.ready || p.act || this.grip || g.cinema.on || g.acts.card) return false;
+    if ((kit ? p.medkits : p.bandages) <= 0) { g.say(kit ? 'No medkits.' : 'No bandages.', 1.5); return false; }
     if (p.health >= p.maxHealth) { g.say('You are not hurt.', 1.5); return false; }
+    this.usingKit = kit;
     p.reloadT = 0;
     p.begin('wrap');
-    g.audio.cloth();
+    g.audio.cloth(); g.audio.own(kit ? 'zip' : 'wrap', 0.7, 0.12); if (kit) g.audio.own('wrap', 0.6, 0.9);
     return true;
   }
   takedown(z: Zombie): boolean {
@@ -258,7 +282,9 @@ export class Moves {
 
   private healed() {
     const { g } = this, p = g.player, was = p.health;
-    p.bandages--; p.health = Math.min(p.maxHealth, p.health + BANDAGE.heal);
+    if (was >= p.maxHealth) return;
+    if (this.usingKit) { p.medkits--; p.health = p.maxHealth; }
+    else { p.bandages--; p.health = Math.min(p.maxHealth, was + (p.soldier ? p.maxHealth * BANDAGE.fraction : BANDAGE.heal)); }
     g.got(`Health +${Math.round(p.health - was)}`);
   }
 
@@ -278,19 +304,21 @@ export class Moves {
     this.victim = null;
   }
 
-  // ---- fire bottles ---------------------------------------------------------------------------
-  private flaskMesh() {
-    const m = flask(); m.scale.setScalar(0.8);
+  // ---- fire bottles and impact grenades ------------------------------------------------------
+  private flaskMesh(grenade: boolean) {
+    const m = grenade ? grenadeMesh() : flask(); m.scale.setScalar(0.8);
     this.g.scene.add(m);
     return m;
   }
   private release() {
     const { g } = this, p = g.player, d = p.forward(this.v);
-    p.bottles--;
+    const grenade = p.throwingGrenade;
+    if (grenade) p.grenades--; else p.bottles--;
     g.audio.toss();
-    const mesh = this.spare.pop() ?? this.flaskMesh(); mesh.visible = true;
+    const mesh = grenade ? this.flaskMesh(true) : this.spare.pop() ?? this.flaskMesh(false);
+    mesh.visible = true;
     // It flies from the eye, where nothing can be in the way, and is drawn coming in from the left hand.
-    this.flasks.push({ x: p.x, y: p.eyeY, z: p.z, vx: d.x * FIRE.speed + p.vx * 0.4, vy: d.y * FIRE.speed + FIRE.lift, vz: d.z * FIRE.speed + p.vz * 0.4, t: 0, side: { x: -Math.cos(p.yaw), z: Math.sin(p.yaw) }, mesh });
+    this.flasks.push({ x: p.x, y: p.eyeY, z: p.z, vx: d.x * FIRE.speed + p.vx * 0.4, vy: d.y * FIRE.speed + FIRE.lift, vz: d.z * FIRE.speed + p.vz * 0.4, t: 0, side: { x: -Math.cos(p.yaw), z: Math.sin(p.yaw) }, mesh, grenade });
   }
 
   private fly(dt: number) {
@@ -314,16 +342,40 @@ export class Moves {
       if (roof && f.y > 2.8 && f.vy > 0) hit = true;
       if (f.y < ground + 0.06) { f.y = ground + 0.06; hit = true; }
       if (hit || f.t > 4) {
-        f.mesh.visible = false; this.spare.push(f.mesh); this.flasks.splice(i, 1);
-        this.smash(f.x, f.y, f.z);
+        f.mesh.visible = false; this.flasks.splice(i, 1);
+        if (f.grenade) this.detonate(f);
+        else { this.spare.push(f.mesh); this.smash(f.x, f.y, f.z); }
         continue;
       }
       const by = bring(g.player, f), k = Math.max(0, 1 - f.t / 0.25);
       f.mesh.position.set(f.x + by.x + f.side.x * 0.16 * k, f.y + by.y - 0.06 * k, f.z + by.z + f.side.z * 0.16 * k);
       f.mesh.rotation.set(f.t * 9, Math.atan2(f.vx, f.vz), 0);
+      if (f.grenade) continue;
       for (let n = 0; n < 2; n++) g.vfx.flame(f.mesh.position.x, f.mesh.position.y + 0.02, f.mesh.position.z, 0.07 - n * 0.03, 0.26 - n * 0.1, 0.9, Math.atan2(-f.vx, -f.vz), n);
       if (f.t > 0.2 && Math.random() < 0.5) g.vfx.embers(f.mesh.position.x, f.mesh.position.y, f.mesh.position.z, 1);
     }
+  }
+
+  private detonate(f: Flask) {
+    const { g } = this, p = g.player, { x, y, z } = f;
+    g.audio.boom(x, z); g.emitNoise(x, z, GRENADE.noise, true);
+    for (const k of g.people) k.startle(x, z);
+    const by = bring(p, f), fx = x + by.x, fy = y + by.y, fz = z + by.z;
+    g.vfx.glass(fx, fy, fz); g.vfx.dust(fx, fy, fz, 24);
+    g.vfx.sparkle(fx, fy, fz, 4, 2, 0.35);
+    const strength = (at: Pt) => {
+      const off = bring(f, at), tx = at.x + off.x, tz = at.z + off.z;
+      const d = Math.hypot(tx - x, heightAt(at.x, at.z) + off.y + 0.9 - y, tz - z);
+      if (d >= GRENADE.radius || g.sightBlocked(x, z, tx, tz)) return 0;
+      return 1 - (d / GRENADE.radius) ** 2;
+    };
+    for (const enemy of g.zombies) {
+      if (enemy.state === 'dead' || enemy.hidden || enemy.removed) continue;
+      const k = strength(enemy);
+      if (k) g.hurtZombie(enemy, GRENADE.damage * k, false, 'grenade');
+    }
+    const self = strength(p);
+    if (self) g.damagePlayer(GRENADE.self * self, fx, fz, true);
   }
 
   /** Glass everywhere, and the floor below catches. */
@@ -407,7 +459,7 @@ export class Moves {
       const by = bring(p, bright);
       p.camera.updateMatrixWorld();
       p.camera.worldToLocal(lamp.position.set(bright.x + by.x, heightAt(bright.x, bright.z) + by.y + 1.1, bright.z + by.z));
-      lamp.intensity = this.glow * (0.85 + 0.12 * Math.sin(t * 13) + 0.08 * Math.sin(t * 27));
+      lamp.intensity = this.glow * (0.94 + 0.05 * Math.sin(t * 2.6));
     }
   }
 }

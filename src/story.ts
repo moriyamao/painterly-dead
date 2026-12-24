@@ -1,13 +1,14 @@
 import type { Game } from './game';
 import { WORN, type ZType } from './zombies';
 import { difficulty } from './progression';
-import { SHOTGUN, type WeaponId } from './player';
+import { SHOTGUN, weapons, type WeaponId } from './player';
 import type { Person, PersonId } from './people';
 import { knownFlag, nameOf } from './talk';
-import { DEPOT, HARBOUR, OFFSET } from './floors';
-import { DEPOT_AT, HARBOUR_AT } from './areas/spots';
+import { floorAt, CITY, DEPOT, HARBOUR, OFFSET } from './floors';
+import { CITY_AT, DEPOT_AT, HARBOUR_AT } from './areas/spots';
+import { GATE } from './rescue';
 import { HOLD, SIGNAL } from './acts';
-import { FIRE, BANDAGE } from './moves';
+import { FIRE, BANDAGE, GRENADE, MEDKIT } from './moves';
 
 /** A place on an upper storey: 1 is the second floor. Coordinates are those of the plan. */
 export const up = (storey: number, x: number, z: number) => ({ x: x + OFFSET[storey].x, z: z + OFFSET[storey].z });
@@ -37,7 +38,37 @@ export const BIG = 'Mr. Pruitt', BIGGER = 'The Undertow';
 
 /** The story in order. New objectives are entries here; the rules they check live in Game. */
 export const STEPS: Step[] = [
-  { id: 'fuel', act: 'Blackout', text: g => g.fuelText(), target: g => g.fuelTarget(), done: g => g.powerOn },
+  {
+    id: 'drop', act: 'The drop', checkpoint: true,
+    text: () => 'Get to the <b>army checkpoint</b> on 28th Street.',
+    target: g => g.pointAt(up(CITY, ...CITY_AT.checkpoint), 'Checkpoint'), done: g => g.city.fell,
+  },
+  {
+    id: 'card', act: 'The drop', checkpoint: true,
+    text: () => '28th Street is blocked. Find a <b>gate card</b> at the hotel.',
+    target: g => g.pointAt(up(CITY, ...CITY_AT.card), 'Hotel'), done: g => g.items.has('card'),
+  },
+  {
+    id: 'breaker', act: 'The drop', checkpoint: true,
+    text: g => g.city.locked ? 'The clinic has no power. The key on the card opens the <b>army gate</b> on 9th Avenue.' : 'Switch the power on at the <b>substation</b> on 26th Street.',
+    target: g => g.city.locked ? g.pointAt(up(CITY, ...CITY_AT.north), 'Gate') : g.pointAt(up(CITY, ...CITY_AT.breaker), 'Substation'), done: g => g.city.power,
+  },
+  {
+    id: 'ward', act: 'The drop', checkpoint: true,
+    text: g => g.city.gateT < 0 ? 'Use the card at the <b>clinic gate</b>.' : `Stay alive until the gate is up: <b>${Math.max(0, Math.ceil(GATE.end - g.city.gateT))} s</b>`,
+    target: g => g.city.gateT < 0 ? g.pointAt(up(CITY, ...CITY_AT.panel), 'Clinic gate') : null, done: g => g.city.open,
+  },
+  {
+    id: 'valve', act: 'The drop', checkpoint: true,
+    text: g => g.items.has('handle') ? 'Open the <b>hydrant</b> on High Street and put the fire out.' : 'A fuel truck is burning on High Street. Get the <b>hydrant key</b> from the fire engine.',
+    target: g => g.city.wet ? null : g.items.has('handle') ? g.pointAt(up(CITY, ...CITY_AT.hydrant), 'Hydrant') : g.pointAt(up(CITY, ...CITY_AT.valve), 'Fire engine'), done: g => g.city.through,
+  },
+  {
+    id: 'court', act: 'The drop', checkpoint: true,
+    text: () => 'Get to <b>Marrow Court</b>, at the end of 28th Street.',
+    target: g => g.pointAt(up(CITY, ...CITY_AT.court), 'Marrow Court'), done: g => floorAt(g.player.x, g.player.z) === CITY && g.player.x < up(CITY, -0.4, 0).x,
+  },
+  { id: 'fuel', act: 'Blackout', checkpoint: true, text: g => g.fuelText(), target: g => g.fuelTarget(), done: g => g.powerOn },
   {
     id: 'boss', act: 'The caretaker', checkpoint: true,
     text: g => g.boss?.loose ? '<b>Mr. Pruitt</b> is out of the stairwell.' : 'The caretaker, <b>Mr. Pruitt</b>, is behind the red door at the end of the corridor.',
@@ -159,8 +190,11 @@ export const STEPS: Step[] = [
   { id: 'done', act: 'The harbour', text: () => 'Get in. Get in!', target: () => null, done: () => false },
 ];
 
+/** Where the story reaches Marrow Court. Everything before it is the way there. */
+export const MARROW = STEPS.findIndex(k => k.id === 'fuel');
+
 /** Things carried for a lock. Never used up, so nothing can be wasted. */
-export const ITEMS = ['key', 'cutters', 'flatkey', 'battery', 'fuse', 'flare'] as const;
+export const ITEMS = ['key', 'cutters', 'flatkey', 'battery', 'fuse', 'flare', 'card', 'handle'] as const;
 export type Item = typeof ITEMS[number];
 export interface Lock { item: Item; place: string; tried: string; hint: string; prompt: string; opened: string; hold: number }
 /** Story locks by door name. The item is never behind its own lock. */
@@ -222,6 +256,15 @@ export const NOTES: Note[] = [
   { id: 'ledger', ...up(3, 20.55, 25.9), y: 0.85, title: 'Keys', text: [
     '1 to 6, returned. 2A, returned. 2B, returned. 2D, returned.', '3B, not returned. 3B not returned. 3B 3B 3B',
     'why is there furniture on my stairs'] },
+  { id: 'bench', ...up(CITY, 157, 10.4), y: 0.55, title: 'If you come back for me', text: [
+    'They took the children first, then the old people. They said one more trip.', 'It\'s Wednesday now. I\'m going to try the hotel.',
+    'If you find this, I have a blue jacket. Please don\'t shoot me until you\'ve checked.'] },
+  { id: 'checkpoint', ...up(CITY, 134.2, 25.2), y: 0.83, title: 'Checkpoint log', text: [
+    'Mon 21:00  Told to let nobody through. Nobody told them.', 'Tue 03:20  Fired in the air. It only brings more.', 'Tue 04:00  Alvarez got bitten. He says it\'s a cut.',
+    'Wed 01:10  Alvarez is outside the wire. He keeps walking up to it. He still has his helmet on.'] },
+  { id: 'ward', ...up(CITY, 121, 38.2), y: 0.88, title: 'For the next shift', text: [
+    'Bites on the hands and arms take about a day. Neck, an hour.', 'We stopped writing the names on the sheets. If one of them sits up, don\'t talk to it.',
+    'The gate card is with Dr. Lim at the hotel. She went to lie down.'] },
 ];
 
 export interface Save {
@@ -231,7 +274,9 @@ export interface Save {
     /** Only once the gun is owned. `shells` are loose ones picked up before that. */
     shotgun?: { mag: number; reserve: number }; shells?: number;
     /** Left out of a save made before there were any. */
-    bottles?: number; bandages?: number; axe?: true };
+    bottles?: number; bandages?: number; axe?: true;
+    /** The rifle and what goes with it. Left out before the player was a soldier. */
+    soldier?: { mag: number; reserve: number; grenades: number; medkits: number } };
   taken: string[]; items: Item[]; read: string[]; asked: boolean; stage: number;
   /** What has been talked about, as flags of src/talk.ts. */
   said: string[];
@@ -249,9 +294,12 @@ function armed(p: any): boolean {
   const s = p.shotgun;
   if (s !== undefined && !(s && typeof s === 'object' && count(s.mag, s.reserve) && s.mag <= SHOTGUN.tube && p.shells === undefined)) return false;
   if (p.shells !== undefined && !count(p.shells)) return false;
-  if ((p.bottles !== undefined && !(count(p.bottles) && p.bottles <= FIRE.max)) || (p.bandages !== undefined && !(count(p.bandages) && p.bandages <= BANDAGE.max)) || (p.axe !== undefined && p.axe !== true)) return false;
+  if ((p.bottles !== undefined && !(count(p.bottles) && p.bottles <= FIRE.max)) || (p.bandages !== undefined && !(count(p.bandages) && p.bandages <= (p.soldier ? 6 : BANDAGE.max))) || (p.axe !== undefined && p.axe !== true)) return false;
+  const k = p.soldier;
+  if (k !== undefined && !(k && typeof k === 'object' && count(k.mag, k.reserve, k.grenades, k.medkits) && k.mag <= weapons.m16.magazine && k.grenades <= GRENADE.max && k.medkits <= MEDKIT.max)) return false;
   if (p.weapon === 'axe') return p.axe === true;
-  return p.weapon === 'pipe' || p.weapon === 'pistol' || (p.weapon === 'shotgun' && s !== undefined);
+  if (p.weapon === 'm16' || p.weapon === 'knife') return !!k;
+  return p.weapon === 'pipe' && !k || p.weapon === 'pistol' || (p.weapon === 'shotgun' && s !== undefined);
 }
 
 /** The stored checkpoint, or null if there is none or it cannot be trusted. */
@@ -260,7 +308,7 @@ export function loadSave(): Save | null {
     const s = JSON.parse(localStorage.getItem(KEY) || 'null'), p = s?.player;
     const ok = s && s.v === 3 && Object.hasOwn(difficulty, s.mode) && STEPS.some(k => k.id === s.step && k.id !== 'done')
       && num(s.time) && s.time >= 0 && count(s.kills, s.shots, s.hits, s.headshots, s.fuel) && s.fuel <= 3
-      && typeof s.power === 'boolean' && s.power === (s.step !== 'fuel')
+      && typeof s.power === 'boolean' && s.power === (STEPS.findIndex(k => k.id === s.step) > MARROW)
       && num(p.x, p.z, p.yaw, p.health) && p.health > 0 && count(p.mag, p.reserve, p.boards, p.fuel)
       && armed(p) && typeof p.light === 'boolean'
       && s.taken.every((k: unknown) => typeof k === 'string') && s.items.every((k: any) => ITEMS.includes(k)) && typeof s.asked === 'boolean' && (s.quiet === undefined || s.quiet === true) && count(s.stage) && s.stage <= 6

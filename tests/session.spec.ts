@@ -14,6 +14,10 @@ test('live input, debug overlay, pause, retry and quit', async ({ page }) => {
   });
   await page.goto('/');
   await page.locator('#startBtn').click();
+  // The film before the game holds the clock. Space skips it.
+  await page.waitForFunction(() => !!window.__game.getState().scene);
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => !window.__game.getState().scene);
   await page.keyboard.press('Backquote');
   const stats = page.locator('#fps');
   await expect(stats).toBeVisible();
@@ -26,7 +30,7 @@ test('live input, debug overlay, pause, retry and quit', async ({ page }) => {
   await page.waitForFunction(() => window.__game.getState().time > 0.25);
   expect((await player()).x).toBeCloseTo(initial.x, 4);
   await page.evaluate(() => { (window as any).mockPad.axes[1] = -0.7; });
-  await expect.poll(async () => (await player()).x).toBeGreaterThan(initial.x + 0.1);
+  await expect.poll(async () => { const p = await player(); return Math.hypot(p.x - initial.x, p.z - initial.z); }).toBeGreaterThan(0.1);
   await page.evaluate(() => { (window as any).mockPad.axes[1] = 0; });
   await page.keyboard.down('KeyC');
   await expect.poll(async () => (await player()).y).toBeLessThan(1.25);

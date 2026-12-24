@@ -17,9 +17,13 @@ import { PLANS } from './condo/plan';
 import { furnishFloor2 } from './condo/floor2';
 import { furnishFloor3 } from './condo/floor3';
 import { furnishFloor4 } from './condo/floor4';
-import { CORE, DEPOT, HARBOUR, OFFSET, TOP, floorAt } from './floors';
+import { CITY, CORE, DEPOT, HARBOUR, OFFSET, SEAM, TOP, floorAt, inCondo } from './floors';
 import { buildDepot } from './areas/depot';
 import { buildHarbour } from './areas/harbour';
+import { buildCity } from './areas/city';
+import type { CityParts } from './areas/city-parts';
+import { inGroup, local } from './areas/harbour-parts';
+import { cyl, Shade, band, building, cap, carBody, coach, grown, rect, streetLamp, streetTree, walls, waterTower, type Kind } from './areas/build';
 
 export const WALL_H = 3;
 export const DOOR_H = 2.2;
@@ -61,14 +65,24 @@ export class Level {
   emergency: EmergencyLight[] = [];
   /** Moving parts of the depot and the harbour: the roller gates, the ferry, and the beacon's lit lamp. Set by the builders. */
   gates: { west: THREE.Group; east: THREE.Group } | null = null; ferry: THREE.Group | null = null; beacon: THREE.Group | null = null;
+  /** What moves in the city: towers that come down, the clinic gate, the burning street, and the helicopter. */
+  city!: CityParts;
   /** Lamps and cabin of the minibus outside the transit office. */
   busLights: THREE.Group | null = null;
   sky!: THREE.MeshLambertMaterial;
+  /** The street's own sky; the city has another, and only one is drawn. */
+  dome!: THREE.Mesh; cityDome!: THREE.Mesh;
+  /** The way from 28th Street into the park. */
+  gate!: { open: THREE.Group; shut: THREE.Group };
+  /** What stands too high to throw a moon shadow: it would put out the moon. */
+  private towers = new Kit(this, false);
   ceiling: CeilingLight[] = [];
   moon: THREE.PointLight[] = [];
   fires: FireLight[] = [];
   nav = new NavGrid();
   kit = new Kit(this);
+  /** Soft dark at the foot of things. One mesh a place. */
+  shade = new Shade();
   /** The street and ground floor, then one group per upper storey. Only the player's storey is drawn. */
   storeys: THREE.Group[] = [];
   /** Every light in the condo. The rig moves to the storey the player is on, so upper floors cost no extra lights. */
@@ -82,10 +96,12 @@ export class Level {
     const world = this.group;
     this.storeys.push(this.group = new THREE.Group());
     this.build();
-    this.kit.finish();
+    this.kit.finish(); this.shade.finish(this.group);
     this.batchProps();
     for (let f = 1; f <= TOP; f++) this.buildStorey(f);
-    this.buildArea(DEPOT, buildDepot); this.buildArea(HARBOUR, buildHarbour);
+    this.buildArea(DEPOT, buildDepot); this.buildArea(HARBOUR, buildHarbour); this.buildArea(CITY, buildCity);
+    // Doors, lamps and other small parts of the street and the condo are left out while the player is still in the city.
+    for (const g of this.storeys[0].children) if (g !== this.gate.open && g !== this.gate.shut) for (const o of g.children) o.traverse((q) => q.layers.set(1));
     this.homes = this.rig.children.map((l) => l.position.clone());
     this.group = world;
     world.add(...this.storeys, this.rig, this.fireLights);
@@ -95,7 +111,11 @@ export class Level {
 
   /** Draw one storey and light it. */
   show(floor: number) {
-    this.storeys.forEach((g, i) => { g.visible = i === floor; });
+    // The street and the city are one place in two patches of the map: 28th Street ends at the park gate. Seen from either, the other is drawn beside it.
+    const pair = floor === 0 || floor === CITY;
+    this.storeys.forEach((g, i) => { g.visible = i === floor || (pair && (i === 0 || i === CITY)); });
+    this.storeys[0].position.x = floor === CITY ? SEAM : 0; this.storeys[CITY].position.x = floor === 0 ? OFFSET[CITY].x - SEAM : OFFSET[CITY].x;
+    this.fireLights.position.x = this.storeys[0].position.x; this.dome.visible = floor === 0; this.cityDome.visible = floor === CITY;
     this.rig.position.set(OFFSET[floor].x, 0, OFFSET[floor].z);
     // The same lamps serve every place: away from the condo they hang where that place wants them, and the rest are put out of reach.
     const lamps = this.lamps[floor], homes = this.homes;
@@ -103,6 +123,15 @@ export class Level {
     if (!lamps) return;
     lamps.warm.slice(0, this.ceiling.length).forEach(([x, y, z], i) => this.ceiling[i].light.position.set(x, y, z));
     lamps.red.slice(0, this.emergency.length).forEach(([x, y, z], i) => this.emergency[i].light.position.set(x, y, z));
+  }
+  /** What a boot comes down on. */
+  under(x: number, z: number): 'stone' | 'grass' | 'tile' {
+    const f = floorAt(x, z), lx = x - OFFSET[f].x, lz = z - OFFSET[f].z, r = Math.hypot(lx - 163, lz + 6);
+    if (f === CITY && this.city.roofs.some(([a, b, c, d]) => lx > a && lx < b && lz > c && lz < d)) return 'tile';
+    if (f === CITY) return lx > 147 && lx < 179 && lz > -27 && lz < 12.8 && !(r > 11.8 && r < 14.4) && !(lx > 175 && lz > 2.4) && !(lx > 159.8 && lx < 167.2 && lz > 3.4) ? 'grass' : 'stone';
+    if (f !== 0) return f === HARBOUR ? 'stone' : 'tile';
+    if (inCondo(x, z)) return 'tile';
+    return (x > -21 && x < -3) || (z > 41 && z < 58) || (x > -3 && x < 30 && z > -24 && z < 3.5) || (x < -21 && z > 11 && z < 32) || (x < 2 && z > 16 && z < 24) || (x > 42 && z > 19 && z < 21) || (x > 59 && x < 61) ? 'stone' : 'grass';
   }
   /** Where the condo's lamps go while the player is somewhere else, in that place's coordinates. At most 11 warm ones and 5 red ones. */
   lamps: Record<number, { warm: [number, number, number][]; red: [number, number, number][] }> = {};
@@ -153,7 +182,7 @@ export class Level {
   }
   private settle(f: number, ground: Box[], firstDoor: number) {
     const o = OFFSET[f];
-    this.kit.finish(); this.batchProps();
+    this.kit.finish(); this.shade.finish(this.group); this.batchProps();
     for (const b of this.colliders) ground.push({ minX: b.minX + o.x, maxX: b.maxX + o.x, minY: b.minY, maxY: b.maxY, minZ: b.minZ + o.z, maxZ: b.maxZ + o.z });
     this.colliders = ground;
     for (const d of this.doors.slice(firstDoor)) { d.x += o.x; d.z += o.z; d.box = { ...d.box, minX: d.box.minX + o.x, maxX: d.box.maxX + o.x, minZ: d.box.minZ + o.z, maxZ: d.box.maxZ + o.z }; }
@@ -338,7 +367,7 @@ export class Level {
     this.box(1.9, CORE.x0 - 0.2, WALL_H, WALL_H + 0.2, 7.9, CORE.foot, mat(C.ceiling, 'grunge'), false);
     this.box(26, CORE.x0 - 0.2, WALL_H, WALL_H + 0.2, 3.9, 7.9, mat(C.ceiling, 'grunge'), false);
     // the condo tower above the ground floor: nine more storeys of bays and balconies
-    const tower = mat(0x8f958c, 'facade');
+    const tower = uniqueMat(0xc4bda8, 'limestone'); tower.emissiveIntensity = 0.24;   // nearly every window is dark
     this.towerFaces(tower);
     this.box(1.4, 38.6, 30, 30.6, 7.4, 34.6, mat(C.plasterDark, 'grunge'), false);   // roof follows the L-shaped plan
     this.box(25.5, 38.6, 30, 30.6, 3.4, 7.4, mat(C.plasterDark, 'grunge'), false);
@@ -422,124 +451,47 @@ export class Level {
   }
 
   // ---- open world ----------------------------------------------------------
-  car(x: number, z: number, alongX: boolean, color: number, kind: 'sedan' | 'wagon' | 'pickup' | 'taxi' | 'wreck' = 'sedan', flip = false) {
-    const L = 4.2, W = 1.8;
-    const lx = alongX ? L : W, lz = alongX ? W : L;
-    const x0 = x - lx / 2, x1 = x + lx / 2, z0 = z - lz / 2, z1 = z + lz / 2;
-    const paint = mat(color, 'grunge'), glass = mat(0x1f2a3a), iron = mat(C.metal);
-    const cab = kind === 'taxi' || kind === 'wreck';
-    const rear = kind === 'wagon' ? -1.88 : kind === 'pickup' ? -0.22 : -1.15;
-    const part = (a: number, b: number, c: number, d: number, bottom: number, top: number, m: THREE.Material) => {
-      if (flip) [a, b, c, d] = [-b, -a, -d, -c];   // headed towards -x or -z: a half turn about the centre
-      return alongX ? this.box(x + a, x + b, bottom, top, z + c, z + d, m, false)
-        : this.box(x + c, x + d, bottom, top, z + a, z + b, m, false);
-    };
-    part(-2.1, 2.1, -0.9, 0.9, 0.3, 0.83, paint);
-    part(-2.1, kind === 'wreck' ? 1.17 : 2.1, -0.9, 0.9, 0.83, 1, paint);
-    part(rear, 1.03, -0.77, cab ? 0.36 : 0.77, 1, 1.46, glass);
-    part(rear, 1.03, -0.8, 0.8, 1.46, 1.55, paint);
-    part(-0.09, 0.05, -0.8, 0.8, 1, 1.46, paint);
-    part(2.05, 2.11, -0.85, 0.85, 0.34, 0.46, iron);
-    for (const side of [-0.63, 0.63]) {
-      part(2.07, 2.11, side - 0.19, side + 0.19, 0.55, 0.78, mat(C.bone));
-      part(-2.11, -2.07, side - 0.19, side + 0.19, 0.61, 0.83, mat(C.rust));
-    }
-    if (kind === 'pickup') {
-      part(-2.04, -0.25, -0.74, 0.74, 1, 1.02, glass);
-      for (const side of [-0.83, 0.83]) part(-2.07, -0.25, side - 0.07, side + 0.07, 1, 1.21, paint);
-    }
-    if (cab) {
-      part(-0.3, 0.25, -0.39, 0.39, 1.55, 1.76, mat(C.bone, 'none', 0xd09028, 0.37));
-      for (let i = -5; i < 5; i++) {
-        const y = i % 2 ? 0.67 : 0.78;
-        part(i * 0.21, i * 0.21 + 0.21, -0.91, 0.91, y, y + 0.11, glass);
-      }
-      // Tilt a passenger door out of the recessed cabin within the existing clearance.
-      const door = part(0.08, 1, 0.62, 0.67, 0.54, 1.4, paint);
-      door.matrixAutoUpdate = true;
-      door.rotation.y = alongX ? 0.54 : -0.54;
-      if (kind === 'wreck') {
-        part(1.17, 1.93, -0.66, 0.66, 0.83, 0.91, glass);
-        const hood = part(1.17, 2, -0.81, 0.81, 1.1, 1.18, paint);
-        hood.matrixAutoUpdate = true;
-        const lift = flip ? -0.78 : 0.78;
-        if (alongX) hood.rotation.z = lift; else hood.rotation.x = -lift;
-      }
-    }
-    const wheel = mat(0x15161a);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      const wx = x + sx * (lx / 2 - (alongX ? 0.8 : 0.1)), wz = z + sz * (lz / 2 - (alongX ? 0.1 : 0.8));
-      this.box(wx - (alongX ? 0.35 : 0.14), wx + (alongX ? 0.35 : 0.14), 0, 0.7, wz - (alongX ? 0.14 : 0.35), wz + (alongX ? 0.14 : 0.35), wheel, false);
-    }
+  car(x: number, z: number, alongX: boolean, color: number, kind: 'sedan' | 'wagon' | 'pickup' | 'taxi' | 'wreck' = 'sedan', flip = false, open = false) {
+    const lx = alongX ? 4.2 : 1.8, lz = alongX ? 1.8 : 4.2, x0 = x - lx / 2, x1 = x + lx / 2, z0 = z - lz / 2, z1 = z + lz / 2, seed = Math.floor(Math.abs(x * 3 + z));
+    // Nose to +x, or to +z; `flip` is the other way. A taxi left in a hurry has its door and boot open, some of them.
+    carBody(this.kit, x, z, (alongX ? 0 : -Math.PI / 2) + (flip ? Math.PI : 0), color, kind === 'wreck' ? 'taxi' : kind, kind === 'wreck' || (kind === 'taxi' && open) ? 'open' : 'shut', seed);
+    this.shade.under(x, z, lx, lz, 0.6, 0.28);
     this.solid(x0, x1, 1.55, z0, z1);
   }
-  private tree(x: number, z: number, h = 3.2) {
-    this.box(x - 0.22, x + 0.22, 0, h, z - 0.22, z + 0.22, mat(0x3a2a1c, 'planks'));
-    const leaf = mat(0x79a86a, 'canopy'), deep = mat(0x547c56, 'canopy');
-    const lean = Math.sin(x + z) * 0.63;
-    this.box(x - 1.28, x + 1.28, h - 0.32, h + 1.63, z - 1.19, z + 1.21, deep, false);
-    this.box(x + lean - 1.01, x + lean + 0.89, h + 0.79, h + 2.54, z - 0.95, z + 1.01, leaf, false);
-    for (const side of [-1, 1]) {
-      const cx = x + side * 1.18, cz = z + side * lean;
-      this.box(cx - 0.73, cx + 0.73, h + side * lean, h + 1.29 + side * lean, cz - 0.77, cz + 0.81, leaf, false);
-      this.box(x + side * lean - 0.72, x + side * lean + 0.72, h, h + 1.26, z + side * 1.21 - 0.59, z + side * 1.21 + 0.59, deep, false);
-    }
+  tree(x: number, z: number, h = 3.2) {
+    this.solid(x - 0.22, x + 0.22, h, z - 0.22, z + 0.22);
+    streetTree(this.kit, x, z, h); this.shade.under(x, z, 1, 1, 1.5, 0.45);
   }
   private shell(x0: number, x1: number, z0: number, z1: number, h: number, color: number) {
-    const face = x0 >= 36 || (x0 === -38 && z0 < 0) ? mat(0xc2d5e2, 'curtainWall') : mat(color, 'facade');
-    this.box(x0, x1, 0, h, z0, z1, face);
-    this.box(x0 - 0.3, x1 + 0.3, h, h + 0.4, z0 - 0.3, z1 + 0.3, mat(C.plasterDark, 'grunge'), false);
-    // All upper floors sit on the original solid footprint.
-    const x = (x0 + x1) / 2, z = (z0 + z1) / 2;
-    const trim = mat(C.plasterDark, 'grunge');
-    if (h >= 12) {
-      const rise = h === 18 ? 10 : h * 0.42;
-      this.box(x0 + 2, x1 - 2, h + 0.4, h + rise, z0 + 2, z1 - 2, face, false);
-      this.box(x0 + 1.8, x1 - 1.8, h + rise, h + rise + 0.45, z0 + 1.8, z1 - 1.8, trim, false);
-      h += rise + 0.45;
-    }
-    if (x0 === -2) {
-      const brass = mat(0xc8a364, 'none', 0x764420, 0.42);
-      // Fluted crown and tapering setbacks on the north block.
-      for (const w of [6, 4, 2, 1]) {
-        this.box(x - w, x + w, h, h + 3, z - w, z + w, face, false);
-        for (const dx of [-w, 0, w]) {
-          this.box(x + dx - 0.21, x + dx + 0.21, h, h + 3.4, z - w - 0.18, z - w + 0.18, brass, false);
-        }
-        h += 3;
-      }
-      this.box(x - 0.26, x + 0.26, h, h + 6, z - 0.26, z + 0.26, brass, false);
-    } else if (h < 10 || z0 === 58) {
-      const iron = mat(C.metal);
-      const cx = x - 2, cz = z0 + 3.2, base = h + 2.4;
-      for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
-        this.box(cx + dx - 0.1, cx + dx + 0.1, h, base, cz + dz - 0.1, cz + dz + 0.1, iron, false);
-      }
-      const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.8, 3.1, 12), mat(C.rust, 'planks'));
-      const lid = new THREE.Mesh(new THREE.ConeGeometry(2.1, 1.4, 12), iron);
-      tank.position.set(cx, base + 1.55, cz);
-      lid.position.set(cx, base + 3.8, cz);
-      this.group.add(tank, lid);
-    }
+    // The shop fronts are relief on the lowest storey, so that keeps its flat wall. What stands on it is as tall as the rest of the city.
+    const g = 5.4; this.box(x0, x1, 0, Math.min(h, g), z0, z1, mat(color, 'ashlar')); this.shade.round(rect((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0), 1.8, 0.42);
+    const k = this.towers, o = rect((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0);
+    if (h <= g + 2) { cap(k, o, Math.min(h, g) + 0.02, 0x8d8878); band(k, o, Math.min(h, g) - 0.2, 1, 0.2, color, 'ashlar', 0.4); waterTower(k, x0 + 5, Math.min(h, g), z0 + 4, 1.7, 1); k.box(x1 - 4, Math.min(h, g), z1 - 4, 2.2, 1.4, 2, 0x8b9190, 'grunge'); return; }
+    cap(k, o, g + 0.02, 0x8d8878); band(k, o, g - 0.3, 0.9, 0.25, color);
+    const put = (a: number, b: number, top: number, kind: Kind, seed: number, water = 0) => { building(k, { x0: a, x1: b, z0, z1, h: top, kind, seed, base: g, near: true, shape: kind === 'office' ? 'cut' : undefined, water }); };
+    if (x0 === -2) { put(-2, 17, 74, 'deco', 21); put(19, 30, 38, 'flats', 7, 1); }
+    else if (x0 === 36) { put(36, 55, 66, 'office', 14); put(57, 76, 34, 'flats', 9, 2); }
+    else if (x0 === 40) { put(40, 57, 62, 'deco', 32); put(59, 76, 31, 'block', 5, 1); }
+    else if (x0 === 0) { put(0, 13, 17, 'block', 3, 1); put(14, 30, 24, 'flats', 12, 1); }
+    else if (z0 < 0) put(x0, x1, 78, 'office', 16);
+    else put(x0, x1, 46, 'flats', 11, 1);
   }
   lamp(x: number, z: number, armX: number, armZ = 0) {
-    this.box(x - 0.08, x + 0.08, 0, 5, z - 0.08, z + 0.08, mat(C.metal));
-    if (armX) this.box(Math.min(x, x + armX), Math.max(x, x + armX), 4.9, 5.0, z - 0.06, z + 0.06, mat(C.metal), false);
-    if (armZ) this.box(x - 0.06, x + 0.06, 4.9, 5.0, Math.min(z, z + armZ), Math.max(z, z + armZ), mat(C.metal), false);
-    const w = armZ ? 0.15 : 0.25, d = armZ ? 0.25 : 0.15;
-    this.box(x + armX - w, x + armX + w, 4.75, 4.9, z + armZ - d, z + armZ + d, mat(0x50504a), false);
+    this.solid(x - 0.08, x + 0.08, 5, z - 0.08, z + 0.08); streetLamp(this.kit, x, z, armX, armZ, 5.2); this.shade.under(x, z, 0.4, 0.4, 0.4, 0.45);
   }
   private fire(x: number, z: number) {
-    this.box(x - 0.3, x + 0.3, 0, 0.9, z - 0.3, z + 0.3, mat(C.rust, 'grunge'));
+    // An oil drum: two rolled hoops, a rim, and the fire inside it.
+    this.solid(x - 0.3, x + 0.3, 0.9, z - 0.3, z + 0.3); this.shade.under(x, z, 0.7, 0.7, 0.35, 0.5);
+    cyl(this.kit, x, 0, z, 0.29, 0.29, 0.88, C.rust, 'grunge', 14); for (const y of [0.02, 0.28, 0.57, 0.84]) cyl(this.kit, x, y, z, 0.31, 0.31, 0.045, 0x4a2c1e, 'grunge', 14);
     const m = uniqueMat(0x401800, 'none', 0xff7a20, 2.2);
-    this.box(x - 0.22, x + 0.22, 0.9, 1.15, z - 0.22, z + 0.22, m, false);
+    const coals = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.03, 14), m); coals.position.set(x, 0.885, z); this.group.add(coals);
     const light = new THREE.PointLight(0xff8a30, 14, 14, 1.5);
     light.position.set(x, 1.5, z);
     this.fireLights.add(light);   // never hidden: a changing light count would recompile every shader
     this.fires.push({ light, mat: m, phase: x + z * 0.7 });
   }
   /** Park bench along x. `face` is the z direction a sitter looks. */
-  private bench(x: number, z: number, face: 1 | -1) {
+  bench(x: number, z: number, face: 1 | -1) {
     const slat = mat(C.woodDark, 'planks'), iron = mat(0x2c3033, 'planks');
     const part = (x0: number, x1: number, y0: number, y1: number, a: number, b: number, m: THREE.Material) =>
       this.box(x + x0, x + x1, y0, y1, Math.min(z + a * face, z + b * face), Math.max(z + a * face, z + b * face), m, false);
@@ -560,7 +512,7 @@ export class Level {
       for (const [from, to, n] of runs) {
         const [a, b] = (axis === 'x') === (out > 0) ? [from, to] : [to, from];
         for (const [p, y, u, v] of [[a, y0, 0, v0], [b, y0, n, v0], [b, y1, n, v1], [a, y0, 0, v0], [b, y1, n, v1], [a, y1, 0, v1]]) {
-          pos.push(axis === 'x' ? p : c, y, axis === 'x' ? c : p); nor.push(axis === 'x' ? 0 : out, 0, axis === 'x' ? out : 0); uv.push(u, v);
+          pos.push(axis === 'x' ? p : c, y, axis === 'x' ? c : p); nor.push(axis === 'x' ? 0 : out, 0, axis === 'x' ? out : 0); uv.push(u / 8, v / 8);
         }
       }
     };
@@ -581,7 +533,6 @@ export class Level {
 
   private buildOutside() {
     const grass = uniqueMat(0x3f5c36, 'grass'), asphalt = mat(0x3a3c41, 'grunge'), worn = mat(0x8a8775, 'grunge'), walk = mat(0x7b7c72, 'tiles'), line = mat(0xcfc9a8);
-    const fence = mat(0x2c3033, 'planks');
     grass.defines = { BANK: 1 };
     this.box(-40, 80, -0.6, -0.04, -40, 80, grass, false);
     // main street (runs north-south past the entrance) and a cross street to the north
@@ -609,12 +560,12 @@ export class Level {
     this.box(-3, 30, -0.6, -0.02, -24, 3.5, asphalt, false);
     for (let x = 0; x <= 27; x += 3) { this.box(x - 0.06, x + 0.06, -0.02, -0.005, -23, -18, line, false); this.box(x - 0.06, x + 0.06, -0.02, -0.005, -3, 2, line, false); }
     this.car(1.5, -20.5, false, 0x6b2a26); this.car(7.5, -20.3, false, 0x3b4a5c, 'wagon'); this.car(16.5, -20.6, false, 0x7a7a70);
-    this.car(4.5, -0.6, false, 0x2f4a3a); this.car(13.5, -0.4, false, 0xffc12b, 'taxi'); this.car(22.5, -0.8, false, 0x3b3f4a);
+    this.car(4.5, -0.6, false, 0x2f4a3a); this.car(13.5, -0.4, false, 0xd9981c, 'taxi'); this.car(22.5, -0.8, false, 0x3b3f4a);
     this.car(11, -11, true, 0x54585e, 'pickup');                    // abandoned mid-lane
     this.box(27.4, 29.8, 0, 1.3, 1.8, 3.2, mat(0x2f4a3a, 'grunge'));   // dumpster
     // wrecks on the street
-    this.car(-9, 6, false, 0xffc12b, 'wreck', true); this.car(-15, 31, false, 0xffc12b, 'taxi'); this.car(-10.5, 58, true, 0x6a6a60); this.car(-15, -18, false, 0x8a8478, 'wagon');
-    this.car(30, 46.5, true, 0xffc12b, 'wreck', true); this.car(50, 51.5, true, 0x6b2a26);
+    this.car(-9, 6, false, 0xd9981c, 'wreck', true); this.car(-15, 31, false, 0xd9981c, 'taxi'); this.car(-10.5, 58, true, 0x6a6a60); this.car(-15, -18, false, 0x8a8478, 'wagon');
+    this.car(30, 46.5, true, 0xd9981c, 'wreck', true); this.car(50, 51.5, true, 0x6b2a26);
     // Lamps every 16 m along each kerb, staggered, either side of the front door; none in a driveway or the junction.
     for (const z of [-36, -20, -4, 12, 28, 60, 76]) this.lamp(-5.5, z, -1.6);
     for (const z of [-28, -12, 4, 36, 68]) this.lamp(-18.5, z, 1.6);
@@ -675,18 +626,21 @@ export class Level {
     this.shell(-2, 30, 58, 76, 18, 0x7a6a5a); this.shell(36, 76, 58, 76, 12, 0x5e6b72);
     this.shell(-38, -22, 58, 76, 15, 0x6b5a4a); this.shell(-38, -22, -36, -6, 15, 0x5a626b);
     this.shell(-38, -22, 32, 42, 7, 0x77705e); this.shell(0, 30, -38, -29, 9, 0x6a5a52); this.shell(40, 76, -38, -14, 21, 0x70766e);
-    this.box(-39.4, -39, 0, 2.6, -39.4, 79.4, fence); this.box(79, 79.4, 0, 2.6, -39.4, 79.4, fence);
-    this.box(-39.4, 79.4, 0, 2.6, -39.4, -39, fence); this.box(-39.4, 79.4, 0, 2.6, 79, 79.4, fence);
+    // The edge: old walls between the blocks, and buses, burnt out, where a road goes on. East, 28th Street comes in through the gate.
+    const edge = (x0: number, x1: number, z0: number, z1: number, drawn = true) => { this.solid(x0, x1, 2.6, z0, z1); if (!drawn) return; const o = rect((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0); walls(this.kit, o, 0, o, 2.45, 0x8a8478, 'ashlar'); band(this.kit, o, 2.35, 0.25, 0.1, 0x9a9486); cap(this.kit, grown(o, 0.1), 2.6, 0x8a8478, 'grunge'); this.shade.round(o, 1, 0.45, 1.2); };
+    edge(-39.4, -39, -39.4, 43.5); edge(-39.4, -39, 43.5, 54.5, false); edge(-39.4, -39, 54.5, 79.4);
+    edge(79, 79.4, -39.4, 18.8); edge(79, 79.4, 18.8, 23.2, false); edge(79, 79.4, 23.2, 43.5); edge(79, 79.4, 43.5, 54.5, false); edge(79, 79.4, 54.5, 79.4);
+    for (const z of [-39.4, 79]) { edge(-39.4, -18.4, z, z + 0.4); edge(-18.4, -5.6, z, z + 0.4, false); edge(-5.6, 79.4, z, z + 0.4); }
+    coach(this.kit, -12, -40.8, 0.04, 0x6b2a26, 9.9, true); coach(this.kit, -12, 80.8, -0.05, 0x3f4a55, 9.9); coach(this.kit, -40.8, 49, Math.PI / 2, 0x6b5a2a); coach(this.kit, 80.7, 49, Math.PI / 2 + 0.03, 0x5b5148, 9.9, true);
+    // The park gate, open and shut.
+    const leafs = (turn: number) => inGroup(this, 79.2, 21, (k) => { for (const s of [-1, 1]) { const q = local(k, 0, s * 2.15, s * (Math.PI / 2 + turn)); for (let i = 0; i <= 9; i++) { q.box(0.05 + i * 0.225, 0.1, 0, 0.05, 2.5 + 0.25 * Math.sin(i / 9 * Math.PI), 0.05, 0x24282a); } for (const y of [0.2, 1.2, 2.3]) q.box(1.07, y, 0, 2.1, 0.07, 0.07, 0x24282a); } }, false);
+    this.gate = { open: leafs(1.45), shut: leafs(0) }; this.gate.shut.visible = false;
 
     dressStreets(this);
     bus(this);
 
-    // Distant infill beyond the perimeter fence cannot interfere with navigation.
-    for (const [x, h] of [[-32, 22], [-14, 31], [4, 23], [22, 27], [40, 34], [58, 22], [76, 29]]) {
-      this.box(x - 8, x + 8, 0, h, 81, 96, mat(0x5e6b72, 'facade'), false);
-      this.box(x - 8, x + 8, 0, 46 - h, -58, -42, mat(0x5a626b, 'facade'), false);
-    }
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(280, 24, 12), this.sky = skyMaterial());
+    this.towers.finish();
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(280, 48, 24), this.sky = skyMaterial());
     // Follow the eye, keeping the dome behind the fog and inside the tier's far plane.
     sky.frustumCulled = false;
     sky.onBeforeRender = (_renderer, _scene, camera) => {
@@ -694,7 +648,7 @@ export class Level {
       sky.scale.setScalar((camera as THREE.PerspectiveCamera).far * 0.98 / 280);
       sky.updateMatrixWorld();
     };
-    this.group.add(sky);
+    this.group.add(sky); this.dome = sky;
   }
 
   buildGenerator() {

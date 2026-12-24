@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { boxGeo, uniqueMat, type TexName } from '../materials';
+import { glowMat } from '../vfx';
 import type { Level } from '../level';
 
 /**
@@ -7,7 +8,9 @@ import type { Level } from '../level';
  * vertex-coloured mesh, so a new room costs triangles but no draw calls once a finish is in use.
  * Nothing here adds colliders, lights or random numbers: use level.solid() for hit boxes.
  */
-export type Finish = 'flat' | 'grunge' | 'planks' | 'boucle' | 'stone' | 'tiles' | 'peeling' | 'fabric';
+export type Finish = 'flat' | 'grunge' | 'planks' | 'boucle' | 'stone' | 'tiles' | 'peeling' | 'fabric'
+  /** The city's own: walls of windows, limestone, roofs, wood with grain, and light. `glow` colours may go above 1. */
+  | 'glass' | 'limestone' | 'ashlar' | 'roofing' | 'wood' | 'glow';
 export interface Turn { rx?: number; ry?: number; rz?: number }
 /** [height from the base, width, depth] of one horizontal outline. */
 export type Ring = [number, number, number];
@@ -22,29 +25,42 @@ export const P = {
 
 interface Bin { pos: number[]; nor: number[]; uv: number[]; col: number[] }
 
+type Points = THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+const unitBox = new THREE.BoxGeometry(1, 1, 1).toNonIndexed(), matrix = new THREE.Matrix4(), euler = new THREE.Euler(), shade = new THREE.Color();
+
 export class Kit {
   private bins = new Map<Finish, Bin>();
-  constructor(private level: Level) {}
+  /** `casts`: whether what is drawn here throws a moon shadow. `plain`: finishes drawn as another one, for what is only seen from afar. */
+  constructor(private level: Level, private casts = true, private plain: Partial<Record<Finish, Finish>> = {}) {}
 
   /** Merge a geometry (any three.js geometry, centred as built) at a world position. */
   add(geo: THREE.BufferGeometry, x: number, y: number, z: number, color: number, finish: Finish = 'flat', turn: Turn = {}) {
+    finish = this.plain[finish] ?? finish;
     let bin = this.bins.get(finish);
     if (!bin) this.bins.set(finish, bin = { pos: [], nor: [], uv: [], col: [] });
     const g = geo.index ? geo.toNonIndexed() : geo;
     if (!g.attributes.normal) g.computeVertexNormals();
-    const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(turn.rx ?? 0, turn.ry ?? 0, turn.rz ?? 0, 'YXZ')).setPosition(x, y, z);
-    const p = g.attributes.position, n = g.attributes.normal, t = g.attributes.uv, v = new THREE.Vector3(), c = new THREE.Color(color);
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i).applyMatrix4(m); bin.pos.push(v.x, v.y, v.z);
-      v.fromBufferAttribute(n, i).transformDirection(m); bin.nor.push(v.x, v.y, v.z);
-      bin.uv.push(t ? t.getX(i) : 0, t ? t.getY(i) : 0);
-      bin.col.push(c.r, c.g, c.b);
+    this.merge(bin, g.attributes.position, g.attributes.normal, g.attributes.uv, 1, 1, 1, null, x, y, z, color, turn);
+  }
+  /** Written out by hand: a whole city goes through here while the page loads. */
+  private merge(bin: Bin, p: Points, n: Points, t: Points | undefined, w: number, h: number, d: number, size: readonly number[] | null, x: number, y: number, z: number, color: number, turn: Turn) {
+    const e = matrix.makeRotationFromEuler(euler.set(turn.rx ?? 0, turn.ry ?? 0, turn.rz ?? 0, 'YXZ')).elements, c = shade.set(color), { pos, nor, uv, col } = bin;
+    const P0 = p.array, N0 = n.array, T0 = t?.array;
+    for (let i = 0, k = 0, u = 0; i < p.count; i++, k += 3, u += 2) {
+      const a = P0[k] * w, b = P0[k + 1] * h, q = P0[k + 2] * d, i0 = N0[k], i1 = N0[k + 1], i2 = N0[k + 2], f = size ? (Math.floor(i / 12)) * 2 : 0;
+      pos.push(e[0] * a + e[4] * b + e[8] * q + x, e[1] * a + e[5] * b + e[9] * q + y, e[2] * a + e[6] * b + e[10] * q + z);
+      nor.push(e[0] * i0 + e[4] * i1 + e[8] * i2, e[1] * i0 + e[5] * i1 + e[9] * i2, e[2] * i0 + e[6] * i1 + e[10] * i2);
+      uv.push(T0 ? T0[u] * (size ? size[f] * 0.5 : 1) : 0, T0 ? T0[u + 1] * (size ? size[f + 1] * 0.5 : 1) : 0);
+      col.push(c.r, c.g, c.b);
     }
   }
 
   /** Plain box standing on y: centre x/z, base y. */
   box(x: number, y: number, z: number, w: number, h: number, d: number, color: number, finish: Finish = 'flat', turn?: Turn) {
-    this.add(boxGeo(w, h, d), x, y + h / 2, z, color, finish, turn);
+    finish = this.plain[finish] ?? finish;
+    let bin = this.bins.get(finish); if (!bin) this.bins.set(finish, bin = { pos: [], nor: [], uv: [], col: [] });
+    const g = unitBox.attributes;   // the same faces as boxGeo(w, h, d), without making one
+    this.merge(bin, g.position as Points, g.normal as Points, g.uv as Points, w, h, d, [d, h, w, d, w, h], x, y + h / 2, z, color, turn ?? {});
   }
 
   /** Stack of outlines with cut corners: tapered legs, baskets, bins, lampshades, vases. */
@@ -159,14 +175,14 @@ export class Kit {
       g.setAttribute('normal', new THREE.Float32BufferAttribute(bin.nor, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(bin.uv, 2));
       g.setAttribute('color', new THREE.Float32BufferAttribute(bin.col, 3));
-      const tex: TexName = finish === 'flat' ? 'none' : finish === 'fabric' ? 'grunge' : finish;
-      const m = uniqueMat(0xffffff, tex);
+      const tex = finish === 'flat' ? 'none' : finish === 'fabric' ? 'grunge' : finish;
+      const m = finish === 'glow' ? glowMat(0xffffff) : uniqueMat(0xffffff, tex as TexName);
       m.vertexColors = true;
       if (finish === 'fabric') m.defines = { FABRIC: 1 };
       const mesh = new THREE.Mesh(g, m);
       mesh.name = `kit-${finish}`;
       mesh.matrixAutoUpdate = false;
-      mesh.castShadow = mesh.receiveShadow = true; // static moon shadow map, rendered once
+      mesh.castShadow = this.casts; mesh.receiveShadow = true; // static moon shadow map, rendered once
       this.level.group.add(mesh);
     }
     this.bins.clear();

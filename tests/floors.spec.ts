@@ -47,7 +47,8 @@ test('the stairs carry the player and a pursuer to every storey and back', async
     return { shut, out, followed: t < 40 };
   });
   expect(r.shut).toBe(false);
-  expect(r.out).toEqual([[1, true, 1], [2, true, 1], [3, true, 1], [2, true, 1], [1, true, 1], [0, true, 1]]);
+  // Only the storey you are on is drawn. On the street that is two: the city stands beside it.
+  expect(r.out).toEqual([[1, true, 1], [2, true, 1], [3, true, 1], [2, true, 1], [1, true, 1], [0, true, 2]]);
   expect(r.followed).toBe(true);
   expect(errors).toEqual([]);
 });

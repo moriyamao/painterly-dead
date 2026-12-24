@@ -343,11 +343,11 @@ test('bindings saved before the new moves are kept, whatever they were', async (
     return page.evaluate(async () => { const { settings, mapCode } = await import('/src/settings.ts'); return { sens: settings.sens, keys: settings.keys, q: mapCode('KeyQ'), four: mapCode('Digit4') }; });
   };
   const old = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ShiftLeft', 'KeyC', 'Space', 'KeyE', 'KeyR', 'Digit1', 'Digit2', 'KeyF', 'Digit3'];
-  expect((await migrate(old)).keys).toEqual([...old, 'KeyV', 'KeyQ', 'KeyG', 'KeyH', 'Digit4', 'KeyI', 'KeyX']);
+  expect((await migrate(old)).keys).toEqual([...old, 'KeyV', 'KeyQ', 'KeyG', 'KeyH', 'Digit4', 'KeyI', 'KeyX', 'Digit5', 'KeyT', 'KeyJ', 'KeyB']);
   // Q was already Use and 4 the shotgun: they stay so, and the new moves go elsewhere.
   const mine = old.map((k) => k === 'KeyE' ? 'KeyQ' : k === 'Digit3' ? 'Digit4' : k), r = await migrate(mine);
   expect(r.sens).toBe(130); expect(r.keys.slice(0, 13)).toEqual(mine);
-  expect(r.keys).toHaveLength(20); expect(new Set(r.keys).size).toBe(20);
+  expect(r.keys).toHaveLength(24); expect(new Set(r.keys).size).toBe(24);
   expect([r.q, r.four]).toEqual(['KeyE', 'Digit3']);
   expect(errors).toEqual([]);
 });
@@ -392,7 +392,7 @@ test('touch buttons do not overlap on a phone, and work', async ({ page }) => {
       const ammo = document.getElementById('ammo')!.getBoundingClientRect();
       return { n: b.length, clash, bad: b.filter((p) => p.wide || p.out || (p.x - p.r < ammo.right && p.y + p.r > ammo.top)).map((p) => p.id) };
     });
-    expect(r, `${width}x${height}`).toEqual({ n: 12, clash: [], bad: [] });
+    expect(r, `${width}x${height}`).toEqual({ n: 14, clash: [], bad: [] });
   }
   await page.setViewportSize({ width: 812, height: 375 });
   await page.locator('#tKick').dispatchEvent('pointerdown');

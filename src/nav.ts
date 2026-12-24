@@ -4,8 +4,8 @@ export interface Pt { x: number; z: number }
 
 import { CORE, GROUNDS, OFFSET, TOP, floorAt } from './floors';
 
-const N = 580, H = 240;
-const ORIGIN = -40;            // the grid covers x in [-40, 250] and z in [-40, 80]; the upper storeys lie beyond x 90, the depot and the harbour beyond 150
+const N = 1060, H = 240;
+const ORIGIN = -40;            // the grid covers x in [-40, 490] and z in [-40, 80]; the upper storeys lie beyond x 90, the depot and the harbour beyond 150, the city beyond 290
 export const WORLD_MIN = -38.5, WORLD_MAX = 78.5;
 const CS = 0.5;
 const INFLATE = 0.3;

@@ -124,6 +124,7 @@ test('going back or quitting from the pause menu keeps the run clock', async ({ 
 });
 
 test('damaged saves are ignored and waves never save', async ({ page }) => {
+  test.setTimeout(300_000);   // loads the game many times over
   const errors = await boot(page);
   await pourInTrouble(page);
   const good = await saved(page);

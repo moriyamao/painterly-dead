@@ -15,7 +15,7 @@ Nine walled spaces in the condo ground floor, plus two outbuildings. Nothing els
 ## Shared behaviour
 
 - **Power.** Off at the start. Each room below with a ceiling light goes from 0 to its base intensity when the generator runs, and the fixture material's emissive follows. A prop that reuses that fixture material lights up with it, at no light cost.
-- **Emergency lights** (red, flickering, on without power): (9,20), (20,20), (31,20), (32,12), (33,27).
+- **Emergency lights** (red, steady, on without power): (9,20), (20,20), (31,20), (32,12), (33,27).
 - **Moon windows** (point light, distance 9, always on): south wall z=34 at x 6.5, 15.5, 24.5, 33.5; north wall z=8 at x 6, 14, 22; west wall x=2 at z 12, 28; east wall x=38 at z 14. Panes are 1.6 wide, y 1.0 to 2.3.
 - **Nav** is a 0.5 m grid inflated by 0.3 m from the collider list. Visual meshes do not affect it, so anything solid-looking outside a collider becomes a walk-through prop. Keep those flat, wall-mounted or above head height.
 
@@ -128,3 +128,21 @@ The plan they follow is in [docs/design](../design/world-layout.md). Arcade, tra
 - **Road end and container yard** z 7..36: parked cars, two rows of containers with four routes north, yard crane.
 - **Customs shed** x 4..18, z -6..6: one room, one door to the south, the flare on the bench at the back.
 - **Quay and jetty**: three low concrete blocks on the open quay, signal tower halfway along the jetty, ferry berth at the end.
+
+## Bonifacio Global City (`areas/city.ts`, `areas/city-parts.ts`, `areas/bgc/`, map patch at x 290)
+
+About 40 % of the real district, with the big buildings kept: blocks between 5th, 7th, 9th and 11th Avenue and 26th, 28th and 30th Street. The kerbs, lane lines and buildings all follow that grid. Each district has one purpose, its own files, and one clear way through; every lane, gate, spawn and pickup is kept free.
+
+The army's fence (`bgc/fences.ts`) closes each district until its step. The hotel doors open when the tower falls, the north gate with the key on the card, the south gate with the power, the clinic gate with the card, High Street's far end when the fire is out. `tests/limits.spec.ts` walks the whole map at every step and fails if there is a way round.
+
+- **Park, the evacuation point** (`park*.ts`) x 147..179, z -27..15: landing circle at (163, -6), round walk with hedges and lamps, names tent (151, 5), queue lane between barriers to the crossing (x 160..167), bag heap, bandstand as an aid post (173, -21), sculpture, covered bodies, last bus on 11th Avenue.
+- **Hotel, where the doctors slept** (`hotel*.ts`) x 147..179, z 28..66: car lane and helicopter queue in front; lobby (z 40..53) with reception on the axis, lounge and bar to the west, piano and lifts to the east; behind it a corridor, luggage room, staff office, and the doctors' room (x 161..177, z 55..66). The card lies on the crate by Dr. Lim's bed in its far corner, (174.1, 64.9).
+- **Checkpoint** (`clinic-checkpoint.ts`) 28th Street, x 127..147: two barriers, search tent, gun position, truck, four covered soldiers. The tower behind it falls and closes the street.
+- **9th Avenue north and 26th Street** (`north-street.ts`): a queue of cars at the army gate; a quiet way behind it and a loud one down the open lane; cable trench on 26th.
+- **Substation 26** (`north-yard.ts`) x 100..134, z -27..-9: two transformers between blast walls, one burning, under three gantries; keeper's hut, crew van, breaker in the switch room at x 108.
+- **9th Avenue south** (`clinic-avenue.ts`): two ambulances in a bay, wall of missing people, bus shelter and the last bus, a dead end behind barriers at z 76.
+- **Field clinic** (`clinic-yard.ts`) x 100..134, z 34..60: waiting room and rows of the dead at the entrance, four numbered wards of eight cots facing a clear middle way, roller gate at x 100 with its card reader.
+- **7th Avenue** (`north-seventh.ts`, `north-engine.ts`): corner cafe, fire engine at (95.4, -16) with the hydrant key on its tool board, a hose line that stops short of High Street.
+- **High Street** (`west-high.ts`) x 50..88, z 38..56: two lines of trees in planters that go from green to burnt, stalls and shops along both sides, fountain at (74.3, 47), the burning fuel truck at x 53..58, the hydrant at (64, 39).
+- **5th Avenue and 28th Street west** (`west.ts`): stopped bus and a jam as cover, crash at the crossing, then a quiet street of flats to the stone gateposts of Marrow Court, z 18.8..23.2. City x 0 is street x 79 (`SEAM` in `floors.ts`): the street of the condo is drawn beside the city, and walking through the gate moves the player from one patch to the other without a cut.
+- **Out of reach**: blocks on the same grid on all sides (stepped towers, spires, water tanks), low roofs in the old town to the south, and three more towers that fall. Building shapes are in `areas/build.ts`.

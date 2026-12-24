@@ -1,7 +1,9 @@
+import * as THREE from 'three';
+import { boxGeo, mat } from './materials';
 import type { Actor, Shot, Stage } from './cutscene';
 import { Person } from './people';
-import { DEPOT, HARBOUR } from './floors';
-import { HARBOUR_AT } from './areas/spots';
+import { CITY, DEPOT, HARBOUR } from './floors';
+import { CITY_AT, HARBOUR_AT } from './areas/spots';
 import { BIG, BIGGER } from './story';
 
 const N = 0, S = Math.PI, E = Math.PI / 2, W = -Math.PI / 2;   // facing +z, -z, +x and -x
@@ -13,11 +15,24 @@ const gateShut = (s: Stage) => { s.g.level.gates!.west.position.y = 0; };
 const ferryAt = (s: Stage, z: number) => { const f = s.g.level.ferry!; f.visible = true; f.position.z = z; };
 
 let hurt: Actor, sick: Actor, last: Actor, extra: Actor[] = [];
+/** The one the car runs into: when, and where he was. */
+let struck = { t: -1, x: 0, z: 0 };
 
 /**
  * The scenes, by the step they come before, plus the opening. Extras are the game's own people in other colours.
  * Nothing in here changes the run.
  */
+type Seat = [x: number, y: number, z: number, yaw: number, turn: number, pitch: number, bank: number];
+/** A smooth way through points, each with its time first. It never stops at one. */
+function glide(keys: number[][]) {
+  const slope = (i: number, c: number) => { const a = keys[Math.max(0, i - 1)], b = keys[Math.min(keys.length - 1, i + 1)]; return i === 0 || i === keys.length - 1 || (keys[i][c] === b[c]) ? 0 : (b[c] - a[c]) / (b[0] - a[0]); };
+  return (t: number): Seat => {
+    let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
+    const a = keys[i], b = keys[i + 1], h = b[0] - a[0], u = Math.max(0, Math.min(1, (t - a[0]) / h)), v = u * u, w = v * u;
+    return [1, 2, 3, 4, 5, 6, 7].map((c) => (2 * w - 3 * v + 1) * a[c] + (w - 2 * v + u) * h * slope(i, c) + (3 * v - 2 * w) * b[c] + (w - v) * h * slope(i + 1, c)) as Seat;
+  };
+}
+
 export const SCENES: Record<string, Shot[]> = {
   opening: [
     { // An ordinary evening. One of them is not walking right.
@@ -31,45 +46,64 @@ export const SCENES: Record<string, Shot[]> = {
       tick: (s) => { if (s.cue(0.6)) s.g.say('Radio: "Please stay at home tonight. If somebody has been bitten, do not go near them."', 6); },
     },
     { // She stops to help.
-      secs: 9, place: 0, night: 0.85, light: 2.6, from: [-11.6, 1.55, 27.3], to: [-10.6, 1.5, 26.6], look: [-7.6, 1.25, 24.3], fov: 46,
-      start: (s) => { sick = s.risen('mechanic', -7.6, 24, E, 0.12); hurt = s.person('cleaner', -8.6, 30, S, 0.9); s.go(hurt, 1.7, [-8.1, 24.9]); hurt.face = 2.4; },
+      secs: 9, place: 0, night: 0.85, light: 2.6, from: [-11.6, 1.55, 27.3], to: [-10.6, 1.5, 26.6], look: [-7.3, 1.25, 24.5], lookTo: [-6.9, 1.05, 24.9], fov: 46,
+      start: (s) => { sick = s.risen('mechanic', -7.6, 24, E, 0.12); hurt = s.person('cleaner', -8.6, 30, S, 0.9); s.go(hurt, 1.7, [-6.89, 24.9]); hurt.face = -2.47; },
       tick: (s) => {
         if (s.cue(1.4)) s.g.say('Woman: "Sir? Are you okay? Do you need a doctor?"', 3.4);
         if (s.cue(3.2)) { hurt.mood = 'reach'; s.sound('walker.idle', -7.6, 24, 1); }
         if (s.cue(4.9)) { sick.face = Math.atan2(hurt.x - sick.x, hurt.z - sick.z); hurt.mood = ''; }
-        if (s.cue(5.5)) { sick.act = 'bite'; s.go(sick, 2.6, [-7.95, 24.55]); s.sound('walker.attack', -7.6, 24, 1.1); }
+        if (s.cue(5.5)) { sick.act = 'bite'; s.go(sick, 1.6, [-7.4, 24.26]); s.sound('walker.attack', -7.6, 24, 1.1); }
         if (s.cue(5.8)) { hurt.mood = 'held'; s.sound('person.turn', -8, 25, 1.3, 1.5); s.g.say('Woman: "Get off! Get OFF me!"', 2.2); }
-        for (const t of [6.1, 6.8, 7.5]) if (s.cue(t)) { s.blood(-8, 1.45, 24.8); s.sound('claw', -8, 24.8, 0.9); }
-        if (s.cue(7.6)) hurt.mood = 'down';
+        for (const t of [6.1, 6.8, 7.5]) if (s.cue(t)) { s.blood(-7, 1.42, 24.75, 0.8); s.sound('claw', -7, 24.8, 0.9); }
+        // She goes over backwards and he goes down after her.
+        if (s.cue(7.4)) { hurt.mood = 'down'; sick.act = 'walk'; sick.face = -0.9; s.go(sick, 2.6, [-6.5, 24.5], [-5.86, 25.2]); s.sound('fall', -6.5, 25.4, 1); }
+        if (s.cue(8.1)) sick.act = 'feed';
       },
     },
     { // Everybody runs. Not everybody gets away.
       secs: 7.5, place: 0, night: 0.75, light: 2.6, from: [-12.7, 1.05, 8.6], to: [-12.6, 1.2, 9.4], look: [-12.4, 1.25, 24], fov: 58,
       start: (s) => {
-        extra = ([['student', -14.7, 23, 0.6], ['driver', -11.2, 21, 0.2], ['nurse', -13.6, 26.5, 0.5], ['conductor', -10.7, 25, 0.8], ['cleaner', -15, 28, 0.15]] as const).map(([id, x, z, hue], i) => { const a = s.person(id, x, z, S, hue); a.mood = 'flee'; s.go(a, 4.7 - i * 0.12, [x + (x > -12.6 ? 0.6 : -0.6), 2]); return a; });
+        extra = ([['student', -14.7, 23, 0.6], ['driver', -11.2, 21, 0.2], ['nurse', -13.6, 26.5, 0.5], ['conductor', -10.7, 25, 0.8], ['cleaner', -15, 28, 0.15]] as const).map(([id, x, z, hue], i) => { const a = s.person(id, x, z, S, hue); a.mood = 'flee'; s.go(a, 4.7 - i * 0.12, [x + (x > -12.6 ? 1.7 : -1.7), 2]); return a; });
         last = s.person('mechanic', -12.4, 27.5, S, 0.7); last.mood = 'flee'; s.go(last, 3.7, [-12.5, 14.2]);
-        for (const [x, z, v] of [[-12.9, 34, 5.7], [-11.6, 37, 5.3], [-14.6, 39, 5.4]] as const) { const r = s.zombie('runner', x, z, S); s.go(r, v, [x === -12.9 ? -12.6 : x === -11.6 ? -11.7 : -17.6, x === -14.6 ? 6 : 14.9]); }
+        for (const [x, z, v] of [[-12.9, 34, 5.7], [-11.6, 37, 5.3], [-14.6, 39, 5.4]] as const) { const r = s.zombie('runner', x, z, S); s.go(r, v, [x === -12.9 ? -13.14 : x === -11.6 ? -11.86 : -17.6, x === -14.6 ? 6 : 13.35]); if (x !== -14.6) r.face = x === -12.9 ? E : W; }
         for (const [x, z] of [[-9.6, 30], [-13.4, 33], [-16.5, 31.5], [-7, 27]] as const) s.go(s.zombie('walker', x, z, S), 1.2, [x, 10]);
       },
       tick: (s) => {
         if (s.cue(0.3)) { s.sound('person.turn', -13, 22, 1.2, 1.6); s.g.say('Man: "Go! Don\'t stop! Go!"', 2.4); }
         if (s.cue(1.6)) s.sound('runner.alert', -12.6, 26, 1.2);
-        if (s.cue(3.55)) { last.mood = 'down'; s.sound('fall', -12.5, 14.2, 1); s.sound('person.turn', -12.5, 14.2, 1.3, 1.25); }
-        if (s.cue(4.1)) for (const a of s.actors.slice(6, 8)) a.act = 'feed';
-        for (const t of [4.4, 5, 5.6, 6.3]) if (s.cue(t)) { s.blood(-12.4, 0.5, 14.3); s.sound('claw', -12.5, 14.2, 0.9); }
+        if (s.cue(3.55)) { last.mood = 'fell'; s.sound('fall', -12.5, 14.2, 1); s.sound('person.turn', -12.5, 14.2, 1.3, 1.25); }
+        s.actors.slice(6, 8).forEach((a, i) => { if (s.cue(3.9 + i * 0.65)) a.act = 'feed'; });
+        for (const t of [4.4, 5, 5.6, 6.3]) if (s.cue(t)) { s.blood(-12.5, 0.35, 13.3, 0.7); s.sound('claw', -12.5, 13.3, 0.9); }
       },
     },
     { // Somebody tries to drive out of it.
       secs: 5.6, place: 0, night: 0.7, light: 2.4, from: [-9.4, 1.5, 19.6], to: [-9.8, 1.6, 20.4], look: [-9.4, 1, 34], lookTo: [-7.4, 1.1, 29], fov: 54, fadeOut: 0.5,
       start: (s) => {
         const car = s.car(0x7d2f2a); car.name = 'cut-car'; s.put(car, -11, 58, S / 2);
-        for (const [x, z] of [[-10.2, 41], [-8.4, 46], [-13.5, 38]] as const) s.go(s.zombie('walker', x, z, S), 1.1, [x, 24]);
+        extra = ([[-10.75, 41], [-7.6, 45], [-13.9, 38]] as const).map(([x, z]) => { const a = s.zombie('walker', x, z, S); s.go(a, 1.1, [x, 24]); return a; });
+        struck = { t: -1, x: 0, z: 0 };
       },
       tick: (s, t) => {
         const car = s.g.scene.getObjectByName('cut-car'), k = Math.min(1, t / 2.9), v = k * (1.35 - 0.35 * k);
         // Straight down the road, then across it and into the lamp post.
         const z = 58 - 27.8 * v, off = Math.max(0, (46 - z) / 15.8), x = -11 + 4.9 * off * off;
         if (car) s.put(car, x, z, Math.PI / 2 - 0.5 * off * Math.min(1, off * 1.6) + (t > 2.9 ? 0.12 : 0));
+        // He is right in its way. It goes through him: up over the bonnet, and down on the road ahead.
+        const him = extra[0], o = s.at(0, 0);
+        if (struck.t < 0 && z - 2.35 <= him.z - o.z) {
+          struck = { t, x: him.x - o.x, z: him.z - o.z }; him.act = 'thrown'; him.route = [];
+          s.g.audio.runOver(him.x, him.z); s.shake(0.75); for (const y of [0.7, 1.1, 1.5]) s.blood(struck.x, y, struck.z, 1.5);
+          s.g.vfx.sparkle(him.x, 0.8, him.z, 3, 0.7, 0.3);
+          if (car) { const m = new THREE.Mesh(boxGeo(0.95, 0.02, 1.05), mat(0x3a0807)); m.position.set(1.6, 0.985, 0.1); car.add(m); const dent = new THREE.Mesh(boxGeo(0.08, 0.44, 1.2), mat(0x24100f)); dent.position.set(2.13, 0.72, 0.1); car.add(dent); }
+        }
+        if (struck.t >= 0) {
+          const u = t - struck.t, air = 0.92, w = Math.min(u, air), slid = Math.max(0, u - air), slide = 2.6 * (1 - Math.exp(-slid * 2.6));
+          him.who.x = o.x + struck.x - 0.45 * w - 0.1 * slide; him.who.z = o.z + struck.z - 10.2 * w - slide;
+          him.rise = Math.max(0, 0.45 + 4.6 * w - 5.45 * w * w) * (u < air ? 1 : 0); him.roll = -Math.PI * 2 * Math.min(1, w / air); him.who.yaw = S + 0.9 * Math.min(1, u / 1.3);
+          if (car) { car.rotation.z = -0.07 * Math.exp(-u * 5) * Math.cos(u * 17); car.position.y = 0.05 * Math.exp(-u * 6); }
+          if (s.cue(struck.t + air)) { const x = struck.x - 0.45 * air, zz = struck.z - 10.2 * air; s.sound('crumple', x, zz, 1.3); s.sound('fall', x, zz, 1.4); s.blood(x, 0.25, zz, 1.8); s.g.vfx.dust(him.x, 0.15, him.z, 8); s.shake(0.3); }
+          for (const k of [0.18, 0.4, 0.7]) if (s.cue(struck.t + air + k)) s.blood(him.x - o.x, 0.12, him.z - o.z, 0.5);
+        }
         if (s.cue(1.1)) s.sound('person.turn', -10, 36, 0.7, 1.4);
         if (s.cue(2.9)) { const q = s.at(-5.8, 28.6); s.g.audio.crash(q.x, q.z); s.g.audio.smash(q.x, q.z); s.g.vfx.dust(q.x, 0.8, q.z, 34); s.g.vfx.sparkle(q.x, 1.1, q.z, 3, 1.4, 0.4); s.shake(1); }
         if (t > 3.1) s.g.setNight(Math.max(0, 0.7 - (t - 3.1) * 0.6));
@@ -77,13 +111,13 @@ export const SCENES: Record<string, Shot[]> = {
       },
     },
     { // The lights are gone, and so is she.
-      secs: 6, place: 0, night: 0.12, light: 2.6, fadeIn: 0.5, from: [-10.6, 0.95, 27.2], to: [-10.1, 1.1, 26.8], look: [-8.1, 0.85, 24.9], lookTo: [-8.2, 1.35, 25.2], fov: 44,
+      secs: 6, place: 0, night: 0.12, light: 2.6, fadeIn: 0.5, from: [-9.5, 0.95, 27.2], to: [-9, 1.1, 26.8], look: [-7, 0.85, 24.9], lookTo: [-7.1, 1.35, 25.2], fov: 44,
       start: (s) => {
-        hurt = s.person('cleaner', -8.1, 24.9, -0.7, 0.9); (hurt.who as Person).turn();
+        hurt = s.person('cleaner', -7, 24.9, -0.7, 0.9); (hurt.who as Person).turn();
         // Already on her knees when we see her.
         (hurt.who as Person).rehearse(1.8, s.g);
       },
-      tick: (s) => { if (s.cue(4.2)) s.go(hurt, 0.75, [-9.2, 26.4]); if (s.cue(3.2)) s.sound('walker.idle', -8, 25, 1, 1.15); },
+      tick: (s) => { if (s.cue(4.2)) s.go(hurt, 0.75, [-8.1, 26.4]); if (s.cue(3.2)) s.sound('walker.idle', -8, 25, 1, 1.15); },
     },
     { // Home, nearly.
       secs: 9.4, place: 0, night: 0.3, light: 6, from: [-4.6, 1.35, 18.2], to: [-2.4, 1.3, 18.9], look: [2, 1.3, 20.1], fov: 50, fadeOut: 0.35,
@@ -97,13 +131,47 @@ export const SCENES: Record<string, Shot[]> = {
       },
       end: doorBack,
     },
-    { secs: 3.8, place: 0, night: 0, fadeIn: 2.2, from: [-10, 0.7, 20], to: [-10, 1.65, 20], look: [-4, 0.9, 20], lookTo: [0, 1.65, 20], fov: 72, title: { act: 'Act 1', name: 'Blackout', when: 'Thursday, 10:40 pm' }, titleAt: 0 },
+    { // Three days later, from the open door of a helicopter.
+      secs: 10.5, place: CITY, night: 0, light: 1.5, fadeIn: 1.2, from: [250, 70, 112], look: [120, 20, 20], fov: 68,
+      title: { name: 'Bonifacio Global City', when: 'Thursday, 9:50 pm' }, titleAt: 1.4,
+      fly: (t) => [234 - t * 7.9, 78 - t * 0.9 + Math.sin(t * 0.9) * 0.7, 106 - t * 0.4, Math.PI, 0.66 - t * 0.042, -0.3 + Math.sin(t * 0.4) * 0.06, 0.05 + 0.03 * Math.sin(t * 0.8)],
+      start: (s) => { for (const n of ['north', 'main', 'west', 'south']) s.g.city.set(n, false); },
+      tick: (s) => {
+        if (s.cue(1)) s.g.say('Pilot: "That\'s BGC down there. What\'s left of it."', 3.4);
+        if (s.cue(4.5)) s.g.say('Base: "Sergeant, somebody at Marrow Court was still on the radio this morning. Get them out."', 5);
+      },
+    },
+    { // One goes down right in front of them.
+      secs: 7.6, place: CITY, night: 0, light: 1.5, from: [138, 44, 0], look: [121, 40, -63], fov: 68,
+      fly: (t) => { const away = Math.max(0, t - 4.6); return [139 + away * away * 1.1, 46 + Math.sin(t * 1.1) * 0.6 + away * 1.6, -3 - Math.min(t, 4.6) * 1.1 + away * 3, Math.PI, 0.3 - away * 0.1, 0.12 - t * 0.075, 0.03 * Math.sin(t * 1.6) - Math.min(0.24, away * 0.12)]; },
+      tick: (s) => {
+        if (s.cue(0.3)) s.g.city.bringDown('north');
+        if (s.cue(1)) s.g.say('Pilot: "Look at that. Oh God. Look at that."', 2.8);
+        if (s.cue(4.5)) s.g.say('Pilot: "Hold on to something!"', 2.6);
+      },
+      end: (s) => s.g.city.set('north', true),
+    },
+    { // Past the burning hotel, round over the park and down onto the grass, out of the seat and away. No cut: the game goes on from here.
+      secs: 19, place: CITY, night: 0, light: 1.5, from: [141, 50, 20], look: [163, 20, 40], fov: 72,
+      fly: glide([[0, 141, 50, 20, 0.25, 0.25, -0.1, 0.04], [3.5, 156, 45, 21, 0.08, 0.05, -0.14, 0.03], [7, 168, 37, 12, -0.12, -0.1, -0.3, -0.05], [10, 166, 25, 0, -0.05, -0.05, -0.42, -0.04], [13, 163, 8, -6, 0, 0, -0.35, 0], [15.2, 163, 1.05, -6, 0, 0, -0.08, 0], [19, 163, 1.05, -6, 0, 0, 0, 0]]),
+      step: { at: 15.9, secs: 3.1, to: CITY_AT.arrive, face: -Math.PI / 2 },
+      tick: (s, t) => {
+        if (t > 9 && t < 18.5) for (let i = 0; i < 2; i++) { const a = Math.random() * 6.3, r = 4 + Math.random() * 4, q = s.at(163 + Math.cos(a) * r, -6 + Math.sin(a) * r); s.g.vfx.dust(q.x, 0.3, q.z, 1); }
+        if (s.cue(0.8)) s.g.say('Pilot: "I can put you down in the park. That\'s as close as I can get."', 3.8);
+        if (s.cue(3.6)) { s.sound('boom', 163, 45, 1.6); s.sound('glass', 163, 45, 1); s.shake(0.7); }
+        if (s.cue(8.2)) s.g.say('Pilot: "I see a few of them on 28th. Stay off the main road if you can."', 3.8);
+        if (s.cue(15.2)) { s.shake(0.5); s.g.audio.thud(); }
+        if (s.cue(15.5)) s.g.say('Pilot: "Go! Go!"', 1.8);
+        if (s.cue(16.5)) s.g.audio.step(true, 'grass'); for (const c of [17.3, 17.8, 18.3, 18.7]) if (s.cue(c)) s.g.audio.step(false, 'grass');
+      },
+      end: (s) => { s.g.city.set('north', true); s.g.level.city.heli.legs.visible = false; },
+    },
   ],
 
   climb: [
     { // He goes up, one hand on the wall.
-      secs: 5.2, place: 0, night: 0, light: 3, fadeIn: 0.7, from: [35.1, 1.5, 15.2], to: [35.1, 1.6, 14.2], look: [35.1, 1.5, 9], lookTo: [35.1, 2.3, 7], fov: 50, fadeOut: 0.4,
-      start: (s) => { extra = [s.zombie('boss', 35.1, 10.4, S)]; s.go(extra[0], 1.35, [35.1, 6.2]); },
+      secs: 5.2, place: 0, night: 0, light: 3, fadeIn: 0.7, from: [35.1, 0.7, 13.7], to: [35.1, 0.8, 13.1], look: [35.1, 1.75, 9], lookTo: [35.1, 2.75, 7], fov: 58, fadeOut: 0.4,
+      start: (s) => { extra = [s.zombie('boss', 35.1, 10.4, S)]; extra[0].duck = (extra[0].who as never as { duck: number }).duck = 0.7; s.go(extra[0], 1.35, [35.1, 6.2]); },
       tick: (s) => {
         for (const t of [0.4, 1.7, 3]) if (s.cue(t)) s.sound('keys', 35.1, 8, 0.9);
         if (s.cue(3.4)) extra[0].face = 0.6;
@@ -206,7 +274,7 @@ export const SCENES: Record<string, Shot[]> = {
 
   harbour: [
     { // The sea, and nowhere further to drive.
-      secs: 7, place: HARBOUR, night: 0.25, fadeIn: 1, light: 2.6, from: [35, 11.5, 33], to: [31, 10, 20], look: [21, 1, 2], lookTo: [23, 0, -20], fov: 58,
+      secs: 7, place: HARBOUR, night: 0.25, fadeIn: 1, light: 2.6, from: [38, 11.5, 34], to: [36, 8.5, 26], look: [21, 1, 2], lookTo: [24, 0, -18], fov: 58,
       start: (s) => { for (const [x, z] of [[9, 12.4], [27.4, 9], [21, 6], [34, 4]] as const) s.go(s.zombie('walker', x, z, W), 0.7, [x - 4, z + 1]); },
       tick: (s) => { if (s.cue(1)) s.g.say('Nena: "The bridge is out. This is as far as the 9 goes."', 3.6); },
     },
@@ -223,7 +291,7 @@ export const SCENES: Record<string, Shot[]> = {
     {
       secs: 5.6, place: HARBOUR, night: 0.25, from: [21.6, 1.7, 25.4], to: [21.8, 1.7, 26.4], look: [22.4, 1.3, 31.4], fov: 54, fadeOut: 0.8,
       title: { act: 'Act 5', name: 'The harbour', when: 'Almost morning' }, titleAt: 1.4,
-      start: (s) => { for (const [id, x, z] of [['nurse', 19.8, 30.4], ['student', 24.2, 30.6], ['driver', 25, 31.6], ['cleaner', 23.2, 32]] as const) s.person(id, x, z, S); const o = s.person('groundskeeper', 20.9, 31.8, S); (o.who as Person).bitten = true; (o.who as Person).ill = 0.6; },
+      start: (s) => { for (const [id, x, z] of [['nurse', 19.8, 30.4], ['student', 23.8, 30.5], ['driver', 25.4, 31.2], ['cleaner', 22.4, 31.9]] as const) s.person(id, x, z, S); const o = s.person('groundskeeper', 20.9, 31.8, S); (o.who as Person).bitten = true; (o.who as Person).ill = 0.6; },
       tick: (s) => { if (s.cue(2.4)) s.g.say('Ines: "Mr. Okafor? You\'re shaking."', 2.6); },
     },
   ],
@@ -256,7 +324,7 @@ export const SCENES: Record<string, Shot[]> = {
       },
     },
     { // One last look at the city.
-      secs: 7, place: HARBOUR, night: 1, from: [27.4, 4.2, -52], to: [28.4, 5.2, -60], look: [22, 1.5, -10], fov: 58, fadeOut: 2,
+      secs: 7, place: HARBOUR, night: 1, from: [27, 3, -43], to: [28, 4.2, -51], look: [22, 1.5, -10], fov: 58, fadeOut: 2,
       title: { name: 'Painterly Dead', when: 'You got out' }, titleAt: 2,
       start: (s) => { ferryAt(s, -66); for (const [x, z] of [[21, -31], [24, -32], [22.4, -29], [25.6, -27], [20, -26]] as const) s.zombie('walker', x, z, S).act = 'idle'; },
     },

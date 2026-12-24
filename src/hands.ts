@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { mat } from './materials';
+import { grenadeMesh } from './grenade';
+import { CUFF, GLOVE, KNUCKLE, SLEEVE } from './soldier';
 import { attach } from './zombies';
 import { glowMat, tongue } from './vfx';
 
@@ -55,7 +57,7 @@ const GRAB_L: Key[] = [[0, -0.42, -0.5, -0.3, 0, 0, 0], [0.18, -0.1, -0.05, -0.9
 const GRAB_R: Key[] = [[0, 0.42, -0.5, -0.3, 0, 0, 0], [0.22, 0.18, 0.05, -0.82, 0, 0, 0, 2], [0.44, 0.2, 0.06, -0.8, 0, 0, 0], [0.5, -0.04, 0.03, -0.86, 0, 0, 0, 1], [0.6, -0.07, -0.03, -0.8, 0, 0, 0, 2], [0.8, 0.35, -0.65, -0.35, 0, 0, 0]];
 
 const BACK = new THREE.Vector3(0, 0, 1), dir = new THREE.Vector3(), at = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-const SKIN = 0xb48a6a, SLEEVE = 0x33485e, CLOTH = 0xc9bfa6;
+const SKIN = 0xb48a6a, CLOTH = 0xc9bfa6;
 
 /** The bottle itself, standing on the origin: in the hand, in the air and as something to pick up. */
 export function flask() {
@@ -79,11 +81,11 @@ export function fireAxe() {
 
 /** A fist with a sleeve behind it, along +z. */
 function arm(long = 0.42) {
-  const g = new THREE.Group(), skin = mat(SKIN), sleeve = mat(SLEEVE);
+  const g = new THREE.Group(), skin = mat(GLOVE), sleeve = mat(SLEEVE);
   attach(g, skin, 0.105, 0.1, 0.125, 0, 0, 0);
-  attach(g, mat(0x9c7458), 0.1, 0.03, 0.05, 0, 0.028, -0.052);       // knuckles
+  attach(g, mat(KNUCKLE), 0.1, 0.03, 0.05, 0, 0.028, -0.052);       // knuckles
   attach(g, skin, 0.075, 0.08, 0.1, 0, -0.005, 0.085);
-  attach(g, mat(0x3f5870), 0.105, 0.105, 0.05, 0, -0.005, 0.13);     // cuff
+  attach(g, mat(CUFF), 0.105, 0.105, 0.05, 0, -0.005, 0.13);     // cuff
   attach(g, sleeve, 0.105, long, 0.105, 0, -0.01, 0.13 + long / 2, -Math.PI / 2);
   return g;
 }
@@ -99,11 +101,12 @@ export class Hands {
   /** 0 with the weapon up, 1 with it lowered out of the way. */
   stow = 0;
   private leg = new THREE.Group(); private hip = new THREE.Group(); private knee = new THREE.Group(); private foot = new THREE.Group();
-  private toss = new THREE.Group(); private tossArm = arm(); private bottle = flask(); private rag: THREE.Mesh[] = [];
+  private toss = new THREE.Group(); private tossArm = arm(); private bottle = flask(); private grenade = grenadeMesh(); private rag: THREE.Mesh[] = [];
   private wrap = new THREE.Group(); private fore = new THREE.Group(); private winder = arm(); private roll!: THREE.Mesh; private strip!: THREE.Mesh; private bands: THREE.Mesh[] = []; private cut!: THREE.Mesh;
   private grab = new THREE.Group(); private gl = arm(0.95); private gr = arm(0.5);
   private haft = new THREE.Group(); private tool = fireAxe(); private low = arm(); private high = arm();
   private clock = 0;
+  private inverse = new THREE.Matrix4();
 
   constructor() {
     this.buildLeg(); this.buildToss(); this.buildWrap(); this.buildAxe();
@@ -113,7 +116,7 @@ export class Hands {
   }
 
   private buildLeg() {
-    const cloth = mat(0x4c5058), fold = mat(0x3d4148), boot = mat(0x6b4427), dark = mat(0x4a2e1b), sole = mat(0x2a2522), lace = mat(0xa8936c);
+    const cloth = mat(SLEEVE), fold = mat(0x3b412b), boot = mat(0x2d2822), dark = mat(0x201d19), sole = mat(0x2a2522), lace = mat(0xa8936c);
     this.leg.scale.setScalar(0.55);
     attach(this.hip, cloth, 0.2, 0.52, 0.22, 0, -0.2, 0);
     this.knee.position.y = -0.45;
@@ -133,16 +136,16 @@ export class Hands {
       const m = glowMat(0xffffff); m.color.setRGB(r, g, b);
       const f = new THREE.Mesh(tongue, m); f.userData.size = s; this.rag.push(f); this.bottle.add(f);
     }
-    this.toss.add(this.bottle, this.tossArm);
+    this.toss.add(this.bottle, this.grenade, this.tossArm);
   }
 
   private buildWrap() {
     const skin = mat(SKIN), sleeve = mat(SLEEVE), white = mat(CLOTH, 'none', CLOTH, 0.22), g = this.fore;
     // The left forearm lies along x, fist to the right, sleeve pushed up.
     attach(g, skin, 0.095, 0.3, 0.095, 0.02, 0, 0, 0, 0, -Math.PI / 2);
-    attach(g, skin, 0.115, 0.1, 0.12, 0.225, 0.005, 0);
-    attach(g, mat(0x9c7458), 0.04, 0.09, 0.1, 0.275, 0.01, 0);
-    attach(g, mat(0x3f5870), 0.06, 0.13, 0.13, -0.12, 0, 0);
+    attach(g, mat(GLOVE), 0.115, 0.1, 0.12, 0.225, 0.005, 0);
+    attach(g, mat(KNUCKLE), 0.04, 0.09, 0.1, 0.275, 0.01, 0);
+    attach(g, mat(CUFF), 0.06, 0.13, 0.13, -0.12, 0, 0);
     attach(g, sleeve, 0.135, 0.34, 0.135, -0.29, 0, 0, 0, 0, -Math.PI / 2);
     this.cut = attach(g, mat(0x7a1d14), 0.05, 0.02, 0.05, 0.012, 0.042, 0.015);  // what the bandage is for
     for (let i = 0; i < 4; i++) {
@@ -162,7 +165,7 @@ export class Hands {
   }
 
   /** `chop` is seconds into a swing of the axe, or a negative number. */
-  update(dt: number, act: Act | null, t: number, armed: boolean, chop: number, bobX: number, bobY: number) {
+  update(dt: number, act: Act | null, t: number, armed: boolean, chop: number, bobX: number, bobY: number, throwingGrenade = false) {
     this.clock += dt;
     // Two hands on the job, or only one leg: how far the weapon goes down.
     const low = !act ? 0 : act === 'kick' ? (t < 0.4 ? 0.45 : 0) : act === 'throw' ? (t < 0.68 ? 0.4 : 0) : t < ACTS[act].time - 0.2 ? 1 : 0;
@@ -170,7 +173,7 @@ export class Hands {
     this.leg.visible = act === 'kick'; this.toss.visible = act === 'throw'; this.wrap.visible = act === 'wrap'; this.grab.visible = act === 'takedown';
     this.axe.visible = armed;
     if (act === 'kick') this.poseKick(t);
-    else if (act === 'throw') this.poseToss(t);
+    else if (act === 'throw') this.poseToss(t, throwingGrenade);
     else if (act === 'wrap') this.poseWrap(t);
     else if (act === 'takedown') {
       const away = ramp(0.55, 0.78, t) * 0.8;
@@ -189,12 +192,14 @@ export class Hands {
     this.knee.rotation.x = k[4]; this.foot.rotation.x = k[5];
   }
 
-  private poseToss(t: number) {
+  private poseToss(t: number, grenade: boolean) {
     pose(this.toss, THROW, t);
-    this.bottle.visible = t < ACTS.throw.at;
+    this.bottle.visible = !grenade && t < ACTS.throw.at;
+    this.grenade.visible = grenade && t < ACTS.throw.at;
     // The forearm hangs from an elbow that stays put, whichever way the wrist is bent.
     this.toss.updateMatrix(); at.set(-0.42, -0.62, -0.12);
-    at.applyMatrix4(this.toss.matrix.clone().invert()); reach(this.tossArm, 0, 0.02, 0, at.x, at.y, at.z);
+    at.applyMatrix4(this.inverse.copy(this.toss.matrix).invert()); reach(this.tossArm, 0, 0.02, 0, at.x, at.y, at.z);
+    if (grenade) return;
     for (const f of this.rag) {
       const s = f.userData.size * (0.8 + 0.2 * Math.sin(this.clock * 31 + f.id) + 0.15 * Math.sin(this.clock * 19));
       f.position.set(0.012, 0.235, s < 0.8 ? 0.012 : 0); f.scale.set(0.035 * s, 0.12 * s, 0.035 * s);

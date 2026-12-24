@@ -52,7 +52,7 @@ export function buildDepot(L: Level) {
   lamps(L);
 }
 
-/** Eleven warm lamps and five red ones, each with its fitting. The fittings use the lamps' own materials, so they flicker together. */
+/** Eleven warm lamps and five red ones, each with its fitting. The fittings use the lamps' own materials, so they go on and off together. */
 function lamps(L: Level) {
   const y = 3.95, k = L.kit;
   const warm: [number, number, number][] = [[7.5, y, 8], [17.5, y, 8], [27.5, y, 8], [35.8, y, 9], [12.5, y, 15.5], [22.5, y, 15.5], [32.5, y, 15.5], [6.5, 2.6, 29.8], [26, 2.6, 27], [34, 2.6, 27], [16.5, 2.6, 27]];

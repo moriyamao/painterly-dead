@@ -3,7 +3,7 @@ import { mat, uniqueMat, boxGeo, markEnemy, mulberry32 } from './materials';
 import type { Game } from './game';
 import type { Pt } from './nav';
 import { rayBox } from './physics';
-import { bring, floorAt, heightAt, warp } from './floors';
+import { across, bring, floorAt, heightAt, warp } from './floors';
 import { Person, type PersonId } from './people';
 import { KINDS } from './monsters/kind';
 import { topple, type Limb } from './monsters/quad';
@@ -13,7 +13,7 @@ import { LISTEN } from './monsters/listener';
 
 export type ZType = 'walker' | 'runner' | 'brute' | 'boss' | 'screamer' | 'hulk' | 'listener' | 'bilge' | 'drowned' | 'dog';
 /** What one of them does in a cutscene. */
-export type StageMood = 'walk' | 'idle' | 'bite' | 'feed' | 'roar';
+export type StageMood = 'walk' | 'idle' | 'bite' | 'feed' | 'roar' | 'thrown';
 export type ZState = 'wander' | 'investigate' | 'chase' | 'attack' | 'stagger' | 'dead' | 'telegraph' | 'charge' | 'recover' | 'flee' | 'scream' | 'swing' | 'slam'
   | 'lunge' | 'bite' | 'lie' | 'down' | 'rise' | 'climb' | 'listen' | 'circle' | 'crouch' | 'leap' | 'away' | 'spit' | 'tear' | 'drag' | 'under';
 /** What a monster of its own kind is told each frame: the player's place as seen from here, and whether it sees them. */
@@ -218,10 +218,10 @@ export class ZombieBatch {
     for (const mesh of this.meshes) mesh.count = 0;
     for (const p of turning) if (p.undead && p.settle(eye)) this.draw(p.parts, p.tones, false);
     for (const z of zombies) {
-      const far = floorAt(z.x, z.z) !== floorAt(eye.x, eye.z), by = bring(eye, z);
-      if (far && !by.y) continue;   // another storey, out of sight
+      const far = floorAt(z.x, z.z) !== floorAt(eye.x, eye.z), by = bring(eye, z), over = far ? across(eye, z) : 0;
+      if (far && !by.y && !(over && Math.abs(z.x + over - eye.x) < 75)) continue;   // another storey, out of sight
       if (z.hidden) continue;
-      z.group.position.set(z.x + z.offX + by.x, z.sink + heightAt(z.x, z.z) + by.y, z.z + z.offZ + by.z);
+      z.group.position.set(z.x + z.offX + by.x + over, z.sink + heightAt(z.x, z.z) + by.y, z.z + z.offZ + by.z);
       z.group.updateMatrixWorld();
       const angry = z.state === 'telegraph' || z.state === 'charge' || (z.state === 'attack' && z.windingUp) || z.state === 'scream' || z.state === 'swing' || z.state === 'slam' || FURY.has(z.state);
       this.draw(z.parts, z.tones, angry, z.exposed);
@@ -759,7 +759,25 @@ export class Zombie {
   }
 
   /** Moved by a cutscene instead of by its own mind. */
-  stage(dt: number, g: Game, x: number, z: number, yaw: number, mood: StageMood) {
+  /** 1 is down on both knees over somebody. Only in scenes. */
+  knees = 0;
+  /** How far that lowers the body. */
+  get kneeling() { const L = this.type === 'walker' ? this.legs : LEGS[this.type as keyof typeof LEGS] ?? OWN_LEGS; return -this.knees * (L.thigh + L.shin * 0.92 - L.thigh * Math.cos(0.5)) * this.scale; }
+  /** Bent over a body, tearing at it with both hands and the teeth. */
+  private kneel() {
+    const k = this.knees, to = (o: THREE.Object3D, x: number, y = 0, z = 0) => { o.rotation.set(o.rotation.x + (x - o.rotation.x) * k, o.rotation.y + (y - o.rotation.y) * k, o.rotation.z + (z - o.rotation.z) * k); };
+    const t = this.stateT + this.id * 1.3, pull = Math.sin(t * 5), gnaw = Math.sin(t * 13) * 0.06;
+    this.group.rotation.x *= 1 - k;
+    to(this.legL, -0.5, 0, -0.12); to(this.legR, -0.5, 0, 0.12); to(this.kneeL, 2.05); to(this.kneeR, 2.05); to(this.footL, 1.1); to(this.footR, 1.1);
+    to(this.upper, 0.86 + 0.07 * pull, 0.1 * Math.sin(t * 2.3)); to(this.head, 0.25 + gnaw, 0.16 * Math.sin(t * 3.1), 0.12 * pull);
+    to(this.armL, -0.95 + 0.22 * pull, 0, 0.1); to(this.armR, -0.95 - 0.22 * pull, 0, -0.1); to(this.foreL, -0.35); to(this.foreR, -0.35);
+  }
+  stage(dt: number, g: Game, x: number, z: number, yaw: number, mood: StageMood, roll = 0) {
+    if (mood === 'thrown') {
+      // Limp, and turning over in the air: `roll` is how far.
+      this.x = x; this.z = z; this.yaw = yaw; this.state = 'dead'; this.deadT += dt; this.fall(dt);
+      this.group.rotation.y = yaw; this.group.rotation.x = roll; this.rest(); return;
+    }
     const speed = dt > 0 ? Math.hypot(x - this.x, z - this.z) / dt : 0;
     this.x = x; this.z = z; this.yaw = yaw; this.stateT += dt;
     if (speed > 0.01) this.stepAhead(dt, this.type === 'walker' ? speed * WALKER_CADENCE : 2.5 + speed * 2.2, g);
@@ -768,7 +786,7 @@ export class Zombie {
     this.windingUp = mood === 'roar'; this.attackT = mood === 'roar' ? Z_STATS[this.type].windup * 0.35 : 0;
     if (mood === 'roar' && this.type === 'hulk') this.stateT = Math.min(this.stateT, HULK.slam.windup * 0.55);
     this.animate(dt);
-    if (mood === 'feed') { const n = Math.sin(this.clock * 9 + this.id) * 0.12 + Math.sin(performance.now() * 0.009 + this.id) * 0.1; this.group.rotation.x = 0.75 + n; }
+    this.knees = Math.max(0, Math.min(1, this.knees + dt * (mood === 'feed' ? 2.6 : -4))); if (this.knees > 0) this.kneel();
   }
 
   update(dt: number, g: Game) {
@@ -1352,7 +1370,7 @@ export class Zombie {
     const eye = mat(0x6b5f2c, 'none', DULL_EYE);
     this.torso = attach(up, shirt, 0.42, 0.54, 0.27, 0, 0.35, 0.01);
     attach(up, pants, 0.31, 0.27, 0.26, 0, 0.03, 0);
-    attach(up, shirt, 0.23, 0.34, 0.07, 0.07, 0.02, -0.15, 0.5, 0, 0.2);
+    attach(up, shirt, 0.23, 0.28, 0.06, 0.07, 0.05, -0.125, 0.12, 0, 0.2);
     fine(up, pants, 0.27, 0.19, 0.03, 0, 0.44, -0.135, 0, 0, 0, cube);
 
     this.shapeSkull(0.235, 0.31, 0.28);
@@ -1436,7 +1454,9 @@ export class Zombie {
       attach(arm, layer, 0.26, 0.48, 0.29, 0, -0.15, 0);
       attach(fore, layer, 0.22, 0.13, 0.24, 0, -0.03, 0);
       attach(fore, skin, 0.18, 0.38, 0.19, 0, -0.16, 0);
-      attach(fore, skin, 0.2, 0.2, 0.18, 0, -0.39, 0.01);
+      attach(fore, skin, 0.17, 0.17, 0.13, 0, -0.39, 0.01);
+      for (let i = 0; i < 4; i++) fine(fore, skin, 0.036, 0.15, 0.05, (i - 1.5) * 0.042, -0.52 + Math.abs(i - 1.3) * 0.012, 0.03, -0.3, 0, (i - 1.5) * 0.07);
+      fine(fore, skin, 0.045, 0.13, 0.05, -side * 0.095, -0.43, 0.05, -0.25, 0, -side * 0.5);
     }
     for (const [leg, knee, foot] of [[this.legL, this.kneeL, this.footL], [this.legR, this.kneeR, this.footR]] as const) {
       attach(leg, pants, 0.27, 0.54, 0.31, 0, -0.2, 0);

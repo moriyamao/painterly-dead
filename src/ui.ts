@@ -3,6 +3,7 @@ import type { Painter } from './painter';
 import { settings, binding } from './settings';
 import { loadSave, BIG, BIGGER, STEPS, NOTES } from './story';
 import { AXE } from './moves';
+import { weapons } from './player';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -125,7 +126,7 @@ export class UI {
   private fillBag(g: Game) {
     const touch = document.body.classList.contains('touch');
     $('bagGrid').replaceChildren(...g.bagItems().map((i) => {
-      const card = document.createElement('div'); card.className = i.on ? 'slot on' : 'slot';
+      const card = document.createElement('div'); card.className = `slot${i.on ? ' on' : ''}${i.mix ? ' mix' : ''}`;
       card.innerHTML = `<svg viewBox="0 0 48 48">${i.icon}</svg>`;
       const name = document.createElement('b'), n = document.createElement('i'), text = document.createElement('span');
       name.textContent = i.name; n.textContent = i.count ?? ''; text.textContent = i.text + (i.key && !touch ? ` (${binding(i.key)})` : '');
@@ -140,12 +141,12 @@ export class UI {
     const e = this.el, p = g.player;
     this.set('hp', Math.round(100 * p.health / p.maxHealth), (v) => { e.hp.style.width = v + '%'; });
     this.set('st', Math.round(p.stamina), (v) => { e.st.style.width = v + '%'; });
-    const pistol = p.weapon === 'pistol', shotgun = p.weapon === 'shotgun', axe = p.weapon === 'axe';
-    this.set('ammo', shotgun ? `${p.tube} / ${p.shells}` : pistol ? `${p.mag} / ${p.reserve}` : axe ? 'Axe' : 'Pipe', (v) => { e.ammoMain.textContent = v; });
-    this.set('ammoSub', shotgun ? (p.reloadT > 0 ? 'Loading shells...' : p.tube === 0 ? (p.shells ? `Empty. ${binding('KeyR')} to load` : 'Out of shells') : 'Shotgun') : pistol ? (p.reloadT > 0 ? 'Reloading...' : p.mag === 0 ? `Empty. ${binding('KeyR')} to reload` : `Pistol  ${p.magSize}-round`) : axe ? (p.stamina < AXE.cost && p.swingT <= 0 ? 'Too tired to swing' : 'Fire axe') : (p.stamina < 15 ? 'Too tired to swing' : 'Lead pipe'), (v) => { e.ammoSub.textContent = v; });
+    const pistol = p.weapon === 'pistol', shotgun = p.weapon === 'shotgun', axe = p.weapon === 'axe', rifle = p.weapon === 'm16', knife = p.weapon === 'knife';
+    this.set('ammo', shotgun ? `${p.tube} / ${p.shells}` : pistol ? `${p.mag} / ${p.reserve}` : rifle ? `${p.rifleMag} / ${p.rifleReserve}` : axe ? 'Axe' : knife ? 'Knife' : 'Pipe', (v) => { e.ammoMain.textContent = v; });
+    this.set('ammoSub', shotgun ? (p.reloadT > 0 ? 'Loading shells...' : p.tube === 0 ? (p.shells ? `Empty. ${binding('KeyR')} to load` : 'Out of shells') : 'Shotgun') : pistol ? (p.reloadT > 0 ? 'Reloading...' : p.mag === 0 ? `Empty. ${binding('KeyR')} to reload` : `Pistol  ${p.magSize}-round`) : rifle ? (p.reloadT > 0 ? 'Reloading...' : p.rifleMag === 0 ? (p.rifleReserve ? `Empty. ${binding('KeyR')} to reload` : 'Out of rifle ammo') : 'M16') : knife ? (p.stamina < weapons.knife.cost ? 'Too tired to swing' : 'Swiss knife') : axe ? (p.stamina < AXE.cost && p.swingT <= 0 ? 'Too tired to swing' : 'Fire axe') : (p.stamina < 15 ? 'Too tired to swing' : 'Lead pipe'), (v) => { e.ammoSub.textContent = v; });
     const touch = document.body.classList.contains('touch'), key = (k: string) => touch ? '' : `${binding(k)}  `;
-    this.set('kit', [p.bottles && `${key('KeyG')}Bottles ${p.bottles}`, p.bandages && `${key('KeyH')}Bandages ${p.bandages}`].filter(Boolean).join('   ·   '), (v) => { $('kit').textContent = v; });
-    this.set('kitTouch', `${p.bottles}|${p.bandages}`, () => { $('tBottle').classList.toggle('none', !p.bottles); $('tBandage').classList.toggle('none', !p.bandages); });
+    this.set('kit', [p.grenades && `${key('KeyT')}Grenades ${p.grenades}`, p.bottles && `${key('KeyG')}Bottles ${p.bottles}`, p.medkits && `${key('KeyJ')}Medkits ${p.medkits}`, p.bandages && `${key('KeyH')}Bandages ${p.bandages}`].filter(Boolean).join('   ·   '), (v) => { $('kit').textContent = v; });
+    this.set('kitTouch', `${p.bottles}|${p.bandages}|${p.grenades}|${p.medkits}`, () => { $('tGrenade').classList.toggle('none', !p.grenades); $('tKit').classList.toggle('none', !p.medkits); $('tBottle').classList.toggle('none', !p.bottles); $('tBandage').classList.toggle('none', !p.bandages); });
     this.set('obj', g.objectiveText(), (v) => { e.objective.innerHTML = v; });
     this.set('inv', g.waveMode ? `Wave ${g.director.wave}/10 · ${g.director.remaining} incoming · ${g.progress.credits} credits` : `${key('KeyI')}Inventory`, (v) => { e.inv.textContent = v; });
     this.set('prompt', g.prompt, (v) => { e.prompt.textContent = v.replace(/\bE\b/g, binding('KeyE')); });
@@ -177,7 +178,11 @@ export class UI {
     if (talk?.asking) this.set('reply', talk.picked, (v) => { [...$('talkReplies').children].forEach((b, i) => b.classList.toggle('picked', i === v)); });
     const hold = Math.round(Math.min(1, g.holdFrac) * 50) * 2;
     this.set('hold', hold, (v) => { e.hold.classList.toggle('hidden', v <= 0); e.holdFill.style.width = v + '%'; });
-    this.set('msg', g.messageT > 0 && !g.talk ? g.message : '', (v) => { this.subtitle(v); });
+    this.set('msg', g.messageT > 0 && !g.talk ? g.message : '', (v) => { if (/^(Base|Pilot):/.test(v)) g.audio.radio(); this.subtitle(v); });
+    this.set('banner', g.banner?.name ?? '', (v) => {
+      const at = $('banner'); at.classList.toggle('on', !!v); if (!v) return;
+      const { act, name, when } = g.banner!; at.replaceChildren(...[act, name, when].map((s) => { const d = document.createElement('div'); d.textContent = s; return d; }));
+    });
     const cine = g.cinema;
     this.set('cine', cine.on ? 1 : 0, (v) => { $('cine').classList.toggle('hidden', !v); $('hud').classList.toggle('cut', !!v); if (v) $('cineSkip').textContent = document.body.classList.contains('touch') ? 'Skip' : 'Space  ·  skip'; });
     if (cine.on) {
@@ -190,7 +195,7 @@ export class UI {
     this.set('feed', g.feed.map((f) => f.id).join(), () => {
       $('feed').replaceChildren(...g.feed.map((f) => { const d = document.createElement('div'); d.textContent = f.text; if (f.text === 'Checkpoint') d.className = 'save'; return d; }));
     });
-    this.set('bag', g.bag && g.phase === 'playing' ? 1 : 0, (v) => { $('bag').classList.toggle('hidden', !v); if (v) this.fillBag(g); });
+    this.set('bag', g.bag && g.phase === 'playing' ? 1 + p.bandages + p.medkits * 10 : 0, (v) => { $('bag').classList.toggle('hidden', !v); if (v) this.fillBag(g); });
     const card = g.acts.card;
     this.set('card', card ? card.name : '', (v) => {
       const c = $('card'); c.classList.toggle('show', !!v);

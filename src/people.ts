@@ -9,7 +9,7 @@ import type { Pt } from './nav';
 export type PersonId = 'nurse' | 'student' | 'groundskeeper' | 'driver' | 'mechanic' | 'conductor' | 'cleaner';
 export const PERSON_IDS: readonly PersonId[] = ['nurse', 'student', 'groundskeeper', 'driver', 'mechanic', 'conductor', 'cleaner'];
 /** What somebody in a cutscene is doing on top of standing or walking. */
-export type Mood = '' | 'flee' | 'held' | 'down' | 'bang' | 'reach' | 'pull' | 'talk';
+export type Mood = '' | 'flee' | 'held' | 'down' | 'fell' | 'bang' | 'reach' | 'pull' | 'talk';
 export type PersonState = 'idle' | 'walk' | 'follow' | 'guard' | 'talk';
 
 export const PERSON_R = 0.35;
@@ -544,9 +544,9 @@ export class Person {
     this.x = x; this.z = z; this.yaw = yaw; this.mood = mood;
     if (this.turning) { this.change(dt, g); return; }
     if (speed > 0.01) this.phase += dt * (2.5 + speed * 2.2);
-    this.lie = Math.max(0, Math.min(1, this.lie + dt * (mood === 'down' ? 2.6 : -4)));
+    this.lie = Math.max(0, Math.min(1, this.lie + dt * (mood === 'down' || mood === 'fell' ? 2.6 : -4)));
     this.animate(dt, g, false, mood === 'talk');
-    this.root.rotation.x = -1.5 * smooth(this.lie);
+    this.root.rotation.x = (mood === 'fell' ? 1.5 : -1.5) * smooth(this.lie);
   }
   /** Get part of the change over with, without a sound. */
   rehearse(secs: number, g: Game) { const quiet = { audio: { play() {} }, player: g.player } as unknown as Game; for (let t = 0; t < secs; t += 1 / 60) this.change(1 / 60, quiet); }
@@ -556,6 +556,7 @@ export class Person {
       case 'flee': q[LEAN] += 0.16; q[TURN] = Math.sin(t * 1.9 + this.id.length) > 0.5 ? 0.9 : 0; this.arm(false, -0.5 - 1.1 * wave, 0.22, -0.1, -1.5); this.arm(true, -0.5 + 1.1 * wave, 0.22, -0.1, -1.5); break;
       case 'held': q[LEAN] = -0.22 + shake * 0.6; q[TWIST] = shake * 2; q[NOD] = -0.35 + shake; q[TILT] = 0.3; q[DROP] = -0.08; this.arm(false, -1.5 + shake, 0.2, -0.15, -0.9 + shake * 3); this.arm(true, -1.6 - shake, 0.2, -0.15, -0.8 - shake * 3); break;
       case 'down': q[LEAN] = 0.04; q[NOD] = 0.2; q[TURN] = 0.4; q[ROLL] = 0; this.arm(false, -0.25 + shake * (1 - this.lie), 0.8, 0, -0.5); this.arm(true, -0.1, 0.55, 0, -0.9); break;
+      case 'fell': q[LEAN] = 0; q[NOD] = -0.25; q[TURN] = 0.5; q[ROLL] = 0; this.arm(false, -2.5 + shake, 0.35, 0, -0.5); this.arm(true, -2.2 - shake, 0.4, 0, -0.9); break;
       case 'bang': { const f = Math.sin(t * 21) * 0.35; q[LEAN] = 0.12; q[NOD] = -0.05; this.arm(false, -1.7 + f, 0.1, 0, -0.75 + f); this.arm(true, -1.7 - f, 0.1, 0, -0.75 - f); break; }
       case 'reach': q[LEAN] = 0.14; this.arm(false, -1.05, 0.05, -0.15, -0.3); break;
       case 'pull': q[DROP] = -0.14 - 0.06 * Math.sin(t * 5); q[LEAN] = 0.3; this.arm(false, -1.9 + 0.35 * Math.sin(t * 5), 0.05, -0.3, -0.5); this.arm(true, -1.6 - 0.35 * Math.sin(t * 5), 0.05, -0.3, -0.5);
@@ -564,7 +565,7 @@ export class Person {
 
   // ---- walking -------------------------------------------------------------------
   private plan(x: number, z: number, g: Game): boolean {
-    const cost = (id: number) => { const d = g.level.doors[id]; return d.locked || d.barricaded ? Infinity : d.open ? 0 : 2; };
+    const cost = (id: number) => { const d = g.level.doors[id]; return d.locked || d.barricaded || (!d.open && g.holds(d)) ? Infinity : d.open ? 0 : 2; };
     this.path = g.level.nav.findPath(this.x, this.z, x, z, cost, this.pathBuffer, this.points);
     this.pathI = 0;
     return !!this.path;

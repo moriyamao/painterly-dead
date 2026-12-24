@@ -161,6 +161,66 @@ function* strike(layers: Layer[], seed: number, opts: { room?: number; level?: n
   return yield* finish(out, opts.fadeIn ?? 0.0005, 0.012, opts.room ?? 0, opts.level);
 }
 
+/** Water: `jet` is a hydrant at full pressure (a hard hiss, a body under it, and slaps where it lands), `pool` hardly moves. */
+function* stream(seed: number, seconds: number, kind: 'jet' | 'pool'): Render {
+  const rnd = dice(seed), n = Math.floor(seconds * RATE), out = new Float32Array(n), jet = kind === 'jet';
+  let a = 0, b = 0, c = 0, slap = 0, sl = 0, sway = 0.8, to = 0.8; const drops = Array.from({ length: jet ? 9 : 3 }, () => ({ p: 0, f: 0, g: 0, u: 0 }));
+  for (let i = 0; i < n; i++) {
+    if (i % 256 === 255) yield;
+    if (i % 900 === 0) to = 0.7 + rnd() * 0.3;
+    sway += (to - sway) * 0.0012;
+    const x = rnd() * 2 - 1; a += (x - a) * 0.52; b += (x - b) * 0.16; c += (x - c) * 0.035;
+    if (rnd() < (jet ? 16 : 0.7) / RATE) slap = 0.5 + rnd() * 0.5;
+    slap *= 0.9989; sl += (x * slap - sl) * 0.24;
+    // Single drops: a short note that climbs, as a bubble does when it closes.
+    let ring = 0; for (const k of drops) { if (k.g < 0.01 && rnd() < (jet ? 26 : 1.6) / RATE / 3) { k.f = 500 + rnd() * 1500; k.g = 0.4 + rnd() * 0.6; k.u = 0; } if (k.g > 0.01) { k.p += k.f * (1 + k.u * 7) / RATE; k.u += 1 / RATE; k.g *= 0.9983; ring += Math.sin(k.p * 6.283) * k.g; } }
+    out[i] = jet ? ((x - a) * 0.34 + (a - b) * 0.75 + (b - c) * 1.1 + c * 1.6) * sway + sl * 1.7 + ring * 0.11 : (b - c) * 0.16 * sway + c * 0.5 * sway + ring * 0.3 + sl * 0.1;
+  }
+  yield;
+  return yield* finish(out, 0.01, 0.01, 0, jet ? 0.2 : 0.07);
+}
+/** A tower giving way: steel and concrete that crack faster and faster over a roar that grows, until it lands (`land`: the blow, and then stone and glass for as long as it takes). */
+function* ruin(seed: number, land: boolean): Render {
+  const rnd = dice(seed), secs = land ? 8.5 : 6.2, n = Math.floor(secs * RATE), out = new Float32Array(n);
+  let low = 0, mid = 0, hi = 0, crack = 0, cl = 0, cf = 0.3, thump = 0, tp = 0, tf = 0, slab = 0, grit = 0, gust = 0.7, to = 0.7; const shards = Array.from({ length: 12 }, () => ({ p: 0, f: 0, g: 0 }));
+  for (let i = 0; i < n; i++) {
+    if (i % 256 === 255) yield;
+    const s = i / RATE, u = s / secs, x = rnd() * 2 - 1;
+    if (i % 1400 === 0) to = 0.55 + rnd() * 0.45; gust += (to - gust) * 0.002;
+    const roar = land ? Math.min(1, s / 0.05) * Math.exp(-s * 0.55) + 0.1 * Math.exp(-s * 0.18) : 0.05 + 0.95 * u * u * Math.min(1, (secs - s) * 4);
+    low += (x - low) * 0.022; mid += (x - mid) * 0.11; hi += (x - hi) * 0.42;
+    // Things that break: each a dry crack with a dull knock under it.
+    const rate = land ? 26 * Math.exp(-s * 0.62) + 1.4 : 1.6 + 24 * u * u;
+    if (rnd() < rate / RATE) { crack = 0.45 + rnd() * 0.75; cf = 0.12 + rnd() * 0.5; if (rnd() < 0.55) { thump = 0.6 + rnd() * 0.6; tf = 44 + rnd() * 60; } }
+    crack *= 0.9972; cl += (x * crack - cl) * cf; thump *= 0.99965; tp += tf / RATE; tf *= 0.99996;
+    if (land && i === 0) { slab = 1.6; } slab *= 0.99986;
+    grit += (x * (rnd() < 0.02 + 0.1 * roar ? 1 : 0) - grit) * 0.5;
+    let glass = 0; for (const k of shards) { if (k.g < 0.01 && rnd() < (land ? 9 * Math.exp(-s * 0.5) : 7 * u) / RATE) { k.f = 2100 + rnd() * 4300; k.g = 0.3 + rnd() * 0.7; } if (k.g > 0.01) { k.p += k.f / RATE; k.g *= 0.9985; glass += Math.sin(k.p * 6.283) * k.g; } }
+    out[i] = (low * 5.2 + (mid - low) * 1.5 + (hi - mid) * 0.3) * roar * gust + cl * 1.25 + Math.sin(tp * 6.283) * thump * 0.5 + Math.sin(s * 6.283 * (38 - 9 * Math.min(1, s / 2))) * slab * 0.8 + grit * 0.9 * (0.15 + roar) + glass * 0.075;
+  }
+  yield;
+  return yield* finish(out, land ? 0.004 : 0.25, land ? 2.2 : 0.1, 0.13, land ? 0.27 : 0.23);
+}
+/** A long quiet bed: a fire close by (roar, and wood that cracks), or a burning city (wind between towers, and a rumble far off). */
+function* bed(seed: number, seconds: number, kind: 'fire' | 'city'): Render {
+  const rnd = dice(seed), n = Math.floor(seconds * RATE), out = new Float32Array(n), fire = kind === 'fire';
+  let low = 0, mid = 0, a = 0, b = 0, pop = 0, tone = 0, f = 0, swell = 0.7, to = 0.7;
+  for (let i = 0; i < n; i++) {
+    if (i % 1024 === 1023) yield;
+    if (i % 2400 === 0) to = 0.45 + rnd() * 0.55;
+    swell += (to - swell) * (fire ? 0.0009 : 0.00012);
+    const x = rnd() * 2 - 1; low += (x - low) * (fire ? 0.05 : 0.012); mid += (x - mid) * (fire ? 0.28 : 0.09);
+    if (fire && rnd() < 11 / RATE) { pop = 0.25 + rnd() * 0.9; f = (900 + rnd() * 2600) / RATE; }
+    pop *= 0.9945; tone += f;
+    // Wind: noise through a peak that wanders.
+    const w = fire ? 0 : 2 * Math.PI * (260 + 190 * Math.sin(i / n * 12.566) + 90 * Math.sin(i / n * 31.4)) / RATE;
+    if (!fire) { a += w * b; b += w * (x * 0.12 - a - 0.14 * b); }
+    out[i] = fire ? low * 2.4 * swell + (mid - low) * 0.5 * swell + (x * 0.6 + Math.sin(tone * 6.283)) * pop * 0.5 : low * 5 * swell + a * 1.3 * swell;
+  }
+  yield;
+  return yield* finish(out, 0.01, 0.01, 0, fire ? 0.16 : 0.12);
+}
+
 // Mouth shapes, before scaling to the size of the throat.
 const MM = [360, 900, 2200], UH = [560, 1050, 2350], AH = [760, 1180, 2500], OH = [500, 830, 2350], EH = [610, 1720, 2550], AE = [820, 1650, 2700], EE = [420, 2100, 2950];
 const size = { walker: 0.94, runner: 1.2, brute: 0.74, boss: 0.6, screamer: 1.28, hulk: 0.56, person: 1.02, listener: 1.12, bilge: 0.68, drowned: 0.84, dog: 1.35 };
@@ -311,12 +371,39 @@ const recipes: Record<string, ((seed: number) => Render)[]> = {
   'step.claw': hits(3, r => [{ dur: 0.012, gain: 1, noise: [r(3000, 3700), 2400] }, { at: 0.006, dur: 0.05, gain: 0.8, noise: [r(800, 1000), 480], q: 1.4 }, { at: 0.07, dur: 0.012, gain: 0.7, noise: [r(2800, 3500), 2200] }, { at: 0.075, dur: 0.05, gain: 0.6, noise: [r(700, 900), 420], q: 1.4 }]),
   'step.palm': hits(3, r => [{ dur: 0.05, gain: 0.9, noise: [r(1000, 1250), 520], q: 1.2 }, { dur: 0.07, gain: 0.7, tone: [r(130, 150), 72] }, { at: 0.05, dur: 0.07, gain: 0.35, noise: [2400, 3000], q: 2, grit: 0.8 }]),
   'step.wet': hits(3, r => [{ dur: 0.15, gain: 0.7, tone: [r(96, 110), 46] }, { dur: 0.1, gain: 0.9, noise: [r(460, 560), 200] }, { at: 0.04, dur: 0.18, gain: 0.8, noise: [r(1400, 1800), 520], q: 2.6, grit: 1 }], { tail: 0.03 }),
-  /** Words, nearly. Nobody is there to say them. */
-  whisper: takes('person', 4, r => ({ dur: r(1.3, 1.7), pitch: [150, 160, 140], amp: [0, 0.7, 0.15, 0.9, 0.3, 0.05, 1, 0.4, 0.75, 0], vowels: [EE, UH, AH, EH, OH, EE, UH], breath: [1.5, 1.8, 1.4, 1.9, 1.5], voiced: [0, 0.02, 0, 0], rough: 0.02, fry: [0], wet: [2], drive: 1.5, body: 0.04 })),
+  // ---- the soldier's own things ----
+  casing: hits(5, r => { const f = r(3400, 4700); return [0, r(0.11, 0.15), r(0.21, 0.25), r(0.28, 0.32)].flatMap((at, i) => [{ at, dur: 0.06 - i * 0.008, gain: 0.7 / (i + 1), tone: [f * (1 + i * 0.03), f * 0.98] as [number, number] }, { at, dur: 0.012, gain: 0.5 / (i + 1), noise: [5200, 3800] as [number, number] }]); }),
+  'rifle.tail': hits(3, r => [{ dur: 0.9, gain: 1, noise: [r(900, 1200), 170], q: 0.5, attack: 0.02 }, { at: 0.16, dur: 0.6, gain: 0.45, noise: [r(600, 800), 200], q: 0.6, attack: 0.08 }, { at: 0.36, dur: 0.6, gain: 0.25, noise: [r(500, 640), 160], q: 0.6, attack: 0.1 }], { room: 0.16, tail: 0.25, level: 0.13 }),
+  'mag.out': hits(3, r => [{ dur: 0.02, gain: 1, noise: [r(2600, 3200), 1800], q: 2 }, { at: 0.03, dur: 0.16, gain: 0.5, noise: [r(1300, 1700), 2600], q: 1.6, attack: 0.4, grit: 0.6 }, { at: 0.17, dur: 0.03, gain: 0.5, tone: [r(420, 520), 240] }]),
+  'mag.in': hits(3, r => [{ dur: 0.09, gain: 0.5, noise: [1500, 2600], q: 1.5, attack: 0.5, grit: 0.5 }, { at: 0.1, dur: 0.025, gain: 1.3, noise: [r(1900, 2300), 1100], q: 1.6 }, { at: 0.1, dur: 0.07, gain: 0.9, tone: [r(230, 280), 110] }]),
+  bolt: hits(3, r => [{ dur: 0.09, gain: 0.7, noise: [r(1700, 2100), 3000], q: 2, attack: 0.3, grit: 0.4 }, { at: 0.11, dur: 0.02, gain: 1.3, noise: [r(2800, 3400), 1500], q: 1.5 }, { at: 0.115, dur: 0.06, gain: 0.7, tone: [r(360, 430), 180] }]),
+  sling: hits(3, r => [{ dur: 0.2, gain: 0.6, noise: [r(1100, 1500), 2300], attack: 0.4, grit: 0.8 }, { at: 0.13, dur: 0.02, gain: 0.8, noise: [r(2500, 3300), 1800], q: 2.5 }, { at: 0.2, dur: 0.05, gain: 0.7, tone: [r(260, 320), 150] }]),
+  draw: hits(2, r => [{ dur: 0.24, gain: 0.7, noise: [r(2600, 3100), 6200], q: 3, attack: 0.5 }, { at: 0.2, dur: 0.3, gain: 0.35, tone: [r(3900, 4300), 3800] }]),
+  wrap: hits(3, r => [{ dur: 0.34, gain: 1, noise: [r(2100, 2600), 1300], q: 1, attack: 0.3, grit: 1 }, { at: 0.5, dur: 0.22, gain: 0.7, noise: [1500, 2300], q: 1, attack: 0.5, grit: 0.9 }, { at: 0.85, dur: 0.24, gain: 0.7, noise: [1400, 2200], q: 1, attack: 0.5, grit: 0.9 }]),
+  zip: hits(2, r => [{ dur: 0.45, gain: 1, noise: [r(1700, 2000), 4300], q: 2.4, attack: 0.2, grit: 1 }, { at: 0.5, dur: 0.06, gain: 0.8, noise: [900, 500] }]),
+  boom: hits(2, r => [{ dur: 0.02, gain: 1.6, noise: [3800, 2200] }, { dur: 1.5, gain: 1.8, tone: [r(74, 84), 24] }, { dur: 0.9, gain: 2, noise: [r(800, 1000), 90], q: 0.5 }, { at: 0.12, dur: 1.8, gain: 0.6, noise: [420, 120], q: 0.5, attack: 0.08 }, { at: 0.35, dur: 1.1, gain: 0.5, noise: [r(2200, 2700), 1100], q: 1.4, attack: 0.2, grit: 1 }], { room: 0.14, tail: 0.3 }),
+  /** Somebody lets go of a button on the other end. */
+  radio: hits(3, r => [{ dur: 0.09, gain: 1, noise: [r(1700, 2100), 1500], q: 1.1 }, { at: 0.02, dur: 0.05, gain: 0.4, tone: [1180, 1180] }, { at: 0.09, dur: 0.16, gain: 0.45, noise: [2300, 1900], q: 1.4, grit: 0.8 }], { level: 0.12 }),
+  // ---- the city, a few streets away ----
+  shots: hits(4, r => { const gap = r(0.085, 0.12), n = 3 + Math.floor(r(0, 3)); return Array.from({ length: n }, (_, i) => [{ at: i * gap, dur: 0.05, gain: 0.9, noise: [r(1100, 1500), 500] as [number, number] }, { at: i * gap, dur: 0.24, gain: 0.7, noise: [r(420, 560), 130] as [number, number], q: 0.6 }]).flat().concat([{ at: n * gap, dur: 0.9, gain: 0.35, noise: [330, 110], q: 0.6 }]); }, { room: 0.2, tail: 0.3 }),
+  glass: hits(3, r => [{ dur: 0.02, gain: 1.2, noise: [5200, 3000] }, ...Array.from({ length: 13 }, (_, i) => ({ at: 0.03 + i * r(0.035, 0.07), dur: r(0.05, 0.13), gain: 0.6 * (1 - i / 16), tone: [r(2300, 5600), r(2200, 5200)] as [number, number] })), { at: 0.05, dur: 0.6, gain: 0.5, noise: [6200, 3600], q: 1.2, grit: 1 }], { room: 0.12, tail: 0.2 }),
+  /** Steel that is carrying more than it was built for. */
+  groan: hits(3, r => { const f = r(62, 88); return [{ dur: 2.6, gain: 1, tone: [f, f * r(0.72, 0.85)], attack: 0.45, grit: 0.5 }, { at: 0.2, dur: 2.2, gain: 0.55, tone: [f * 2.76, f * 2.2], attack: 0.5, grit: 0.8 }, { at: 0.5, dur: 1.6, gain: 0.35, tone: [f * 5.4, f * 4.1], attack: 0.5, grit: 1 }, { at: 1.1, dur: 1.2, gain: 0.4, noise: [700, 260], q: 2.4, attack: 0.3, grit: 1 }]; }, { room: 0.2, tail: 0.4 }),
+  alarm: hits(1, () => Array.from({ length: 12 }, (_, i) => ({ at: i * 0.34, dur: 0.3, gain: 0.5, tone: (i % 2 ? [740, 735] : [960, 955]) as [number, number], attack: 0.04 })), { room: 0.2, tail: 0.3 }),
+  siren: hits(1, () => Array.from({ length: 6 }, (_, i) => ({ at: i * 1.3, dur: 1.32, gain: 0.6, tone: (i % 2 ? [1040, 610] : [610, 1040]) as [number, number], attack: 0.5 })), { room: 0.2, tail: 0.5 }),
+  // ---- boots ----
+  'step.stone': hits(5, r => [{ dur: 0.018, gain: 1, noise: [r(1500, 2100), 900], q: 1 }, { dur: 0.08, gain: 0.8, tone: [r(110, 140), 58] }, { at: 0.05, dur: 0.05, gain: 0.35, noise: [r(2300, 3000), 1600], q: 1.2, grit: 0.7 }]),
+  'step.grass': hits(5, r => [{ dur: 0.13, gain: 0.9, noise: [r(2500, 3300), 1400], q: 0.8, attack: 0.25, grit: 0.9 }, { dur: 0.09, gain: 0.7, tone: [r(80, 96), 46] }]),
+  'step.tile': hits(5, r => [{ dur: 0.012, gain: 1, noise: [r(2600, 3300), 1700], q: 1.4 }, { dur: 0.06, gain: 0.8, tone: [r(170, 210), 88] }, { at: 0.045, dur: 0.02, gain: 0.4, noise: [3600, 2400], q: 1.6 }], { room: 0.08, tail: 0.1 }),
+  // ---- things that never stop ----
+  'loop.fire': [(seed) => bed(seed, 7, 'fire')],
+  'loop.city': [(seed) => bed(seed, 11, 'city')],
+  'loop.jet': [(seed) => stream(seed, 6, 'jet')],
+  'loop.pool': [(seed) => stream(seed, 9, 'pool')],
+  'tower.break': [(seed) => ruin(seed, false)],
+  'tower.land': [(seed) => ruin(seed, true)],
   /** A door that somebody opens slowly, so as not to be heard. */
   creak: hits(3, r => { const f = r(250, 330); let at = 0; return Array.from({ length: 22 }, (_, i) => { at += r(0.035, 0.05) + 0.03 * Math.sin(i / 21 * Math.PI); const k = f * (1 + i * 0.022 + r(-0.02, 0.02)); return [{ at, dur: 0.05, gain: 0.55, tone: [k, k * 0.985] as [number, number] }, { at, dur: 0.035, gain: 0.5, noise: [k * 5, k * 4.4] as [number, number], q: 6 }]; }).flat(); }, { level: 0.2, room: 0.25, tail: 0.3 }),
-  /** A lamp on its way out. */
-  buzz: hits(2, r => [0, 0.16, 0.3, 0.62, 0.7].map(at => ({ at, dur: r(0.07, 0.15), gain: 0.7, tone: [120, 119] as [number, number] })).concat([0, 0.17, 0.31, 0.63].map(at => ({ at, dur: r(0.04, 0.09), gain: 0.5, noise: [r(3600, 5200), 4000] as [number, number], q: 3, grit: 0.8 })) as never[]), { level: 0.14, tail: 0.02 }),
   /** A joint giving way. */
   crack: hits(4, r => [{ dur: 0.012, gain: 1.6, noise: [r(2300, 3300), 1700], q: 2 }, { at: r(0.02, 0.035), dur: 0.016, gain: 1.1, noise: [r(1500, 2100), 1200], q: 2.4 }, { at: r(0.05, 0.075), dur: 0.02, gain: 0.8, noise: [r(1900, 2600), 1300], q: 2.4 }, { dur: 0.05, gain: 0.6, tone: [r(230, 300), 120] }], { level: 0.18 }),
 };
@@ -360,7 +447,7 @@ function hurry(name: string): AudioBuffer[] | undefined {
   const i = jobs.findIndex(j => j.name === name);
   if (i < 0) return;
   const [job] = jobs.splice(i, 1);
-  if (/^(walker|runner|brute|boss|screamer|hulk|person|listener|bilge|drowned|dog|gasp)/.test(name)) { jobs.unshift(job); return; }
+  if (/^(walker|runner|brute|boss|screamer|hulk|person|listener|bilge|drowned|dog|gasp|loop|tower)/.test(name)) { jobs.unshift(job); return; }
   let r = job.render.next();
   while (!r.done) r = job.render.next();
   store(name, r.value);
@@ -372,7 +459,7 @@ function hurry(name: string): AudioBuffer[] | undefined {
  * They lie over the rendered sounds, never in place of them, so the game is whole while they load or if they never do.
  */
 export const RECORDED: Record<string, number> = { breath: 6, crack: 4, laugh: 3, roar: 3, growl: 3, scream: 5, moan: 3, gate: 1, crows: 1, low: 4, sting: 4, wail: 2, puke: 1, stomp: 1, slime: 1, chomp: 1 };
-const LOOPS: [string, string, number][] = [['rec.loop-condo', 'condo', 0.5], ['rec.loop-drip', 'condo', 0.3], ['rec.loop-street', 'street', 0.42], ['rec.loop-depot', 'depot', 0.4], ['rec.loop-deep', 'deep', 0.7]];
+const LOOPS: [string, string, number][] = [['rec.loop-condo', 'condo', 0.5], ['rec.loop-drip', 'condo', 0.3], ['rec.loop-street', 'street', 0.42], ['rec.loop-depot', 'depot', 0.4], ['rec.loop-deep', 'deep', 0.7], ['loop.city', 'city', 0.55], ['loop.fire', 'fire', 1.7], ['loop.jet', 'water', 1.5], ['loop.pool', 'pond', 1.3]];
 /** What lies under which sound: its name, share of the gain, how often, and its rate. */
 const UNDER: Record<string, [string, number, number, number?]> = {
   'hulk.roar': ['rec.roar', 0.6, 1, 0.68], 'hulk.charge': ['rec.growl', 0.5, 1, 0.7], 'hulk.death': ['rec.roar', 0.7, 1, 0.5], 'boss.roar': ['rec.roar', 0.5, 1, 0.85], 'boss.charge': ['rec.growl', 0.45, 1, 0.85],
@@ -387,7 +474,7 @@ async function fetchRecordings(c: AudioContext) {
   const get = async (file: string, name: string) => {
     try { const r = await fetch(`sfx/${file}.mp3`); if (!r.ok) return; const b = await c.decodeAudioData(await r.arrayBuffer()); bank.set(name, [...(bank.get(name) ?? []), b]); } catch { /* the game does without it */ }
   };
-  for (const [name] of LOOPS) await get(name.slice(4), name);
+  for (const [name] of LOOPS) if (name.startsWith('rec.')) await get(name.slice(4), name);
   for (const [name, n] of Object.entries(RECORDED)) for (let i = 1; i <= n; i++) await get(`${name}-${i}`, 'rec.' + name);
 }
 
@@ -567,7 +654,9 @@ export class AudioSys {
     o.start(t); o.stop(t + dur + 0.02);
   }
 
-  gunshot() { this.shoot(); }
+  gunshot() { this.shoot(); this.own('casing', 0.16, 0.42 + Math.random() * 0.1); if (this.at === 'city') this.own('rifle.tail', 0.35, 0.05); }
+  /** Shorter and sharper than the pistol: it comes three at a time. */
+  rifle() { this.shoot(0.85, 3600, 150, 0.6, 1.1); this.placeholderBurst(0.04, 2600, 0.35, 'highpass', 0.8); this.own('rifle.tail', this.at === 'city' ? 0.5 : 0.25, 0.04, 0.95 + Math.random() * 0.1); this.own('casing', 0.14, 0.38 + Math.random() * 0.2); }
   /** Somebody else's pistol: smaller than the player's, and placed in the room. */
   pop(x: number, z: number) { const g = this.spatial(x, z, 0.8); if (g) { this.placeholderBurst(0.16, 1900, 0.8, 'lowpass', 1, g, 260); this.placeholderTone(170, 60, 0.1, 0.45, 'square', g); } }
   /** Two rubber bands let go. */
@@ -609,8 +698,15 @@ export class AudioSys {
     this.shotBody.gain.cancelScheduledValues(t).setValueAtTime(body, t).exponentialRampToValueAtTime(0.001, t + 0.18 * long).linearRampToValueAtTime(0, t + 0.2 * long);
   }
   click() { this.placeholderBurst(0.04, 2500, 0.25, 'highpass'); }
-  reload() { this.placeholderBurst(0.05, 1800, 0.2, 'bandpass', 3); this.placeholderTone(700, 500, 0.04, 0.08, 'square', undefined, 0.25); }
   swing() { this.placeholderBurst(0.22, 500, 0.25, 'bandpass', 1.2, undefined, 1800); }
+  /** A car into somebody: a dull heavy blow, tin giving way, glass, and then the tyres. */
+  runOver(x: number, z: number) {
+    const g = this.spatial(x, z, 2.2, 60); if (!g) return;
+    this.placeholderTone(105, 32, 0.34, 1, 'sine', g); this.placeholderBurst(0.13, 520, 1, 'lowpass', 0.9, g, 160); this.placeholderBurst(0.3, 1500, 0.45, 'bandpass', 1.4, g, 420, 0.03);
+    this.placeholderTone(310, 180, 0.22, 0.2, 'triangle', g, 0.02);
+    this.placeholderBurst(0.95, 2150, 0.42, 'bandpass', 14, g, 1500, 0.22); this.placeholderBurst(0.95, 1430, 0.34, 'bandpass', 16, g, 1080, 0.25);
+    this.play('crumple', x, z, { gain: 1.4, max: 60, clear: true, spare: 0 }); this.play('glass', x, z, { gain: 0.6, max: 60, at: 0.05, clear: true, spare: 0 });
+  }
   thud() { this.placeholderTone(110, 45, 0.16, 0.6); this.placeholderBurst(0.09, 700, 0.3); }
   /** Trousers snapping through the air, then the sole: a low thump with a slap on it. */
   kickSwing() { this.placeholderBurst(0.2, 260, 0.3, 'bandpass', 0.9, undefined, 1100, 0.06); }
@@ -644,9 +740,8 @@ export class AudioSys {
   axeHit() { this.placeholderTone(120, 42, 0.2, 0.75); this.placeholderBurst(0.06, 1900, 0.5, 'bandpass', 1.4); this.placeholderBurst(0.14, 620, 0.45, 'lowpass', 1, undefined, 180, 0.02); }
   /** Two dull clicks, close together. */
   snap() { this.placeholderBurst(0.03, 900, 0.32, 'bandpass', 2.2); this.placeholderTone(190, 80, 0.06, 0.25, 'square'); this.placeholderBurst(0.035, 1300, 0.26, 'bandpass', 2.4, undefined, undefined, 0.045); }
-  step(sprint: boolean, outdoors = false) {
-    this.placeholderBurst(outdoors ? 0.13 : 0.07, (sprint ? 420 : 300) * (outdoors ? 2 : 1), sprint ? 0.16 : 0.1);
-  }
+  /** A boot on what is under it. */
+  step(sprint: boolean, on: 'stone' | 'grass' | 'tile' = 'tile', quiet = false) { this.own('step.' + on, quiet ? 0.12 : sprint ? 0.42 : 0.27, 0, sprint ? 1.06 : 0.97); }
   pickup() { this.placeholderTone(520, 780, 0.09, 0.14, 'triangle'); this.placeholderTone(780, 1040, 0.12, 0.12, 'triangle', undefined, 0.08); }
   hurt() { this.placeholderTone(210, 90, 0.22, 0.35, 'sawtooth'); this.placeholderBurst(0.12, 900, 0.2); }
   door(x: number, z: number) { const g = this.spatial(x, z, 0.5); if (g) { this.placeholderTone(180, 320, 0.28, 0.12, 'sawtooth', g); this.placeholderBurst(0.1, 400, 0.25, 'lowpass', 1, g); } }
@@ -770,10 +865,10 @@ export class AudioSys {
   /** Claws that found the player. */
   clawed(x: number, z: number) { this.play('claw', x, z, { gain: 0.8, spare: 0, clear: true }); }
   /** A bullet or the pipe lands. Head shots crack; the dead rattle and drop. */
-  wound(z: Speaker, weapon: 'pipe' | 'pistol' | 'shotgun' | 'axe' | 'kick' | 'burn' | 'quiet', head: boolean, died: boolean) {
-    const quiet = weapon === 'quiet', gun = weapon === 'pistol' || weapon === 'shotgun';
+  wound(z: Speaker, weapon: 'pipe' | 'knife' | 'pistol' | 'm16' | 'shotgun' | 'axe' | 'grenade' | 'kick' | 'burn' | 'quiet', head: boolean, died: boolean) {
+    const quiet = weapon === 'quiet', gun = weapon === 'pistol' || weapon === 'm16' || weapon === 'shotgun' || weapon === 'grenade';
     const boss = heavy(z), late = gun ? 0.03 : 0;
-    if (!quiet && weapon !== 'burn') this.play(head ? 'head' : gun ? 'flesh' : 'pipe', z.x, z.z, { gain: head ? 1.1 : 0.85, max: 60, at: late, clear: true });
+    if (!quiet && weapon !== 'burn') this.play(head ? 'head' : gun || weapon === 'knife' ? 'flesh' : 'pipe', z.x, z.z, { gain: head ? 1.1 : 0.85, max: 60, at: late, clear: true });
     if (!quiet) this.speak(z, died ? 'death' : 'hurt', late + (head ? 0.07 : 0.02));
     // The body meets the floor as the falling pose does.
     if (died) this.play(boss ? 'crumple' : 'fall', z.x, z.z, { gain: boss ? 1.1 : z.type === 'brute' ? 0.95 : 0.7, max: 30, at: 0.5, spare: 5, rate: z.type === 'brute' ? 0.82 : 1 });
@@ -788,12 +883,22 @@ export class AudioSys {
   panting() { for (let i = 0; i < 3; i++) this.play('rec.breath', this.lx, this.lz, { gain: 0.42 - i * 0.09, at: 0.5 + i * 1.25, clear: true, rate: 1.06 }); }
   /** The sound of where you are. One place fades into the next. */
   setPlace(place: string) { this.at = place; }
+  /** How much of the nearest fire can be heard, 0 to 1. */
+  heat = 0;
+  /** The same for the open hydrant, and for the pond in the park. */
+  water = 0; pond = 0;
+  /** One of the player's own things, at the ear. */
+  own(name: string, gain = 0.6, at = 0, rate = 1) { this.play(name, this.lx, this.lz, { gain, at, rate, clear: true, spare: 4 }); }
+  /** Old magazine out, new one in, and on the rifle the bolt. */
+  magazine(seconds: number, rifle: boolean) { const r = rifle ? 0.86 : 1.1; this.own('mag.out', 0.55, 0.12, r); this.own('mag.in', 0.7, seconds * 0.62, r); this.own('bolt', 0.6, seconds * 0.85, r); }
+  boom(x: number, z: number) { this.crash(x, z); this.play('boom', x, z, { gain: 2, max: 80, clear: true }); this.play('glass', x, z, { gain: 0.5, max: 40, at: 0.25, clear: true }); }
+  radio() { this.own('radio', 0.5); }
   private playLoops(c: AudioContext) {
     for (const [name, where, level] of LOOPS) {
       const buffer = bank.get(name)?.[0]; if (!buffer) continue;
-      let l = this.loops.get(name); const on = where === this.at;
-      if (!l) { if (!on) continue; const gain = c.createGain(); gain.gain.value = 0; gain.connect(this.bed); this.loops.set(name, l = { gain, next: 0 }); }
-      l.gain.gain.setTargetAtTime(on ? level : 0, c.currentTime, 1.6);
+      let l = this.loops.get(name); const near = where === 'fire' ? this.heat : where === 'water' ? this.water : where === 'pond' ? this.pond : -1, on = near < 0 ? where === this.at : near > 0.01;
+      if (!l) { if (!on) continue; const gain = c.createGain(); gain.gain.value = 0; gain.connect(near < 0 ? this.bed : this.ambient); this.loops.set(name, l = { gain, next: 0 }); }
+      l.gain.gain.setTargetAtTime(on ? near < 0 ? level : near * level : 0, c.currentTime, near < 0 ? 1.6 : 0.3);
       if (!on || c.currentTime < l.next - 0.5) continue;
       // Each round begins as the last one fades, so there is never a seam.
       const fade = Math.min(2.5, buffer.duration * 0.12), t = Math.max(c.currentTime + 0.02, l.next), src = c.createBufferSource(), g = c.createGain(), end = t + buffer.duration;
@@ -803,6 +908,23 @@ export class AudioSys {
   }
   /** Break off whatever this one is saying. */
   cut(z: Speaker) { const m = this.mouths.find(m => m.who!.id === z.id); if (m) this.hush(m); }
+  /** One beat of the helicopter's blades. */
+  chop(x: number, z: number, gain: number) { const g = this.spatial(x, z, gain * 1.5, 130); if (g) { this.placeholderBurst(0.075, 420, 0.55, 'lowpass', 1.2, g, 130); this.placeholderTone(74, 42, 0.07, 0.5, 'sine', g); } }
+  /** Something so big that the whole city hears it: it never drops below a third, and from far off only the low part arrives. */
+  private vast(name: string, x: number, z: number, gain: number, at = 0) {
+    const c = this.ctx, takes = bank.get(name) ?? hurry(name); if (!c || !takes) return;
+    const d = Math.hypot(x - this.lx, z - this.lz), src = c.createBufferSource(), g = c.createGain(), lp = c.createBiquadFilter(), pan = c.createStereoPanner(), i = Math.floor(Math.random() * takes.length);
+    src.buffer = takes[i]; src.playbackRate.value = 0.92 + Math.random() * 0.1; g.gain.value = gain * Math.max(0.34, 1 - d / 170); lp.type = 'lowpass'; lp.Q.value = 0.4; lp.frequency.value = Math.max(900, 11000 - d * 85); pan.pan.value = this.bearing(x, z, d) * 0.7;
+    src.connect(lp).connect(g).connect(pan).connect(this.sfx); src.start(c.currentTime + at); this.onSound?.(name, d, false, i);
+  }
+  /** A tower begins to go. */
+  collapse(x: number, z: number) { this.vast('tower.break', x, z, 1.15, 0.2); this.placeholderTone(44, 27, 6, 0.4); }
+  /** And there it is. */
+  lands(x: number, z: number) { this.vast('tower.land', x, z, 1.5); this.placeholderTone(52, 20, 3.4, 0.85); }
+  /** The hydrant coughs, and then the pressure is there. */
+  gush(x: number, z: number) { this.play('splash', x, z, { gain: 1.3, max: 40, clear: true }); this.play('splash', x, z, { gain: 1.5, max: 40, at: 0.7, rate: 0.8, clear: true }); }
+  /** Water on fire. */
+  hiss(x: number, z: number) { const g = this.spatial(x, z, 0.8, 50); if (g) this.placeholderBurst(1.4, 5200, 0.35, 'highpass', 0.6, g, 2400); }
   chain(x: number, z: number) { this.play('chain', x, z, { gain: 0.6, max: 26, spare: 6 }); }
   slam(x: number, z: number) { this.play('slam', x, z, { gain: 1.2, max: 40, clear: true }); }
   /** The Super winds up a charge: his keys jump once over the roar. */

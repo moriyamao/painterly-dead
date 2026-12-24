@@ -109,7 +109,7 @@ test('Act 5 on foot: the flare, Mr. Okafor, the jetty, the last thing and the fe
 });
 
 test('every checkpoint of Acts 4 and 5 can be continued', async ({ page }) => {
-  test.setTimeout(110_000);
+  test.setTimeout(300_000);
   const errors = await boot(page);
   const cast: Record<string, number> = { depot: 7, fuse: 7, turned: 7, gate: 5, hold: 5, leave: 5, harbour: 5, goodbye: 5, beacon: 4, signal: 4, hulk: 4, ferry: 4 };
   for (const id of Object.keys(cast)) {

@@ -5,11 +5,14 @@ import type { Pt } from './nav';
 import { ACTS, CHOP, Hands, type Act } from './hands';
 import { DODGE } from './moves';
 import { heightAt, warp } from './floors';
+import { GLOVE, Rifle, SLEEVE, elbow, knife, sleeve } from './soldier';
 
 export const WALK = 5, SPRINT = 8, EYE = 1.65, PLAYER_R = 0.35;
 // Ideal body-hit TTK vs a 100 HP walker, seconds from first input.
 export const weapons = {
   pistol: { damage: 40, head: 2, cooldown: 0.22, magazine: 12, reload: 2.2, still: 0.001, moving: 0.023, ttk: 0.44 },
+  m16: { damage: 36, head: 2, cooldown: 0.35, burst: 3, interval: 0.1, magazine: 30, reload: 2.4, still: 0.003, moving: 0.028, ttk: 0.2 },
+  knife: { damage: 34, duration: 0.44, impact: 0.16, cost: 8, reach: 1.25, ttk: 1.04 },
   pipe: { damage: 25, duration: 0.6, impact: 0.22, cost: 15, reach: 2, ttk: 2.02 },
 };
 /** Pump shotgun: per pellet damage, full to `near` metres and nothing at `far`. */
@@ -21,7 +24,7 @@ export const SHOTGUN = {
   /** Brutes are thick enough to soak up most of the shot, and one blast never takes more than `bossCap` off The Super. */
   brute: 0.45, bossCap: 90,
 };
-export type WeaponId = 'pipe' | 'pistol' | 'shotgun' | 'axe';
+export type WeaponId = 'pipe' | 'pistol' | 'shotgun' | 'axe' | 'm16' | 'knife';
 export const MAG = weapons.pistol.magazine, RELOAD_T = weapons.pistol.reload, SWING_T = weapons.pipe.duration, SWING_COST = weapons.pipe.cost;
 
 export type Collide = (x: number, z: number, r: number, out: Pt) => void;
@@ -37,6 +40,13 @@ export class Player {
   get eyeY() { return this.floorY + this.eye; }
   health = 100; stamina = 100; staminaDelay = 0; exhausted = false;
   weapon: WeaponId = 'pistol';
+  soldier = false; throwingGrenade = false;
+  rifleMag = weapons.m16.magazine; rifleReserve = 30; burst = 0; burstT = 0;
+  grenades = 0; medkits = 0;
+  /** A soldier has room for the makings of a medkit. */
+  get maxBandages() { return this.soldier ? 6 : 3; }
+  /** What they flew in with. */
+  equip() { this.soldier = true; this.weapon = 'm16'; this.rifleMag = weapons.m16.magazine; this.rifleReserve = 30; this.bandages = 2; this.grenades = 1; }
   /** Shells can be carried before the gun is found. */
   hasShotgun = false; tube = 0; shells = 0; private loadK = 0; private close = 0;
   mag = MAG; reserve = 24; reloadT = 0; fireCd = 0; swingT = 0; swingHit = true;
@@ -64,6 +74,7 @@ export class Player {
   vmPistol = new THREE.Group();
   vmPipe = new THREE.Group();
   vmShotgun = new THREE.Group();
+  rifle = new Rifle(); vmKnife = knife();
   hands = new Hands();
   barrelTip = new THREE.Vector3();
   private pump = new THREE.Group(); private loadHand = new THREE.Group(); private casing!: THREE.Mesh;
@@ -81,34 +92,38 @@ export class Player {
     const slide = new THREE.Mesh(boxGeo(0.05, 0.065, 0.24), metal);
     const handle = new THREE.Mesh(boxGeo(0.045, 0.14, 0.06), grip);
     handle.position.set(0, -0.09, 0.08); handle.rotation.x = 0.25;
-    const hand = new THREE.Mesh(boxGeo(0.09, 0.1, 0.12), mat(0xb48a6a));
+    const hand = new THREE.Mesh(boxGeo(0.09, 0.1, 0.12), mat(GLOVE));
     hand.position.set(0, -0.12, 0.1);
-    const arm = new THREE.Mesh(boxGeo(0.09, 0.09, 0.4), mat(0x33485e));
+    const arm = new THREE.Mesh(boxGeo(0.09, 0.09, 0.4), mat(SLEEVE));
     arm.position.set(0.02, -0.16, 0.34);
     this.vmPistol.add(slide, handle, hand, arm);
+    for (const [w, h, d, x, y, z, c] of [[0.052, 0.034, 0.2, 0, -0.026, 0.012, 0x23262b], [0.026, 0.026, 0.02, 0, 0.004, -0.126, 0x6a7178], [0.008, 0.018, 0.012, 0, 0.04, -0.105, 0xd9cfb4], [0.034, 0.016, 0.014, 0, 0.038, 0.105, 0x1b1d21], [0.01, 0.026, 0.06, 0.022, 0.018, -0.01, 0x7a828a]]) {
+      const o = new THREE.Mesh(boxGeo(w, h, d), mat(c)); o.position.set(x, y, z); this.vmPistol.add(o);
+    }
+    for (let i = 0; i < 4; i++) { const o = new THREE.Mesh(boxGeo(0.053, 0.045, 0.006), mat(0x1b1d21)); o.position.set(0, 0.006, 0.062 + i * 0.014); this.vmPistol.add(o); }
     cam.add(this.vmPistol);
 
     const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.8, 6), mat(0x8a8f96));
     pipe.position.y = 0.3;
     const joint = new THREE.Mesh(boxGeo(0.07, 0.07, 0.07), mat(0x8a4a2a));
     joint.position.y = 0.68;
-    const hand2 = new THREE.Mesh(boxGeo(0.09, 0.12, 0.1), mat(0xb48a6a));
+    const hand2 = new THREE.Mesh(boxGeo(0.09, 0.12, 0.1), mat(GLOVE));
     hand2.position.y = -0.02;
-    const arm2 = new THREE.Mesh(boxGeo(0.09, 0.09, 0.4), mat(0x33485e));
-    arm2.position.set(0, -0.1, 0.22);
-    this.vmPipe.add(pipe, joint, hand2, arm2);
+    this.vmPipe.add(pipe, joint, hand2); sleeve(this.vmPipe);
     cam.add(this.vmPipe);
     this.buildShotgun();
-    cam.add(this.vmShotgun, this.hands.root, this.hands.axe);
+    cam.add(this.vmShotgun, this.rifle.root, this.vmKnife, this.hands.root, this.hands.axe);
     this.syncCamera(0);
   }
 
+  /** Seconds for a fresh magazine in the rifle. */
+  get rifleTime() { return weapons.m16.reload * this.reloadTime / RELOAD_T; }
   /** Seconds to push one shell in. The reload upgrade counts here too. */
   get shellTime() { return SHOTGUN.shell * this.reloadTime / RELOAD_T; }
 
   /** Long and heavy: steel over a walnut fore-end that slides, with the left hand on it. */
   private buildShotgun() {
-    const steel = mat(0x464d56), worn = mat(0x69727b), wood = mat(0x8a5630), skin = mat(0xb48a6a), sleeve = mat(0x33485e), red = mat(0xb02a1c), brass = mat(0xc79a3c);
+    const steel = mat(0x464d56), worn = mat(0x69727b), wood = mat(0x8a5630), skin = mat(GLOVE), sleeve = mat(SLEEVE), red = mat(0xb02a1c), brass = mat(0xc79a3c);
     const part = (to: THREE.Group, m: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, ry = 0) => {
       const o = new THREE.Mesh(boxGeo(w, h, d), m);
       o.position.set(x, y, z); o.rotation.set(rx, ry, 0); to.add(o);
@@ -246,6 +261,7 @@ export class Player {
     if (this.stamina <= 0) this.exhausted = true;
     if (this.stamina > 20) this.exhausted = false;
     const crouching = this.crouching = !!k.KeyC && !this.auto && busy !== 'takedown';
+    if (this.raise > 0) this.raise = Math.max(0, this.raise - dt * 1.8);
     this.eye += ((crouching ? 1.1 : EYE) - this.eye) * (1 - Math.exp(-18 * dt));
     this.sprinting = !crouching && busy !== 'wrap' && wantSprint && this.moving && iz > 0 && !this.exhausted;
     this.stepped = false;
@@ -336,27 +352,37 @@ export class Player {
 
     const pistol = this.weapon === 'pistol', shotgun = this.weapon === 'shotgun';
     this.vmPistol.visible = pistol; this.vmPipe.visible = this.weapon === 'pipe'; this.vmShotgun.visible = shotgun;
-    const axe = this.weapon === 'axe';
-    this.hands.update(_dt, this.dead ? null : this.act, this.actT, axe, axe && this.swingT > 0 ? CHOP.time - this.swingT : -1, bobX, bobY);
+    const axe = this.weapon === 'axe', rifle = this.weapon === 'm16', blade = this.weapon === 'knife';
+    this.rifle.root.visible = rifle; this.vmKnife.visible = blade;
+    this.hands.update(_dt, this.dead ? null : this.act, this.actT, axe, axe && this.swingT > 0 ? CHOP.time - this.swingT : -1, bobX, bobY, this.throwingGrenade);
     if (shotgun) this.poseShotgun(_dt, bobX, bobY);
     else if (pistol) {
       const rl = this.reloadT > 0 ? Math.sin(Math.min(1, (this.reloadTime - this.reloadT) / this.reloadTime) * Math.PI) : 0;
       this.vmPistol.position.set(0.2 + bobX, -0.19 + bobY * 0.6 - rl * 0.25, -0.45 + this.recoil * 0.06);
       this.vmPistol.rotation.set(this.recoil * 0.35 - rl * 0.9, 0.04, rl * 0.5);
+    } else if (rifle) this.rifle.pose(bobX, bobY, this.recoil, this.reloadT > 0 ? 1 - this.reloadT / this.rifleTime : -1, this.barrelTip);
+    else if (blade) {
+      // Out, across and back, all from the wrist.
+      const t = this.swingT > 0 ? 1 - this.swingT / weapons.knife.duration : 0, back = Math.sin(Math.min(1, t / 0.3) * Math.PI), cut = this.swingT > 0 ? Math.sin(Math.max(0, Math.min(1, (t - 0.18) / 0.82)) * Math.PI) : 0;
+      this.vmKnife.position.set(0.24 + bobX + back * 0.04 * +(t < 0.3) - cut * 0.3, -0.25 + bobY * 0.6 + cut * 0.09, -0.42 - cut * 0.17);
+      this.vmKnife.rotation.set(-0.5 - cut * 0.75, 0.1 + cut * 0.35, -0.22 + cut * 0.95); elbow(this.vmKnife);
     } else if (!axe) {
       // swing: wind up, then sweep right-to-left across the view
       const t = this.swingT > 0 ? 1 - this.swingT / SWING_T : 0;
       const sw = this.swingT > 0 ? Math.sin(t * Math.PI) : 0;
       this.vmPipe.position.set(0.3 + bobX - sw * 0.35, -0.42 + bobY * 0.6 + sw * 0.12, -0.5 - sw * 0.15);
-      this.vmPipe.rotation.set(-0.35 - sw * 1.0, 0, -0.25 + sw * 1.3);
+      this.vmPipe.rotation.set(-0.35 - sw * 1.0, 0, -0.25 + sw * 1.3); elbow(this.vmPipe);
     }
-    const inHand = axe ? this.hands.axe : shotgun ? this.vmShotgun : pistol ? this.vmPistol : this.vmPipe;
+    const inHand = axe ? this.hands.axe : shotgun ? this.vmShotgun : pistol ? this.vmPistol : rifle ? this.rifle.root : blade ? this.vmKnife : this.vmPipe;
     if (!axe) this.hands.dip(inHand);
+    if (this.raise > 0) inHand.position.y -= this.raise ** 2 * 0.7;
     if (this.back > 0) inHand.position.y -= Math.min(1, this.back * 2.2) * 0.75;
   }
+  /** 1 is out of sight. The hands come up by themselves. */
+  raise = 0;
   /** Everything goes down for a talk. */
   lowerHands() {
     this.hands.root.visible = true;
-    for (const g of [this.vmPistol, this.vmPipe, this.vmShotgun, this.hands.axe, ...this.hands.root.children]) g.visible = false;
+    for (const g of [this.vmPistol, this.vmPipe, this.vmShotgun, this.rifle.root, this.vmKnife, this.hands.axe, ...this.hands.root.children]) g.visible = false;
   }
 }

@@ -6,6 +6,13 @@ export const waterTime = { value: 0 };
 /** 1 draws the red outline round enemies. Scenes leave it out: nobody should know yet who is one of them. */
 export const enemyMark = { value: 1 };
 const weather = { value: 0.65 };
+/** Colour of the mist near the ground, and how high it stands and how far off it is thickest, in metres. The city has smoke lit from below. */
+const MIST = [new THREE.Vector3(0.048, 0.077, 0.125), new THREE.Vector2(12, 65)] as const, SMOKE = [new THREE.Vector3(0.17, 0.082, 0.04), new THREE.Vector2(58, 190)] as const;
+/** What the air does to things far off: how much of them it takes away, and from how far. The city's is thick. */
+const air = { value: new THREE.Vector2(0, 0.006) };
+const veilColor = { value: MIST[0].clone() }, veilSize = { value: MIST[1].clone() };
+/** 0 is mist, 1 is smoke. */
+export function smoky(k: number) { veilColor.value.lerpVectors(MIST[0], SMOKE[0], k); veilSize.value.lerpVectors(MIST[1], SMOKE[1], k); air.value.x = k; }
 
 
 // Camera defaults. Perspective reciprocal W gives depth independently of clip planes.
@@ -45,7 +52,7 @@ function patch<T extends THREE.Material>(m: T): T {
   m.onBeforeCompile = (s) => {
     s.uniforms.uTime = waterTime;
     s.uniforms.uMark = enemyMark;
-    s.uniforms.uMist = weather;
+    s.uniforms.uMist = weather; s.uniforms.uVeil = veilColor; s.uniforms.uVeilSize = veilSize; s.uniforms.uAir = air;
     s.uniforms.uDetail = { get value() { return quality.shadow / 1024; } };
     s.vertexShader = 'varying vec3 vWorld;\n' + s.vertexShader.replace('#include <project_vertex>', `
       #include <project_vertex>
@@ -60,7 +67,7 @@ function patch<T extends THREE.Material>(m: T): T {
       #endif
     `);
     s.fragmentShader =
-      'varying vec3 vWorld; uniform float uTime, uMist, uDetail, uMark;\nlayout(location = 1) out highp vec4 gND;\n' +
+      'varying vec3 vWorld; uniform float uTime, uMist, uDetail, uMark; uniform vec3 uVeil; uniform vec2 uVeilSize, uAir;\nlayout(location = 1) out highp vec4 gND;\n' +
       s.fragmentShader.replace('#include <opaque_fragment>', `
         // Diffuse window fill and floor bounce, with soft furniture footprints.
         if (vWorld.x > 11. && vWorld.x < 20. && vWorld.z > 22. && vWorld.z < 34. && vWorld.y < 3.) {
@@ -88,23 +95,41 @@ function patch<T extends THREE.Material>(m: T): T {
           }
         #endif
         #ifdef POND
+          // Dark water: what stands round it is seen in it, broken by slow ripples, and the mud shows at the edge.
           vec2 p = vWorld.xz - vec2(52.,30.);
           float t = uDetail > 0. ? uTime : 0.;
-          float ripple = sin(p.y*19.+t*2.+sin(p.x*5.+t));
-          float lace = ripple + sin(p.x*3.-p.y*4.-t + 2.*sin(p.y*2.+p.x)) + .7*sin(p.x*5.+p.y+t);
-          outgoingLight += vec3(.029,.066,.105)*smoothstep(1.05,2.5,lace);
-          // Project the mirrored bank lights onto the water, breaking up their trails.
+          vec2 slope = .05*vec2(cos(p.x*2.3+p.y*1.1+t*.9), cos(p.y*2.7-p.x*.8+t*.7)) + .035*vec2(cos(p.x*6.1-p.y*3.7-t*1.6), cos(p.y*7.3+p.x*2.9+t*1.3)) + .018*vec2(cos(p.x*15.+p.y*9.+t*2.6), cos(p.y*17.-p.x*7.-t*2.2));
+          vec3 eye = normalize(cameraPosition-vWorld), up3 = normalize(vec3(slope.x,1.,slope.y)), R = reflect(-eye,up3);
+          float glance = .06+.94*pow(1.-clamp(dot(eye,up3),0.,1.),3.2), rise = clamp(R.y,0.,1.);
+          vec3 seen = mix(vec3(.115,.06,.042),vec3(.026,.032,.052),smoothstep(.02,.55,rise));
+          // The blocks across the park, and their lit windows drawn out into streaks.
+          float turn = atan(R.z,R.x)*9.55, skyline = .2+.16*fract(sin(floor(turn*.8)*91.7)*437.5);
+          float wall = 1.-smoothstep(skyline-.02,skyline+.02,rise); seen = mix(seen,vec3(.02,.019,.024),wall*.85);
+          // Each lit window is one long broken streak, brightest far off.
+          vec3 level = reflect(-eye,vec3(0.,1.,0.)); float across = atan(level.z,level.x)*7.+slope.x*1.6, column = floor(across), side = fract(across), on = fract(sin(column*91.17)*4373.7);
+          float lit = step(.62,on)*smoothstep(.1,.42,side)*smoothstep(.9,.58,side)*smoothstep(-.035,.05,slope.y+.03*sin(p.y*1.9+column));
+          seen += mix(vec3(.5,.27,.09),vec3(.2,.27,.36),step(.9,on))*lit*smoothstep(.5,.1,level.y)*.75;
+          vec3 deep = vec3(.007,.014,.013)+outgoingLight*.12;
+          outgoingLight = mix(deep,seen,glance);
+          outgoingLight += vec3(.05,.06,.065)*smoothstep(.085,.13,length(slope))*glance;
           vec2 image = vWorld.xz + (vWorld.xz-cameraPosition.xz)*(.86/max(.2,cameraPosition.y));
           vec2 d = abs(image-vec2(52.,34.18));
-          d.x = abs(d.x-3.+ripple*.17);
-          outgoingLight += vec3(.42,.66,.8)*(1.-smoothstep(.08,.57,length(d*vec2(1.,.55))));
+          d.x = abs(d.x-3.+slope.x*2.2);
+          outgoingLight += vec3(.34,.52,.62)*(1.-smoothstep(.05,.5,length(d*vec2(1.,.4))));
+          // No pond is square.
+          vec2 q = abs(p)/3.95; float shore = pow(q.x,3.2)+pow(q.y,3.2)+.13*sin(p.x*2.1+p.y*1.3)+.09*sin(p.y*3.7-p.x*2.6);
+          outgoingLight = mix(outgoingLight,vec3(.016,.015,.009)+slope.x*.03,smoothstep(.8,.93,shore));
+          outgoingLight += vec3(.03,.034,.03)*smoothstep(.74,.8,shore)*(1.-smoothstep(.8,.86,shore));
         #endif
         #include <opaque_fragment>
       `).replace('#include <fog_fragment>', `
         #include <fog_fragment>
         #ifdef USE_FOG
-          float veil = uMist * smoothstep(5.,65.,vFogDepth) * (1.-smoothstep(.2,12.,vWorld.y));
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(.048,.077,.125),veil);
+          float veil = uMist * smoothstep(5.,uVeilSize.y,vFogDepth) * (1.-smoothstep(.2,uVeilSize.x,vWorld.y)) * (1.-.62*smoothstep(12.,55.,cameraPosition.y));
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, uVeil,veil);
+          // Air between here and there: warm near the street, blue and pale higher up. Each block back is a step lighter and flatter.
+          float haze = uAir.x * (1.-exp(-max(0.,vFogDepth-34.)*uAir.y));
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(vec3(.15,.074,.042),vec3(.05,.058,.088),smoothstep(4.,105.,vWorld.y)), haze*.86);
           // Soft shafts around the two bank lamps, clipped by the nearest opaque surface.
           if (uDetail > 0. && distance(cameraPosition.xz,vec2(52.,34.)) < 24.) {
             vec3 ray = vWorld-cameraPosition;
@@ -152,6 +177,50 @@ function blotches(ctx: CanvasRenderingContext2D, s: number, r: () => number, n: 
     ctx.ellipse(x, y, w, h, r() * 3, 0, 6.3);
     ctx.fill();
   }
+}
+
+/**
+ * A wall of rooms, `cols` bays by `rows` floors, painted twice: as it looks by moonlight, and the light inside alone, on black.
+ * Behind each lit pane there is a ceiling, a back wall and something that belongs to somebody. Whole floors are lit or dark together, as they are.
+ */
+function makeRooms(seed: number, cols: number, rows: number, glass: boolean): [THREE.Texture, THREE.Texture] {
+  const S = 1024, w = S / cols, h = S / rows, r = mulberry32(seed), day = document.createElement('canvas'), lit = document.createElement('canvas');
+  day.width = day.height = lit.width = lit.height = S;
+  const a = day.getContext('2d')!, b = lit.getContext('2d')!; b.fillStyle = '#000'; b.fillRect(0, 0, S, S);
+  if (!glass) {
+    a.fillStyle = '#8d8778'; a.fillRect(0, 0, S, S);
+    for (let y = 0; y < 48; y++) for (let x = -1; x < 16; x++) { a.fillStyle = `hsl(${36 + r() * 9}, ${10 + r() * 10}%, ${60 + r() * 22}%)`; a.fillRect(x * 64 + (y % 2) * 32 + 1, y * S / 48 + 1, 62, S / 48 - 2); }
+  }
+  for (let row = 0; row < rows; row++) {
+    const busy = r() < 0.24 ? 0.6 : r() < 0.5 ? 0.12 : 0.03, hue = r() < 0.7 ? 30 + r() * 10 : 190 + r() * 20;   // tungsten, or the tubes of an office
+    for (let col = 0; col < cols; col++) {
+      const x = col * w, y = row * h, m = glass ? 3 : w * 0.24, px = x + m, py = y + (glass ? h * 0.13 : h * 0.2), pw = w - m * 2, ph = glass ? h * 0.85 : h * 0.62, on = r() < busy;
+      if (glass) { a.fillStyle = `hsl(208, 16%, ${17 + r() * 7}%)`; a.fillRect(x, y, w, h); a.fillStyle = `hsl(205, 14%, ${38 + r() * 8}%)`; a.fillRect(x, y, w, h * 0.12); }
+      else { a.fillStyle = '#57523f'; a.fillRect(px - 5, py - 6, pw + 10, ph + 12); a.fillStyle = '#d9d1bc'; a.fillRect(px - 9, py + ph + 3, pw + 18, 8); a.fillRect(px - 7, py - 12, pw + 14, 7); }
+      // The pane by night: a piece of sky at the top, dark further down, and a streak across it.
+      const sky = a.createLinearGradient(0, py, 0, py + ph), t = r() * 12; sky.addColorStop(0, `hsl(206, 34%, ${36 + t}%)`); sky.addColorStop(0.55, `hsl(212, 32%, ${20 + t * 0.5}%)`); sky.addColorStop(1, `hsl(216, 30%, ${13 + t * 0.4}%)`);
+      a.fillStyle = sky; a.fillRect(px, py, pw, ph);
+      if (r() < 0.4) { a.fillStyle = 'rgba(190,214,226,0.16)'; a.beginPath(); a.moveTo(px + pw * 0.3, py); a.lineTo(px + pw * 0.75, py); a.lineTo(px + pw * 0.35, py + ph); a.lineTo(px, py + ph); a.fill(); }
+      if (!on && r() < 0.05) { a.fillStyle = '#07080a'; a.beginPath(); a.moveTo(px + pw * 0.2, py + ph * 0.2); a.lineTo(px + pw * 0.7, py + ph * 0.1); a.lineTo(px + pw * 0.85, py + ph * 0.6); a.lineTo(px + pw * 0.4, py + ph * 0.85); a.fill(); }   // broken
+      if (on) {
+        const k = 0.6 + r() * 0.4, g = b.createLinearGradient(0, py, 0, py + ph), c = (l: number) => `hsl(${hue}, ${hue > 100 ? 24 : 58}%, ${l * k}%)`;
+        g.addColorStop(0, c(80)); g.addColorStop(0.14, c(64)); g.addColorStop(0.7, c(40)); g.addColorStop(1, c(20)); b.fillStyle = g; b.fillRect(px, py, pw, ph);
+        b.fillStyle = c(96); b.fillRect(px + pw * 0.2, py + 3, pw * 0.6, 4);                                       // the lamp itself
+        b.fillStyle = 'rgba(14,9,5,0.8)'; const what = Math.floor(r() * 6);
+        if (what === 0) { b.fillRect(px + pw * 0.12, py + ph * 0.7, pw * 0.76, ph * 0.06); b.fillRect(px + pw * 0.2, py + ph * 0.5, pw * 0.28, ph * 0.18); b.fillRect(px + pw * 0.62, py + ph * 0.6, pw * 0.2, ph * 0.38); }        // desk, screen, chair
+        else if (what === 1) for (let i = 0; i < 4; i++) b.fillRect(px + pw * 0.55, py + ph * (0.25 + i * 0.18), pw * 0.4, ph * 0.035 + (i % 2) * 6);   // shelves
+        else if (what === 2) { b.beginPath(); b.ellipse(px + pw * 0.5, py + ph * 0.45, pw * 0.13, ph * 0.075, 0, 0, 6.3); b.fill(); b.fillRect(px + pw * 0.32, py + ph * 0.52, pw * 0.36, ph * 0.48); }                // somebody, looking out
+        else if (what === 3) { b.fillRect(px, py, pw * 0.26, ph); b.fillRect(px + pw * 0.78, py, pw * 0.22, ph); }                                  // curtains
+        else if (what === 4) for (let i = 0; i < 9; i++) b.fillRect(px, py + i * ph * 0.06, pw, ph * 0.028);                                       // blinds
+        b.fillStyle = '#000'; b.fillRect(px + pw / 2 - 1.5, py, 3, ph); if (!glass) b.fillRect(px, py + ph * 0.42, pw, 3);
+        if (glass) { b.globalAlpha = 0.22; b.fillStyle = c(60); b.fillRect(x, y, w, h * 0.1); b.globalAlpha = 1; }
+      }
+      a.fillStyle = glass ? '#59666c' : '#4d483a'; if (glass) { a.fillRect(x, y, 3, h); a.fillRect(x + w / 2 - 1, py, 2, ph); a.fillRect(x, y + h * 0.12, w, 3); a.fillStyle = '#9fb0b5'; a.fillRect(x, y, 1.5, h); } else { a.fillRect(px + pw / 2 - 2, py, 4, ph); a.fillRect(px, py + ph * 0.42, pw, 4); }
+    }
+  }
+  // A breath of the wall itself, or the dark side of a building is only windows.
+  b.globalCompositeOperation = 'lighter'; b.globalAlpha = glass ? 0.16 : 0.2; b.drawImage(day, 0, 0);
+  return [day, lit].map((c) => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t as THREE.Texture; }) as [THREE.Texture, THREE.Texture];
 }
 
 let _tex: Record<Exclude<TexName, 'none'>, THREE.Texture> | null = null;
@@ -319,6 +388,44 @@ export function textures() {
     }
   });
   curtainWall.repeat.set(.25, .25);
+  // ---- the city ------------------------------------------------------------------------
+  // Curtain wall: 16 bays by 8 floors, some of them with somebody's light still on. `glassLit` is the light alone.
+  const panes = makeRooms(301, 16, 8, true), stones = makeRooms(302, 8, 8, false);
+  // Limestone in courses, each block its own shade.
+  const ashlar = makeTex(303, (ctx, s, r) => {
+    ctx.fillStyle = '#6f6a60'; ctx.fillRect(0, 0, s, s);
+    for (let row = 0; row < 8; row++) for (let col = -1; col < 4; col++) {
+      const x = col * 64 + (row % 2) * 32, l = 68 + r() * 22;
+      ctx.fillStyle = `hsl(${36 + r() * 10}, ${10 + r() * 12}%, ${l}%)`; ctx.fillRect(x + 1.5, row * 32 + 1.5, 61, 29);
+      ctx.fillStyle = 'rgba(255,250,235,0.22)'; ctx.fillRect(x + 1.5, row * 32 + 1.5, 61, 3); ctx.fillStyle = 'rgba(40,32,22,0.25)'; ctx.fillRect(x + 1.5, row * 32 + 27, 61, 3.5);
+    }
+    blotches(ctx, s, r, 60, 60, 230);
+    for (let i = 0; i < 9; i++) { const x = r() * s, h = 60 + r() * 150, g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(48,40,30,0.3)'); g.addColorStop(1, 'rgba(48,40,30,0)'); ctx.fillStyle = g; ctx.fillRect(x, 0, 5 + r() * 12, h); }
+  });
+  // Roof pavers: no two of the same grey, a few replaced, water standing in the joints.
+  const roofing = makeTex(304, (ctx, s, r) => {
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      const odd = r(); ctx.fillStyle = `hsl(${odd < 0.12 ? 14 : odd < 0.3 ? 205 : 38}, ${6 + r() * 14}%, ${odd < 0.12 ? 38 + r() * 14 : 46 + r() * 34}%)`; ctx.fillRect(x * 32, y * 32, 32, 32);
+      ctx.fillStyle = `rgba(255,255,255,${r() * 0.12})`; ctx.fillRect(x * 32 + 2, y * 32 + 2, 28, 5);
+    }
+    ctx.fillStyle = 'rgba(18,18,20,0.75)'; for (let i = 0; i < 8; i++) { ctx.fillRect(i * 32, 0, 2, s); ctx.fillRect(0, i * 32, s, 2); }
+    blotches(ctx, s, r, 26, 20, 90);
+  });
+  // Boards with real grain: long wandering lines, and knots that the lines run round.
+  const wood = makeTex(305, (ctx, s, r) => {
+    for (let b = 0; b < 6; b++) {
+      const w = s / 6, x0 = b * w, l = 44 + r() * 20, knots = [0, 1].map(() => [x0 + w * (0.25 + r() * 0.5), r() * s, 5 + r() * 7]);
+      ctx.save(); ctx.beginPath(); ctx.rect(x0, 0, w, s); ctx.clip(); ctx.fillStyle = `hsl(28, 34%, ${l}%)`; ctx.fillRect(x0, 0, w, s);
+      for (let i = 0; i < 15; i++) {
+        ctx.strokeStyle = `hsla(22, 42%, ${r() < 0.7 ? l - 20 : l + 14}%, ${0.3 + r() * 0.45})`; ctx.lineWidth = 0.8 + r() * 2.2; ctx.beginPath();
+        const at = x0 + (i + r()) / 15 * w, phase = r() * 6;
+        for (let y = -4; y <= s + 4; y += 6) { let x = at + Math.sin(y * 0.0245 + phase) * 2.6; for (const [kx, ky, kr] of knots) { const d = Math.hypot(x - kx, (y - ky) * 0.45); if (d < kr * 2.6) x += Math.sign(x - kx || 1) * (kr * 2.6 - d) * 0.55; } ctx.lineTo(x, y); }
+        ctx.stroke();
+      }
+      for (const [kx, ky, kr] of knots) for (let k = 3; k > 0; k--) { ctx.fillStyle = `hsl(20, 45%, ${l - 30 + k * 6}%)`; ctx.beginPath(); ctx.ellipse(kx, ky, kr * k / 3, kr * k / 3 * 1.7, 0, 0, 6.3); ctx.fill(); }
+      ctx.restore(); ctx.fillStyle = 'rgba(16,10,6,0.85)'; ctx.fillRect(x0, 0, 2.5, s); const cut = r() * s; ctx.fillRect(x0, cut, w, 2.5); ctx.fillStyle = 'rgba(10,8,6,0.9)'; for (const u of [0.25, 0.75]) ctx.fillRect(x0 + w * u - 1.5, cut + 7, 3, 3);
+    }
+  });
   // Broad overlapping leaf sprays. Empty texels are discarded before either MRT write.
   const canopy = makeTex(133, (ctx, s, r) => {
     for (let i = 0; i < 24; i++) {
@@ -336,11 +443,11 @@ export function textures() {
     blotches(ctx, s, r, 120, 60, 255);
     for (let i = 0; i < 900; i++) { const v = 90 + Math.floor(r() * 160); ctx.fillStyle = `rgba(${v},${v},${v},0.5)`; ctx.fillRect(r() * s, r() * s, 2, 5 + r() * 6); }
   });
-  _tex = { canopy, curtainWall, grunge, boucle, stone, kilim, planks, peeling, shingles, tiles, facade, grass };
+  _tex = { glass: panes[0], glassLit: panes[1], limestone: stones[0], limestoneLit: stones[1], ashlar, roofing, wood, canopy, curtainWall, grunge, boucle, stone, kilim, planks, peeling, shingles, tiles, facade, grass };
   return _tex;
 }
 
-export type TexName = 'canopy' | 'curtainWall' | 'boucle' | 'stone' | 'kilim' | 'peeling' | 'shingles' | 'grunge' | 'planks' | 'tiles' | 'facade' | 'grass' | 'none';
+export type TexName = 'glass' | 'glassLit' | 'limestone' | 'limestoneLit' | 'ashlar' | 'roofing' | 'wood' | 'canopy' | 'curtainWall' | 'boucle' | 'stone' | 'kilim' | 'peeling' | 'shingles' | 'grunge' | 'planks' | 'tiles' | 'facade' | 'grass' | 'none';
 const cache = new Map<string, THREE.MeshLambertMaterial>();
 
 /** Shared (cached) Lambert material. */
@@ -359,6 +466,8 @@ export function uniqueMat(color: number, tex: TexName = 'none', emissive = 0x000
   const m = new THREE.MeshLambertMaterial({ color, emissive, emissiveIntensity });
   if (tex !== 'none') m.map = textures()[tex];
   if (tex === 'canopy') m.alphaTest = 0.42;
+  // Whatever light is left on inside.
+  if (tex === 'glass' || tex === 'limestone') { m.emissiveMap = textures()[tex === 'glass' ? 'glassLit' : 'limestoneLit']; m.emissive.setHex(0xffffff); m.emissiveIntensity = 0.62; }
   return patch(m);
 }
 
@@ -429,20 +538,54 @@ export function signMaterial(text: string, glow = 0.55): THREE.MeshLambertMateri
 
 /** Night sky dome: gradient, moon and stars, unlit and unfogged. */
 export function skyMaterial(): THREE.MeshLambertMaterial {
-  const c = document.createElement('canvas');
-  c.width = 1024; c.height = 512;
-  const ctx = c.getContext('2d')!;
-  const g = ctx.createLinearGradient(0, 0, 0, 512);
-  g.addColorStop(0, '#05070f'); g.addColorStop(0.45, '#0d1526'); g.addColorStop(0.5, '#1b2740'); g.addColorStop(1, '#0a0d14');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, 1024, 512);
-  const r = mulberry32(5);
-  for (let i = 0; i < 260; i++) { const v = 120 + Math.floor(r() * 135); ctx.fillStyle = `rgb(${v},${v},${Math.min(255, v + 30)})`; ctx.fillRect(r() * 1024, r() * 240, 2, 2); }
-  for (let i = 0; i < 14; i++) { ctx.fillStyle = 'rgba(60,75,105,0.16)'; ctx.beginPath(); ctx.ellipse(r() * 1024, 120 + r() * 120, 90 + r() * 120, 14 + r() * 16, 0, 0, 6.3); ctx.fill(); }
-  const mg = ctx.createRadialGradient(300, 110, 4, 300, 110, 70);
-  mg.addColorStop(0, 'rgba(230,236,255,1)'); mg.addColorStop(0.3, 'rgba(210,220,250,0.95)'); mg.addColorStop(0.36, 'rgba(120,140,190,0.35)'); mg.addColorStop(1, 'rgba(60,80,130,0)');
-  ctx.fillStyle = mg; ctx.fillRect(220, 30, 160, 160);
+  const W = 1024, H = 512, low = 280, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d')!, r = mulberry32(5);
+  ctx.fillStyle = '#0a0d14'; ctx.fillRect(0, 0, W, H);
+  // Smooth noise from a table that repeats every 256 steps.
+  const table = new Float32Array(65536); for (let i = 0; i < 65536; i++) table[i] = r();
+  const noise = (x: number, y: number) => {
+    const ix = Math.floor(x), iy = Math.floor(y); let u = x - ix, v = y - iy; u *= u * (3 - 2 * u); v *= v * (3 - 2 * v);
+    const x0 = ix & 255, x1 = (ix + 1) & 255, y0 = (iy & 255) << 8, y1 = ((iy + 1) & 255) << 8;
+    const p = table[y0 + x0], q = table[y1 + x0]; return p + (table[y0 + x1] - p) * u + (q + (table[y1 + x1] - q) * u - p - (table[y0 + x1] - p) * u) * v;
+  };
+  const ease = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const dir = (px: number, py: number) => { const a = px / W * Math.PI * 2, b = py / H * Math.PI, k = Math.sin(b); return [-Math.cos(a) * k, Math.cos(b), Math.sin(a) * k]; };
+  const moon = dir(300, 110), stars = new Uint8Array(W * low);
+  for (let i = 0; i < 420; i++) stars[Math.floor(r() * 220) * W + Math.floor(r() * W)] = 60 + Math.floor(r() * 90);
+  const img = ctx.getImageData(0, 0, W, low), out = img.data;
+  const across = Float32Array.from({ length: W * 2 }, (_, i) => i < W ? -Math.cos(i / W * Math.PI * 2) : Math.sin((i - W) / W * Math.PI * 2));
+  for (let py = 0; py < low; py++) {
+   const y = Math.cos(py / H * Math.PI), flat = Math.sin(py / H * Math.PI), up = Math.max(0, y), lie = 1 / (up + 0.16), rise = ease(0, 0.75, up), glow = Math.exp(-up * 5.5);
+   for (let px = 0; px < W; px++) {
+    const x = across[px] * flat, z = across[W + px] * flat;
+    // The clouds lie on a flat sheet overhead, so they crowd together towards the horizon.
+    const u = x * lie * 1.5 + 40, v = z * lie * 1.5 + 90, bend = noise(u * 0.8 + 7, v * 0.8) - 0.5, su = u + bend * 1.3, sv = v * 1.35 - bend * 0.9;
+    let d = noise(su, sv) * 0.5 + noise(su * 2.1 + 31, sv * 2.1) * 0.26 + noise(su * 4.3, sv * 4.3 + 17) * 0.14 + noise(su * 8.9 + 5, sv * 8.9) * 0.07 + noise(su * 18, sv * 18 + 3) * 0.03;
+    d += (Math.round(d * 13) / 13 - d) * 0.5;                                  // laid on in tones, like paint
+    const cover = ease(0.4, 0.62, d), thick = ease(0.52, 0.76, d);
+    const near = x * moon[0] + y * moon[1] + z * moon[2], away = near > 0.5 ? Math.acos(Math.min(1, near)) : 2, halo = away < 2 ? Math.exp(-away * 5) : 0, disc = away < 0.07 ? 1 - ease(0.058, 0.064, away) : 0;
+    // Thin edges catch the light. Thick middles are dark, and the lowest ones hold the glow of the town.
+    const lit = (1 - thick) * (0.75 + 1.5 * halo) + glow * 0.5, open = 1 - cover, star = stars[py * W + px] * open * rise, face = disc && disc * (1 - cover * 0.75) * (0.86 + 0.14 * noise(px * 0.18, py * 0.18));
+    const at = (py * W + px) * 4;
+    out[at] = Math.min(255, (24 - 18 * rise) * open + (13 + 36 * lit) * cover + halo * 26 + star + face * 205);
+    out[at + 1] = Math.min(255, (34 - 25 * rise) * open + (18 + 42 * lit) * cover + halo * 31 + star + face * 212);
+    out[at + 2] = Math.min(255, (56 - 37 * rise) * open + (29 + 55 * lit) * cover + halo * 42 + star * 1.1 + face * 232);
+   }
+  }
+  ctx.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.MeshLambertMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.55, side: THREE.BackSide, fog: false });
   return patch(m);
+}
+
+/** Soft shade where a thing meets the ground. It darkens what is already drawn, and leaves its depth and normal alone. Vertex colour: white is no shade. */
+export function shadeMaterial(): THREE.RawShaderMaterial {
+  return new THREE.RawShaderMaterial({
+    glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    vertexShader: 'precision highp float; uniform mat4 modelViewMatrix, projectionMatrix; in vec3 position, color; out vec3 vC; void main() { vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'precision highp float; in vec3 vC; layout(location = 0) out vec4 c0; layout(location = 1) out vec4 c1; void main() { c0 = vec4(vC * vC * (3. - 2. * vC), 1.); c1 = vec4(1.); }',
+  });
 }
