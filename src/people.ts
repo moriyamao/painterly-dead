@@ -565,7 +565,7 @@ export class Person {
 
   // ---- walking -------------------------------------------------------------------
   private plan(x: number, z: number, g: Game): boolean {
-    const cost = (id: number) => { const d = g.level.doors[id]; return d.locked || d.barricaded ? Infinity : d.open ? 0 : 2; };
+    const cost = (id: number) => { const d = g.level.doors[id]; return d.locked || d.barricaded || (!d.open && g.holds(d)) ? Infinity : d.open ? 0 : 2; };
     this.path = g.level.nav.findPath(this.x, this.z, x, z, cost, this.pathBuffer, this.points);
     this.pathI = 0;
     return !!this.path;

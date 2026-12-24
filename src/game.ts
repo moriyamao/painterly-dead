@@ -21,6 +21,7 @@ import { PeopleBatch, spawnPeople, Person, type PersonId } from './people';
 import { Conversation, nameOf } from './talk';
 import { Moves, FIRE, AXE, GRENADE } from './moves';
 import { grenadeMesh } from './grenade';
+import { held, tooSoon } from './limits';
 import { CHOP, flask, fireAxe } from './hands';
 import type { Pt, Box } from './nav';
 import { bagItems, NAMES } from './bag';
@@ -189,7 +190,7 @@ export class Game {
   }
 
   // ---- callbacks shared with zombies / player ------------------------------
-  doorCost = (id: number): number => { const d = this.level.doors[id]; return d.locked ? Infinity : d.barricaded ? 25 : d.open ? 0 : 2; };
+  doorCost = (id: number): number => { const d = this.level.doors[id]; return d.locked ? Infinity : d.barricaded ? 25 : d.open ? 0 : this.holds(d) ? Infinity : 2; };
   doorSolid = (id: number): boolean => { const d = this.level.doors[id]; return !d.open || d.barricaded; };
   collide = (x: number, z: number, r: number, out: Pt) => collideCircle(x, z, r, this.level.colliders, this.level.doors, out);
   /** The player is stopped by people as well as by walls, but never pinned between them. */
@@ -364,8 +365,12 @@ export class Game {
     }
   }
 
+  /** Why the story keeps this door shut for now. */
+  holds(d: Door) { return held(this, d); }
+  /** Doors that were left open and are not to be used yet fall shut once the player is not next to them. */
+  private closeHeld() { const p = this.player; for (const d of this.level.doors) if (d.open && Math.hypot(d.x - p.x, d.z - p.z) > 2.5 && this.holds(d)) d.open = false; }
   setDoor(d: Door, open: boolean): boolean {
-    if (d.locked || d.barricaded || d.open === open) return false;
+    if (d.locked || d.barricaded || d.open === open || (open && this.holds(d))) return false;
     d.open = open;
     this.audio.door(d.x, d.z);
     return true;
@@ -739,7 +744,9 @@ export class Game {
     if (t.kind === 'note') { this.note = t.note; this.read.add(t.note.id); return; }
     if (t.kind === 'person') { this.startTalk(t.person); return; }
     const d = t.door, lock = LOCKS[d.name];
-    if (d.locked && lock) {
+    const why = d.open || d.barricaded ? '' : this.holds(d);
+    if (why) { this.audio.pound(d.x, d.z, 0.4); this.say(why, 4); }
+    else if (d.locked && lock) {
       if (!this.items.has(lock.item)) { d.tried = true; this.audio.pound(d.x, d.z); this.say(lock.tried, 5); }
       else if (lock.hold) this.say('Hold E to cut the chain.');
       else this.unlock(d);
@@ -1263,6 +1270,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     else {
       const d = t.door, lock = LOCKS[d.name];
       if (d.barricaded) this.prompt = 'Hold E   Remove barricade';
+      else if (!d.open && this.holds(d)) this.prompt = 'E   Try the door';
       else if (d.locked && lock) this.prompt = this.items.has(lock.item) ? `${lock.hold ? 'Hold E' : 'E'}   ${lock.prompt}` : d.tried ? 'Locked' : 'E   Try the door';
       else if (d.locked) this.prompt = d.name === 'stairs' ? 'E   Look at the barricade' : d.isExit ? 'Locked. No power' : 'Locked';
       else this.prompt = `E   ${d.open ? 'Close' : 'Open'} door` + (p.boards > 0 && !d.isExit ? '      Hold E   Barricade' : '');
@@ -1271,6 +1279,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     this.eT += dt;
     if (t.kind !== 'door' || this.eUsed) return;
     const d = t.door, lock = LOCKS[d.name];
+    if (!d.open && !d.barricaded && this.holds(d)) return;
     if (d.locked && lock?.hold && this.items.has(lock.item)) {
       this.holdFrac = this.eT / lock.hold;
       if (this.eT >= lock.hold) { this.eUsed = true; this.unlock(d); }
@@ -1281,7 +1290,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
         this.level.setDoorVisual(d);
         this.audio.door(d.x, d.z);
       }
-    } else if (p.boards > 0 && !d.locked && !d.isExit && this.eT > 0.3) {
+    } else if (p.boards > 0 && !d.locked && !d.isExit && this.eT > 0.3 && !this.holds(d)) {
       this.holdFrac = this.eT / BARRICADE_HOLD;
       if (this.eT >= BARRICADE_HOLD) {
         if (this.barricade(d)) { p.boards--; this.say('Door barricaded.'); }
@@ -1292,6 +1301,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
 
   // ---- per-frame systems --------------------------------------------------------
   private updateDoors(dt: number) {
+    this.closeHeld();
     for (const d of this.level.doors) {
       const target = d.open && !d.barricaded ? 1 : 0;
       if (d.openAmt !== target) {
@@ -1321,7 +1331,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
       if (k.taken) continue;
       k.mesh.rotation.y = this.time * 1.2 + k.phase;
       k.mesh.position.y = k.y + Math.sin(this.time * 2 + k.phase) * 0.06;
-      if (Math.hypot(k.x - p.x, k.z - p.z) > 1.15) continue;
+      if (Math.hypot(k.x - p.x, k.z - p.z) > 1.15 || tooSoon(this, k.type as Item)) continue;
       if (k.type === 'health') { if (p.health >= p.maxHealth) continue; p.health = Math.min(p.maxHealth, p.health + 40); this.got('Health kit'); }
       else if (k.type === 'ammo') { const n = k.drop ?? 6; p.reserve += n; this.got(`Pistol ammo +${n}`); }
       else if (k.type === 'shells') { const n = k.drop ?? 4; p.shells += n; this.got(`Shotgun shells +${n}`); }
