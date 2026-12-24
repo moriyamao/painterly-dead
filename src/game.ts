@@ -1089,6 +1089,8 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
   private sleep(list: { type: ZType; x: number; z: number }[]) { this.asleep = list; this.asleepAt = this.time; this.waking = false; }
   private sleepFloors() { this.sleep(PLANS.filter((f) => f.level - 1 <= QUIET_STOREYS).flatMap((f) => f.zombies.map((z) => ({ type: z.type, ...up(f.level - 1, z.x, z.z) })))); }
   sleepHarbour() { this.sleep(HARBOUR_ZOMBIES.map(([type, x, z]) => ({ type, ...up(HARBOUR, x, z) }))); }
+  /** Nobody else is coming: whoever has not appeared by now stays away. */
+  callOff() { this.sleep([]); }
   /** The errand has started, the flare is found, or it has been quiet for long enough. */
   private stir() {
     if (!this.asleep.length) return;
