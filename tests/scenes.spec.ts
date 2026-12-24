@@ -53,7 +53,7 @@ test('every scene plays to its end, leaves nothing behind, and can be skipped', 
     for (const n of names) { g.scene(n); g.advance(1.3); g.skipScene(); out[n].push(g.getState().scene, look() === before); }
     return out;
   }, names);
-  for (const n of names) { expect(r[n][0], n).toBe(n); expect(r[n][1], n).toBeGreaterThan(4); expect(r[n][1], n).toBeLessThan(n === 'opening' ? 100 : 60);   // it ends with the flight over the city
+  for (const n of names) { expect(r[n][0], n).toBe(n); expect(r[n][1], n).toBeGreaterThan(4); expect(r[n][1], n).toBeLessThan(n === 'opening' ? 110 : 60);   // it ends with the flight over the city
     expect(r[n].slice(2), n).toEqual([true, null, true]); }
   expect(errors).toEqual([]);
 });

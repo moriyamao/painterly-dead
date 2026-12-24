@@ -73,62 +73,22 @@ test('the Undertow takes more than two dozen shells, goes under twice and comes 
   expect(errors).toEqual([]);
 });
 
-test('each small fright can happen, and a quiet walk has them by itself', async ({ page }) => {
+test('each small fright can happen, the torch never flickers, and a quiet walk has them by itself', async ({ page }) => {
   const errors = await boot(page);
   const r = await page.evaluate(() => {
-    const g = window.__game as any; g.haunted(true); const did: Record<string, string> = {};
-    for (const k of ['breath', 'whisper', 'far', 'torch']) { did[k] = g.fright(k); g.advance(0.5); }
-    let dark = false; for (let i = 0; i < 30; i++) { g.advance(0.1); dark ||= g.dread().light === 0; } const back = g.dread().light;
-    g.teleportPlayer(20, 0, 19.5); g.lookAt(34, 19.5); g.advance(0.1);
-    did.knock = g.fright('knock'); did.lamps = g.fright('lamps'); g.advance(2); const lamps = g.dread().lamps; g.advance(1.5);
-    return { did, dark, back, lamps, lampsAfter: g.dread().lamps };
+    const g = window.__game as any; g.haunted(true); const did: Record<string, string> = {}, light = new Set<number>();
+    const wait = (s: number) => { for (let t = 0; t < s; t += 0.05) { g.advance(0.05); light.add(g.dread().light); } };
+    for (const k of ['far', 'shots', 'glass', 'groan']) { did[k] = g.fright(k); wait(0.5); }
+    g.teleportPlayer(20, 0, 19.5); g.lookAt(34, 19.5); wait(0.1);
+    did.knock = g.fright('knock'); wait(2);
+    const before = Object.values(g.dread().count).reduce((a: any, b: any) => a + b, 0) as number;
+    g.teleportPlayer(-12.5, 0, 14); g.killAllZombies(); wait(2);
+    for (let i = 0; i < 90; i++) { wait(1); if (i % 5 === 0) g.killAllZombies(); }
+    return { did, light: [...light], walk: (Object.values(g.dread().count).reduce((a: any, b: any) => a + b, 0) as number) - before };
   });
-  expect(r.did).toEqual({ breath: 'breath', whisper: 'whisper', far: 'far', torch: 'torch', knock: 'knock', lamps: 'lamps' });
-  expect(r).toMatchObject({ dark: true, lamps: 0.03, lampsAfter: 1 }); expect(r.back).toBeGreaterThan(0.5);
-  const walk = await page.evaluate(() => {
-    const g = window.__game as any; g.killAllZombies(); g.advance(2); const before = Object.values(g.dread().count).reduce((a: any, b: any) => a + b, 0) as number;
-    for (let i = 0; i < 90; i++) { g.advance(1); if (i % 5 === 0) for (const z of g.getState().zombies) if (z.state !== 'dead') g.killAllZombies(); }
-    return (Object.values(g.dread().count).reduce((a: any, b: any) => a + b, 0) as number) - before;
-  });
-  expect(walk).toBeGreaterThanOrEqual(3); expect(walk).toBeLessThan(14);
-  expect(errors).toEqual([]);
-});
-
-test('somebody behind you is gone once you have looked, and never stands in a wall', async ({ page }) => {
-  const errors = await boot(page);
-  const r = await page.evaluate(async () => {
-    const g = window.__game as any; g.haunted(true); const all: any[] = [];
-    for (const [x, z, tx, tz] of [[-12.5, 14, -12.5, 40], [20, 19.5, 34, 19.5], [-12.5, 25, -12.5, 0]]) {
-      g.teleportPlayer(x, 0, z); g.lookAt(tx, tz); g.advance(0.2); if (!g.fright('behind')) { all.push(null); continue; }
-      const f = g.dread().figure, p = g.getState().player; g.lookBehind(true); g.advance(0.5); const there = !!g.dread().figure; g.advance(1); const gone = !g.dread().figure; g.lookBehind(false); g.advance(1);
-      all.push({ d: Math.hypot(f.x - p.x, f.z - p.z), there, gone });
-    }
-    return { all, hp: g.getState().player.health, zombies: g.getState().zombies.length };
-  });
-  for (const k of r.all) { expect(k).not.toBeNull(); expect(k.d).toBeGreaterThan(4); expect(k.d).toBeLessThan(9.2); expect(k.there).toBe(true); expect(k.gone).toBe(true); }
-  expect(errors).toEqual([]);
-});
-
-test('the follower comes while you do not look, stops when you do, and cannot kill', async ({ page }) => {
-  const errors = await boot(page);
-  const r = await page.evaluate(async () => {
-    const { Game } = await import('/src/game.ts' as string), { HORROR } = await import('/src/zombies.ts' as string); HORROR.dread = 1;
-    const run = (look: boolean) => {
-      const g = new Game(); g.start(); g.setGodMode(false); g.zombies.length = 0; g.people.length = 0; g.teleportPlayer(-12.5, 0, 6); g.lookAt(-12.5, 40);
-      g.player.keys.KeyW = true; for (let i = 0; i < 60 * 8; i++) { g.zombies.length = 0; g.player.stamina = 100; g.advance(1 / 60); } g.player.keys.KeyW = false;
-      g.dread.leave?.(); const began = g.dread.fright(true, 'stalk'), start = g.dread.figure && Math.hypot(g.dread.figure.x - g.player.x, g.dread.figure.z - g.player.z);
-      let least = 99, face = false; const h = g.player.health; let stood = 0, was: any = null;
-      for (let i = 0; i < 60 * 30 && g.dread.kind; i++) {
-        g.zombies.length = 0; if (look && i === 120) g.player.wantBack = true;
-        g.advance(1 / 60); const f = g.dread.figure; if (!f) break; face ||= g.dread.kind === 'face'; const d = Math.hypot(f.x - g.player.x, f.z - g.player.z); least = Math.min(least, d);
-        if (look && i > 150) { if (was && was.x === f.x && was.z === f.z) stood++; was = { x: f.x, z: f.z }; }
-      }
-      return { began, start, least, face, stood, lost: h - g.player.health, phase: g.phase };
-    };
-    const out = { ignored: run(false), seen: run(true) }; HORROR.dread = 0; return out;
-  });
-  expect(r.ignored).toMatchObject({ began: 'stalk', face: true, phase: 'playing' }); expect(r.ignored.lost).toBeGreaterThan(0); expect(r.ignored.lost).toBeLessThan(15);
-  expect(r.seen).toMatchObject({ began: 'stalk', face: false, lost: 0 }); expect(r.seen.stood).toBeGreaterThan(5); expect(r.seen.least).toBeGreaterThan(3); expect(r.seen.start).toBeGreaterThan(8);
+  expect(r.did).toEqual({ far: 'far', shots: 'shots', glass: 'glass', groan: 'groan', knock: 'knock' });
+  expect(r.light).toEqual([1]);
+  expect(r.walk).toBeGreaterThanOrEqual(3); expect(r.walk).toBeLessThan(14);
   expect(errors).toEqual([]);
 });
 

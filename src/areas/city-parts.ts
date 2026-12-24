@@ -5,6 +5,7 @@ import { boxGeo, mat, signMaterial } from '../materials';
 import { planeGeo } from '../interiors/common';
 import { Kit } from '../interiors/kit';
 import { YAW, dim, inGroup, local, patch, type Face } from './harbour-parts';
+import { band, cap, carBody, coach, cut, cyl, light, ribs, scaled, slab, streetLamp, walls, waterTower, type Built } from './build';
 
 /** A place that burns: `size` is the height of the flames in metres. `lit` ones throw light when the player is near. */
 export interface Blaze { x: number; y: number; z: number; w: number; size: number; lit: boolean; smoke: boolean; out: boolean; /** The flames stand along z. */ turn?: boolean }
@@ -22,51 +23,36 @@ export const ASPHALT = 0x2c2f33, PAVING = 0x5f625f, SOOT = 0x141414, GLASS = 0x1
 const hash = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 export { hash };
 
-/** One building: podium, shaft with proud floor bands and corner fins, a set-back crown and roof plant. Drawn only, unless `solid`. */
-export function tower(L: Level, x0: number, x1: number, z0: number, z1: number, h: number, color: number, tex: 'curtainWall' | 'facade' = 'curtainWall', solid = true) {
-  const k = L.kit, w = x1 - x0, d = z1 - z0, x = (x0 + x1) / 2, z = (z0 + z1) / 2, m = mat(color, tex), trim = dim(color, 0.42);
-  const base = Math.min(6, h * 0.3), crown = h > 40 ? h * 0.12 : 0, top = h - crown;
-  L.box(x0, x1, base, top, z0, z1, m, false);
-  // Street level: a deep dark lobby band between stone piers.
-  L.box(x0 + 0.5, x1 - 0.5, 0, base, z0 + 0.5, z1 - 0.5, mat(GLASS, 'curtainWall'), false);
-  if (solid) L.solid(x0, x1, h, z0, z1);
-  const pier = (n: number, at: (t: number) => [number, number]) => { for (let i = 0; i <= n; i++) { const [px, pz] = at(i / n); k.box(px, 0, pz, 0.9, base, 0.9, 0x6f6b62, 'grunge'); } };
-  const nx = Math.max(2, Math.round(w / 6)), nz = Math.max(2, Math.round(d / 6));
-  for (const s of [z0 + 0.45, z1 - 0.45]) pier(nx, (t) => [x0 + 0.45 + t * (w - 0.9), s]);
-  for (const s of [x0 + 0.45, x1 - 0.45]) pier(nz, (t) => [s, z0 + 0.45 + t * (d - 0.9)]);
-  k.box(x, base - 0.5, z, w + 0.8, 0.7, d + 0.8, 0x55524a, 'grunge');
-  for (let y = base + 11; y < top - 4; y += 11) k.box(x, y, z, w + 0.36, 0.8, d + 0.36, trim, 'grunge');
-  for (const sx of [x0, x1]) for (const sz of [z0, z1]) k.box(sx, base, sz, 0.7, top - base, 0.7, trim, 'grunge');
-  if (!crown) { k.box(x, h, z, w + 0.5, 0.9, d + 0.5, trim, 'grunge'); return; }
-  const cw = w * 0.72, cd = d * 0.72;
-  L.box(x - cw / 2, x + cw / 2, top, h, z - cd / 2, z + cd / 2, m, false);
-  k.box(x, top, z, w + 0.4, 0.9, d + 0.4, trim, 'grunge'); k.box(x, h, z, cw + 0.4, 0.8, cd + 0.4, trim, 'grunge');
-  k.box(x - cw * 0.2, h + 0.8, z, cw * 0.3, 3.2, cd * 0.4, 0x3a3d3f, 'grunge'); k.box(x + cw * 0.3, h + 0.8, z + cd * 0.2, 0.35, h * 0.1 + 4, 0.35, 0x3a3d3f);
-}
-
 /** Storeys on fire on one face of a building: glowing openings, soot above them, and the flames themselves. */
 export function burning(L: Level, out: Blaze[], face: Face, x: number, z: number, y: number, w: number, storeys = 2, lit = false) {
-  const k = L.kit, c = Math.cos(YAW[face]), s = Math.sin(YAW[face]), hot = mat(0x5a1c06, 'none', 0xff6a18, 1.9), warm = mat(0x3a1204, 'none', 0xc23a0c, 1.2);
+  const k = L.kit, c = Math.cos(YAW[face]), s = Math.sin(YAW[face]), hot = light(0xff7a24, 2.6), warm = light(0xc8400e, 1.3);
   const n = Math.max(1, Math.round(w / 2.6));
   for (let f = 0; f < storeys; f++) for (let i = 0; i < n; i++) {
     if (hash(i + x, f + y) < 0.22) continue;
     const u = (i + 0.5) / n * w - w / 2, px = x + u * c, pz = z - u * s, wide = Math.abs(c) > 0.5;
     const hw = (wide ? 1.05 : 0.09), hd = (wide ? 0.09 : 1.05), y0 = y + f * 3.6;
-    L.box(px - hw, px + hw, y0, y0 + 2.4, pz - hd, pz + hd, hash(i, f + x) < 0.55 ? hot : warm, false);
+    k.box(px, y0, pz, hw * 2, 2.4, hd * 2, hash(i, f + x) < 0.55 ? hot : warm, 'glow');
   }
   k.add(planeGeo(w * 1.12, storeys * 3.6 + 9), x + s * 0.06, y + (storeys * 3.6 + 9) / 2 + 1.6, z + c * 0.06, SOOT, 'grunge', { ry: YAW[face] });
   const m = Math.max(1, Math.round(w / 4));
-  for (let i = 0; i < m; i++) { const u = (i + 0.5) / m * w - w / 2; out.push({ x: x + u * c + s * 0.5, y: y + (storeys - 1) * 3.6 + 1.4, z: z - u * s + c * 0.5, w: 2.6, size: 5.5 + hash(i, y) * 4.5, lit, smoke: i % 3 === 0, out: false, turn: Math.abs(s) > 0.5 }); }
+  for (let i = 0; i < m; i++) { const u = (i + 0.5) / m * w - w / 2; out.push({ x: x + u * c + s * 0.5, y: y + (storeys - 1) * 3.6 + 1.4, z: z - u * s + c * 0.5, w: 2.6, size: 5.5 + hash(i, y) * 4.5, lit, smoke: i === (m >> 1), out: false, turn: Math.abs(s) > 0.5 }); }
 }
 
+/** The same on a building, wherever its wall is at that height. */
+export function ablaze(L: Level, out: Blaze[], b: Built, face: Face, y: number, storeys = 2, lit = false) { const p = b.plane(face, y); if (b.cut) burning(L, out, face, p.x, p.z, y, Math.min(18, p.w), Math.min(storeys, Math.floor((p.top - y) / 3.6)), lit); }
+
 /** A burnt-out or burning car, parked straight in its lane or knocked round by `ry`. */
-export function wreck(L: Level, out: Blaze[], x: number, z: number, alongX: boolean, on = true, van = false) {
-  const [w, d] = alongX ? [4.4, 1.9] : [1.9, 4.4], k = L.kit, q = local(k, x, z, alongX ? 0 : Math.PI / 2), h = van ? 1.15 : 0.62;
-  q.box(0, 0.34, 0, 4.3, 0.62, 1.8, 0x2a2320, 'grunge'); q.box(-0.2, 0.96, 0, van ? 3.4 : 2.1, h, 1.55, 0x100f0f, 'grunge'); q.box(-0.2, 0.96 + h, 0, van ? 3.5 : 2.2, 0.08, 1.64, 0x3a2a20, 'grunge');
-  for (const u of [-1.35, 1.35]) for (const v of [-0.82, 0.82]) q.box(u, 0, v, 0.62, 0.5, 0.22, 0x121213);
-  patch(k, x - w / 2 - 0.7, x + w / 2 + 0.7, z - d / 2 - 0.7, z + d / 2 + 0.7, 0x111112, 0.012);
+export function wreck(L: Level, out: Blaze[], x: number, z: number, alongX: boolean, on = true, van = false, cab = false) {
+  const [w, d] = alongX ? [4.4, 1.9] : [1.9, 4.4], k = L.kit, seed = Math.floor(Math.abs(x + z)), turn = (hash(x, z) - 0.5) * 0.12;
+  carBody(k, x, z, (alongX ? 0 : Math.PI / 2) + (seed % 2 ? Math.PI : 0) + turn, cab ? 0xe0a020 : [0x5a3a34, 0x3c4650, 0x565248][seed % 3], van ? 'van' : cab ? 'taxi' : 'sedan', 'burnt', seed);
+  patch(k, x - w / 2 - 0.9, x + w / 2 + 0.9, z - d / 2 - 0.9, z + d / 2 + 0.9, 0x111112, 0.012); L.shade.under(x, z, w, d, 0.7, 0.25);
   L.solid(x - w / 2, x + w / 2, van ? 2.2 : 1.6, z - d / 2, z + d / 2);
-  if (on) out.push({ x, y: 1, z, w: 1.5, size: van ? 4.2 : 3.2, lit: true, smoke: true, out: false, turn: !alongX });
+  if (on) { const u = seed % 2 ? -1.2 : 1.2; out.push({ x: x + (alongX ? u : 0), y: 0.85, z: z - (alongX ? 0 : u), w: 1.4, size: van ? 4 : 2.9, lit: true, smoke: true, out: false, turn: !alongX }, { x: x - (alongX ? u * 0.3 : 0), y: 1.1, z: z + (alongX ? 0 : u * 0.3), w: 1, size: 1.8, lit: false, smoke: false, out: false, turn: !alongX }); }
+}
+/** A bus across the way, burnt out or not. */
+export function parkedBus(L: Level, out: Blaze[] | null, x: number, z: number, alongX: boolean, c: number, on: boolean) {
+  const [w, d] = alongX ? [10, 2.5] : [2.5, 10]; coach(L.kit, x, z, alongX ? 0 : Math.PI / 2, c, 9.9, on); L.shade.under(x, z, w, d, 0.8, 0.25); L.solid(x - w / 2, x + w / 2, 2.9, z - d / 2, z + d / 2);
+  if (on && out) for (const u of [-3, 0, 3]) out.push({ x: x + (alongX ? u : 0), y: 2, z: z + (alongX ? 0 : u), w: 1.6, size: 3.2, lit: u === 0, smoke: u === 0, out: false, turn: !alongX });
 }
 
 /** A row of shops, u to the right as seen from the street. Dark glass between piers, a painted fascia and an awning; every third one is shuttered. */
@@ -82,6 +68,7 @@ export function shops(L: Level, face: Face, x: number, z: number, len: number, d
     if (h > 6) { q.box(u, 4.7, 0.05, bay - 1.5, 1.9, 0.1, GLASS); q.box(u, 4.5, 0.16, bay - 1.2, 0.2, 0.32, 0x8b8878, 'grunge'); q.box(u, 5.6, 0.1, 0.08, 1.0, 0.08, 0x8b8878); }
   }
   q.box(len / 2, 0, 0.14, 0.7, 4.1, 0.28, 0x7c776a, 'stone'); q.box(0, h, -0.1, len + 0.4, 0.5, 0.7, 0x5e5a50, 'grunge');
+  q.box(0, h + 0.01, -depth / 2 - 0.3, len, 0.06, depth - 0.6, 0x8d8878, 'roofing'); for (let i = 0; i < n; i += 2) { const [tx, tz] = q.at((i + 0.5) * bay - len / 2, -depth * 0.6); if (i % 4 === 0) waterTower(L.kit, tx, h, tz, 1.35, i); else { L.kit.box(tx, h, tz, 1.9, 1.2, 1.7, 0x8b9190, 'grunge'); cyl(L.kit, tx, h + 1.2, tz, 0.65, 0.65, 0.12, 0x2a2e30, 'flat', 10); } }
 }
 
 /** Lettering on a board. */
@@ -111,9 +98,15 @@ export function sandbags(L: Level, x: number, z: number, len: number, alongX: bo
 /** An army truck with a canvas back, nose to +u. */
 export function truck(L: Level, x: number, z: number, alongX: boolean, flip = false) {
   const q = local(L.kit, x, z, (alongX ? 0 : Math.PI / 2) + (flip ? Math.PI : 0)), [w, d] = alongX ? [6.6, 2.4] : [2.4, 6.6];
-  q.box(0, 0.55, 0, 6.4, 0.35, 2.1, 0x23261c, 'grunge'); q.box(2.2, 0.9, 0, 1.7, 1.35, 2.2, OLIVE, 'grunge'); q.box(3.05, 0.9, 0, 0.5, 0.75, 2, dim(OLIVE, 0.8), 'grunge'); q.box(2.35, 1.65, 0, 1.45, 0.5, 2.24, GLASS); q.box(2.2, 2.25, 0, 1.8, 0.1, 2.3, OLIVE, 'grunge');
-  q.box(-1.1, 0.9, 0, 4, 0.7, 2.3, OLIVE, 'grunge'); q.box(-1.1, 1.6, 0, 4, 1.05, 2.3, KHAKI, 'fabric'); for (const u of [-2.9, -1.1, 0.7]) q.box(u, 1.6, 0, 0.12, 1.12, 2.38, dim(KHAKI, 0.75), 'fabric');
-  for (const u of [-2.3, -1.1, 2.3]) for (const v of [-0.95, 0.95]) q.box(u, 0, v, 0.95, 0.95, 0.34, 0x151618);
+  q.box(0, 0.55, 0, 6.2, 0.3, 1.5, 0x23261c, 'grunge');
+  // Cab with a sloping bonnet and a split screen, then the bed with its bowed canvas.
+  q.geo(slab([[3.3, 0.55], [3.34, 1.15], [3.2, 1.5], [2.5, 1.62], [2.2, 2.28], [1.35, 2.32], [1.3, 0.55]], (y) => 1.08 - Math.max(0, y - 1.5) * 0.14), 0, 0, 0, OLIVE, 'grunge');
+  for (const s of [-1, 1]) { q.box(2.42, 1.68, s * 0.46, 0.06, 0.52, 0.8, GLASS, 'flat', 0, 0.42); q.box(1.8, 1.55, s * 1.0, 0.7, 0.55, 0.06, GLASS); q.box(3.3, 0.95, s * 0.75, 0.08, 0.24, 0.26, 0xb9b39c); q.box(2.45, 1.02, s * 1.0, 1.25, 0.09, 0.3, dim(OLIVE, 0.8), 'grunge'); }
+  q.box(3.36, 0.62, 0, 0.14, 0.24, 2.2, dim(OLIVE, 0.7), 'grunge'); q.box(-1.1, 0.88, 0, 4.1, 0.62, 2.3, OLIVE, 'grunge');
+  for (let i = 0; i < 4; i++) { const u0 = -3.1 + i; for (let j = 0; j < 6; j++) { const a = j / 6 * Math.PI, b = (j + 1) / 6 * Math.PI, p = (t: number) => [Math.cos(t) * 1.14, 1.5 + Math.sin(t) ** 0.6 * 1.12], [v0, y0] = p(a), [v1, y1] = p(b), l = Math.hypot(v1 - v0, y1 - y0); q.box(u0 + 0.5, (y0 + y1) / 2 - 0.03, (v0 + v1) / 2, 0.98, 0.06, l + 0.04, i % 2 ? KHAKI : dim(KHAKI, 0.88), 'fabric', Math.atan2(y1 - y0, v0 - v1), 0); } }
+  q.box(0.86, 1.5, 0, 0.06, 1, 2.1, dim(KHAKI, 0.6), 'fabric'); q.box(-3.08, 1.5, 0, 0.04, 0.95, 2, 0x15160f);
+  for (const u of [-2.3, -1.15, 2.35]) for (const v of [-0.95, 0.95]) { const [px, pz] = q.at(u, v); cyl(L.kit, px, 0, pz, 0.5, 0.5, 0.36, 0x151618, 'flat', 12, 1, 1, { ry: (alongX ? 0 : Math.PI / 2) + (flip ? Math.PI : 0), rx: Math.PI / 2 }); q.box(u, 0.36, v + Math.sign(v) * 0.19, 0.28, 0.28, 0.03, OLIVE, 'flat', 0, 0.78); }
+  L.shade.under(x, z, w, d, 0.7, 0.26);
   L.solid(x - w / 2, x + w / 2, 2.7, z - d / 2, z + d / 2);
 }
 /** Open-sided ridge tent, long side along u. */
@@ -129,8 +122,7 @@ export function covered(L: Level, x: number, z: number, ry: number, color = 0x8f
   const q = local(L.kit, x, z, ry); q.box(0, 0.01, 0, 1.75, 0.2, 0.5, color, 'fabric'); q.box(-0.72, 0.03, 0, 0.3, 0.25, 0.3, color, 'fabric'); q.box(0.75, 0.03, 0, 0.24, 0.27, 0.34, color, 'fabric');
 }
 export function lampPost(L: Level, x: number, z: number, dx: number, dz: number) {
-  L.kit.box(x, 0, z, 0.34, 0.5, 0.34, 0x3a3f42, 'grunge'); L.kit.box(x, 0.5, z, 0.15, 6.2, 0.15, 0x4b5154); L.kit.box(x + dx / 2, 6.6, z + dz / 2, Math.abs(dx) + 0.15, 0.12, Math.abs(dz) + 0.15, 0x4b5154);
-  L.kit.box(x + dx, 6.45, z + dz, dx ? 0.8 : 0.3, 0.14, dz ? 0.8 : 0.3, 0x7f8580); L.solid(x - 0.17, x + 0.17, 6, z - 0.17, z + 0.17);
+  streetLamp(L.kit, x, z, dx, dz); L.shade.under(x, z, 0.5, 0.5, 0.4, 0.45); L.solid(x - 0.17, x + 0.17, 6, z - 0.17, z + 0.17);
 }
 
 /** Broken floors in a heap over x0..x1, z0..z1, highest in the middle. */
@@ -150,13 +142,14 @@ export function falling(L: Level, name: string, x0: number, x1: number, z0: numb
   const group = inGroup(L, x, z, () => {});
   const world = L.group; L.group = group;
   for (let i = 0; i < n; i++) {
+    const top = i >= n - 2 && n > 4, o = scaled(cut(0, 0, w, d, Math.min(w, d) * 0.14), top ? 0.82 : 1), last = i === n - 1;
     const g = inGroup(L, 0, 0, (k) => {
-      L.box(-w / 2, w / 2, 0, each, -d / 2, d / 2, mat(color, 'curtainWall'), false);
-      k.box(0, 0, 0, w + 0.4, 0.9, d + 0.4, dim(color, 0.42), 'grunge'); k.box(0, each / 2, 0, w + 0.24, 0.35, d + 0.24, dim(color, 0.5), 'grunge');
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box(sx * w / 2, 0, sz * d / 2, 0.7, each, 0.7, dim(color, 0.42), 'grunge');
-      if (i === n - 1) { k.box(0, each, 0, w + 0.4, 0.8, d + 0.4, dim(color, 0.42), 'grunge'); k.box(w * 0.15, each + 0.8, 0, w * 0.35, 3, d * 0.4, 0x3a3d3f, 'grunge'); }
-      if (i % 3 === 1) for (let j = 0; j < 6; j++) if (hash(i, j + x0) > 0.3) { const u = (j + 0.5) / 6 - 0.5; L.box(u * w - 1, u * w + 1, 2, 4.4, d / 2 - 0.05, d / 2 + 0.07, mat(0x5a1c06, 'none', 0xff6a18, 1.9), false); L.box(w / 2 - 0.05, w / 2 + 0.07, 5.6, 8, u * d - 1, u * d + 1, mat(0x3a1204, 'none', 0xc23a0c, 1.2), false); }
-    });
+      walls(k, o, 0, o, each, color, 'glass', x0 + i); ribs(k, o, 0, each, 6.8, 0.28, 0.24, 0x8b9698, 'grunge'); band(k, o, 0, 0.8, 0.2, 0x6f7779, 'grunge'); band(k, o, each / 2, 0.4, 0.14, 0x6f7779, 'grunge');
+      // Where it breaks there is a floor to be seen, above and below.
+      cap(k, o, each, last ? 0x8d8878 : 0x4a463e, 'grunge'); cap(k, o, 0.02, 0x3a3833, 'grunge');
+      if (last) { band(k, o, each, 1.3, 0.24, 0x8b8f8a, 'grunge', 0.5); const a = scaled(o, 0.5); walls(k, a, each, a, each + 4, 0x5b6264, 'grunge'); cap(k, a, each + 4, 0x6d6a60); cyl(k, 0, each + 4, 0, 0.3, 0.08, 11, 0x4a4f52, 'grunge', 6); cyl(k, 0, each + 15, 0, 0.3, 0.2, 0.5, light(0xff2a18, 5), 'glow', 6); }
+      if (i % 3 === 1) for (let j = 0; j < 5; j++) if (hash(i, j + x0) > 0.3) { const u = (j + 0.5) / 5 - 0.5; k.box(u * w * 0.66, 2, d / 2, 2, 2.4, 0.16, light(0xff7a24, 2.6), 'glow'); k.box(w / 2, 5.6, u * d * 0.66, 0.16, 2.4, 2, light(0xc8400e, 1.3), 'glow'); }
+    }, false);
     g.position.y = i * each; parts.push(g);
   }
   L.group = world;

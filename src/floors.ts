@@ -11,7 +11,9 @@ export const OFFSET: readonly Pt[] = [{ x: 0, z: 0 }, { x: 90, z: 0 }, { x: 90, 
 /** Places away from Marrow Court. Each is a patch of its own, like a storey, but no stairs lead there. */
 export const DEPOT = 4, HARBOUR = 5, CITY = 6;
 /** Ground that can be walked on in those places, in their own coordinates: x0, x1, z0, z1. */
-export const GROUNDS: Record<number, [number, number, number, number]> = { [DEPOT]: [2, 38, 4, 34], [HARBOUR]: [0, 44, -36, 36], [CITY]: [0, 190, -38, 78] };
+export const GROUNDS: Record<number, [number, number, number, number]> = { [DEPOT]: [2, 38, 4, 34], [HARBOUR]: [0, 44, -36, 36], [CITY]: [-2, 190, -38, 78] };
+/** From a point on the street to the same point as the city has it: add to x. The city's x 0 is the street's x 79. */
+export const SEAM = 211;
 /** Under the open sky: moonlight, rain and wet steps. */
 export const outdoors = (floor: number) => floor === 0 || floor === HARBOUR || floor === CITY;
 /** Stair core, inner faces: the west lane climbs to the landing, the east lane comes up from below. */
@@ -49,6 +51,8 @@ export function warp(p: Pt, fromX: number): boolean {
   p.x += OFFSET[to].x - o.x; p.z += OFFSET[to].z - o.z;
   return true;
 }
+/** The street and the city are drawn side by side: what to add to x to see something in one from the other. 0 where that does not apply. */
+export function across(eye: Pt, it: Pt): number { const a = floorAt(eye.x, eye.z), b = floorAt(it.x, it.z); return a === CITY && b === 0 ? SEAM : a === 0 && b === CITY ? -SEAM : 0; }
 /** How to draw or reach something on the other side of a landing: add x, z and y to bring it next to `eye`. */
 export const NEAR = { x: 0, y: 0, z: 0 };
 export function bring(eye: Pt, it: Pt, out = NEAR) {

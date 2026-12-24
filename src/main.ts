@@ -64,6 +64,8 @@ const perf = {
   feedFps: (f: number) => { painter.adapt(f); syncPerf(); return { q: painter.q, gLevel: painter.gLevel, strokeCount: painter.strokeCount, gBuffer: painter.gBufferSize }; },
   runBenchmark: (secondsPerPreset = 5) => runBenchmark(secondsPerPreset),
   frameDiff: () => frameDiff(),
+  /** What one frame costs: draw calls, triangles, and milliseconds on the graphics chip. */
+  info: () => ({ ...painter.timings, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }), get scene() { return game.scene; },
   draw: () => { const p = game.player; game.syncBodies(); painter.render(game.scene, p.camera, performance.now() / 1000, p.dead ? 1 : p.damageFlash); ui.update(game, painter, perf.fps); },
 };
 function syncPerf() { perf.strokeCount = painter.strokeCount; perf.preset = painter.preset; perf.quality = painter.q; perf.gBuffer = painter.gBufferSize; }
@@ -124,8 +126,8 @@ if (testMode || reviewMode) painter.adaptive = false;
   lookBehind: (on: boolean) => { game.player.wantBack = on; },
   /** Turn the night's own events on, and have one now. */
   haunted: (on: boolean) => { HORROR.dread = on ? 1 : 0; },
-  fright: (kind?: Fright | 'behind') => kind === 'behind' ? game.dread.standBehind() : game.dread.fright(true, kind),
-  dread: () => { const d = game.dread, f = d.figure; return { kind: d.kind, last: d.last, count: { ...d.count }, light: d.light, lamps: d.lamps, figure: f && { x: f.x, z: f.z, yaw: f.yaw }, back: game.player.back }; },
+  fright: (kind?: Fright) => game.dread.fright(kind),
+  dread: () => { const d = game.dread; return { last: d.last, count: { ...d.count }, light: d.light, back: game.player.back }; },
 };
 
 // ---- UI wiring -------------------------------------------------------------------------

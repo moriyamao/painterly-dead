@@ -178,7 +178,11 @@ export class UI {
     if (talk?.asking) this.set('reply', talk.picked, (v) => { [...$('talkReplies').children].forEach((b, i) => b.classList.toggle('picked', i === v)); });
     const hold = Math.round(Math.min(1, g.holdFrac) * 50) * 2;
     this.set('hold', hold, (v) => { e.hold.classList.toggle('hidden', v <= 0); e.holdFill.style.width = v + '%'; });
-    this.set('msg', g.messageT > 0 && !g.talk ? g.message : '', (v) => { this.subtitle(v); });
+    this.set('msg', g.messageT > 0 && !g.talk ? g.message : '', (v) => { if (/^(Base|Pilot):/.test(v)) g.audio.radio(); this.subtitle(v); });
+    this.set('banner', g.banner?.name ?? '', (v) => {
+      const at = $('banner'); at.classList.toggle('on', !!v); if (!v) return;
+      const { act, name, when } = g.banner!; at.replaceChildren(...[act, name, when].map((s) => { const d = document.createElement('div'); d.textContent = s; return d; }));
+    });
     const cine = g.cinema;
     this.set('cine', cine.on ? 1 : 0, (v) => { $('cine').classList.toggle('hidden', !v); $('hud').classList.toggle('cut', !!v); if (v) $('cineSkip').textContent = document.body.classList.contains('touch') ? 'Skip' : 'Space  ·  skip'; });
     if (cine.on) {

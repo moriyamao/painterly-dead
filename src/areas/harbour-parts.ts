@@ -30,8 +30,8 @@ export function glow(parent: THREE.Object3D, m: THREE.Material, boxes: number[][
   return mesh;
 }
 /** Draw into a group of its own, for things that move or are switched on later. */
-export function inGroup(L: Level, x: number, z: number, draw: (k: Kit, g: THREE.Group) => void) {
-  const world = L.group, g = L.group = new THREE.Group(), k = new Kit(L);
+export function inGroup(L: Level, x: number, z: number, draw: (k: Kit, g: THREE.Group) => void, casts = true) {
+  const world = L.group, g = L.group = new THREE.Group(), k = new Kit(L, casts);
   draw(k, g); k.finish();
   L.group = world; g.position.set(x, 0, z); world.add(g);
   return g;

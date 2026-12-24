@@ -1,7 +1,7 @@
 import type { Actor, Shot, Stage } from './cutscene';
 import { Person } from './people';
 import { CITY, DEPOT, HARBOUR } from './floors';
-import { HARBOUR_AT } from './areas/spots';
+import { CITY_AT, HARBOUR_AT } from './areas/spots';
 import { BIG, BIGGER } from './story';
 
 const N = 0, S = Math.PI, E = Math.PI / 2, W = -Math.PI / 2;   // facing +z, -z, +x and -x
@@ -18,6 +18,17 @@ let hurt: Actor, sick: Actor, last: Actor, extra: Actor[] = [];
  * The scenes, by the step they come before, plus the opening. Extras are the game's own people in other colours.
  * Nothing in here changes the run.
  */
+type Seat = [x: number, y: number, z: number, yaw: number, turn: number, pitch: number, bank: number];
+/** A smooth way through points, each with its time first. It never stops at one. */
+function glide(keys: number[][]) {
+  const slope = (i: number, c: number) => { const a = keys[Math.max(0, i - 1)], b = keys[Math.min(keys.length - 1, i + 1)]; return i === 0 || i === keys.length - 1 || (keys[i][c] === b[c]) ? 0 : (b[c] - a[c]) / (b[0] - a[0]); };
+  return (t: number): Seat => {
+    let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
+    const a = keys[i], b = keys[i + 1], h = b[0] - a[0], u = Math.max(0, Math.min(1, (t - a[0]) / h)), v = u * u, w = v * u;
+    return [1, 2, 3, 4, 5, 6, 7].map((c) => (2 * w - 3 * v + 1) * a[c] + (w - 2 * v + u) * h * slope(i, c) + (3 * v - 2 * w) * b[c] + (w - v) * h * slope(i + 1, c)) as Seat;
+  };
+}
+
 export const SCENES: Record<string, Shot[]> = {
   opening: [
     { // An ordinary evening. One of them is not walking right.
@@ -107,17 +118,9 @@ export const SCENES: Record<string, Shot[]> = {
         if (s.cue(4.5)) s.g.say('Base: "Sergeant, somebody at Marrow Court was still on the radio this morning. Get them out."', 5);
       },
     },
-    { // Low between the towers. The hotel is burning, close enough to feel.
-      secs: 8.5, place: CITY, night: 0, light: 1.5, from: [141, 58, 118], look: [160, 50, 60], fov: 70,
-      fly: (t) => [141 + Math.sin(t * 0.7) * 0.8, 60 - t * 2.6, 116 - t * 12.4, Math.PI / 2, 0.5 - t * 0.06, -0.2 - t * 0.02, -0.04 + 0.05 * Math.sin(t * 1.1)],
-      tick: (s) => {
-        if (s.cue(3.4)) { s.sound('bang', 150, 54, 1); s.shake(0.8); }
-        if (s.cue(4.4)) s.g.say('Pilot: "I can put you down in the park. That\'s as close as I can get."', 3.8);
-      },
-    },
     { // One goes down right in front of them.
-      secs: 7.6, place: CITY, night: 0, light: 1.5, from: [133, 46, 14], look: [121, 40, -63], fov: 74,
-      fly: (t) => { const away = Math.max(0, t - 4.6); return [134 + away * away * 1.1, 47 + Math.sin(t * 1.1) * 0.6 + away * 1.6, 13 - Math.min(t, 4.6) * 1.1 + away * 2, Math.PI, 0.2 - away * 0.1, -0.04 - t * 0.045, 0.03 * Math.sin(t * 1.6) - Math.min(0.24, away * 0.12)]; },
+      secs: 7.6, place: CITY, night: 0, light: 1.5, from: [138, 44, 0], look: [121, 40, -63], fov: 68,
+      fly: (t) => { const away = Math.max(0, t - 4.6); return [139 + away * away * 1.1, 46 + Math.sin(t * 1.1) * 0.6 + away * 1.6, -3 - Math.min(t, 4.6) * 1.1 + away * 3, Math.PI, 0.3 - away * 0.1, 0.12 - t * 0.075, 0.03 * Math.sin(t * 1.6) - Math.min(0.24, away * 0.12)]; },
       tick: (s) => {
         if (s.cue(0.3)) s.g.city.bringDown('north');
         if (s.cue(1)) s.g.say('Pilot: "Look at that. Oh God. Look at that."', 2.8);
@@ -125,22 +128,21 @@ export const SCENES: Record<string, Shot[]> = {
       },
       end: (s) => s.g.city.set('north', true),
     },
-    { // Down onto the grass.
-      secs: 9, place: CITY, night: 0, light: 1.5, fadeOut: 0.5, from: [163, 40, -6], look: [163, 20, 40], fov: 72,
-      fly: (t) => { const u = Math.min(1, t / 7.6), k = 1 - (1 - u) ** 2.2; return [163 + Math.sin(t) * 0.5 * (1 - u), 41 - 39.95 * k, -6 + Math.cos(t * 0.8) * 0.6 * (1 - u), 0, -0.1 + 0.25 * Math.sin(t * 0.35), -0.5 + 0.42 * u, 0.04 * Math.sin(t * 1.3) * (1 - u)]; },
+    { // Past the burning hotel, round over the park and down onto the grass, out of the seat and away. No cut: the game goes on from here.
+      secs: 19, place: CITY, night: 0, light: 1.5, from: [141, 50, 20], look: [163, 20, 40], fov: 72,
+      fly: glide([[0, 141, 50, 20, 0.25, 0.25, -0.1, 0.04], [3.5, 156, 45, 21, 0.08, 0.05, -0.14, 0.03], [7, 168, 37, 12, -0.12, -0.1, -0.3, -0.05], [10, 166, 25, 0, -0.05, -0.05, -0.42, -0.04], [13, 163, 8, -6, 0, 0, -0.35, 0], [15.2, 163, 1.05, -6, 0, 0, -0.08, 0], [19, 163, 1.05, -6, 0, 0, 0, 0]]),
+      step: { at: 15.9, secs: 3.1, to: CITY_AT.arrive, face: -Math.PI / 2 },
       tick: (s, t) => {
-        if (t > 3.4 && t < 8.4) for (let i = 0; i < 2; i++) { const a = Math.random() * 6.3, r = 4 + Math.random() * 4, q = s.at(163 + Math.cos(a) * r, -6 + Math.sin(a) * r); s.g.vfx.cloud(q.x, 0.2, q.z, 1, 0.5, 0.1); }
-        if (s.cue(1.2)) s.g.say('Pilot: "I see a few of them on 28th. Stay off the main road if you can."', 3.6);
-        if (s.cue(7.5)) { s.shake(0.55); s.g.audio.thud(); }
-        if (s.cue(7.7)) s.g.say('Pilot: "Go! Go!"', 1.6);
+        if (t > 9 && t < 18.5) for (let i = 0; i < 2; i++) { const a = Math.random() * 6.3, r = 4 + Math.random() * 4, q = s.at(163 + Math.cos(a) * r, -6 + Math.sin(a) * r); s.g.vfx.dust(q.x, 0.3, q.z, 1); }
+        if (s.cue(0.8)) s.g.say('Pilot: "I can put you down in the park. That\'s as close as I can get."', 3.8);
+        if (s.cue(3.6)) { s.sound('boom', 163, 45, 1.6); s.sound('glass', 163, 45, 1); s.shake(0.7); }
+        if (s.cue(8.2)) s.g.say('Pilot: "I see a few of them on 28th. Stay off the main road if you can."', 3.8);
+        if (s.cue(15.2)) { s.shake(0.5); s.g.audio.thud(); }
+        if (s.cue(15.5)) s.g.say('Pilot: "Go! Go!"', 1.8);
+        if (s.cue(16.5)) s.g.audio.step(true, 'grass'); for (const c of [17.3, 17.8, 18.3, 18.7]) if (s.cue(c)) s.g.audio.step(false, 'grass');
       },
       end: (s) => { s.g.city.set('north', true); s.g.level.city.heli.legs.visible = false; },
     },
-  ],
-
-  /** On foot from here. */
-  fuel: [
-    { secs: 3.8, place: 0, night: 0, fadeIn: 2.2, from: [-10, 0.7, 20], to: [-10, 1.65, 20], look: [-4, 0.9, 20], lookTo: [0, 1.65, 20], fov: 72, title: { act: 'Act 1', name: 'Blackout', when: 'Thursday, 10:40 pm' }, titleAt: 0 },
   ],
 
   climb: [

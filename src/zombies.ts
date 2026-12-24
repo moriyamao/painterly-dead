@@ -3,7 +3,7 @@ import { mat, uniqueMat, boxGeo, markEnemy, mulberry32 } from './materials';
 import type { Game } from './game';
 import type { Pt } from './nav';
 import { rayBox } from './physics';
-import { bring, floorAt, heightAt, warp } from './floors';
+import { across, bring, floorAt, heightAt, warp } from './floors';
 import { Person, type PersonId } from './people';
 import { KINDS } from './monsters/kind';
 import { topple, type Limb } from './monsters/quad';
@@ -218,10 +218,10 @@ export class ZombieBatch {
     for (const mesh of this.meshes) mesh.count = 0;
     for (const p of turning) if (p.undead && p.settle(eye)) this.draw(p.parts, p.tones, false);
     for (const z of zombies) {
-      const far = floorAt(z.x, z.z) !== floorAt(eye.x, eye.z), by = bring(eye, z);
-      if (far && !by.y) continue;   // another storey, out of sight
+      const far = floorAt(z.x, z.z) !== floorAt(eye.x, eye.z), by = bring(eye, z), over = far ? across(eye, z) : 0;
+      if (far && !by.y && !(over && Math.abs(z.x + over - eye.x) < 75)) continue;   // another storey, out of sight
       if (z.hidden) continue;
-      z.group.position.set(z.x + z.offX + by.x, z.sink + heightAt(z.x, z.z) + by.y, z.z + z.offZ + by.z);
+      z.group.position.set(z.x + z.offX + by.x + over, z.sink + heightAt(z.x, z.z) + by.y, z.z + z.offZ + by.z);
       z.group.updateMatrixWorld();
       const angry = z.state === 'telegraph' || z.state === 'charge' || (z.state === 'attack' && z.windingUp) || z.state === 'scream' || z.state === 'swing' || z.state === 'slam' || FURY.has(z.state);
       this.draw(z.parts, z.tones, angry, z.exposed);

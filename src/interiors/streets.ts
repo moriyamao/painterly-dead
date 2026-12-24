@@ -456,11 +456,8 @@ function groups(L: Level) {
   k.box(28.6, 1.3, 2.5, 2.44, 0.07, 1.44, 0x22302a, 'grunge'); k.box(28.6, 1.12, 2.5, 2.44, 0.08, 1.44, 0x3a5344, 'grunge'); for (const x of [27.9, 28.6, 29.3]) k.box(x, 0.1, 1.79, 0.09, 1.0, 0.04, 0x263a30); for (const s of [-1, 1]) k.box(28.6 + s * 1.215, 0.72, 2.5, 0.05, 0.16, 0.9, SOOT);
   // Hedges: under the two front windows, along the lot, behind the station and down the park boundary.
   hedge(L, 1.05, 1.8, 9.2, 14.8, 0.78); hedge(L, 1.05, 1.8, 25.2, 30.8, 0.78);
-  hedge(L, 30.3, 31.1, -23, -13, 0.95); hedge(L, -2.9, -2.1, -23.5, -15, 0.95); hedge(L, 77.9, 78.9, -6, 17, 1.35); hedge(L, 77.9, 78.9, 23, 40, 1.35);
+  hedge(L, 30.3, 31.1, -23, -13, 0.95); hedge(L, -2.9, -2.1, -23.5, -15, 0.95); hedge(L, 77.9, 78.9, -6, 16.5, 1.35); hedge(L, 77.9, 78.9, 25.5, 40, 1.35);
   hedge(L, -38.8, -37.9, -4, 13, 1.35);
-  // Chained gate where the park walk meets the fence.
-  for (const s of [-1, 1]) { k.box(78.9, 0, 20 + s * 1.15, 0.24, 2.75, 0.24, STONE_DARK, 'grunge'); k.box(78.93, 0.1, 20 + s * 0.52, 0.1, 2.3, 0.94, 0x3b4246, 'grunge'); for (const o of [-0.3, 0, 0.3]) k.box(78.87, 0.2, 20 + s * 0.52 + o, 0.06, 2.1, 0.06, STEEL); }
-  k.box(78.84, 1.15, 20, 0.06, 0.09, 0.8, BRASS);
 }
 
 // ---- grass and pond ------------------------------------------------------------

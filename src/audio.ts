@@ -161,6 +161,26 @@ function* strike(layers: Layer[], seed: number, opts: { room?: number; level?: n
   return yield* finish(out, opts.fadeIn ?? 0.0005, 0.012, opts.room ?? 0, opts.level);
 }
 
+/** A long quiet bed: a fire close by (roar, and wood that cracks), or a burning city (wind between towers, and a rumble far off). */
+function* bed(seed: number, seconds: number, kind: 'fire' | 'city'): Render {
+  const rnd = dice(seed), n = Math.floor(seconds * RATE), out = new Float32Array(n), fire = kind === 'fire';
+  let low = 0, mid = 0, a = 0, b = 0, pop = 0, tone = 0, f = 0, swell = 0.7, to = 0.7;
+  for (let i = 0; i < n; i++) {
+    if (i % 1024 === 1023) yield;
+    if (i % 2400 === 0) to = 0.45 + rnd() * 0.55;
+    swell += (to - swell) * (fire ? 0.0009 : 0.00012);
+    const x = rnd() * 2 - 1; low += (x - low) * (fire ? 0.05 : 0.012); mid += (x - mid) * (fire ? 0.28 : 0.09);
+    if (fire && rnd() < 11 / RATE) { pop = 0.25 + rnd() * 0.9; f = (900 + rnd() * 2600) / RATE; }
+    pop *= 0.9945; tone += f;
+    // Wind: noise through a peak that wanders.
+    const w = fire ? 0 : 2 * Math.PI * (260 + 190 * Math.sin(i / n * 12.566) + 90 * Math.sin(i / n * 31.4)) / RATE;
+    if (!fire) { a += w * b; b += w * (x * 0.12 - a - 0.14 * b); }
+    out[i] = fire ? low * 2.4 * swell + (mid - low) * 0.5 * swell + (x * 0.6 + Math.sin(tone * 6.283)) * pop * 0.5 : low * 5 * swell + a * 1.3 * swell;
+  }
+  yield;
+  return yield* finish(out, 0.01, 0.01, 0, fire ? 0.16 : 0.12);
+}
+
 // Mouth shapes, before scaling to the size of the throat.
 const MM = [360, 900, 2200], UH = [560, 1050, 2350], AH = [760, 1180, 2500], OH = [500, 830, 2350], EH = [610, 1720, 2550], AE = [820, 1650, 2700], EE = [420, 2100, 2950];
 const size = { walker: 0.94, runner: 1.2, brute: 0.74, boss: 0.6, screamer: 1.28, hulk: 0.56, person: 1.02, listener: 1.12, bilge: 0.68, drowned: 0.84, dog: 1.35 };
@@ -311,12 +331,35 @@ const recipes: Record<string, ((seed: number) => Render)[]> = {
   'step.claw': hits(3, r => [{ dur: 0.012, gain: 1, noise: [r(3000, 3700), 2400] }, { at: 0.006, dur: 0.05, gain: 0.8, noise: [r(800, 1000), 480], q: 1.4 }, { at: 0.07, dur: 0.012, gain: 0.7, noise: [r(2800, 3500), 2200] }, { at: 0.075, dur: 0.05, gain: 0.6, noise: [r(700, 900), 420], q: 1.4 }]),
   'step.palm': hits(3, r => [{ dur: 0.05, gain: 0.9, noise: [r(1000, 1250), 520], q: 1.2 }, { dur: 0.07, gain: 0.7, tone: [r(130, 150), 72] }, { at: 0.05, dur: 0.07, gain: 0.35, noise: [2400, 3000], q: 2, grit: 0.8 }]),
   'step.wet': hits(3, r => [{ dur: 0.15, gain: 0.7, tone: [r(96, 110), 46] }, { dur: 0.1, gain: 0.9, noise: [r(460, 560), 200] }, { at: 0.04, dur: 0.18, gain: 0.8, noise: [r(1400, 1800), 520], q: 2.6, grit: 1 }], { tail: 0.03 }),
-  /** Words, nearly. Nobody is there to say them. */
-  whisper: takes('person', 4, r => ({ dur: r(1.3, 1.7), pitch: [150, 160, 140], amp: [0, 0.7, 0.15, 0.9, 0.3, 0.05, 1, 0.4, 0.75, 0], vowels: [EE, UH, AH, EH, OH, EE, UH], breath: [1.5, 1.8, 1.4, 1.9, 1.5], voiced: [0, 0.02, 0, 0], rough: 0.02, fry: [0], wet: [2], drive: 1.5, body: 0.04 })),
+  // ---- the soldier's own things ----
+  casing: hits(5, r => { const f = r(3400, 4700); return [0, r(0.11, 0.15), r(0.21, 0.25), r(0.28, 0.32)].flatMap((at, i) => [{ at, dur: 0.06 - i * 0.008, gain: 0.7 / (i + 1), tone: [f * (1 + i * 0.03), f * 0.98] as [number, number] }, { at, dur: 0.012, gain: 0.5 / (i + 1), noise: [5200, 3800] as [number, number] }]); }),
+  'rifle.tail': hits(3, r => [{ dur: 0.9, gain: 1, noise: [r(900, 1200), 170], q: 0.5, attack: 0.02 }, { at: 0.16, dur: 0.6, gain: 0.45, noise: [r(600, 800), 200], q: 0.6, attack: 0.08 }, { at: 0.36, dur: 0.6, gain: 0.25, noise: [r(500, 640), 160], q: 0.6, attack: 0.1 }], { room: 0.16, tail: 0.25, level: 0.13 }),
+  'mag.out': hits(3, r => [{ dur: 0.02, gain: 1, noise: [r(2600, 3200), 1800], q: 2 }, { at: 0.03, dur: 0.16, gain: 0.5, noise: [r(1300, 1700), 2600], q: 1.6, attack: 0.4, grit: 0.6 }, { at: 0.17, dur: 0.03, gain: 0.5, tone: [r(420, 520), 240] }]),
+  'mag.in': hits(3, r => [{ dur: 0.09, gain: 0.5, noise: [1500, 2600], q: 1.5, attack: 0.5, grit: 0.5 }, { at: 0.1, dur: 0.025, gain: 1.3, noise: [r(1900, 2300), 1100], q: 1.6 }, { at: 0.1, dur: 0.07, gain: 0.9, tone: [r(230, 280), 110] }]),
+  bolt: hits(3, r => [{ dur: 0.09, gain: 0.7, noise: [r(1700, 2100), 3000], q: 2, attack: 0.3, grit: 0.4 }, { at: 0.11, dur: 0.02, gain: 1.3, noise: [r(2800, 3400), 1500], q: 1.5 }, { at: 0.115, dur: 0.06, gain: 0.7, tone: [r(360, 430), 180] }]),
+  sling: hits(3, r => [{ dur: 0.2, gain: 0.6, noise: [r(1100, 1500), 2300], attack: 0.4, grit: 0.8 }, { at: 0.13, dur: 0.02, gain: 0.8, noise: [r(2500, 3300), 1800], q: 2.5 }, { at: 0.2, dur: 0.05, gain: 0.7, tone: [r(260, 320), 150] }]),
+  draw: hits(2, r => [{ dur: 0.24, gain: 0.7, noise: [r(2600, 3100), 6200], q: 3, attack: 0.5 }, { at: 0.2, dur: 0.3, gain: 0.35, tone: [r(3900, 4300), 3800] }]),
+  wrap: hits(3, r => [{ dur: 0.34, gain: 1, noise: [r(2100, 2600), 1300], q: 1, attack: 0.3, grit: 1 }, { at: 0.5, dur: 0.22, gain: 0.7, noise: [1500, 2300], q: 1, attack: 0.5, grit: 0.9 }, { at: 0.85, dur: 0.24, gain: 0.7, noise: [1400, 2200], q: 1, attack: 0.5, grit: 0.9 }]),
+  zip: hits(2, r => [{ dur: 0.45, gain: 1, noise: [r(1700, 2000), 4300], q: 2.4, attack: 0.2, grit: 1 }, { at: 0.5, dur: 0.06, gain: 0.8, noise: [900, 500] }]),
+  boom: hits(2, r => [{ dur: 0.02, gain: 1.6, noise: [3800, 2200] }, { dur: 1.5, gain: 1.8, tone: [r(74, 84), 24] }, { dur: 0.9, gain: 2, noise: [r(800, 1000), 90], q: 0.5 }, { at: 0.12, dur: 1.8, gain: 0.6, noise: [420, 120], q: 0.5, attack: 0.08 }, { at: 0.35, dur: 1.1, gain: 0.5, noise: [r(2200, 2700), 1100], q: 1.4, attack: 0.2, grit: 1 }], { room: 0.14, tail: 0.3 }),
+  /** Somebody lets go of a button on the other end. */
+  radio: hits(3, r => [{ dur: 0.09, gain: 1, noise: [r(1700, 2100), 1500], q: 1.1 }, { at: 0.02, dur: 0.05, gain: 0.4, tone: [1180, 1180] }, { at: 0.09, dur: 0.16, gain: 0.45, noise: [2300, 1900], q: 1.4, grit: 0.8 }], { level: 0.12 }),
+  // ---- the city, a few streets away ----
+  shots: hits(4, r => { const gap = r(0.085, 0.12), n = 3 + Math.floor(r(0, 3)); return Array.from({ length: n }, (_, i) => [{ at: i * gap, dur: 0.05, gain: 0.9, noise: [r(1100, 1500), 500] as [number, number] }, { at: i * gap, dur: 0.24, gain: 0.7, noise: [r(420, 560), 130] as [number, number], q: 0.6 }]).flat().concat([{ at: n * gap, dur: 0.9, gain: 0.35, noise: [330, 110], q: 0.6 }]); }, { room: 0.2, tail: 0.3 }),
+  glass: hits(3, r => [{ dur: 0.02, gain: 1.2, noise: [5200, 3000] }, ...Array.from({ length: 13 }, (_, i) => ({ at: 0.03 + i * r(0.035, 0.07), dur: r(0.05, 0.13), gain: 0.6 * (1 - i / 16), tone: [r(2300, 5600), r(2200, 5200)] as [number, number] })), { at: 0.05, dur: 0.6, gain: 0.5, noise: [6200, 3600], q: 1.2, grit: 1 }], { room: 0.12, tail: 0.2 }),
+  /** Steel that is carrying more than it was built for. */
+  groan: hits(3, r => { const f = r(62, 88); return [{ dur: 2.6, gain: 1, tone: [f, f * r(0.72, 0.85)], attack: 0.45, grit: 0.5 }, { at: 0.2, dur: 2.2, gain: 0.55, tone: [f * 2.76, f * 2.2], attack: 0.5, grit: 0.8 }, { at: 0.5, dur: 1.6, gain: 0.35, tone: [f * 5.4, f * 4.1], attack: 0.5, grit: 1 }, { at: 1.1, dur: 1.2, gain: 0.4, noise: [700, 260], q: 2.4, attack: 0.3, grit: 1 }]; }, { room: 0.2, tail: 0.4 }),
+  alarm: hits(1, () => Array.from({ length: 12 }, (_, i) => ({ at: i * 0.34, dur: 0.3, gain: 0.5, tone: (i % 2 ? [740, 735] : [960, 955]) as [number, number], attack: 0.04 })), { room: 0.2, tail: 0.3 }),
+  siren: hits(1, () => Array.from({ length: 6 }, (_, i) => ({ at: i * 1.3, dur: 1.32, gain: 0.6, tone: (i % 2 ? [1040, 610] : [610, 1040]) as [number, number], attack: 0.5 })), { room: 0.2, tail: 0.5 }),
+  // ---- boots ----
+  'step.stone': hits(5, r => [{ dur: 0.018, gain: 1, noise: [r(1500, 2100), 900], q: 1 }, { dur: 0.08, gain: 0.8, tone: [r(110, 140), 58] }, { at: 0.05, dur: 0.05, gain: 0.35, noise: [r(2300, 3000), 1600], q: 1.2, grit: 0.7 }]),
+  'step.grass': hits(5, r => [{ dur: 0.13, gain: 0.9, noise: [r(2500, 3300), 1400], q: 0.8, attack: 0.25, grit: 0.9 }, { dur: 0.09, gain: 0.7, tone: [r(80, 96), 46] }]),
+  'step.tile': hits(5, r => [{ dur: 0.012, gain: 1, noise: [r(2600, 3300), 1700], q: 1.4 }, { dur: 0.06, gain: 0.8, tone: [r(170, 210), 88] }, { at: 0.045, dur: 0.02, gain: 0.4, noise: [3600, 2400], q: 1.6 }], { room: 0.08, tail: 0.1 }),
+  // ---- things that never stop ----
+  'loop.fire': [(seed) => bed(seed, 7, 'fire')],
+  'loop.city': [(seed) => bed(seed, 11, 'city')],
   /** A door that somebody opens slowly, so as not to be heard. */
   creak: hits(3, r => { const f = r(250, 330); let at = 0; return Array.from({ length: 22 }, (_, i) => { at += r(0.035, 0.05) + 0.03 * Math.sin(i / 21 * Math.PI); const k = f * (1 + i * 0.022 + r(-0.02, 0.02)); return [{ at, dur: 0.05, gain: 0.55, tone: [k, k * 0.985] as [number, number] }, { at, dur: 0.035, gain: 0.5, noise: [k * 5, k * 4.4] as [number, number], q: 6 }]; }).flat(); }, { level: 0.2, room: 0.25, tail: 0.3 }),
-  /** A lamp on its way out. */
-  buzz: hits(2, r => [0, 0.16, 0.3, 0.62, 0.7].map(at => ({ at, dur: r(0.07, 0.15), gain: 0.7, tone: [120, 119] as [number, number] })).concat([0, 0.17, 0.31, 0.63].map(at => ({ at, dur: r(0.04, 0.09), gain: 0.5, noise: [r(3600, 5200), 4000] as [number, number], q: 3, grit: 0.8 })) as never[]), { level: 0.14, tail: 0.02 }),
   /** A joint giving way. */
   crack: hits(4, r => [{ dur: 0.012, gain: 1.6, noise: [r(2300, 3300), 1700], q: 2 }, { at: r(0.02, 0.035), dur: 0.016, gain: 1.1, noise: [r(1500, 2100), 1200], q: 2.4 }, { at: r(0.05, 0.075), dur: 0.02, gain: 0.8, noise: [r(1900, 2600), 1300], q: 2.4 }, { dur: 0.05, gain: 0.6, tone: [r(230, 300), 120] }], { level: 0.18 }),
 };
@@ -372,7 +415,7 @@ function hurry(name: string): AudioBuffer[] | undefined {
  * They lie over the rendered sounds, never in place of them, so the game is whole while they load or if they never do.
  */
 export const RECORDED: Record<string, number> = { breath: 6, crack: 4, laugh: 3, roar: 3, growl: 3, scream: 5, moan: 3, gate: 1, crows: 1, low: 4, sting: 4, wail: 2, puke: 1, stomp: 1, slime: 1, chomp: 1 };
-const LOOPS: [string, string, number][] = [['rec.loop-condo', 'condo', 0.5], ['rec.loop-drip', 'condo', 0.3], ['rec.loop-street', 'street', 0.42], ['rec.loop-depot', 'depot', 0.4], ['rec.loop-deep', 'deep', 0.7]];
+const LOOPS: [string, string, number][] = [['rec.loop-condo', 'condo', 0.5], ['rec.loop-drip', 'condo', 0.3], ['rec.loop-street', 'street', 0.42], ['rec.loop-depot', 'depot', 0.4], ['rec.loop-deep', 'deep', 0.7], ['loop.city', 'city', 0.55], ['loop.fire', 'fire', 1]];
 /** What lies under which sound: its name, share of the gain, how often, and its rate. */
 const UNDER: Record<string, [string, number, number, number?]> = {
   'hulk.roar': ['rec.roar', 0.6, 1, 0.68], 'hulk.charge': ['rec.growl', 0.5, 1, 0.7], 'hulk.death': ['rec.roar', 0.7, 1, 0.5], 'boss.roar': ['rec.roar', 0.5, 1, 0.85], 'boss.charge': ['rec.growl', 0.45, 1, 0.85],
@@ -387,7 +430,7 @@ async function fetchRecordings(c: AudioContext) {
   const get = async (file: string, name: string) => {
     try { const r = await fetch(`sfx/${file}.mp3`); if (!r.ok) return; const b = await c.decodeAudioData(await r.arrayBuffer()); bank.set(name, [...(bank.get(name) ?? []), b]); } catch { /* the game does without it */ }
   };
-  for (const [name] of LOOPS) await get(name.slice(4), name);
+  for (const [name] of LOOPS) if (name.startsWith('rec.')) await get(name.slice(4), name);
   for (const [name, n] of Object.entries(RECORDED)) for (let i = 1; i <= n; i++) await get(`${name}-${i}`, 'rec.' + name);
 }
 
@@ -567,9 +610,9 @@ export class AudioSys {
     o.start(t); o.stop(t + dur + 0.02);
   }
 
-  gunshot() { this.shoot(); }
+  gunshot() { this.shoot(); this.own('casing', 0.16, 0.42 + Math.random() * 0.1); if (this.at === 'city') this.own('rifle.tail', 0.35, 0.05); }
   /** Shorter and sharper than the pistol: it comes three at a time. */
-  rifle() { this.shoot(0.85, 3600, 150, 0.6, 1.1); this.placeholderBurst(0.04, 2600, 0.35, 'highpass', 0.8); }
+  rifle() { this.shoot(0.85, 3600, 150, 0.6, 1.1); this.placeholderBurst(0.04, 2600, 0.35, 'highpass', 0.8); this.own('rifle.tail', this.at === 'city' ? 0.5 : 0.25, 0.04, 0.95 + Math.random() * 0.1); this.own('casing', 0.14, 0.38 + Math.random() * 0.2); }
   /** Somebody else's pistol: smaller than the player's, and placed in the room. */
   pop(x: number, z: number) { const g = this.spatial(x, z, 0.8); if (g) { this.placeholderBurst(0.16, 1900, 0.8, 'lowpass', 1, g, 260); this.placeholderTone(170, 60, 0.1, 0.45, 'square', g); } }
   /** Two rubber bands let go. */
@@ -611,7 +654,6 @@ export class AudioSys {
     this.shotBody.gain.cancelScheduledValues(t).setValueAtTime(body, t).exponentialRampToValueAtTime(0.001, t + 0.18 * long).linearRampToValueAtTime(0, t + 0.2 * long);
   }
   click() { this.placeholderBurst(0.04, 2500, 0.25, 'highpass'); }
-  reload() { this.placeholderBurst(0.05, 1800, 0.2, 'bandpass', 3); this.placeholderTone(700, 500, 0.04, 0.08, 'square', undefined, 0.25); }
   swing() { this.placeholderBurst(0.22, 500, 0.25, 'bandpass', 1.2, undefined, 1800); }
   thud() { this.placeholderTone(110, 45, 0.16, 0.6); this.placeholderBurst(0.09, 700, 0.3); }
   /** Trousers snapping through the air, then the sole: a low thump with a slap on it. */
@@ -646,9 +688,8 @@ export class AudioSys {
   axeHit() { this.placeholderTone(120, 42, 0.2, 0.75); this.placeholderBurst(0.06, 1900, 0.5, 'bandpass', 1.4); this.placeholderBurst(0.14, 620, 0.45, 'lowpass', 1, undefined, 180, 0.02); }
   /** Two dull clicks, close together. */
   snap() { this.placeholderBurst(0.03, 900, 0.32, 'bandpass', 2.2); this.placeholderTone(190, 80, 0.06, 0.25, 'square'); this.placeholderBurst(0.035, 1300, 0.26, 'bandpass', 2.4, undefined, undefined, 0.045); }
-  step(sprint: boolean, outdoors = false) {
-    this.placeholderBurst(outdoors ? 0.13 : 0.07, (sprint ? 420 : 300) * (outdoors ? 2 : 1), sprint ? 0.16 : 0.1);
-  }
+  /** A boot on what is under it. */
+  step(sprint: boolean, on: 'stone' | 'grass' | 'tile' = 'tile', quiet = false) { this.own('step.' + on, quiet ? 0.12 : sprint ? 0.42 : 0.27, 0, sprint ? 1.06 : 0.97); }
   pickup() { this.placeholderTone(520, 780, 0.09, 0.14, 'triangle'); this.placeholderTone(780, 1040, 0.12, 0.12, 'triangle', undefined, 0.08); }
   hurt() { this.placeholderTone(210, 90, 0.22, 0.35, 'sawtooth'); this.placeholderBurst(0.12, 900, 0.2); }
   door(x: number, z: number) { const g = this.spatial(x, z, 0.5); if (g) { this.placeholderTone(180, 320, 0.28, 0.12, 'sawtooth', g); this.placeholderBurst(0.1, 400, 0.25, 'lowpass', 1, g); } }
@@ -790,12 +831,20 @@ export class AudioSys {
   panting() { for (let i = 0; i < 3; i++) this.play('rec.breath', this.lx, this.lz, { gain: 0.42 - i * 0.09, at: 0.5 + i * 1.25, clear: true, rate: 1.06 }); }
   /** The sound of where you are. One place fades into the next. */
   setPlace(place: string) { this.at = place; }
+  /** How much of the nearest fire can be heard, 0 to 1. */
+  heat = 0;
+  /** One of the player's own things, at the ear. */
+  own(name: string, gain = 0.6, at = 0, rate = 1) { this.play(name, this.lx, this.lz, { gain, at, rate, clear: true, spare: 4 }); }
+  /** Old magazine out, new one in, and on the rifle the bolt. */
+  magazine(seconds: number, rifle: boolean) { const r = rifle ? 0.86 : 1.1; this.own('mag.out', 0.55, 0.12, r); this.own('mag.in', 0.7, seconds * 0.62, r); this.own('bolt', 0.6, seconds * 0.85, r); }
+  boom(x: number, z: number) { this.crash(x, z); this.play('boom', x, z, { gain: 2, max: 80, clear: true }); this.play('glass', x, z, { gain: 0.5, max: 40, at: 0.25, clear: true }); }
+  radio() { this.own('radio', 0.5); }
   private playLoops(c: AudioContext) {
     for (const [name, where, level] of LOOPS) {
       const buffer = bank.get(name)?.[0]; if (!buffer) continue;
-      let l = this.loops.get(name); const on = where === this.at;
+      let l = this.loops.get(name); const on = where === 'fire' ? this.heat > 0.02 : where === this.at;
       if (!l) { if (!on) continue; const gain = c.createGain(); gain.gain.value = 0; gain.connect(this.bed); this.loops.set(name, l = { gain, next: 0 }); }
-      l.gain.gain.setTargetAtTime(on ? level : 0, c.currentTime, 1.6);
+      l.gain.gain.setTargetAtTime(on ? where === 'fire' ? this.heat * 0.8 : level : 0, c.currentTime, where === 'fire' ? 0.5 : 1.6);
       if (!on || c.currentTime < l.next - 0.5) continue;
       // Each round begins as the last one fades, so there is never a seam.
       const fade = Math.min(2.5, buffer.duration * 0.12), t = Math.max(c.currentTime + 0.02, l.next), src = c.createBufferSource(), g = c.createGain(), end = t + buffer.duration;

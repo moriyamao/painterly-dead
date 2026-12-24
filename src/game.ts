@@ -207,32 +207,53 @@ export class Game {
   syncBodies() {
     const c = this.cinema;
     if (c.on) { this.batch.sync(c.stage.zombies, c.at, c.stage.people); this.crowd.sync(c.stage.people, c.at); return; }
-    const who = this.dread.figure;
-    this.batch.sync(who ? [...this.zombies, who] : this.zombies, this.player, this.people); this.crowd.sync(this.people, this.player, this.litter);
+    this.batch.sync(this.zombies, this.player, this.people); this.crowd.sync(this.people, this.player, this.litter);
   }
-  /** What a cutscene still needs of the world: fire, rain, dust and flickering lamps. */
+  /** What a cutscene still needs of the world: fire, rain, dust and lamps. */
   sceneTick(dt: number, clock: number, at: Pt) { this.vfx.update(dt, at.x, at.z, false); this.updateLights(dt, clock); this.audio.update(dt, 100, false); }
   /** Show the storey the camera is on. */
   lookFrom() { this.syncStorey(); }
   get night() { return this.dawn; }
   private ambient = new THREE.HemisphereLight(0x33405a, 0x14100c, DARK);
   /** The sky over a burning city is never quite dark. */
-  private get dim() { return this.storey === CITY ? 1.15 : DARK; }
+  private get dim() { return this.open ? 1.15 + (DARK - 1.15) * this.indoors : DARK; }
+  /** The street and the city: one place under one sky. `indoors` is how far the player is into the condo, 0 to 1. */
+  private get open() { return this.storey === 0 || this.storey === CITY; }
+  private indoors = 1;
+  /** The big title at the start of an act, over the game. */
+  banner: { act: string; name: string; when: string; t: number } | null = null;
   /** Film light: scenes have no torch, so they are lit a little brighter than the game. 1 is the game's own. */
-  sceneLight(k: number) { this.ambient.intensity = (k === 1 ? this.dim : 0.85) * k; if (outdoors(this.storey)) this.moon.intensity = (0.75 + 0.55 * this.dawn) * (1 + (k - 1) * 0.7); }
+  sceneLight(k: number, game = k === 1 ? 1 : 0) { this.ambient.intensity = 0.85 * k + (this.dim - 0.85 * k) * game; if (outdoors(this.storey)) this.moon.intensity = (0.75 + 0.55 * this.dawn) * (1 + (k - 1) * 0.7 * (1 - game)); }
 
   /** Show and light the storey the player is on. */
   private syncStorey() {
     const eye = this.cinema.on ? this.cinema.at : this.player, f = floorAt(eye.x, eye.z);
     if (f === this.storey) return;
+    this.indoors = f === CITY || (f === 0 && (this.storey === CITY || !inCondo(eye.x, eye.z))) ? 0 : 1;
     this.storey = f;
-    this.level.show(f);
+    this.level.show(f); this.overhead(f); if (f === CITY) this.player.camera.layers.disable(1); else this.player.camera.layers.enable(1);
     this.moon.intensity = outdoors(f) ? 0.75 + 0.55 * this.dawn : 0;       // no moonlight through the floors above
-    this.vfx.rainOn = outdoors(f) && f !== CITY;
-    this.scene.userData.far = f === CITY ? 330 : 0; this.setDawn(this.dawn); this.ambient.intensity = this.dim;
+    this.scene.userData.far = this.open ? 330 : 0; this.setDawn(this.dawn); this.ambient.intensity = this.dim;
     if (f !== CITY) this.city.leave();
     this.scene.userData.storey = f;
     for (const k of this.pickups) k.mesh.visible = !k.taken && floorAt(k.x, k.z) === f;
+  }
+
+  /** The moon stands over the part that is being walked. */
+  private overhead(f: number) {
+    const [x, r] = f === CITY ? [382, 118] : [20, 92], m = this.moon, c = m.shadow.camera;
+    m.position.set(x - 55, 90, -20); m.target.position.set(x, 0, 20); c.left = c.bottom = -r; c.right = c.top = r; c.updateProjectionMatrix();
+    this.scene.userData.moonOver = f === CITY ? 2 : f === 0 ? 1 : 0;
+  }
+  /** Air, sky and light over the street and the city, and how they change on the way indoors. */
+  private weather(dt: number) {
+    const eye = this.cinema.on ? this.cinema.at : this.player, at = STEPS[this.step]?.id;
+    this.vfx.rainOn = outdoors(this.storey) && this.storey !== CITY && (this.waveMode || this.storey === HARBOUR || this.step > MARROW) && at !== 'boss';
+    this.scene.userData.glow = this.open ? 0.95 - 0.5 * this.indoors : 0.45;
+    if (!this.open) return;
+    const want = this.storey === 0 && inCondo(eye.x, eye.z) ? 1 : 0; this.indoors += (want - this.indoors) * Math.min(1, dt * 2.2);
+    if (Math.abs(want - this.indoors) < 0.01) this.indoors = want;
+    this.setDawn(this.dawn); if (!this.cinema.on) this.ambient.intensity = this.dim;
   }
 
   setPhase(p: Phase) { this.phase = p; this.onPhase?.(p); }
@@ -425,19 +446,19 @@ export class Game {
     }
     if (p.weapon === 'm16') {
       if (p.reloadT > 0 || p.rifleMag >= weapons.m16.magazine || p.rifleReserve <= 0) return false;
-      p.burst = 0; p.reloadT = p.rifleTime; this.audio.reload();
+      p.burst = 0; p.reloadT = p.rifleTime; this.audio.magazine(p.rifleTime, true);
       return true;
     }
     if (p.weapon !== 'pistol' || p.reloadT > 0 || p.mag >= p.magSize || p.reserve <= 0) return false;
     p.reloadT = p.reloadTime;
-    this.audio.reload();
+    this.audio.magazine(p.reloadTime, false);
     return true;
   }
   switchWeapon(w: WeaponId) {
     const p = this.player;
     if (p.weapon === w || p.swingT > 0 || (w === 'shotgun' && !p.hasShotgun) || (w === 'axe' && !p.hasAxe) || (w === 'm16' && !p.soldier)) return;
     if (p.soldier ? w === 'pipe' : w === 'knife') return;
-    p.weapon = w; p.reloadT = 0; p.burst = 0;
+    p.weapon = w; p.reloadT = 0; p.burst = 0; this.audio.own(w === 'knife' ? 'draw' : 'sling', 0.4);
   }
   /** The next weapon that is owned, for the single swap button of touch and gamepad. */
   cycleWeapon() {
@@ -1049,15 +1070,16 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
   /** How far the night has gone: 0 is dark, 1 is first light. */
   setNight(t: number) { this.dawn = t; this.setDawn(t); }
   clearZombies() { for (const z of this.zombies) this.scene.remove(z.group); this.zombies.length = 0; this.asleep = []; this.waking = false; this.boss = null; }
+  private smog = new THREE.Color(0x1d1312); private ember = new THREE.Color(0xff9a6a);
   /** First light: the cold moon warms and the fog lifts a little. */
   private setDawn(t: number) {
     const fog = this.scene.fog as THREE.FogExp2;
     fog.color.setHex(0x0a0f1a).lerp(DAWN, t); fog.density = 0.017 - 0.004 * t;
-    const city = this.storey === CITY; smoky(city);
-    if (city) { fog.color.setHex(0x1d1312); fog.density = 0.0042; }
+    const out = this.open ? 1 - this.indoors : 0, night = 1 - t; smoky(out * (1 - 0.6 * t));
+    if (out) { fog.color.lerp(this.smog, out * night); fog.density += (0.0042 + 0.003 * t - fog.density) * out; }
     this.moon.color.setHex(0x8fa6d8).lerp(SUN, t);
     this.level.sky.emissive.setHex(0xffffff).lerp(ROSE, t); this.level.sky.emissiveIntensity = 0.55 + 1.5 * t;
-    if (city) { this.level.sky.emissive.setHex(0xff9a6a); this.level.sky.emissiveIntensity = 1; }
+    if (this.open) { this.level.sky.emissive.lerp(this.ember, night); this.level.sky.emissiveIntensity += 0.45 * night; }
     if (outdoors(this.storey)) this.moon.intensity = 0.75 + 0.55 * t;
   }
 
@@ -1334,28 +1356,22 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     }
   }
 
-  private lampsWere = 1;
   private updateLights(dt: number, t = this.time) {
-    waterTime.value = t;
-    if (this.storey === CITY) this.city.tick(dt, t, this.cinema.on ? this.cinema.at : this.player);
+    waterTime.value = t; this.weather(dt);
+    if (this.open && this.indoors < 1) this.city.tick(dt, t, this.cinema.on ? this.cinema.at : this.player);
     for (const e of this.level.emergency) {
-      const fl = this.powerOn ? 0.12 : (0.65 + 0.35 * Math.sin(t * 5 + e.phase)) * (Math.sin(t * 17.3 + e.phase * 3) > 0.9 ? 0.25 : 1);
-      const on = fl * this.dread.lamps;
+      const on = this.powerOn ? 0.12 : 0.72;   // steady: nothing in the building blinks
       e.light.intensity = e.base * on;
       e.mat.emissiveIntensity = 1.5 * on + 0.1;
     }
     for (const f of this.level.fires) {
-      const fl = 0.75 + 0.2 * Math.sin(t * 11 + f.phase) + 0.12 * Math.sin(t * 23.7 + f.phase * 2);
+      const fl = 0.8 + 0.05 * Math.sin(t * 2.3 + f.phase);
       f.light.intensity = 14 * fl;
       f.mat.emissiveIntensity = 2.2 * fl;
     }
-    const lamps = this.dread.lamps;
-    if (this.powerOn && this.powerT >= 2 && lamps !== this.lampsWere) for (const c of this.level.ceiling) { c.light.intensity = c.base * lamps; c.mat.emissiveIntensity = 1.6 * lamps; }
-    this.lampsWere = lamps;
     if (this.powerOn && this.powerT < 2) {
       this.powerT += dt;
-      const k = Math.min(1, this.powerT / 1.5);
-      const fl = k < 1 ? (Math.sin(this.powerT * 40) > 0 ? k : k * 0.3) : 1;
+      const fl = Math.min(1, this.powerT / 1.5);
       for (const c of this.level.ceiling) { c.light.intensity = c.base * fl; c.mat.emissiveIntensity = 1.6 * fl; }
     }
   }
@@ -1365,6 +1381,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     if (this.cinema.on) { this.cinema.update(dt); return; }
     if (this.acts.card) { this.wantFire = false; if ((this.acts.card.t -= dt) <= 0) this.acts.card = null; return; }
     for (const f of this.feed) f.t -= dt;
+    if (this.banner && (this.banner.t -= dt) <= 0) this.banner = null;
     if (this.feed.length && this.feed[0].t <= 0) this.feed.shift();
     if (this.bag) { this.wantFire = false; return; }
     if (this.note) { if (this.wantFire) { this.wantFire = false; this.note = null; } return; }
@@ -1399,7 +1416,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     p.update(dt, this.collidePlayer);
     if (p.weapon === 'shotgun' && cd > 0.59 && p.fireCd <= 0.59) this.audio.pump();
     this.syncStorey();
-    if (p.stepped) { this.audio.step(p.sprinting, !inCondo(p.x, p.z)); if (!p.crouching) this.emitNoise(p.x, p.z, p.sprinting ? 9 : 3.5); }
+    if (p.stepped) { this.audio.step(p.sprinting, this.level.under(p.x, p.z), p.crouching); if (!p.crouching) this.emitNoise(p.x, p.z, p.sprinting ? 9 : 3.5); }
     this.moves.update(dt);
     if (p.dead) return;
 
@@ -1453,7 +1470,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     if (this.killT > 0) this.killT -= dt;
     let chasing = 0;
     for (const z of zs) if (z.state === 'chase') chasing++;
-    this.audio.setPlace(this.boss ? 'deep' : floorAt(p.x, p.z) === DEPOT ? 'depot' : inCondo(p.x, p.z) ? 'condo' : 'street');
+    this.audio.setPlace(this.boss ? 'deep' : floorAt(p.x, p.z) === DEPOT ? 'depot' : inCondo(p.x, p.z) ? 'condo' : this.vfx.rainOn ? 'street' : 'city');
     this.audio.setListener(p.x, p.z, p.viewYaw);
     this.audio.update(dt, p.health, !p.dead, p.stamina, chasing);
     if (!p.dead && this.winT >= 0) { this.winT -= dt; if (this.winT < 0) this.setPhase('won'); }

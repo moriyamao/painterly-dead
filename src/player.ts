@@ -259,6 +259,7 @@ export class Player {
     if (this.stamina <= 0) this.exhausted = true;
     if (this.stamina > 20) this.exhausted = false;
     const crouching = this.crouching = !!k.KeyC && !this.auto && busy !== 'takedown';
+    if (this.raise > 0) this.raise = Math.max(0, this.raise - dt * 1.8);
     this.eye += ((crouching ? 1.1 : EYE) - this.eye) * (1 - Math.exp(-18 * dt));
     this.sprinting = !crouching && busy !== 'wrap' && wantSprint && this.moving && iz > 0 && !this.exhausted;
     this.stepped = false;
@@ -372,8 +373,11 @@ export class Player {
     }
     const inHand = axe ? this.hands.axe : shotgun ? this.vmShotgun : pistol ? this.vmPistol : rifle ? this.rifle.root : blade ? this.vmKnife : this.vmPipe;
     if (!axe) this.hands.dip(inHand);
+    if (this.raise > 0) inHand.position.y -= this.raise ** 2 * 0.7;
     if (this.back > 0) inHand.position.y -= Math.min(1, this.back * 2.2) * 0.75;
   }
+  /** 1 is out of sight. The hands come up by themselves. */
+  raise = 0;
   /** Everything goes down for a talk. */
   lowerHands() {
     this.hands.root.visible = true;

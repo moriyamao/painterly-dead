@@ -4,7 +4,7 @@ import { difficulty } from './progression';
 import { SHOTGUN, weapons, type WeaponId } from './player';
 import type { Person, PersonId } from './people';
 import { knownFlag, nameOf } from './talk';
-import { CITY, DEPOT, HARBOUR, OFFSET } from './floors';
+import { floorAt, CITY, DEPOT, HARBOUR, OFFSET } from './floors';
 import { CITY_AT, DEPOT_AT, HARBOUR_AT } from './areas/spots';
 import { GATE } from './rescue';
 import { HOLD, SIGNAL } from './acts';
@@ -66,7 +66,7 @@ export const STEPS: Step[] = [
   {
     id: 'court', act: 'The drop', checkpoint: true,
     text: () => 'Get to <b>Marrow Court</b>, at the end of 28th Street.',
-    target: g => g.pointAt(up(CITY, ...CITY_AT.court), 'Marrow Court'), done: g => { const q = up(CITY, ...CITY_AT.court); return Math.hypot(g.player.x - q.x, g.player.z - q.z) < 3; },
+    target: g => g.pointAt(up(CITY, ...CITY_AT.court), 'Marrow Court'), done: g => floorAt(g.player.x, g.player.z) === CITY && g.player.x < up(CITY, -0.4, 0).x,
   },
   { id: 'fuel', act: 'Blackout', checkpoint: true, text: g => g.fuelText(), target: g => g.fuelTarget(), done: g => g.powerOn },
   {

@@ -162,7 +162,7 @@ export class Moves {
     this.usingKit = kit;
     p.reloadT = 0;
     p.begin('wrap');
-    g.audio.cloth();
+    g.audio.cloth(); g.audio.own(kit ? 'zip' : 'wrap', 0.7, 0.12); if (kit) g.audio.own('wrap', 0.6, 0.9);
     return true;
   }
   takedown(z: Zombie): boolean {
@@ -358,7 +358,7 @@ export class Moves {
 
   private detonate(f: Flask) {
     const { g } = this, p = g.player, { x, y, z } = f;
-    g.audio.crash(x, z); g.emitNoise(x, z, GRENADE.noise, true);
+    g.audio.boom(x, z); g.emitNoise(x, z, GRENADE.noise, true);
     for (const k of g.people) k.startle(x, z);
     const by = bring(p, f), fx = x + by.x, fy = y + by.y, fz = z + by.z;
     g.vfx.glass(fx, fy, fz); g.vfx.dust(fx, fy, fz, 24);
@@ -459,7 +459,7 @@ export class Moves {
       const by = bring(p, bright);
       p.camera.updateMatrixWorld();
       p.camera.worldToLocal(lamp.position.set(bright.x + by.x, heightAt(bright.x, bright.z) + by.y + 1.1, bright.z + by.z));
-      lamp.intensity = this.glow * (0.85 + 0.12 * Math.sin(t * 13) + 0.08 * Math.sin(t * 27));
+      lamp.intensity = this.glow * (0.94 + 0.05 * Math.sin(t * 2.6));
     }
   }
 }

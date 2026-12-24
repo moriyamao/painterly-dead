@@ -78,10 +78,16 @@ test('the way in on foot, second half: the hydrant, High Street, and through the
   await page.evaluate(() => { window.__game.interact(); window.__game.advance(9); });
   expect((await state(page)).objective.step).toBe('court');
   expect(await walk(page, 47, 47, 1)).toBeLessThan(30);
+  // The street of the condo is the end of 28th: no cut and no black screen, just a gate to walk through.
   expect(await walk(page, 5, 21, 2.6)).toBeLessThan(60);
-  await page.evaluate(() => window.__game.advance(4));
-  const s = await state(page);
-  expect(s.objective.step).toBe('fuel'); expect(s.storey).toBe(0); expect(s.player.soldier).toBe(true);
+  const s = await page.evaluate(() => {
+    const g = window.__game; g.botWalkTo(290 - 0.8, 21); let was = g.getState(), jump = 99, turn = 99, scene = null as any;
+    for (let i = 0; i < 1200 && g.getState().objective.step === 'court'; i++) { was = g.getState(); g.advance(1 / 60); scene ??= g.getState().scene; }
+    const now = g.getState(); jump = Math.hypot(now.player.x + 211 - was.player.x, now.player.z - was.player.z); turn = Math.abs(now.player.yaw - was.player.yaw);
+    return { ...now, jump, turn, scene };
+  });
+  expect(s.objective.step).toBe('fuel'); expect(s.storey).toBe(0); expect(s.player.soldier).toBe(true); expect(s.phase).toBe('playing');
+  expect(s.scene).toBeNull(); expect(s.jump).toBeLessThan(1); expect(s.turn).toBeLessThan(0.3);
   expect(s.zombies.every((z: any) => z.x < 262)).toBe(true);
   expect(errors).toEqual([]);
 });

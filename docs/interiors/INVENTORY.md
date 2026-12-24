@@ -15,7 +15,7 @@ Nine walled spaces in the condo ground floor, plus two outbuildings. Nothing els
 ## Shared behaviour
 
 - **Power.** Off at the start. Each room below with a ceiling light goes from 0 to its base intensity when the generator runs, and the fixture material's emissive follows. A prop that reuses that fixture material lights up with it, at no light cost.
-- **Emergency lights** (red, flickering, on without power): (9,20), (20,20), (31,20), (32,12), (33,27).
+- **Emergency lights** (red, steady, on without power): (9,20), (20,20), (31,20), (32,12), (33,27).
 - **Moon windows** (point light, distance 9, always on): south wall z=34 at x 6.5, 15.5, 24.5, 33.5; north wall z=8 at x 6, 14, 22; west wall x=2 at z 12, 28; east wall x=38 at z 14. Panes are 1.6 wide, y 1.0 to 2.3.
 - **Nav** is a 0.5 m grid inflated by 0.3 m from the collider list. Visual meshes do not affect it, so anything solid-looking outside a collider becomes a walk-through prop. Keep those flat, wall-mounted or above head height.
 
@@ -139,5 +139,5 @@ About 40 % of the real district, with the big buildings kept: blocks between 5th
 - **Substation 26** x 100..134, z -27..-9: two transformers in line under the busbars, switch room against the tower, breaker at x 108.
 - **Field clinic** x 100..134, z 34..60: two rows of tents facing each other with a clear way through, roller gate at x 100 with its card reader.
 - **High Street** x 50..88, z 38..56: planters, benches and lamps down the middle, shops on both sides, the burning fuel truck at x 53..58, the hydrant at (64, 39).
-- **28th Street west** ends at the gateposts of Marrow Court.
-- **Out of reach**: towers on all sides, low roofs beyond them, and three more towers that fall.
+- **28th Street west** ends at the stone gateposts of Marrow Court, z 18.8..23.2. City x 0 is street x 79 (`SEAM` in `floors.ts`): the street of the condo is drawn beside the city, and walking through the gate moves the player from one patch to the other without a cut.
+- **Out of reach**: blocks on the same grid on all sides (stepped towers, spires, water tanks), low roofs in the old town to the south, and three more towers that fall. Building shapes are in `areas/build.ts`.

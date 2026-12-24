@@ -242,6 +242,26 @@ out vec4 frag;
 void main() { frag = vec4(tone(texture(tColor, vUv).rgb) * uWash, 1.0); }
 `;
 
+/** The bright parts alone, small, then blurred across and down. The painted picture is not blurred: the glow is laid over it. */
+const BRIGHT_FS = /* glsl */ `
+precision highp float;
+uniform sampler2D tColor; uniform vec2 uStep; uniform float uFirst;
+in vec2 vUv; out vec4 frag;
+vec3 at(vec2 uv) { vec3 c = min(texture(tColor, uv).rgb, vec3(6.)); return uFirst > .5 ? c * smoothstep(.62, 1.7, max(c.r, max(c.g, c.b))) : c; }
+void main() {
+  vec3 c = at(vUv) * .204;
+  c += (at(vUv + uStep * 1.407) + at(vUv - uStep * 1.407)) * .304;
+  c += (at(vUv + uStep * 3.294) + at(vUv - uStep * 3.294)) * .094;
+  frag = vec4(c, 1.);
+}
+`;
+const GLOW_FS = /* glsl */ `
+precision highp float;
+uniform sampler2D tColor; uniform float uGlow;
+in vec2 vUv; out vec4 frag;
+void main() { vec3 c = texture(tColor, vUv).rgb * uGlow; frag = vec4(c / (1. + c), 1.); }
+`;
+
 /** 8 procedural brush footprints: R = alpha (bristle streaks, ragged dry ends), B = height slope across the stroke. */
 function makeBrushTexture(W: number): THREE.DataArrayTexture {
   const H = W / 4, D = 8;
@@ -321,6 +341,7 @@ export class Painter {
   private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private layers: Layer[] = [];
   private blit: THREE.RawShaderMaterial;
+  private soft: THREE.WebGLRenderTarget[]; private bright: THREE.RawShaderMaterial; private halo: THREE.RawShaderMaterial; private haloMesh: THREE.Mesh; private blurScene = new THREE.Scene();
   private gSize = new THREE.Vector2(G_LEVELS[2][0], G_LEVELS[2][1]);
   private clear = new THREE.Color(0x04060a);
 
@@ -331,7 +352,7 @@ export class Painter {
     renderer.domElement.addEventListener('webglcontextlost', () => {
       // Detach Three's old-context disposal listeners before restoration creates
       // a fresh cache. The CPU buffers stay available for the next draw.
-      this.rt.dispose();
+      this.rt.dispose(); this.soft.forEach((t) => t.dispose()); this.bright.dispose();
       for (const brush of this.brushes.values()) brush.dispose();
       for (const child of this.scene.children) if (child instanceof THREE.Mesh) {
         child.geometry.dispose();
@@ -408,7 +429,20 @@ export class Painter {
     bq.frustumCulled = false;
     bq.renderOrder = 0;
     this.scene.add(bq);
+    this.soft = [0, 1].map(() => new THREE.WebGLRenderTarget(160, 90, { type: hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }));
+    const pass = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>, more: THREE.ShaderMaterialParameters = {}) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: BLIT_VS, fragmentShader, depthTest: false, depthWrite: false, uniforms, ...more });
+    this.bright = pass(BRIGHT_FS, { tColor: { value: null }, uStep: { value: new THREE.Vector2() }, uFirst: { value: 1 } });
+    this.halo = pass(GLOW_FS, { tColor: { value: this.soft[0].texture }, uGlow: { value: 0 } }, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.OneFactor });
+    const blur = new THREE.Mesh(bq.geometry, this.bright); blur.frustumCulled = false; this.blurScene.add(blur);
+    this.haloMesh = new THREE.Mesh(bq.geometry, this.halo); this.haloMesh.frustumCulled = false; this.haloMesh.renderOrder = 9; this.scene.add(this.haloMesh);
     this.applyCounts();
+  }
+  /** Four small passes: two narrow, two wide. */
+  private bloom(r: THREE.WebGLRenderer) {
+    const u = this.bright.uniforms, [a, b] = this.soft; let from = this.rt.textures[0];
+    [[1, 0, b], [0, 1, a], [2.3, 0, b], [0, 2.3, a]].forEach(([x, y, to], i) => {
+      u.tColor.value = from; u.uFirst.value = i ? 0 : 1; u.uStep.value.set((x as number) / 160, (y as number) / 90); r.setRenderTarget(to as THREE.WebGLRenderTarget); r.render(this.blurScene, this.cam); from = (to as THREE.WebGLRenderTarget).texture;
+    });
   }
 
   get gMax(): number { return PRESETS[this.preset].gLevel; }
@@ -528,8 +562,9 @@ export class Painter {
       camera.updateProjectionMatrix();
     }
     // The moon's map is drawn from the street. A run continued upstairs draws it on the way down.
-    const ground = !scene.userData.storey;
-    if (this.shadowSize !== quality.shadow || this.lastScene !== scene || (ground && !scene.userData.moonDrawn)) {
+    // The street and the city each have their own, drawn on arrival.
+    const ground = scene.userData.moonOver ?? 0;
+    if (this.shadowSize !== quality.shadow || this.lastScene !== scene || (ground && scene.userData.moonDrawn !== ground)) {
       scene.userData.moonDrawn = ground;
       this.lastScene = scene;
       this.shadowSize = quality.shadow;
@@ -551,6 +586,8 @@ export class Painter {
       gl.endQuery(this.timer!.TIME_ELAPSED_EXT);
       gl.beginQuery(this.timer!.TIME_ELAPSED_EXT, this.pending![1]);
     }
+    const glow = this.plain || this.preset === 'low' ? 0 : scene.userData.glow || 0;
+    this.haloMesh.visible = glow > 0; this.halo.uniforms.uGlow.value = glow; if (glow > 0) this.bloom(r);
     r.setRenderTarget(null);
     const boil = this.boil ? Math.floor(time * 12) % 4096 : 0; // keep jitter precision during long runs
     for (let i = 0; i < 3; i++) {

@@ -47,5 +47,5 @@ export const CITY_AT = {
   /** High Street x 50..88, z 38..56. A fuel truck burns across it at `blaze`, with a hydrant in front. */
   hydrant: [64, 40.2] as Spot, blaze: { x0: 53, x1: 58, z0: 38, z1: 56 },
   /** The west end of 28th Street, at the back fence of Marrow Court. */
-  court: [4, 21] as Spot,
+  court: [-0.7, 21] as Spot,
 };

@@ -14,6 +14,10 @@ test('live input, debug overlay, pause, retry and quit', async ({ page }) => {
   });
   await page.goto('/');
   await page.locator('#startBtn').click();
+  // The film before the game holds the clock. Space skips it.
+  await page.waitForFunction(() => !!window.__game.getState().scene);
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => !window.__game.getState().scene);
   await page.keyboard.press('Backquote');
   const stats = page.locator('#fps');
   await expect(stats).toBeVisible();
