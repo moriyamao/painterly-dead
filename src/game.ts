@@ -212,7 +212,9 @@ export class Game {
   /** What a cutscene still needs of the world: fire, rain, dust and lamps. */
   sceneTick(dt: number, clock: number, at: Pt) { this.vfx.update(dt, at.x, at.z, false); this.updateLights(dt, clock); this.audio.update(dt, 100, false); }
   /** Show the storey the camera is on. */
-  lookFrom() { this.syncStorey(); }
+  lookFrom() { this.syncStorey(); this.showPickups(); }
+  /** Things to pick up are part of the game and not of a film. */
+  private showPickups() { const film = this.cinema.on && !this.cinema.shot!.step; for (const k of this.pickups) k.mesh.visible = !film && !k.taken && floorAt(k.x, k.z) === this.storey; }
   get night() { return this.dawn; }
   private ambient = new THREE.HemisphereLight(0x33405a, 0x14100c, DARK);
   /** The sky over a burning city is never quite dark. */
@@ -236,7 +238,7 @@ export class Game {
     this.scene.userData.far = this.open ? 330 : 0; this.setDawn(this.dawn); this.ambient.intensity = this.dim;
     if (f !== CITY) this.city.leave();
     this.scene.userData.storey = f;
-    for (const k of this.pickups) k.mesh.visible = !k.taken && floorAt(k.x, k.z) === f;
+    this.showPickups();
   }
 
   /** The moon stands over the part that is being walked. */
@@ -1079,7 +1081,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     if (out) { fog.color.lerp(this.smog, out * night); fog.density += (0.0042 + 0.003 * t - fog.density) * out; }
     this.moon.color.setHex(0x8fa6d8).lerp(SUN, t);
     this.level.sky.emissive.setHex(0xffffff).lerp(ROSE, t); this.level.sky.emissiveIntensity = 0.55 + 1.5 * t;
-    if (this.open) { this.level.sky.emissive.lerp(this.ember, night); this.level.sky.emissiveIntensity += 0.45 * night; }
+    if (this.open) { this.level.sky.emissive.lerp(this.ember, night); this.level.sky.emissiveIntensity += 1.05 * night; }
     if (outdoors(this.storey)) this.moon.intensity = 0.75 + 0.55 * t;
   }
 

@@ -42,32 +42,34 @@ export const SCENES: Record<string, Shot[]> = {
       tick: (s) => { if (s.cue(0.6)) s.g.say('Radio: "Please stay at home tonight. If somebody has been bitten, do not go near them."', 6); },
     },
     { // She stops to help.
-      secs: 9, place: 0, night: 0.85, light: 2.6, from: [-11.6, 1.55, 27.3], to: [-10.6, 1.5, 26.6], look: [-7.6, 1.25, 24.3], fov: 46,
-      start: (s) => { sick = s.risen('mechanic', -7.6, 24, E, 0.12); hurt = s.person('cleaner', -8.6, 30, S, 0.9); s.go(hurt, 1.7, [-8.1, 24.9]); hurt.face = 2.4; },
+      secs: 9, place: 0, night: 0.85, light: 2.6, from: [-11.6, 1.55, 27.3], to: [-10.6, 1.5, 26.6], look: [-7.3, 1.25, 24.5], lookTo: [-6.9, 1.05, 24.9], fov: 46,
+      start: (s) => { sick = s.risen('mechanic', -7.6, 24, E, 0.12); hurt = s.person('cleaner', -8.6, 30, S, 0.9); s.go(hurt, 1.7, [-6.89, 24.9]); hurt.face = -2.47; },
       tick: (s) => {
         if (s.cue(1.4)) s.g.say('Woman: "Sir? Are you okay? Do you need a doctor?"', 3.4);
         if (s.cue(3.2)) { hurt.mood = 'reach'; s.sound('walker.idle', -7.6, 24, 1); }
         if (s.cue(4.9)) { sick.face = Math.atan2(hurt.x - sick.x, hurt.z - sick.z); hurt.mood = ''; }
-        if (s.cue(5.5)) { sick.act = 'bite'; s.go(sick, 2.6, [-7.95, 24.55]); s.sound('walker.attack', -7.6, 24, 1.1); }
+        if (s.cue(5.5)) { sick.act = 'bite'; s.go(sick, 1.6, [-7.4, 24.26]); s.sound('walker.attack', -7.6, 24, 1.1); }
         if (s.cue(5.8)) { hurt.mood = 'held'; s.sound('person.turn', -8, 25, 1.3, 1.5); s.g.say('Woman: "Get off! Get OFF me!"', 2.2); }
-        for (const t of [6.1, 6.8, 7.5]) if (s.cue(t)) { s.blood(-8, 1.45, 24.8); s.sound('claw', -8, 24.8, 0.9); }
-        if (s.cue(7.6)) hurt.mood = 'down';
+        for (const t of [6.1, 6.8, 7.5]) if (s.cue(t)) { s.blood(-7, 1.42, 24.75, 0.8); s.sound('claw', -7, 24.8, 0.9); }
+        // She goes over backwards and he goes down after her.
+        if (s.cue(7.4)) { hurt.mood = 'down'; sick.act = 'walk'; sick.face = -0.9; s.go(sick, 2.6, [-6.5, 24.5], [-5.86, 25.2]); s.sound('fall', -6.5, 25.4, 1); }
+        if (s.cue(8.1)) sick.act = 'feed';
       },
     },
     { // Everybody runs. Not everybody gets away.
       secs: 7.5, place: 0, night: 0.75, light: 2.6, from: [-12.7, 1.05, 8.6], to: [-12.6, 1.2, 9.4], look: [-12.4, 1.25, 24], fov: 58,
       start: (s) => {
-        extra = ([['student', -14.7, 23, 0.6], ['driver', -11.2, 21, 0.2], ['nurse', -13.6, 26.5, 0.5], ['conductor', -10.7, 25, 0.8], ['cleaner', -15, 28, 0.15]] as const).map(([id, x, z, hue], i) => { const a = s.person(id, x, z, S, hue); a.mood = 'flee'; s.go(a, 4.7 - i * 0.12, [x + (x > -12.6 ? 0.6 : -0.6), 2]); return a; });
+        extra = ([['student', -14.7, 23, 0.6], ['driver', -11.2, 21, 0.2], ['nurse', -13.6, 26.5, 0.5], ['conductor', -10.7, 25, 0.8], ['cleaner', -15, 28, 0.15]] as const).map(([id, x, z, hue], i) => { const a = s.person(id, x, z, S, hue); a.mood = 'flee'; s.go(a, 4.7 - i * 0.12, [x + (x > -12.6 ? 1.7 : -1.7), 2]); return a; });
         last = s.person('mechanic', -12.4, 27.5, S, 0.7); last.mood = 'flee'; s.go(last, 3.7, [-12.5, 14.2]);
-        for (const [x, z, v] of [[-12.9, 34, 5.7], [-11.6, 37, 5.3], [-14.6, 39, 5.4]] as const) { const r = s.zombie('runner', x, z, S); s.go(r, v, [x === -12.9 ? -12.6 : x === -11.6 ? -11.7 : -17.6, x === -14.6 ? 6 : 14.9]); }
+        for (const [x, z, v] of [[-12.9, 34, 5.7], [-11.6, 37, 5.3], [-14.6, 39, 5.4]] as const) { const r = s.zombie('runner', x, z, S); s.go(r, v, [x === -12.9 ? -13.14 : x === -11.6 ? -11.86 : -17.6, x === -14.6 ? 6 : 13.35]); if (x !== -14.6) r.face = x === -12.9 ? E : W; }
         for (const [x, z] of [[-9.6, 30], [-13.4, 33], [-16.5, 31.5], [-7, 27]] as const) s.go(s.zombie('walker', x, z, S), 1.2, [x, 10]);
       },
       tick: (s) => {
         if (s.cue(0.3)) { s.sound('person.turn', -13, 22, 1.2, 1.6); s.g.say('Man: "Go! Don\'t stop! Go!"', 2.4); }
         if (s.cue(1.6)) s.sound('runner.alert', -12.6, 26, 1.2);
-        if (s.cue(3.55)) { last.mood = 'down'; s.sound('fall', -12.5, 14.2, 1); s.sound('person.turn', -12.5, 14.2, 1.3, 1.25); }
-        if (s.cue(4.1)) for (const a of s.actors.slice(6, 8)) a.act = 'feed';
-        for (const t of [4.4, 5, 5.6, 6.3]) if (s.cue(t)) { s.blood(-12.4, 0.5, 14.3); s.sound('claw', -12.5, 14.2, 0.9); }
+        if (s.cue(3.55)) { last.mood = 'fell'; s.sound('fall', -12.5, 14.2, 1); s.sound('person.turn', -12.5, 14.2, 1.3, 1.25); }
+        s.actors.slice(6, 8).forEach((a, i) => { if (s.cue(3.9 + i * 0.65)) a.act = 'feed'; });
+        for (const t of [4.4, 5, 5.6, 6.3]) if (s.cue(t)) { s.blood(-12.5, 0.35, 13.3, 0.7); s.sound('claw', -12.5, 13.3, 0.9); }
       },
     },
     { // Somebody tries to drive out of it.
@@ -88,13 +90,13 @@ export const SCENES: Record<string, Shot[]> = {
       },
     },
     { // The lights are gone, and so is she.
-      secs: 6, place: 0, night: 0.12, light: 2.6, fadeIn: 0.5, from: [-10.6, 0.95, 27.2], to: [-10.1, 1.1, 26.8], look: [-8.1, 0.85, 24.9], lookTo: [-8.2, 1.35, 25.2], fov: 44,
+      secs: 6, place: 0, night: 0.12, light: 2.6, fadeIn: 0.5, from: [-9.5, 0.95, 27.2], to: [-9, 1.1, 26.8], look: [-7, 0.85, 24.9], lookTo: [-7.1, 1.35, 25.2], fov: 44,
       start: (s) => {
-        hurt = s.person('cleaner', -8.1, 24.9, -0.7, 0.9); (hurt.who as Person).turn();
+        hurt = s.person('cleaner', -7, 24.9, -0.7, 0.9); (hurt.who as Person).turn();
         // Already on her knees when we see her.
         (hurt.who as Person).rehearse(1.8, s.g);
       },
-      tick: (s) => { if (s.cue(4.2)) s.go(hurt, 0.75, [-9.2, 26.4]); if (s.cue(3.2)) s.sound('walker.idle', -8, 25, 1, 1.15); },
+      tick: (s) => { if (s.cue(4.2)) s.go(hurt, 0.75, [-8.1, 26.4]); if (s.cue(3.2)) s.sound('walker.idle', -8, 25, 1, 1.15); },
     },
     { // Home, nearly.
       secs: 9.4, place: 0, night: 0.3, light: 6, from: [-4.6, 1.35, 18.2], to: [-2.4, 1.3, 18.9], look: [2, 1.3, 20.1], fov: 50, fadeOut: 0.35,
@@ -147,8 +149,8 @@ export const SCENES: Record<string, Shot[]> = {
 
   climb: [
     { // He goes up, one hand on the wall.
-      secs: 5.2, place: 0, night: 0, light: 3, fadeIn: 0.7, from: [35.1, 1.5, 15.2], to: [35.1, 1.6, 14.2], look: [35.1, 1.5, 9], lookTo: [35.1, 2.3, 7], fov: 50, fadeOut: 0.4,
-      start: (s) => { extra = [s.zombie('boss', 35.1, 10.4, S)]; s.go(extra[0], 1.35, [35.1, 6.2]); },
+      secs: 5.2, place: 0, night: 0, light: 3, fadeIn: 0.7, from: [35.1, 0.7, 13.7], to: [35.1, 0.8, 13.1], look: [35.1, 1.75, 9], lookTo: [35.1, 2.75, 7], fov: 58, fadeOut: 0.4,
+      start: (s) => { extra = [s.zombie('boss', 35.1, 10.4, S)]; extra[0].duck = (extra[0].who as never as { duck: number }).duck = 0.7; s.go(extra[0], 1.35, [35.1, 6.2]); },
       tick: (s) => {
         for (const t of [0.4, 1.7, 3]) if (s.cue(t)) s.sound('keys', 35.1, 8, 0.9);
         if (s.cue(3.4)) extra[0].face = 0.6;
@@ -251,7 +253,7 @@ export const SCENES: Record<string, Shot[]> = {
 
   harbour: [
     { // The sea, and nowhere further to drive.
-      secs: 7, place: HARBOUR, night: 0.25, fadeIn: 1, light: 2.6, from: [35, 11.5, 33], to: [31, 10, 20], look: [21, 1, 2], lookTo: [23, 0, -20], fov: 58,
+      secs: 7, place: HARBOUR, night: 0.25, fadeIn: 1, light: 2.6, from: [38, 11.5, 34], to: [36, 8.5, 26], look: [21, 1, 2], lookTo: [24, 0, -18], fov: 58,
       start: (s) => { for (const [x, z] of [[9, 12.4], [27.4, 9], [21, 6], [34, 4]] as const) s.go(s.zombie('walker', x, z, W), 0.7, [x - 4, z + 1]); },
       tick: (s) => { if (s.cue(1)) s.g.say('Nena: "The bridge is out. This is as far as the 9 goes."', 3.6); },
     },
@@ -268,7 +270,7 @@ export const SCENES: Record<string, Shot[]> = {
     {
       secs: 5.6, place: HARBOUR, night: 0.25, from: [21.6, 1.7, 25.4], to: [21.8, 1.7, 26.4], look: [22.4, 1.3, 31.4], fov: 54, fadeOut: 0.8,
       title: { act: 'Act 5', name: 'The harbour', when: 'Almost morning' }, titleAt: 1.4,
-      start: (s) => { for (const [id, x, z] of [['nurse', 19.8, 30.4], ['student', 24.2, 30.6], ['driver', 25, 31.6], ['cleaner', 23.2, 32]] as const) s.person(id, x, z, S); const o = s.person('groundskeeper', 20.9, 31.8, S); (o.who as Person).bitten = true; (o.who as Person).ill = 0.6; },
+      start: (s) => { for (const [id, x, z] of [['nurse', 19.8, 30.4], ['student', 23.8, 30.5], ['driver', 25.4, 31.2], ['cleaner', 22.4, 31.9]] as const) s.person(id, x, z, S); const o = s.person('groundskeeper', 20.9, 31.8, S); (o.who as Person).bitten = true; (o.who as Person).ill = 0.6; },
       tick: (s) => { if (s.cue(2.4)) s.g.say('Ines: "Mr. Okafor? You\'re shaking."', 2.6); },
     },
   ],
@@ -301,7 +303,7 @@ export const SCENES: Record<string, Shot[]> = {
       },
     },
     { // One last look at the city.
-      secs: 7, place: HARBOUR, night: 1, from: [27.4, 4.2, -52], to: [28.4, 5.2, -60], look: [22, 1.5, -10], fov: 58, fadeOut: 2,
+      secs: 7, place: HARBOUR, night: 1, from: [27, 3, -43], to: [28, 4.2, -51], look: [22, 1.5, -10], fov: 58, fadeOut: 2,
       title: { name: 'Painterly Dead', when: 'You got out' }, titleAt: 2,
       start: (s) => { ferryAt(s, -66); for (const [x, z] of [[21, -31], [24, -32], [22.4, -29], [25.6, -27], [20, -26]] as const) s.zombie('walker', x, z, S).act = 'idle'; },
     },

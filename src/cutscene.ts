@@ -113,7 +113,7 @@ export class Stage {
           const k = Zombie.wearing(a.who.id, a.who.x, a.who.z, this.rnd, a.who);
           this.people.splice(this.people.indexOf(a.who), 1); this.zombies.push(k); a.who = k;
         }
-      } else { a.who.stage(dt, this.g, x, z, yaw, a.act); a.who.sink = a.rise; a.who.duck += (a.duck - a.who.duck) * Math.min(1, dt * 4); }
+      } else { a.who.stage(dt, this.g, x, z, yaw, a.act); a.who.sink = a.rise + a.who.kneeling; a.who.duck += (a.duck - a.who.duck) * Math.min(1, dt * 4); }
     }
   }
   clear() {

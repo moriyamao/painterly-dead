@@ -5,7 +5,7 @@ import type { Pt } from './nav';
 import { ACTS, CHOP, Hands, type Act } from './hands';
 import { DODGE } from './moves';
 import { heightAt, warp } from './floors';
-import { GLOVE, Rifle, SLEEVE, knife } from './soldier';
+import { GLOVE, Rifle, SLEEVE, elbow, knife, sleeve } from './soldier';
 
 export const WALK = 5, SPRINT = 8, EYE = 1.65, PLAYER_R = 0.35;
 // Ideal body-hit TTK vs a 100 HP walker, seconds from first input.
@@ -97,6 +97,10 @@ export class Player {
     const arm = new THREE.Mesh(boxGeo(0.09, 0.09, 0.4), mat(SLEEVE));
     arm.position.set(0.02, -0.16, 0.34);
     this.vmPistol.add(slide, handle, hand, arm);
+    for (const [w, h, d, x, y, z, c] of [[0.052, 0.034, 0.2, 0, -0.026, 0.012, 0x23262b], [0.026, 0.026, 0.02, 0, 0.004, -0.126, 0x6a7178], [0.008, 0.018, 0.012, 0, 0.04, -0.105, 0xd9cfb4], [0.034, 0.016, 0.014, 0, 0.038, 0.105, 0x1b1d21], [0.01, 0.026, 0.06, 0.022, 0.018, -0.01, 0x7a828a]]) {
+      const o = new THREE.Mesh(boxGeo(w, h, d), mat(c)); o.position.set(x, y, z); this.vmPistol.add(o);
+    }
+    for (let i = 0; i < 4; i++) { const o = new THREE.Mesh(boxGeo(0.053, 0.045, 0.006), mat(0x1b1d21)); o.position.set(0, 0.006, 0.062 + i * 0.014); this.vmPistol.add(o); }
     cam.add(this.vmPistol);
 
     const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.8, 6), mat(0x8a8f96));
@@ -105,9 +109,7 @@ export class Player {
     joint.position.y = 0.68;
     const hand2 = new THREE.Mesh(boxGeo(0.09, 0.12, 0.1), mat(GLOVE));
     hand2.position.y = -0.02;
-    const arm2 = new THREE.Mesh(boxGeo(0.09, 0.09, 0.4), mat(SLEEVE));
-    arm2.position.set(0, -0.1, 0.22);
-    this.vmPipe.add(pipe, joint, hand2, arm2);
+    this.vmPipe.add(pipe, joint, hand2); sleeve(this.vmPipe);
     cam.add(this.vmPipe);
     this.buildShotgun();
     cam.add(this.vmShotgun, this.rifle.root, this.vmKnife, this.hands.root, this.hands.axe);
@@ -363,13 +365,13 @@ export class Player {
       // Out, across and back, all from the wrist.
       const t = this.swingT > 0 ? 1 - this.swingT / weapons.knife.duration : 0, back = Math.sin(Math.min(1, t / 0.3) * Math.PI), cut = this.swingT > 0 ? Math.sin(Math.max(0, Math.min(1, (t - 0.18) / 0.82)) * Math.PI) : 0;
       this.vmKnife.position.set(0.24 + bobX + back * 0.04 * +(t < 0.3) - cut * 0.3, -0.25 + bobY * 0.6 + cut * 0.09, -0.42 - cut * 0.17);
-      this.vmKnife.rotation.set(-0.5 - cut * 0.75, 0.1 + cut * 0.35, -0.22 + cut * 0.95);
+      this.vmKnife.rotation.set(-0.5 - cut * 0.75, 0.1 + cut * 0.35, -0.22 + cut * 0.95); elbow(this.vmKnife);
     } else if (!axe) {
       // swing: wind up, then sweep right-to-left across the view
       const t = this.swingT > 0 ? 1 - this.swingT / SWING_T : 0;
       const sw = this.swingT > 0 ? Math.sin(t * Math.PI) : 0;
       this.vmPipe.position.set(0.3 + bobX - sw * 0.35, -0.42 + bobY * 0.6 + sw * 0.12, -0.5 - sw * 0.15);
-      this.vmPipe.rotation.set(-0.35 - sw * 1.0, 0, -0.25 + sw * 1.3);
+      this.vmPipe.rotation.set(-0.35 - sw * 1.0, 0, -0.25 + sw * 1.3); elbow(this.vmPipe);
     }
     const inHand = axe ? this.hands.axe : shotgun ? this.vmShotgun : pistol ? this.vmPistol : rifle ? this.rifle.root : blade ? this.vmKnife : this.vmPipe;
     if (!axe) this.hands.dip(inHand);

@@ -158,6 +158,8 @@ void main() {
         wid *= 1.1 + uContrast * 0.6;
       } else wid *= 0.6;
       len *= 1.7; alpha *= 0.9;
+      // Far off the haze takes the line too, or everything out there is a wire frame.
+      if (nd.b <= 0.5) alpha *= 1.0 - 0.8 * smoothstep(12.0, 45.0, depth);
     } else if (hi > 0.5 && gl > 0.015) {
       // impasto highlight
       col = col * 1.22 + 0.035;
@@ -517,7 +519,7 @@ export class Painter {
     // coverage budgets (average layers of paint per pixel)
     const sU = Math.sqrt((2.6 * px) / Math.max(1, under) / (1.8 * 0.72));
     const covD = 2.6 + 1.6 * Math.min(1, Math.max(0, (detail - 180_000) / 600_000));
-    const sD = Math.sqrt((covD * px) / detail / (2.3 * 0.56));
+    const sFine = Math.sqrt((covD * px) / detail / (2.3 * 0.56)), sD = Math.max(sFine, 2.4); // any finer and it no longer looks painted
     const [u, d, h] = this.layers;
     u.geo.instanceCount = under; d.geo.instanceCount = detail; h.geo.instanceCount = hl;
     u.mat.uniforms.uLen.value.set(1.3 * sU, 2.3 * sU); u.mat.uniforms.uWid.value.set(0.55 * sU, 0.9 * sU);

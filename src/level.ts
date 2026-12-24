@@ -23,7 +23,7 @@ import { buildHarbour } from './areas/harbour';
 import { buildCity } from './areas/city';
 import type { CityParts } from './areas/city-parts';
 import { inGroup, local } from './areas/harbour-parts';
-import { Shade, band, building, cap, carBody, coach, grown, rect, streetLamp, streetTree, walls, waterTower, type Kind } from './areas/build';
+import { cyl, Shade, band, building, cap, carBody, coach, grown, rect, streetLamp, streetTree, walls, waterTower, type Kind } from './areas/build';
 
 export const WALL_H = 3;
 export const DOOR_H = 2.2;
@@ -479,9 +479,11 @@ export class Level {
     this.solid(x - 0.08, x + 0.08, 5, z - 0.08, z + 0.08); streetLamp(this.kit, x, z, armX, armZ, 5.2); this.shade.under(x, z, 0.4, 0.4, 0.4, 0.45);
   }
   private fire(x: number, z: number) {
-    this.box(x - 0.3, x + 0.3, 0, 0.9, z - 0.3, z + 0.3, mat(C.rust, 'grunge'));
+    // An oil drum: two rolled hoops, a rim, and the fire inside it.
+    this.solid(x - 0.3, x + 0.3, 0.9, z - 0.3, z + 0.3); this.shade.under(x, z, 0.7, 0.7, 0.35, 0.5);
+    cyl(this.kit, x, 0, z, 0.29, 0.29, 0.88, C.rust, 'grunge', 14); for (const y of [0.02, 0.28, 0.57, 0.84]) cyl(this.kit, x, y, z, 0.31, 0.31, 0.045, 0x4a2c1e, 'grunge', 14);
     const m = uniqueMat(0x401800, 'none', 0xff7a20, 2.2);
-    this.box(x - 0.22, x + 0.22, 0.9, 1.15, z - 0.22, z + 0.22, m, false);
+    const coals = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.03, 14), m); coals.position.set(x, 0.885, z); this.group.add(coals);
     const light = new THREE.PointLight(0xff8a30, 14, 14, 1.5);
     light.position.set(x, 1.5, z);
     this.fireLights.add(light);   // never hidden: a changing light count would recompile every shader
@@ -637,7 +639,7 @@ export class Level {
     bus(this);
 
     this.towers.finish();
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(280, 24, 12), this.sky = skyMaterial());
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(280, 48, 24), this.sky = skyMaterial());
     // Follow the eye, keeping the dome behind the fog and inside the tier's far plane.
     sky.frustumCulled = false;
     sky.onBeforeRender = (_renderer, _scene, camera) => {

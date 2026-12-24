@@ -523,18 +523,42 @@ export function signMaterial(text: string, glow = 0.55): THREE.MeshLambertMateri
 
 /** Night sky dome: gradient, moon and stars, unlit and unfogged. */
 export function skyMaterial(): THREE.MeshLambertMaterial {
-  const c = document.createElement('canvas');
-  c.width = 1024; c.height = 512;
-  const ctx = c.getContext('2d')!;
-  const g = ctx.createLinearGradient(0, 0, 0, 512);
-  g.addColorStop(0, '#05070f'); g.addColorStop(0.45, '#0d1526'); g.addColorStop(0.5, '#1b2740'); g.addColorStop(1, '#0a0d14');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, 1024, 512);
-  const r = mulberry32(5);
-  for (let i = 0; i < 260; i++) { const v = 120 + Math.floor(r() * 135); ctx.fillStyle = `rgb(${v},${v},${Math.min(255, v + 30)})`; ctx.fillRect(r() * 1024, r() * 240, 2, 2); }
-  for (let i = 0; i < 14; i++) { ctx.fillStyle = 'rgba(60,75,105,0.16)'; ctx.beginPath(); ctx.ellipse(r() * 1024, 120 + r() * 120, 90 + r() * 120, 14 + r() * 16, 0, 0, 6.3); ctx.fill(); }
-  const mg = ctx.createRadialGradient(300, 110, 4, 300, 110, 70);
-  mg.addColorStop(0, 'rgba(230,236,255,1)'); mg.addColorStop(0.3, 'rgba(210,220,250,0.95)'); mg.addColorStop(0.36, 'rgba(120,140,190,0.35)'); mg.addColorStop(1, 'rgba(60,80,130,0)');
-  ctx.fillStyle = mg; ctx.fillRect(220, 30, 160, 160);
+  const W = 1024, H = 512, low = 280, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d')!, r = mulberry32(5);
+  ctx.fillStyle = '#0a0d14'; ctx.fillRect(0, 0, W, H);
+  // Smooth noise from a table that repeats every 256 steps.
+  const table = new Float32Array(65536); for (let i = 0; i < 65536; i++) table[i] = r();
+  const noise = (x: number, y: number) => {
+    const ix = Math.floor(x), iy = Math.floor(y); let u = x - ix, v = y - iy; u *= u * (3 - 2 * u); v *= v * (3 - 2 * v);
+    const x0 = ix & 255, x1 = (ix + 1) & 255, y0 = (iy & 255) << 8, y1 = ((iy + 1) & 255) << 8;
+    const p = table[y0 + x0], q = table[y1 + x0]; return p + (table[y0 + x1] - p) * u + (q + (table[y1 + x1] - q) * u - p - (table[y0 + x1] - p) * u) * v;
+  };
+  const ease = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const dir = (px: number, py: number) => { const a = px / W * Math.PI * 2, b = py / H * Math.PI, k = Math.sin(b); return [-Math.cos(a) * k, Math.cos(b), Math.sin(a) * k]; };
+  const moon = dir(300, 110), stars = new Uint8Array(W * low);
+  for (let i = 0; i < 420; i++) stars[Math.floor(r() * 220) * W + Math.floor(r() * W)] = 60 + Math.floor(r() * 90);
+  const img = ctx.getImageData(0, 0, W, low), out = img.data;
+  const across = Float32Array.from({ length: W * 2 }, (_, i) => i < W ? -Math.cos(i / W * Math.PI * 2) : Math.sin((i - W) / W * Math.PI * 2));
+  for (let py = 0; py < low; py++) {
+   const y = Math.cos(py / H * Math.PI), flat = Math.sin(py / H * Math.PI), up = Math.max(0, y), lie = 1 / (up + 0.16), rise = ease(0, 0.75, up), glow = Math.exp(-up * 5.5);
+   for (let px = 0; px < W; px++) {
+    const x = across[px] * flat, z = across[W + px] * flat;
+    // The clouds lie on a flat sheet overhead, so they crowd together towards the horizon.
+    const u = x * lie * 1.5 + 40, v = z * lie * 1.5 + 90, bend = noise(u * 0.8 + 7, v * 0.8) - 0.5, su = u + bend * 1.3, sv = v * 1.35 - bend * 0.9;
+    let d = noise(su, sv) * 0.5 + noise(su * 2.1 + 31, sv * 2.1) * 0.26 + noise(su * 4.3, sv * 4.3 + 17) * 0.14 + noise(su * 8.9 + 5, sv * 8.9) * 0.07 + noise(su * 18, sv * 18 + 3) * 0.03;
+    d += (Math.round(d * 13) / 13 - d) * 0.5;                                  // laid on in tones, like paint
+    const cover = ease(0.4, 0.62, d), thick = ease(0.52, 0.76, d);
+    const near = x * moon[0] + y * moon[1] + z * moon[2], away = near > 0.5 ? Math.acos(Math.min(1, near)) : 2, halo = away < 2 ? Math.exp(-away * 5) : 0, disc = away < 0.07 ? 1 - ease(0.058, 0.064, away) : 0;
+    // Thin edges catch the light. Thick middles are dark, and the lowest ones hold the glow of the town.
+    const lit = (1 - thick) * (0.75 + 1.5 * halo) + glow * 0.5, open = 1 - cover, star = stars[py * W + px] * open * rise, face = disc && disc * (1 - cover * 0.75) * (0.86 + 0.14 * noise(px * 0.18, py * 0.18));
+    const at = (py * W + px) * 4;
+    out[at] = Math.min(255, (24 - 18 * rise) * open + (13 + 36 * lit) * cover + halo * 26 + star + face * 205);
+    out[at + 1] = Math.min(255, (34 - 25 * rise) * open + (18 + 42 * lit) * cover + halo * 31 + star + face * 212);
+    out[at + 2] = Math.min(255, (56 - 37 * rise) * open + (29 + 55 * lit) * cover + halo * 42 + star * 1.1 + face * 232);
+   }
+  }
+  ctx.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.MeshLambertMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.55, side: THREE.BackSide, fog: false });

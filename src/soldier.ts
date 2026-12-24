@@ -40,11 +40,23 @@ export class Rifle {
   }
 }
 
+const BACK = new THREE.Vector3(0, 0, 1), way = new THREE.Vector3(), turn = new THREE.Quaternion();
+/** Cuff and sleeve behind a fist that swings something. */
+export function sleeve(to: THREE.Object3D) {
+  const s = new THREE.Group(); s.name = 'sleeve'; s.position.set(0, -0.025, 0.01); to.add(s);
+  part(s, GLOVE, 0.076, 0.076, 0.09, 0, 0, 0.05); part(s, CUFF, 0.1, 0.1, 0.05, 0, 0, 0.1); part(s, SLEEVE, 0.095, 0.095, 0.62, 0, 0, 0.42);
+}
+/** However the wrist turns, the forearm runs back down to an elbow that stays out of sight. */
+export function elbow(held: THREE.Object3D, x = 0.36, y = -0.72, z = 0.02) {
+  way.set(x, y, z).sub(held.position).normalize().applyQuaternion(turn.copy(held.quaternion).invert());
+  held.getObjectByName('sleeve')!.quaternion.setFromUnitVectors(BACK, way);
+}
+
 /** The folding knife, blade up along y. */
 export function knife() {
-  const g = new THREE.Group();
+  const g = new THREE.Group(); sleeve(g);
   part(g, 0x8f2a20, 0.026, 0.13, 0.036, 0, -0.01, 0); part(g, 0xc9c2ae, 0.028, 0.022, 0.012, 0, 0.012, 0); part(g, 0xc9c2ae, 0.028, 0.012, 0.022, 0, 0.012, 0); part(g, 0x9aa1a5, 0.028, 0.02, 0.038, 0, 0.062, 0);
   part(g, 0xb9c0c2, 0.008, 0.15, 0.028, 0, 0.145, 0); part(g, 0xb9c0c2, 0.008, 0.05, 0.018, 0, 0.226, -0.004, -0.3);
-  part(g, GLOVE, 0.088, 0.1, 0.1, 0, -0.02, 0.012); part(g, KNUCKLE, 0.092, 0.08, 0.03, 0, -0.02, -0.045); part(g, CUFF, 0.1, 0.1, 0.05, 0, -0.045, 0.085); part(g, SLEEVE, 0.095, 0.095, 0.4, 0.01, -0.11, 0.25, 0.25);
+  part(g, GLOVE, 0.088, 0.1, 0.1, 0, -0.02, 0.012); part(g, KNUCKLE, 0.092, 0.08, 0.03, 0, -0.02, -0.045);
   return g;
 }
