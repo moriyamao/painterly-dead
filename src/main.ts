@@ -97,8 +97,6 @@ if (testMode || reviewMode) painter.adaptive = false;
   city: () => game.city.begin(),
   /** Put the camera somewhere for one picture. */
   eye: (x: number, y: number, z: number, tx: number, ty: number, tz: number) => { const c = game.player.camera; c.position.set(x, y, z); c.rotation.set(0, 0, 0); c.lookAt(tx, ty, tz); game.player.lowerHands(); },
-  /** The way a zombie would walk to that spot, or null. */
-  route: (x: number, z: number) => game.level.nav.findPath(game.player.x, game.player.z, x, z, () => 1),
   collapse: (name: string) => game.city.bringDown(name),
   advance: (s: number) => game.advance(s),
   lookAt: (x: number, z: number, y?: number) => game.lookAt(x, z, y),
@@ -184,7 +182,7 @@ function restart() { if (campaign) { if (game.waveMode) game.player.equip(); els
 function keepClock(g: Game) {
   if (!g.checkpoint) return;
   g.checkpoint.time = g.time;
-  storeSave(g.checkpoint);
+  if (g.checkpoint.step !== 'drop') storeSave(g.checkpoint);   // still at the landing: keep the older save
 }
 function resetRun(play: boolean, save: Save | null = null) {
   const old = game;

@@ -46,7 +46,7 @@ export class City {
     const g = this.g, q = up(CITY, ...CITY_AT.arrive);
     g.step = at('drop'); g.player.equip();
     g.teleportPlayer(q.x, 0, q.z); g.player.yaw = Math.PI / 2; g.player.pitch = 0; g.player.syncCamera(0);
-    this.enter('drop');
+    this.enter('drop'); g.saveCheckpoint(false);
   }
 
   enter(id: string, resumed = false) {
@@ -76,7 +76,7 @@ export class City {
     for (const z of g.zombies) if (floorAt(z.x, z.z) === CITY) z.removed = true;
     g.teleportPlayer(-10, 0, 20); g.player.yaw = -Math.PI / 2; g.player.pitch = 0; g.player.syncCamera(0);
     g.player.health = Math.max(g.player.health, 60); g.boss = null;
-    g.acts.card = { act: 'Act 1', name: 'Blackout', when: 'Thursday, 10:40 pm', t: 3.2 };
+    if (!g.cinema.enabled) g.acts.card = { act: 'Act 1', name: 'Blackout', when: 'Thursday, 10:40 pm', t: 3.2 };
     g.say('Base: "Sergeant? You\'re breaking up. Say again? Serg..."', 6);
   }
 

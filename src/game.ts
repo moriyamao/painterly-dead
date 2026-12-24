@@ -1134,7 +1134,8 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     }
   }
 
-  private saveCheckpoint() {
+  /** Without `store` it is good for this run only, and an older save on this computer stays. */
+  saveCheckpoint(store = true) {
     const p = this.player;
     if (this.waveMode || p.dead) return;
     this.checkpoint = {
@@ -1151,6 +1152,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
       zombies: [...this.zombies.filter((z) => z.state !== 'dead' && !z.giant).map((z) => ({ type: z.type, x: z.x, z: z.z, hp: z.hp, ...(z.pink && { pink: true as const }), ...(z.was && { was: z.was }), ...(z.state === 'lie' && { lie: true as const }) })),
         ...(this.waking ? this.asleep.map((z) => ({ ...z, hp: 1e4 })) : [])],
     };
+    if (!store) return;
     this.onCheckpoint?.(this.checkpoint);
     this.feed = this.feed.filter((f) => f.text !== 'Checkpoint'); this.got('Checkpoint');
   }

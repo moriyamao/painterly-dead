@@ -57,11 +57,11 @@ export const TALKS: Record<PersonId, Script> = {
   nurse: {
     name: 'Ines',
     meet: (g) => [
-      'Whoa, whoa. Hands up. Let me see them.',
-      'Okay. You\'re okay. Sorry, we\'ve had a rough couple of days.',
+      ...(g.player.soldier ? ['Whoa, whoa. Hands... oh. You\'re army. You\'re really army.', 'We heard a helicopter. We thought it just flew past us again.']
+        : ['Whoa, whoa. Hands up. Let me see them.', 'Okay. You\'re okay. Sorry, we\'ve had a rough couple of days.']),
       'I\'m Ines, I\'m a nurse. That\'s Theo by the radio and Mr. Okafor with the spade.',
       ...(hurt(g, 60) ? ['Wait, you\'re bleeding. Come here, I\'ll take a look.'] : []),
-      ...(g.kills >= 15 ? ['Was that you shooting down there? We thought it was the army or something.'] : []),
+      ...(g.kills >= 15 && !g.player.soldier ? ['Was that you shooting down there? We thought it was the army or something.'] : []),
     ],
     remarks: [
       { id: 'dead', when: (g) => g.bossDead, say: 'It\'s gone quiet. Did you really kill him?' },
@@ -73,6 +73,7 @@ export const TALKS: Record<PersonId, Script> = {
     startled: 'Was that you? Don\'t shoot near my door. Ever.',
     asides: [
       { text: 'Can you look at this?', to: 'treat', when: (g) => hurt(g, g.player.maxHealth) && !g.said.has(treatedNow(g)) },
+      { text: 'I\'m here to get you all out.', to: 'out', when: (g) => g.player.soldier && !g.radioUsed },
       { text: 'I found your note, in the laundry.', to: 'laundry', when: (g) => g.read.has('laundry') },
       { text: 'Do you know Dom, from the kiosk?', to: 'dom', when: (g) => g.read.has('shopbook') },
     ],
@@ -90,6 +91,7 @@ export const TALKS: Record<PersonId, Script> = {
         ],
         run: (g) => { g.said.add(treatedNow(g)); g.treat(); },
       },
+      out: { say: ['Okay. Okay, good. So where\'s the helicopter?', 'It can\'t land again. Of course it can\'t.', 'Fine. Then we find another way. Theo thinks he can get somebody on the radio.'] },
       laundry: {
         say: (g) => [
           'Oh, the key thing? Yeah, Dom leaves it in his shirt every single week.',

@@ -29,13 +29,17 @@ npm test           # Playwright suite (first time: npx playwright install chromi
 
 **Waves** ends after ten waves. The waypoint leads to the generator, where E trades three kill credits for 12 rounds and 30 health. Choose a stackable upgrade after waves 3, 6 and 9. If the spawn area is blocked, turn away from the open street or move out of the corner.
 
-**Story** opens with a short film of the first evening, then runs through the whole building in acts, with checkpoints and a scene between the acts. Not everything that falls is dead: some Walkers get up again, and one that grabs you has to be shaken off (E or V, quickly).
+**Story** opens with a short film of the first evening and a flight over the burning city, then runs from the landing to Marrow Court and runs through the whole building in acts, with checkpoints and a scene between the acts. Not everything that falls is dead: some Walkers get up again, and one that grabs you has to be shaken off (E or V, quickly).
+
+**You are a soldier** with an M16, a pistol and a Swiss knife, two bandages and one grenade. A bandage gives back a quarter of your health. Three bandages mixed together (B) make a **medkit**, which gives back all of it.
+
+**The way in** is about 40 % of Bonifacio Global City, Taguig: big towers on a grid of wide avenues, many of them burning, some of them coming down while you are there. The helicopter drops you in the park on 11th Avenue. Get to the checkpoint, find a gate card at the hotel, switch on the substation, hold the clinic gate, put out the fuel truck on High Street and walk down 28th Street to Marrow Court.
 
 **When nothing is happening**, the night does things by itself: steps that are not yours, knocking, doors you had shut, lamps and a torch that fail, somebody standing where nobody was. Hold **X** to look behind you while you keep running. It helps.
 
 ![The condo from the street](docs/world-condo-street.png)
 
-The power is out at Marrow Court Condominiums. You start on the street in a small open block (120 x 120 m): the condo tower,
+The power is out at Marrow Court Condominiums. It stands in a small open block (120 x 120 m): the condo tower,
 its parking lot, a gas station across the road and a park behind. Find **3 fuel cans** (one in a condo unit, one in the gas
 station kiosk, one in the park shed; the kiosk is locked and the shed is chained, so look for what opens them), carry them to the **generator** inside the condo (last door on the left of the corridor),
 then face **Mr. Pruitt**, the caretaker, in the stairwell lobby behind the red door at the far end of the corridor. Hurt him enough and he breaks
@@ -53,11 +57,14 @@ then to the **harbour**, where a ferry only comes in if somebody gives it a sign
 | C | hold to crouch and walk at half speed |
 | X | hold to look behind you. Your legs keep going the way they were; you cannot attack meanwhile |
 | Left click or Space | attack: pipe or axe swing, pistol or shotgun shot |
-| 1 / 2 / 3 / 4 | pipe / pistol / shotgun / fire axe (the last two once found) |
+| 1 / 2 / 3 / 4 / 5 | Swiss knife / pistol / shotgun / fire axe / M16 (shotgun and axe once found). The M16 fires three rounds at a time |
 | V | kick: throws back whoever is in front, and opens a shut door |
 | Q | dodge the way you are moving, or backwards |
 | G | throw a fire bottle (carry up to 4) |
-| H | put on a bandage: 2.2 s, +35 health, a hit breaks it off (carry up to 3) |
+| T | throw a grenade (carry up to 3) |
+| H | put on a bandage: 2.2 s, a quarter of your health, a hit breaks it off (carry up to 6) |
+| B | mix three bandages into a medkit |
+| J | use a medkit: full health |
 | R | reload. Shotgun shells go in one at a time; firing breaks off loading |
 | E | talk to a survivor (then 1 to 4, or a click, to answer), open or close a door, pour fuel, read a note, use the kiosk key. Hold E to cut the shed chain. **Hold E for 3 s** at a door to barricade it (needs a board). Behind a Walker or Runner that has not noticed you, E takes it down quietly |
 | F | flashlight |

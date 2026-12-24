@@ -128,3 +128,16 @@ The plan they follow is in [docs/design](../design/world-layout.md). Arcade, tra
 - **Road end and container yard** z 7..36: parked cars, two rows of containers with four routes north, yard crane.
 - **Customs shed** x 4..18, z -6..6: one room, one door to the south, the flare on the bench at the back.
 - **Quay and jetty**: three low concrete blocks on the open quay, signal tower halfway along the jetty, ferry berth at the end.
+
+## Bonifacio Global City (`areas/city.ts`, `areas/city-parts.ts`, map patch at x 290)
+
+About 40 % of the real district, with the big buildings kept: blocks between 5th, 7th, 9th and 11th Avenue and 26th, 28th and 30th Street. The kerbs, lane lines and buildings all follow that grid.
+
+- **Park** x 147..179, z -27..15: landing circle, ring path, hedge with two openings, trees and benches along the edge.
+- **Hotel** x 149..177, z 40..66: canopy on four piers, doorman's desk with the gate card in the middle, one luggage trolley and three cases on each side of it.
+- **Checkpoint** 28th Street, x 126..140: barriers, sandbags, tent and truck. The tower behind it falls and closes the street.
+- **Substation 26** x 100..134, z -27..-9: two transformers in line under the busbars, switch room against the tower, breaker at x 108.
+- **Field clinic** x 100..134, z 34..60: two rows of tents facing each other with a clear way through, roller gate at x 100 with its card reader.
+- **High Street** x 50..88, z 38..56: planters, benches and lamps down the middle, shops on both sides, the burning fuel truck at x 53..58, the hydrant at (64, 39).
+- **28th Street west** ends at the gateposts of Marrow Court.
+- **Out of reach**: towers on all sides, low roofs beyond them, and three more towers that fall.
