@@ -27,7 +27,7 @@ export function buildHotel(L: Level, fires: Blaze[]) {
   const hotel = [fronts(L, { x0: 150.5, x1: 161, z0: 45, z1: 63, h: 118, kind: 'deco', seed: 10, base: 9 }), fronts(L, { x0: 165, x1: 175.5, z0: 45, z1: 63, h: 98, kind: 'office', shape: 'cut', seed: 22, base: 9 })];
   ablaze(L, fires, hotel[0], '-z', 46, 3); ablaze(L, fires, hotel[0], '-x', 40, 2); ablaze(L, fires, hotel[1], '-z', 26, 2); burning(L, fires, '-z', 163, 39.8, 5.4, 6, 1, true);
   forecourt(L);
-  for (const [x, z, X, on, van] of [[148.4, 73, true, true, false], [172, 70.6, true, false, false]] as const) wreck(L, fires, x, z, X, on, van);
+  for (const [x, z, X, on, van] of [[172, 70.6, true, false, false]] as const) wreck(L, fires, x, z, X, on, van);
   // Indoors has a kit of its own, so none of it is drawn while the hotel is out of view.
   const world = L.kit; L.kit = new Kit(L); L.city.roofs.push([149, 177, 40, 66]); buildLobby(L); buildBack(L); L.kit.finish(); L.kit = world;
 }

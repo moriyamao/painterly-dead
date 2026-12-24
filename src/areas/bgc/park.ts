@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Level } from '../../level';
 import { mat, boxGeo } from '../../materials';
 import { CITY_AT } from '../spots';
-import { dim, local, pallet, patch, puddle } from '../harbour-parts';
+import { dim, pallet, patch, puddle } from '../harbour-parts';
 import { barriers, covered, hash, lampPost, sandbags, sign, tent, truck, wreck, type Blaze } from '../city-parts';
 import { carBody, coach, cyl, light, signals } from '../build';
 import { type Pickup, type Spawns } from './common';

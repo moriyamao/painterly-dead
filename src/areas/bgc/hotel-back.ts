@@ -5,7 +5,7 @@ import { dim, patch, puddle } from '../harbour-parts';
 import { hash, sign } from '../city-parts';
 import { cyl } from '../build';
 import { IN } from './hotel-lobby';
-import { BRASS, CASES, DARKRED, DRIED, GREEN, SCRUBS, SHEET, STONE, WALNUT, WINE, chair, cot, drag, emergency, lantern, lying, pad, papers, partition, plant, shutDoors, sofa, stand, suitcase, table } from './hotel-parts';
+import { BRASS, CASES, DARKRED, DRIED, SCRUBS, SHEET, STONE, WALNUT, WINE, chair, cot, drag, emergency, lantern, lying, pad, papers, partition, plant, shutDoors, sofa, stand, suitcase, table } from './hotel-parts';
 
 const PAPER = 0x6a5a44, HALL = 0x4a3f33, WARD = 0x565a50, STAFF = 0x6b675a;
 
@@ -36,7 +36,7 @@ function corridor(L: Level) {
 
 /** Racks on three walls with everything the guests meant to come back for. */
 function luggage(L: Level) {
-  const k = L.kit, x0 = IN.x0, x1 = 154.2, z0 = 55.4, z1 = 60.6; patch(k, x0, x1, 55.2, z1, 0x57534a, 0.012, 'tiles');
+  const k = L.kit, x0 = IN.x0, x1 = 154.2, z1 = 60.6; patch(k, x0, x1, 55.2, z1, 0x57534a, 0.012, 'tiles');
   const rack = (ax: number, az: number, X: boolean, len: number, seed: number) => {
     L.solid(ax - (X ? len / 2 : 0.3), ax + (X ? len / 2 : 0.3), 2.1, az - (X ? 0.3 : len / 2), az + (X ? 0.3 : len / 2)); const n = Math.round(len / 1.3);
     for (const y of [0.12, 0.85, 1.55]) k.box(ax, y, az, X ? len : 0.6, 0.05, X ? 0.6 : len, 0x6a7072, 'grunge'); for (let i = 0; i <= n; i++) for (const s of [-0.27, 0.27]) { const u = -len / 2 + 0.03 + i * (len - 0.06) / n; k.box(ax + (X ? u : s), 0, az + (X ? s : u), 0.045, 2.1, 0.045, 0x4d5557); }
@@ -50,7 +50,7 @@ function luggage(L: Level) {
 
 /** The night manager's office: a desk facing the door, a wall of keys, screens that show nothing. */
 function office(L: Level) {
-  const k = L.kit, x0 = 154.4, x1 = 160.6, z0 = 55.4, z1 = 60.6, x = 157.5; patch(k, x0, x1, 55.2, z1, 0x4a4438, 0.012, 'grunge'); k.rug(x, 58.4, 3.4, 2.7, 0x3a4640, 0x262c28, 0.017); sign(L, 'STAFF ONLY', '-z', 157.5, 2.72, 55.12, 1, 0.24, 0.25);
+  const k = L.kit, x0 = 154.4, x1 = 160.6, z1 = 60.6, x = 157.5; patch(k, x0, x1, 55.2, z1, 0x4a4438, 0.012, 'grunge'); k.rug(x, 58.4, 3.4, 2.7, 0x3a4640, 0x262c28, 0.017); sign(L, 'STAFF ONLY', '-z', 157.5, 2.72, 55.12, 1, 0.24, 0.25);
   table(L, x, 58.7, 2, 0.78, 0.85, WALNUT, WALNUT); k.box(x, 0.1, 58.38, 1.85, 0.6, 0.04, dim(WALNUT, 0.8), 'wood'); chair(L, x, 59.6, '-z', 0x2b2e30); lantern(L, x - 0.78, 0.78, 58.85, 6, 3.6); k.box(x + 0.62, 0.78, 58.9, 0.34, 0.03, 0.3, 0x191a1c); k.box(x + 0.62, 0.86, 58.95, 0.48, 0.34, 0.05, 0x101214); k.box(x - 0.15, 0.78, 58.6, 0.42, 0.02, 0.3, 0x7f7864, 'flat', { ry: 0.1 }); cyl(k, x - 0.45, 0.78, 58.9, 0.04, 0.045, 0.1, 0x8a4a34, 'flat', 8);
   // South wall: files, with the screens of the cameras over them.
   for (let i = 0; i < 6; i++) { const a = x0 + 0.42 + i * 0.62; k.box(a, 0, z1 - 0.29, 0.58, 1.32, 0.56, i % 3 === 1 ? 0x55605c : 0x626c68, 'grunge'); for (let j = 0; j < 4; j++) { k.box(a, 0.05 + j * 0.32, z1 - 0.58 - (i === 3 && j === 2 ? 0.12 : 0), 0.52, 0.28, i === 3 && j === 2 ? 0.26 : 0.02, 0x6f7a75, 'grunge'); k.box(a, 0.2 + j * 0.32, z1 - 0.6 - (i === 3 && j === 2 ? 0.24 : 0), 0.14, 0.025, 0.02, BRASS); } } L.solid(x0 + 0.1, x0 + 3.85, 1.32, z1 - 0.58, z1);

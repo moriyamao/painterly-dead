@@ -1,11 +1,10 @@
 import * as THREE from 'three';
 import { mat, uniqueMat } from '../materials';
 import type { Level } from '../level';
-import type { ZType } from '../zombies';
 import { CITY } from '../floors';
 import { CITY_AT } from './spots';
 import { inGroup, local, patch, puddle } from './harbour-parts';
-import { ASPHALT, GLASS, KHAKI, OLIVE, PAVING, ablaze, barriers, burning, covered, falling, hash, helicopter, lampPost, parkedBus, sandbags, shops, sign, tent, truck, wreck, type Blaze, type CityParts } from './city-parts';
+import { ASPHALT, PAVING, ablaze, falling, hash, helicopter, tent, truck, wreck, type Blaze, type CityParts } from './city-parts';
 import { Kit } from '../interiors/kit';
 import { Jet } from '../hydrant';
 import { Tall, fronts, type Pickup, type Spawns } from './bgc/common';

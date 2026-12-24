@@ -129,15 +129,20 @@ The plan they follow is in [docs/design](../design/world-layout.md). Arcade, tra
 - **Customs shed** x 4..18, z -6..6: one room, one door to the south, the flare on the bench at the back.
 - **Quay and jetty**: three low concrete blocks on the open quay, signal tower halfway along the jetty, ferry berth at the end.
 
-## Bonifacio Global City (`areas/city.ts`, `areas/city-parts.ts`, map patch at x 290)
+## Bonifacio Global City (`areas/city.ts`, `areas/city-parts.ts`, `areas/bgc/`, map patch at x 290)
 
-About 40 % of the real district, with the big buildings kept: blocks between 5th, 7th, 9th and 11th Avenue and 26th, 28th and 30th Street. The kerbs, lane lines and buildings all follow that grid.
+About 40 % of the real district, with the big buildings kept: blocks between 5th, 7th, 9th and 11th Avenue and 26th, 28th and 30th Street. The kerbs, lane lines and buildings all follow that grid. Each district has one purpose, its own files, and one clear way through; every lane, gate, spawn and pickup is kept free.
 
-- **Park** x 147..179, z -27..15: landing circle, ring path, hedge with two openings, trees and benches along the edge.
-- **Hotel** x 149..177, z 40..66: canopy on four piers, doorman's desk with the gate card in the middle, one luggage trolley and three cases on each side of it.
-- **Checkpoint** 28th Street, x 126..140: barriers, sandbags, tent and truck. The tower behind it falls and closes the street.
-- **Substation 26** x 100..134, z -27..-9: two transformers in line under the busbars, switch room against the tower, breaker at x 108.
-- **Field clinic** x 100..134, z 34..60: two rows of tents facing each other with a clear way through, roller gate at x 100 with its card reader.
-- **High Street** x 50..88, z 38..56: planters, benches and lamps down the middle, shops on both sides, the burning fuel truck at x 53..58, the hydrant at (64, 39).
-- **28th Street west** ends at the stone gateposts of Marrow Court, z 18.8..23.2. City x 0 is street x 79 (`SEAM` in `floors.ts`): the street of the condo is drawn beside the city, and walking through the gate moves the player from one patch to the other without a cut.
+The army's fence (`bgc/fences.ts`) closes each district until its step. The hotel doors open when the tower falls, the north gate with the key on the card, the south gate with the power, the clinic gate with the card, High Street's far end when the fire is out. `tests/limits.spec.ts` walks the whole map at every step and fails if there is a way round.
+
+- **Park, the evacuation point** (`park*.ts`) x 147..179, z -27..15: landing circle at (163, -6), round walk with hedges and lamps, names tent (151, 5), queue lane between barriers to the crossing (x 160..167), bag heap, bandstand as an aid post (173, -21), sculpture, covered bodies, last bus on 11th Avenue.
+- **Hotel, where the doctors slept** (`hotel*.ts`) x 147..179, z 28..66: car lane and helicopter queue in front; lobby (z 40..53) with reception on the axis, lounge and bar to the west, piano and lifts to the east; behind it a corridor, luggage room, staff office, and the doctors' room (x 161..177, z 55..66). The card lies on the crate by Dr. Lim's bed in its far corner, (174.1, 64.9).
+- **Checkpoint** (`clinic-checkpoint.ts`) 28th Street, x 127..147: two barriers, search tent, gun position, truck, four covered soldiers. The tower behind it falls and closes the street.
+- **9th Avenue north and 26th Street** (`north-street.ts`): a queue of cars at the army gate; a quiet way behind it and a loud one down the open lane; cable trench on 26th.
+- **Substation 26** (`north-yard.ts`) x 100..134, z -27..-9: two transformers between blast walls, one burning, under three gantries; keeper's hut, crew van, breaker in the switch room at x 108.
+- **9th Avenue south** (`clinic-avenue.ts`): two ambulances in a bay, wall of missing people, bus shelter and the last bus, a dead end behind barriers at z 76.
+- **Field clinic** (`clinic-yard.ts`) x 100..134, z 34..60: waiting room and rows of the dead at the entrance, four numbered wards of eight cots facing a clear middle way, roller gate at x 100 with its card reader.
+- **7th Avenue** (`north-seventh.ts`, `north-engine.ts`): corner cafe, fire engine at (95.4, -16) with the hydrant key on its tool board, a hose line that stops short of High Street.
+- **High Street** (`west-high.ts`) x 50..88, z 38..56: two lines of trees in planters that go from green to burnt, stalls and shops along both sides, fountain at (74.3, 47), the burning fuel truck at x 53..58, the hydrant at (64, 39).
+- **5th Avenue and 28th Street west** (`west.ts`): stopped bus and a jam as cover, crash at the crossing, then a quiet street of flats to the stone gateposts of Marrow Court, z 18.8..23.2. City x 0 is street x 79 (`SEAM` in `floors.ts`): the street of the condo is drawn beside the city, and walking through the gate moves the player from one patch to the other without a cut.
 - **Out of reach**: blocks on the same grid on all sides (stepped towers, spires, water tanks), low roofs in the old town to the south, and three more towers that fall. Building shapes are in `areas/build.ts`.

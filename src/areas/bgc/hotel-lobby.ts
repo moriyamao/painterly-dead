@@ -108,6 +108,6 @@ function bar(L: Level) {
 
 /** Bell desk on the east wall, and the trolleys of the last night. */
 function bell(L: Level) {
-  const k = L.kit, q = stand(L, 176.3, 50.2, '-x', 1.4, 1.1, 0.7); q.box(0, 0, 0, 1.3, 1.02, 0.6, WALNUT, 'wood'); q.box(0, 1.02, 0, 1.44, 0.06, 0.74, 0x6f6758, 'stone'); q.box(0, 0.2, 0.31, 1.05, 0.65, 0.03, dim(WALNUT, 1.35), 'wood'); q.box(-0.4, 1.08, 0, 0.3, 0.16, 0.2, 0x191a1c); q.box(0.3, 1.08, 0.05, 0.3, 0.03, 0.4, 0x7f7864);
+  const q = stand(L, 176.3, 50.2, '-x', 1.4, 1.1, 0.7); q.box(0, 0, 0, 1.3, 1.02, 0.6, WALNUT, 'wood'); q.box(0, 1.02, 0, 1.44, 0.06, 0.74, 0x6f6758, 'stone'); q.box(0, 0.2, 0.31, 1.05, 0.65, 0.03, dim(WALNUT, 1.35), 'wood'); q.box(-0.4, 1.08, 0, 0.3, 0.16, 0.2, 0x191a1c); q.box(0.3, 1.08, 0.05, 0.3, 0.03, 0.4, 0x7f7864);
   trolley(L, 176.15, 47.1, '-x', 1); trolley(L, 176.15, 45.4, '-x', 3);
 }

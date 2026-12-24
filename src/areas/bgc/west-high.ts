@@ -61,7 +61,7 @@ export function buildHigh(L: Level) {
   fountain(L, bay(4), MID, 1.7); paperBag(k, 76.5, 47.9, 0.7, 0x8a7a5c); shoe(k, 72.3, 48.6, 0.4); shoe(k, 71.7, 48.2, 1.9);
 
   // ---- the cafe: a terrace on four tables, left in a hurry ----------------------------------------------------------
-  const wood = 0x5a3a2c; table(L, 72.7, 40.1); chair(k, 72.0, 40.1, Math.PI / 2); chair(k, 73.5, 40.35, -1.9); table(L, 74.5, 40.3, true, 0.5); chair(k, 74.3, 41.35, 2.6, 1); chair(k, 73.8, 39.4, 0.2);
+  table(L, 72.7, 40.1); chair(k, 72.0, 40.1, Math.PI / 2); chair(k, 73.5, 40.35, -1.9); table(L, 74.5, 40.3, true, 0.5); chair(k, 74.3, 41.35, 2.6, 1); chair(k, 73.8, 39.4, 0.2);
   table(L, 76.3, 40.1); chair(k, 76.3, 39.45, 0, 0); chair(k, 77.1, 40.7, 0.9, 2); chair(k, 75.6, 40.95, 0.8, 1); parasol(L, 75.35, 39.7, 0x6d2f2a, false); parasol(L, 71.75, 39.5, 0x6d2f2a, false); board(L, 72.0, 41.3, 0.2);
   for (const [x, z] of [[74.9, 40.9], [75.2, 41.3]]) k.box(x, 0.012, z, 0.12, 0.03, 0.1, 0xb9b39c, 'flat', { ry: x }); puddle(k, 74.9, 41.1, 0.3, 0.2, 0x2a1c12, 0.0185);
   // Other fronts: bicycles at the shuttered shop, bread boxes at the bakery, a smashed window at the tailor's.
