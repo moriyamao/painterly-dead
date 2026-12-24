@@ -119,6 +119,8 @@ if (testMode || reviewMode) painter.adaptive = false;
   holdInteract: (s: number) => game.holdInteract(s),
   botWalkTo: (x: number, z: number) => game.botWalkTo(x, z),
   botBusy: () => !!game.player.auto,
+  /** What stands in the way just now: hit boxes, and doors that are locked. */
+  walls: () => ({ boxes: game.level.colliders, doors: game.level.doors.filter((d) => d.locked).map((d) => d.box) }),
   barricadeDoor: (name: string) => { const d = game.level.doors.find((k) => k.name === name); return d ? game.barricade(d) : false; },
   setDoor: (name: string, open: boolean) => { const d = game.level.doors.find((k) => k.name === name); return d ? game.setDoor(d, open) : false; },
   damagePlayer: (n: number) => game.damagePlayer(n),

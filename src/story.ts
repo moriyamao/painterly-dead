@@ -50,8 +50,8 @@ export const STEPS: Step[] = [
   },
   {
     id: 'breaker', act: 'The drop', checkpoint: true,
-    text: () => 'The clinic gate has no power. Switch it on at the <b>substation</b> on 26th Street.',
-    target: g => g.pointAt(up(CITY, ...CITY_AT.breaker), 'Substation'), done: g => g.city.power,
+    text: g => g.city.locked ? 'The clinic has no power. The key on the card opens the <b>army gate</b> on 9th Avenue.' : 'Switch the power on at the <b>substation</b> on 26th Street.',
+    target: g => g.city.locked ? g.pointAt(up(CITY, ...CITY_AT.north), 'Gate') : g.pointAt(up(CITY, ...CITY_AT.breaker), 'Substation'), done: g => g.city.power,
   },
   {
     id: 'ward', act: 'The drop', checkpoint: true,

@@ -11,7 +11,7 @@ export const OFFSET: readonly Pt[] = [{ x: 0, z: 0 }, { x: 90, z: 0 }, { x: 90, 
 /** Places away from Marrow Court. Each is a patch of its own, like a storey, but no stairs lead there. */
 export const DEPOT = 4, HARBOUR = 5, CITY = 6;
 /** Ground that can be walked on in those places, in their own coordinates: x0, x1, z0, z1. */
-export const GROUNDS: Record<number, [number, number, number, number]> = { [DEPOT]: [2, 38, 4, 34], [HARBOUR]: [0, 44, -36, 36], [CITY]: [-2, 190, -38, 78] };
+export const GROUNDS: Record<number, [number, number, number, number]> = { [DEPOT]: [2, 38, 4, 34], [HARBOUR]: [0, 44, -36, 36], [CITY]: [-2, 190, -41, 81] };
 /** From a point on the street to the same point as the city has it: add to x. The city's x 0 is the street's x 79. */
 export const SEAM = 211;
 /** Under the open sky: moonlight, rain and wet steps. */

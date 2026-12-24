@@ -38,7 +38,9 @@ export const CITY_AT = {
   landing: [163, -6] as Spot, arrive: [160.4, 1.6] as Spot,
   /** The army checkpoint across 28th Street, and how near sets off the tower behind it. */
   checkpoint: [133, 21] as Spot, wall: 128,
-  /** The gate card, under the hotel's canopy. The breaker, in the yard on 26th Street. */
+  /** Where to stand at the padlocked gate across 9th Avenue. */
+  north: [139.6, 14.6] as Spot,
+  /** The gate card, in the hotel. The breaker, in the yard on 26th Street. */
   card: [163, 37.65] as Spot, breaker: [108, -13.6] as Spot,
   /** The field clinic x 100..134, z 34..60, in from 9th Avenue and out by a roller gate onto 7th. */
   clinic: { x0: 100, x1: 134, z0: 34, z1: 60 }, gate: [100, 47] as Spot, panel: [101.2, 42.6] as Spot,

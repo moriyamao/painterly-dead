@@ -253,7 +253,7 @@ export class Game {
     this.vfx.rainOn = outdoors(this.storey) && this.storey !== CITY && (this.waveMode || this.storey === HARBOUR || this.step > MARROW) && at !== 'boss';
     this.scene.userData.glow = this.open ? 0.95 - 0.5 * this.indoors : 0.45;
     if (!this.open) return;
-    const want = this.storey === 0 && inCondo(eye.x, eye.z) ? 1 : 0; this.indoors += (want - this.indoors) * Math.min(1, dt * 2.2);
+    const want = this.storey === 0 && inCondo(eye.x, eye.z) ? 1 : this.city.sheltered(eye.x, eye.z) ? 0.7 : 0; this.indoors += (want - this.indoors) * Math.min(1, dt * 2.2);
     if (Math.abs(want - this.indoors) < 0.01) this.indoors = want;
     this.setDawn(this.dawn); if (!this.cinema.on) this.ambient.intensity = this.dim;
   }

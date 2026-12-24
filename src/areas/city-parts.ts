@@ -11,7 +11,12 @@ import { band, cap, carBody, coach, cut, cyl, light, ribs, scaled, slab, streetL
 export interface Blaze { x: number; y: number; z: number; w: number; size: number; lit: boolean; smoke: boolean; out: boolean; /** The flames stand along z. */ turn?: boolean }
 /** A tower that comes down. Its storeys drop one after another, `lean` metres to the side by the time they land. */
 export interface Fall { name: string; group: THREE.Group; parts: THREE.Group[]; rubble: THREE.Group; x: number; z: number; w: number; d: number; h: number; each: number; lean: [number, number]; t: number }
+import type { Gate, GateName } from './bgc/fences';
+/** A lamp of a place: it shines when the player is near. `power` ones wait for the substation. */
+export interface Glow { x: number; y: number; z: number; color: number; reach: number; level: number; power?: boolean }
 export interface CityParts {
+  /** Ground with a roof over it: x0, x1, z0, z1. */
+  roofs: [number, number, number, number][]; lights: Glow[]; gates: Record<GateName, Gate>;
   fires: Blaze[]; falls: Record<string, Fall>;
   gate: THREE.Group; blaze: THREE.Group; water: THREE.Group; lamp: THREE.MeshLambertMaterial; heli: Heli;
   /** Hit boxes that go away once the way is open. */

@@ -8,12 +8,13 @@ import { STEPS, up } from './story';
 import { CITY_AT, type Spot } from './areas/spots';
 import { CITY_ZOMBIES } from './areas/city';
 import type { Fall } from './areas/city-parts';
+import type { GateName } from './areas/bgc/fences';
 import { glowMat, tongue } from './vfx';
 
 /** Seconds: how long a tower takes to come down, and how long the clinic gate takes to go up. */
 export const FALL_T = 7.5, GATE = { pushes: [1.5, 8, 15], end: 22 };
 const at = (id: string) => STEPS.findIndex((k) => k.id === id);
-const PUFFS = 11, TONGUES = 5, DUST = 56, NEAR = 60, GLOWS = 5;
+const PUFFS = 11, TONGUES = 5, DUST = 56, NEAR = 60, GLOWS = 9;
 const EAST: Spot[] = [[139, 47], [140, 40], [139.4, 55], [141.5, 34]];
 
 /** The prologue: from the helicopter to the gate of Marrow Court. Also everything in the city that burns, falls or flies. */
@@ -36,7 +37,11 @@ export class City {
     for (const m of [this.flames, this.smoke, this.dust]) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; home.add(m); }
   }
 
+  /** Is there a roof over this point of the city? */
+  sheltered(x: number, z: number) { const lx = x - up(CITY, 0, 0).x; return floorAt(x, z) === CITY && this.parts.roofs.some(([a, b, c, d]) => lx > a && lx < b && z > c && z < d); }
   private get id() { return STEPS[this.g.step].id; }
+  /** The padlock on the army's gate is still on. */
+  get locked() { return !this.parts.gates.north.want; }
   get here() { return this.g.storey === CITY; }
   private get parts() { return this.g.level.city; }
 
@@ -57,12 +62,13 @@ export class City {
       this.fell = n >= at('card'); this.power = n >= at('ward'); this.open = n >= at('valve'); this.wet = n >= at('court');
       this.set('north', true); this.set('main', this.fell); this.set('south', n >= at('court')); this.set('west', false);
       if (this.open) this.clear('gate'); if (this.wet) this.clear('blaze');
+      this.gate('lobby', n >= at('card'), true); this.gate('north', n >= at('ward'), true); this.gate('south', n >= at('ward'), true);
       this.gateT = -1; this.blazeT = this.wet ? 9 : 0; parts.heli.group.visible = false;
     }
     const say = (text: string, t = 6) => g.say(text, t);
     if (!resumed && CITY_ZOMBIES[id]) this.rouse(CITY_ZOMBIES[id]);
     switch (id) {
-      case 'drop': if (!resumed) { this.set('north', true); this.heliT = 0; } say('Pilot: "I can\'t stay, there\'s too much smoke. Marrow Court is at the other end of 28th. Go!"', 7); break;
+      case 'drop': if (!resumed) { for (const k of ['lobby', 'north', 'south'] as const) this.gate(k, false, true); this.set('north', true); this.heliT = 0; } say('Pilot: "I can\'t stay, there\'s too much smoke. Marrow Court is at the other end of 28th. Go!"', 7); break;
       case 'card': say(resumed ? 'Base: "The doctors were staying at the hotel. One of them must have a card."' : 'Base: "28th is gone. You\'ll have to cut through the field clinic. The gate needs a card, and the doctors were staying at the hotel."', 8); break;
       case 'breaker': say('Base: "That gate has no power. There\'s a substation up on 26th. Go quietly, they\'re all over that street."', 7); break;
       case 'ward': say('Base: "You\'ve got lights! So they can see you now. Get to the clinic gate."', 6); break;
@@ -103,7 +109,7 @@ export class City {
     if (!this.here) return;
     const g = this.g, p = g.player, x = p.x - up(CITY, 0, 0).x, z = p.z, id = this.id;
     if (id === 'drop' && !this.fell && x < 151 && z > 12 && z < 30) {
-      this.fell = true; this.bringDown('main');
+      this.fell = true; this.bringDown('main'); this.gate('lobby', true);
       g.say('Base: "The tower! It\'s coming down! Get back!"', 5);
     }
     // One more goes while you are on High Street, and one as you turn towards home.
@@ -138,6 +144,19 @@ export class City {
     if (before < 7.5 && this.blazeT >= 7.5) this.clear('blaze');
     if (this.blazeT >= 9) this.parts.water.scale.setScalar(1);
   }
+  /** One of the gates in the army's fence, or the hotel doors. `now` puts it there without the wait. */
+  gate(name: GateName, open: boolean, now = false) {
+    const k = this.parts.gates[name], { level } = this.g, o = up(CITY, 0, 0), i = level.colliders.findIndex((b) => b.minX === k.bar.minX + o.x && b.maxX === k.bar.maxX + o.x && b.minZ === k.bar.minZ && b.maxZ === k.bar.maxZ);
+    k.want = open ? 1 : 0; if (now || !open) k.open = k.want;
+    if (open && i >= 0) level.colliders.splice(i, 1); else if (!open && i < 0) level.colliders.push({ ...k.bar, minX: k.bar.minX + o.x, maxX: k.bar.maxX + o.x }); else return;
+    level.nav.build(level.colliders, level.doors);
+  }
+  private slide(dt: number) {
+    for (const [name, k] of Object.entries(this.parts.gates)) {
+      if (k.open < k.want) { const was = k.open; k.open = Math.min(1, k.open + dt / k.seconds); if (name !== 'lobby' && Math.floor(was * k.seconds / 0.7) !== Math.floor(k.open * k.seconds / 0.7)) this.g.audio.chain(k.x + up(CITY, 0, 0).x, k.z); }
+      const e = k.open * k.open * (3 - 2 * k.open); if (k.wreck) { k.panel.visible = k.open < 0.5; k.wreck.visible = !k.panel.visible; } else { k.panel.position.x = k.x + k.slide[0] * e; }
+    }
+  }
   /** A way that was shut is open from now on. */
   private clear(name: 'gate' | 'blaze') {
     const { level } = this.g, b = this.parts.bars[name], o = up(CITY, 0, 0), same = (k: Box) => Math.abs(k.minX - b.minX - o.x) < 1e-6 && Math.abs(k.maxX - b.maxX - o.x) < 1e-6 && k.minZ === b.minZ + o.z && k.maxZ === b.maxZ + o.z && k.maxY === b.maxY;
@@ -155,6 +174,8 @@ export class City {
       const q = up(CITY, x, z); if (Math.hypot(q.x - g.player.x, q.z - g.player.z) > 2.1) return null;
       u.x = q.x; u.z = q.z; u.prompt = prompt; u.run = run; return u;
     };
+    const N = this.parts.gates.north;
+    if (!N.want) { const it = id === 'breaker' ? set(CITY_AT.north, 'E   Unlock the gate', () => { this.gate('north', true); g.audio.chain(up(CITY, N.x, N.z).x, N.z); }) : set(CITY_AT.north, 'Padlocked', () => {}); if (it) return it; }
     if (id === 'breaker') return set(CITY_AT.breaker, 'E   Switch the power on', () => this.switchOn());
     if (!this.open && this.gateT < 0) {
       if (id === 'ward') return set(CITY_AT.panel, 'E   Use the gate card', () => { this.gateT = 0; this.pushes = 0; g.audio.powerUp(); });
@@ -165,7 +186,7 @@ export class City {
   }
   private switchOn() {
     const g = this.g, q = up(CITY, ...CITY_AT.breaker);
-    this.power = true; g.audio.powerUp(); g.vfx.generatorSparks(q.x, q.z + 1); g.player.shake = Math.max(g.player.shake, 0.35);
+    this.power = true; g.audio.powerUp(); this.gate('south', true); g.vfx.generatorSparks(q.x, q.z + 1); g.player.shake = Math.max(g.player.shake, 0.35);
     g.emitNoise(q.x, q.z, 45, true);
   }
   private flood() {
@@ -206,7 +227,7 @@ export class City {
       }
       if (was < FALL_T * 0.72 && f.t >= FALL_T * 0.72) { this.g.audio.collapse(f.x + o.x, f.z, 1.3); }
     }
-    this.roll(dt, ex, ez, cam.y);
+    this.roll(dt, ex, ez, cam.y); this.slide(dt);
     // Flames far off are moved every fourth frame: nobody can tell.
     parts.fires.forEach((f, i) => {
       const near = Math.abs(f.x - ex) < NEAR && Math.abs(f.z - ez) < NEAR; if (!still && !near && (i + this.frame) % 4) return;
@@ -232,12 +253,12 @@ export class City {
     if (!this.here) return;
     // The condo's own lamps are lent to whatever burns nearest, so the city costs no light of its own.
     const lamps = level.ceiling; this.kept ??= lamps.map((c) => ({ color: c.light.color.clone(), distance: c.light.distance, decay: c.light.decay }));
-    const lit = parts.fires.filter((f) => f.lit && !f.out).sort((a, b) => Math.hypot(a.x - ex, a.z - ez) - Math.hypot(b.x - ex, b.z - ez));
+    const lit = [...parts.fires.filter((f) => f.lit && !f.out), ...parts.lights.filter((l) => this.power || !l.power)].sort((a, b) => Math.hypot(a.x - ex, a.z - ez) - Math.hypot(b.x - ex, b.z - ez));
     lamps.forEach(({ light }, i) => {
-      const f = i < GLOWS ? lit[i] : undefined, ward = i >= GLOWS && i < GLOWS + 4 && this.power;
-      if (f) { light.position.set(f.x, f.y + 1.6, f.z); light.color.setHex(0xff8a34); light.distance = 21; light.decay = 1.35; light.intensity = 24 * (0.96 + 0.04 * Math.sin(t * 2.1 + i * 2)); }
-      else if (ward) { const [x, z] = ([[111, 40], [121, 40], [111, 54], [121, 54]] as const)[i - GLOWS]; light.position.set(x, 2.5, z); light.color.setHex(0xdfe8d0); light.distance = 13; light.decay = 1.4; light.intensity = 13; }
-      else light.intensity = 0;
+      const f = i < GLOWS ? lit[i] : undefined;
+      if (!f) light.intensity = 0;
+      else if ('color' in f) { light.position.set(f.x, f.y, f.z); light.color.setHex(f.color); light.distance = f.reach; light.decay = 1.4; light.intensity = f.level; }
+      else { light.position.set(f.x, f.y + 1.6, f.z); light.color.setHex(0xff8a34); light.distance = 21; light.decay = 1.35; light.intensity = 24 * (0.96 + 0.04 * Math.sin(t * 2.1 + i * 2)); }
     });
     parts.lamp.emissive.setHex(this.power ? 0x30ff60 : 0xff2010); parts.lamp.emissiveIntensity = this.power ? 2 : 0;
     parts.gate.position.y = this.open ? 3.35 : Math.max(0, this.gateT) / GATE.end * 3.35;
@@ -292,9 +313,9 @@ export class City {
   complete(id: string) {
     const g = this.g;
     switch (id) {
-      case 'drop': this.fell = true; this.set('main', true); break;
+      case 'drop': this.gate('lobby', true, true); this.fell = true; this.set('main', true); break;
       case 'card': g.items.add('card'); break;
-      case 'breaker': this.power = true; break;
+      case 'breaker': this.gate('north', true, true); this.gate('south', true, true); this.power = true; break;
       case 'ward': this.open = true; this.clear('gate'); break;
       case 'valve': g.items.add('handle'); this.wet = true; this.blazeT = 9; this.clear('blaze'); break;
       case 'court': { const q = up(CITY, ...CITY_AT.court); g.teleportPlayer(q.x, 0, q.z); }

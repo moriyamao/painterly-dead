@@ -127,6 +127,7 @@ export class Level {
   /** What a boot comes down on. */
   under(x: number, z: number): 'stone' | 'grass' | 'tile' {
     const f = floorAt(x, z), lx = x - OFFSET[f].x, lz = z - OFFSET[f].z, r = Math.hypot(lx - 163, lz + 6);
+    if (f === CITY && this.city.roofs.some(([a, b, c, d]) => lx > a && lx < b && lz > c && lz < d)) return 'tile';
     if (f === CITY) return lx > 147 && lx < 179 && lz > -27 && lz < 15 && !(r > 11.8 && r < 14.4) ? 'grass' : 'stone';
     if (f !== 0) return f === HARBOUR ? 'stone' : 'tile';
     if (inCondo(x, z)) return 'tile';
