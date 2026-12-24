@@ -1040,7 +1040,7 @@ export class Zombie {
       // Behind the back, near enough to feel, never on top of anybody.
       const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw); let best = -Infinity;
       this.rise = { x: this.x, z: this.z };
-      for (let i = 0; i < 24; i++) {
+      for (let i = 0; i < 90; i++) {   // beside the tower only a few spots are open
         const a = this.dice() * Math.PI * 2, r = 3.6 + this.dice() * 1.8, q = g.level.nav.randomNear(px + Math.sin(a) * r, pz + Math.cos(a) * r, 0.4, () => this.dice());
         if (!q || floorAt(q.x, q.z) !== floorAt(px, pz) || g.sightBlocked(q.x, q.z, px, pz)) continue;
         const d = Math.hypot(q.x - px, q.z - pz), score = -(((q.x - px) * fx + (q.z - pz) * fz) / (d || 1)) - (d < 3 ? 3 : 0);
