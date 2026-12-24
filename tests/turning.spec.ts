@@ -67,8 +67,8 @@ test('a save keeps who a zombie was, and refuses a made-up name', async ({ page 
   await boot(page);
   const r = await page.evaluate(async () => {
     const w = window as any, g = w.own; w.clear();
-    const { loadSave, storeSave, clearSave } = await import('/src/story.ts' as string);
-    g.setPowerOn(); g.fuelDelivered = 3; g.step = 1; g.teleportPlayer(-10, 0, 45);
+    const { loadSave, storeSave, clearSave, STEPS } = await import('/src/story.ts' as string);
+    g.setPowerOn(); g.fuelDelivered = 3; g.step = STEPS.findIndex((k: any) => k.id === 'boss'); g.teleportPlayer(-10, 0, 45);
     g.spawnZombie('walker', -10, 20, 'driver'); g.spawnZombie('runner', -12, 20, 'conductor'); g.spawnZombie('screamer', -14, 20); g.spawnZombie('hulk', -16, 24); g.spawnZombie('walker', -10, 24);
     g.saveCheckpoint();
     const load = (change?: (s: any) => void) => { const s = JSON.parse(JSON.stringify(g.checkpoint)); change?.(s); storeSave(s); return loadSave(); };

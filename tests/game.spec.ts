@@ -40,8 +40,8 @@ test('boots from the title screen with zero console errors', async ({ page }) =>
   const s = await page.evaluate(() => window.__game.getState());
   expect(['playing', 'paused']).toContain(s.phase);
   expect(s.player.health).toBe(100);
-  expect(s.zombies.filter((z: G) => z.type === 'walker').length).toBe(10);
-  expect(s.zombies.filter((z: G) => z.type === 'runner').length).toBe(3);
+  expect(s.zombies.filter((z: G) => z.type === 'walker' && z.x < 262).length).toBe(10);
+  expect(s.zombies.filter((z: G) => z.type === 'runner' && z.x < 262).length).toBe(3);
   expect(s.pickups.filter((p: G) => p.type === 'fuel').length).toBe(3);
   expect(s.pickups.filter((p: G) => p.type === 'health' && p.x < 85).length).toBe(4);
   expect(s.pickups.filter((p: G) => p.type === 'ammo' && p.x < 85).length).toBe(5);

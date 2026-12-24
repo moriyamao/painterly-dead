@@ -49,11 +49,12 @@ test('every scene plays to its end, leaves nothing behind, and can be skipped', 
     const g = window.__game, out: any = {};
     const look = () => { const s = g.getState(); return JSON.stringify([s.zombies.length, s.people.length, s.player.health, s.player.x, s.player.z, s.objective.step, s.kills, s.time]); };
     const before = look();
-    for (const n of names) { g.scene(n); let t = 0; const on = g.getState().scene; for (; t < 70 && g.getState().scene; t += 1 / 60) g.advance(1 / 60); out[n] = [on, t, look() === before]; }
+    for (const n of names) { g.scene(n); let t = 0; const on = g.getState().scene; for (; t < 120 && g.getState().scene; t += 1 / 60) g.advance(1 / 60); out[n] = [on, t, look() === before]; }
     for (const n of names) { g.scene(n); g.advance(1.3); g.skipScene(); out[n].push(g.getState().scene, look() === before); }
     return out;
   }, names);
-  for (const n of names) { expect(r[n][0], n).toBe(n); expect(r[n][1], n).toBeGreaterThan(4); expect(r[n][1], n).toBeLessThan(60); expect(r[n].slice(2), n).toEqual([true, null, true]); }
+  for (const n of names) { expect(r[n][0], n).toBe(n); expect(r[n][1], n).toBeGreaterThan(4); expect(r[n][1], n).toBeLessThan(n === 'opening' ? 100 : 60);   // it ends with the flight over the city
+    expect(r[n].slice(2), n).toEqual([true, null, true]); }
   expect(errors).toEqual([]);
 });
 

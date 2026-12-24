@@ -114,7 +114,7 @@ test('one lies among the dead until somebody comes near, and a save remembers it
     [g, z] = lie(5); g.advance(1); g.emitNoise(20, 20, 9); out.sprint = z.state; g.emitNoise(20, 20, 25, true); out.gun = z.state;
     [g, z] = lie(5); g.hurtZombie(z, 20); out.hit = z.state;
     [g, z] = lie(5); out.takedown = g.moves.unaware(z);
-    g = new Game(); g.start(); g.zombies.length = g.people.length = 0; g.setPowerOn(); g.fuelDelivered = 3; g.step = 1; g.teleportPlayer(-10, 0, 45); g.spawnZombie('walker', -10, 20).lie(); g.saveCheckpoint(); const s = JSON.parse(JSON.stringify(g.checkpoint)); story.storeSave(s); const back = story.loadSave(); story.clearSave();
+    g = new Game(); g.start(); g.zombies.length = g.people.length = 0; g.setPowerOn(); g.fuelDelivered = 3; g.step = story.STEPS.findIndex((k: any) => k.id === 'boss'); g.teleportPlayer(-10, 0, 45); g.spawnZombie('walker', -10, 20).lie(); g.saveCheckpoint(); const s = JSON.parse(JSON.stringify(g.checkpoint)); story.storeSave(s); const back = story.loadSave(); story.clearSave();
     out.valid = !!back; const again = new Game(); again.start(); again.restore(back); out.saved = again.zombies.filter((q: any) => q.type === 'walker').map((q: any) => q.state);
     return out;
   });
