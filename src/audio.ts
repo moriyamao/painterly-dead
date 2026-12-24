@@ -166,7 +166,7 @@ function* stream(seed: number, seconds: number, kind: 'jet' | 'pool'): Render {
   const rnd = dice(seed), n = Math.floor(seconds * RATE), out = new Float32Array(n), jet = kind === 'jet';
   let a = 0, b = 0, c = 0, slap = 0, sl = 0, sway = 0.8, to = 0.8; const drops = Array.from({ length: jet ? 9 : 3 }, () => ({ p: 0, f: 0, g: 0, u: 0 }));
   for (let i = 0; i < n; i++) {
-    if (i % 1024 === 1023) yield;
+    if (i % 256 === 255) yield;
     if (i % 900 === 0) to = 0.7 + rnd() * 0.3;
     sway += (to - sway) * 0.0012;
     const x = rnd() * 2 - 1; a += (x - a) * 0.52; b += (x - b) * 0.16; c += (x - c) * 0.035;
@@ -184,7 +184,7 @@ function* ruin(seed: number, land: boolean): Render {
   const rnd = dice(seed), secs = land ? 8.5 : 6.2, n = Math.floor(secs * RATE), out = new Float32Array(n);
   let low = 0, mid = 0, hi = 0, crack = 0, cl = 0, cf = 0.3, thump = 0, tp = 0, tf = 0, slab = 0, grit = 0, gust = 0.7, to = 0.7; const shards = Array.from({ length: 12 }, () => ({ p: 0, f: 0, g: 0 }));
   for (let i = 0; i < n; i++) {
-    if (i % 1024 === 1023) yield;
+    if (i % 256 === 255) yield;
     const s = i / RATE, u = s / secs, x = rnd() * 2 - 1;
     if (i % 1400 === 0) to = 0.55 + rnd() * 0.45; gust += (to - gust) * 0.002;
     const roar = land ? Math.min(1, s / 0.05) * Math.exp(-s * 0.55) + 0.1 * Math.exp(-s * 0.18) : 0.05 + 0.95 * u * u * Math.min(1, (secs - s) * 4);
@@ -400,8 +400,8 @@ const recipes: Record<string, ((seed: number) => Render)[]> = {
   'loop.city': [(seed) => bed(seed, 11, 'city')],
   'loop.jet': [(seed) => stream(seed, 6, 'jet')],
   'loop.pool': [(seed) => stream(seed, 9, 'pool')],
-  'tower.break': [(seed) => ruin(seed, false), (seed) => ruin(seed + 5, false)],
-  'tower.land': [(seed) => ruin(seed, true), (seed) => ruin(seed + 5, true)],
+  'tower.break': [(seed) => ruin(seed, false)],
+  'tower.land': [(seed) => ruin(seed, true)],
   /** A door that somebody opens slowly, so as not to be heard. */
   creak: hits(3, r => { const f = r(250, 330); let at = 0; return Array.from({ length: 22 }, (_, i) => { at += r(0.035, 0.05) + 0.03 * Math.sin(i / 21 * Math.PI); const k = f * (1 + i * 0.022 + r(-0.02, 0.02)); return [{ at, dur: 0.05, gain: 0.55, tone: [k, k * 0.985] as [number, number] }, { at, dur: 0.035, gain: 0.5, noise: [k * 5, k * 4.4] as [number, number], q: 6 }]; }).flat(); }, { level: 0.2, room: 0.25, tail: 0.3 }),
   /** A joint giving way. */
@@ -447,7 +447,7 @@ function hurry(name: string): AudioBuffer[] | undefined {
   const i = jobs.findIndex(j => j.name === name);
   if (i < 0) return;
   const [job] = jobs.splice(i, 1);
-  if (/^(walker|runner|brute|boss|screamer|hulk|person|listener|bilge|drowned|dog|gasp)/.test(name)) { jobs.unshift(job); return; }
+  if (/^(walker|runner|brute|boss|screamer|hulk|person|listener|bilge|drowned|dog|gasp|loop|tower)/.test(name)) { jobs.unshift(job); return; }
   let r = job.render.next();
   while (!r.done) r = job.render.next();
   store(name, r.value);

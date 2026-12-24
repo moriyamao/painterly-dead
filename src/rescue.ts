@@ -95,11 +95,18 @@ export class City {
     const g = this.g, p = g.player;
     // Those left far behind are not coming back.
     for (const z of g.zombies) if (floorAt(z.x, z.z) === CITY && Math.hypot(z.x - p.x, z.z - p.z) > 48 && g.sightBlocked(p.x, p.z, z.x, z.z)) z.removed = true;
-    for (const [type, x, z] of list) {
+    this.late = [...list]; this.lateT = 0; this.appear(1);
+  }
+  /** Nobody appears in plain sight. Whoever would have waits until the player looks the other way, goes round a corner or is far enough off. */
+  private late: (readonly [ZType, number, number])[] = []; private lateT = 0;
+  private appear(dt: number) {
+    if (!this.late.length || (this.lateT -= dt) > 0) return; this.lateT = 0.6;
+    const g = this.g, p = g.player;
+    this.late = this.late.filter(([type, x, z]) => {
       const q = up(CITY, x, z), spot = g.level.nav.randomNear(q.x, q.z, 1.2, g.rnd) ?? q, d = Math.hypot(spot.x - p.x, spot.z - p.z);
-      if (d < 9 || (d < 26 && !g.sightBlocked(p.x, p.z, spot.x, spot.z))) continue;
-      g.spawnZombie(type, spot.x, spot.z);
-    }
+      if (d < 9 || (d < 26 && !g.sightBlocked(p.x, p.z, spot.x, spot.z))) return true;
+      g.spawnZombie(type, spot.x, spot.z); return false;
+    });
   }
   private shut(on: boolean) { const { open, shut } = this.g.level.gate; open.visible = !on; shut.visible = on; }
   private living() { let n = 0; for (const z of this.g.zombies) if (z.state !== 'dead' && floorAt(z.x, z.z) === CITY) n++; return n; }
@@ -107,7 +114,7 @@ export class City {
 
   update(dt: number) {
     if (!this.here) return;
-    const g = this.g, p = g.player, x = p.x - up(CITY, 0, 0).x, z = p.z, id = this.id;
+    const g = this.g, p = g.player, x = p.x - up(CITY, 0, 0).x, z = p.z, id = this.id; this.appear(dt);
     if (id === 'drop' && !this.fell && x < 151 && z > 12 && z < 30) {
       this.fell = true; this.bringDown('main'); this.gate('lobby', true);
       g.say('Base: "The tower! It\'s coming down! Get back!"', 5);

@@ -93,6 +93,14 @@ if (testMode || reviewMode) painter.adaptive = false;
   killAllZombies: () => game.killAllZombies(),
   // extras used by the scripted tests
   scene: (name: string) => game.cinema.play(name),
+  /** Who is in the scene that is on, and how far each is from the bodywork of the car in it. */
+  cast: () => {
+    const car = game.scene.getObjectByName('cut-car');
+    return game.cinema.stage.actors.map((a) => {
+      const q = car?.worldToLocal(new THREE.Vector3(a.x, 0, a.z));
+      return { type: 'type' in a.who ? a.who.type : 'person', act: a.act, rise: a.rise, car: q ? Math.hypot(Math.max(0, Math.abs(q.x) - 2.1), Math.max(0, Math.abs(q.z) - 0.9)) : null };
+    });
+  },
   skipScene: () => game.cinema.skip(),
   start: () => game.start(),
   /** From the helicopter, without the opening. */
