@@ -354,7 +354,7 @@ export class Player {
     this.vmPistol.visible = pistol; this.vmPipe.visible = this.weapon === 'pipe'; this.vmShotgun.visible = shotgun;
     const axe = this.weapon === 'axe', rifle = this.weapon === 'm16', blade = this.weapon === 'knife';
     this.rifle.root.visible = rifle; this.vmKnife.visible = blade;
-    this.hands.update(_dt, this.dead ? null : this.act, this.actT, axe, axe && this.swingT > 0 ? CHOP.time - this.swingT : -1, bobX, bobY);
+    this.hands.update(_dt, this.dead ? null : this.act, this.actT, axe, axe && this.swingT > 0 ? CHOP.time - this.swingT : -1, bobX, bobY, this.throwingGrenade);
     if (shotgun) this.poseShotgun(_dt, bobX, bobY);
     else if (pistol) {
       const rl = this.reloadT > 0 ? Math.sin(Math.min(1, (this.reloadTime - this.reloadT) / this.reloadTime) * Math.PI) : 0;
