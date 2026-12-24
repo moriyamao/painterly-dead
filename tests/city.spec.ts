@@ -54,9 +54,12 @@ test('the way in on foot, first half: the tower comes down, the card, the power,
   expect(await walk(page, 146, 21, 1)).toBeLessThan(60);
   expect((await state(page)).objective.step).toBe('card');
   await page.evaluate(() => window.__game.advance(9));
-  expect(await page.evaluate(() => window.__game.botWalkTo(290 + 100, 21) && window.__game.getState().player.x > 0)).toBeTruthy();   // the long way round only
-  expect(await walk(page, 163, 36.7)).toBeLessThan(60);
+  // The street is buried and the army's gate has a padlock, so the hotel is all there is.
+  expect(await page.evaluate(() => [window.__game.botWalkTo(290 + 100, 21), window.__game.botWalkTo(290 + 141, -10)])).toEqual([false, false]);
+  expect(await walk(page, 174.1, 64.2)).toBeLessThan(60);
   expect((await state(page)).player.items).toContain('card');
+  expect(await walk(page, 139.8, 14.9)).toBeLessThan(60);
+  await page.evaluate(() => { window.__game.interact(); window.__game.advance(0.3); });
   expect(await walk(page, 108, -14)).toBeLessThan(80);
   await page.evaluate(() => { window.__game.interact(); window.__game.advance(0.3); });
   let s = await state(page); expect(s.objective.step).toBe('ward');
@@ -107,10 +110,16 @@ test('every checkpoint of the way in can be loaded again', async ({ page }) => {
 
 test('no zombie, pickup or note of the city stands inside anything', async ({ page }) => {
   await boot(page);
+  // As far as the story has opened the way, step by step: what cannot be reached by then never can.
   const bad = await page.evaluate(() => {
-    const g = window.__game, out: string[] = [];
-    for (const k of g.getState().pickups) if (k.x > 262 && !g.botWalkTo(k.x, k.z)) out.push(`${k.type} ${k.x - 290},${k.z}`);
-    return out;
+    const g = window.__game, left = new Map<string, any>(), here = (k: any) => `${k.type} ${(k.x - 290).toFixed(1)},${k.z.toFixed(1)}`;
+    for (const k of g.getState().pickups) if (k.x > 262 && k.type !== 'card' && k.type !== 'handle') left.set(here(k), k);
+    for (const step of ['drop', 'card', 'ward', 'valve', 'court']) {
+      for (let i = 0; i < 9 && g.getState().objective.step !== step; i++) { g.completeObjectiveStep(); g.advance(0.05); }
+      g.setGodMode(true); g.advance(0.2);
+      for (const [name, k] of left) if (g.botWalkTo(k.x, k.z)) left.delete(name);
+    }
+    return [...left.keys()];
   });
   expect(bad).toEqual([]);
 });
