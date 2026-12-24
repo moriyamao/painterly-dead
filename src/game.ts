@@ -185,7 +185,7 @@ export class Game {
     this.addPickup('battery', PLACES.battery.x, PLACES.battery.z, 0.4);
     const put = (place: number, list: readonly (readonly [string, number, number, number])[]) => { for (const [type, x, z, y] of list) { const q = up(place, x, z); this.addPickup(type as PickType, q.x, q.z, y); } };
     put(DEPOT, [...DEPOT_PICKUPS, ['fuse', ...DEPOT_AT.fuse, DEPOT_Y.fuse + 0.15], ['axe', ...DEPOT_AT.axe, 1.3], ['bottle', ...DEPOT_AT.bottles, DEPOT_Y.bottles + 0.2], ['bandage', ...DEPOT_AT.bandages, DEPOT_Y.bandages + 0.12]]);
-    put(CITY, [...CITY_PICKUPS.map(([type, x, z, y]) => [type, x, z, y] as const), ['card', ...CITY_AT.card, 1.16], ['handle', ...CITY_AT.valve, 1]]);
+    put(CITY, [...CITY_PICKUPS.map(([type, x, z, y]) => [type, x, z, y] as const), ['card', ...CITY_AT.card, 1.05], ['handle', ...CITY_AT.valve, 1]]);
     put(HARBOUR, [...HARBOUR_PICKUPS, ['flare', ...HARBOUR_AT.flare, HARBOUR_FLARE_Y + 0.12]]);
   }
 

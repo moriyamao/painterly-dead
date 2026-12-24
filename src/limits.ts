@@ -15,7 +15,7 @@ export const tooSoon = (g: Game, item: Item) => !g.waveMode && g.step < (SINCE[i
 export function held(g: Game, d: Door): string {
   if (g.waveMode) return '';
   const s = g.step, p = g.player, name = d.name;
-  if (name === 'front' || name === 'exit') {
+  if (name === 'front') {
     if (s < CLIMB || s >= SIEGE || !inCondo(p.x, p.z)) return '';
     return s === CLIMB ? 'He went up the stairs, not outside.' : s === DOWN ? 'Not yet. We wait for her in the lobby.' : 'Not yet. I\'m not done in here.';
   }
