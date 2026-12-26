@@ -15,7 +15,7 @@ async function boot(page: Page) {
       const g = one ??= new Game();
       for (const z of g.zombies) g.scene.remove(z.group);
       for (const list of [g.zombies, g.pickups, g.people, g.level.colliders, g.level.doors, g.moves.fires, g.moves.flasks, g.moves.bile.globs]) list.length = 0;
-      g.level.nav.doorAt.fill(-1); g.level.nav.blocked.fill(0);
+      g.level.nav.doorAt.fill(-1); g.level.nav.blocked.fill(0); g.level.nav.pieced = false;
       g.phase = 'playing'; g.talk = g.note = null; g.message = ''; g.kills = 0; g.wantFire = false; g.items.clear();
       g.moves.stop(); g.moves.scorch = 0; g.moves.grabCd = 0; g.moves.lunger = null; g.moves.bile.clear(); Object.assign((window as any).HORROR, { feign: 0, grab: 0 });
       Object.assign(g.player, { hasShotgun: false, hasAxe: false, weapon: 'pistol', tube: 0, shells: 0, mag: 12, reserve: 24, fireCd: 0, reloadT: 0, swingT: 0, dodgeT: 0, dodgeCd: 0,

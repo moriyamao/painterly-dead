@@ -14,7 +14,7 @@ async function boot(page: Page) {
       ...(z.limbs.length ? z.limbs.flatMap((l: any) => [l.foot.getWorldPosition(l.foot.position.clone()).y, l.knee.rotation.x]).concat(z.pose[JAW]) : [z.armL.rotation.x, z.armR.rotation.x, z.armR.rotation.z, z.foreL.rotation.x, z.foreR.rotation.x])];
     (window as any).blow = (type: string, state: string, dist: number, hz: number, secs: number, odd: boolean) => {
       for (const list of [g.zombies, g.pickups, g.people, g.level.colliders, g.level.doors, g.moves.bile.globs]) list.length = 0;
-      g.level.nav.doorAt.fill(-1); g.level.nav.blocked.fill(0); g.moves.stop(); g.moves.bile.clear(); g.phase = 'playing';
+      g.level.nav.doorAt.fill(-1); g.level.nav.blocked.fill(0); g.level.nav.pieced = false; g.moves.stop(); g.moves.bile.clear(); g.phase = 'playing';
       Object.assign(g.player, { health: 100, dead: false, god: false, keys: {}, vx: 0, vz: 0, dodgeT: 0, damageFlash: 0 }); g.teleportPlayer(20, 0, 20); g.lookAt(20, 10, 1.65);
       let z = g.spawnZombie(type, 20, 20 - dist); if (!!(z.id % 2) !== odd) { g.zombies.length = 0; z = g.spawnZombie(type, 20, 20 - dist); }
       const still = () => Object.assign(z, { state: 'stagger', staggerT: 9, chargeCd: 99, slamCd: 99, screamCd: 99, dragCd: 99, cool: 99, flinch: 0 });
