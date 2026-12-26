@@ -30,7 +30,7 @@ import { bagItems, NAMES } from './bag';
 import { Cinema } from './cutscene';
 import { City } from './rescue';
 import { CITY_PICKUPS, CITY_ZOMBIES } from './areas/city';
-import { bring, heightAt, floorAt, inCondo, outdoors, CITY, DEPOT, HARBOUR, OFFSET, CORE } from './floors';
+import { bring, heightAt, floorAt, inCondo, outdoors, roofed, CITY, DEPOT, HARBOUR, OFFSET, CORE } from './floors';
 
 /** The way up to 3B and the harbour are empty at first, for at most this many seconds. Storeys 1 and 2 are the way up. */
 const QUIET_STOREYS = 2, QUIET = { climb: 150, harbour: 90 };
@@ -1238,7 +1238,8 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     if (q.soldier) { p.soldier = true; p.rifleMag = q.soldier.mag; p.rifleReserve = q.soldier.reserve; p.grenades = q.soldier.grenades; p.medkits = q.soldier.medkits; }
     else if (this.campaign) { const had = { weapon: p.weapon, bandages: p.bandages }; p.equip(); p.bandages = Math.max(2, had.bandages); if (had.weapon !== 'pipe') p.weapon = had.weapon; }
     for (const k of this.pickups) if (s.taken.includes(pickKey(k))) { k.taken = true; k.mesh.visible = false; }
-    this.items = new Set(s.items); this.read = new Set(s.read); this.said = new Set(s.said);
+    this.items = new Set(s.items); for (const k of this.pickups) if (this.items.has(k.type as Item)) { k.taken = true; k.mesh.visible = false; }   // things have moved since some saves were made
+    this.read = new Set(s.read); this.said = new Set(s.said);
     for (const d of this.level.doors) {
       const was = s.doors.find((k) => k.name === d.name);
       if (!was) continue;
@@ -1507,7 +1508,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     if (!this.waveMode && this.step < MARROW) this.city.update(dt);
     if (!this.waveMode) this.updateEscape(dt);
     this.stir();
-    if (!this.waveMode) this.flats.update(dt);
+    if (!this.waveMode) { this.flats.update(dt); this.chores.update(dt); }
     this.advanceStory();
     this.updateDoors(dt);
     this.updatePickups();
@@ -1518,7 +1519,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     if (this.killT > 0) this.killT -= dt;
     let chasing = 0;
     for (const z of zs) if (z.state === 'chase') chasing++;
-    this.audio.setPlace(this.boss ? 'deep' : floorAt(p.x, p.z) === DEPOT ? 'depot' : inCondo(p.x, p.z) ? 'condo' : this.vfx.rainOn ? 'street' : 'city');
+    this.audio.setPlace(this.boss ? 'deep' : floorAt(p.x, p.z) === DEPOT ? 'depot' : inCondo(p.x, p.z) ? 'condo' : roofed(p.x, p.z) ? 'depot' : this.vfx.rainOn ? 'street' : 'city');
     this.audio.setListener(p.x, p.z, p.viewYaw);
     this.audio.update(dt, p.health, !p.dead, p.stamina, chasing);
     if (!p.dead && this.winT >= 0) { this.winT -= dt; if (this.winT < 0) this.setPhase('won'); }

@@ -214,13 +214,13 @@ export const STEPS: Step[] = [
   },
   {
     id: 'cartridge', act: 'The harbour', checkpoint: true,
-    text: () => 'The flare gun is empty. Look for a <b>flare</b> by the upturned boat, near the water.',
-    target: g => fetch(g, 'cartridge', 'Upturned boat'), done: g => g.items.has('cartridge'),
+    text: () => 'The flare gun is empty. Look for a <b>flare</b> by the orange boat on the fish pier.',
+    target: g => fetch(g, 'cartridge', 'Orange boat'), done: g => g.items.has('cartridge'),
   },
   {
     id: 'dockgate', act: 'The harbour', checkpoint: true,
-    text: g => g.items.has('dockkey') ? 'Unlock the <b>gate to the dock</b>.' : 'The gate to the dock is locked. Look for a <b>key</b> on the forklift, between the containers.',
-    target: g => g.items.has('dockkey') ? g.pointAt(up(HARBOUR, ...CHORE_AT.dock), 'Dock gate') : fetch(g, 'dockkey', 'Forklift'), done: g => g.chores.did.has('dockgate'),
+    text: g => g.items.has('dockkey') ? 'Unlock the <b>gate to the dock</b>.' : 'The gate to the dock is locked. Look for the <b>key</b> on the white forklift in the fish market.',
+    target: g => g.items.has('dockkey') ? g.pointAt(up(HARBOUR, ...CHORE_AT.dock), 'Dock gate') : fetch(g, 'dockkey', 'White forklift'), done: g => g.chores.did.has('dockgate'),
   },
   {
     id: 'beacon', act: 'The harbour', checkpoint: true,
@@ -345,6 +345,13 @@ export const NOTES: Note[] = [
   { id: 'bell', ...up(3, 11.87, 14.6), y: 1.5, wall: '-x', title: 'About the bell', text: [
     'This bell came out of the lift when they closed it down. My wife used to ring it on the stairs when dinner was ready, and I could hear it all the way down in the boiler room.',
     'She died six years ago and I still polish it every Sunday. If I don\'t get better, please give it to somebody who will look after it.', 'Pruitt'] },
+  // The harbour: one who sold tickets, and one who gave hers back.
+  { id: 'first', ...up(HARBOUR, 3.4, 48), y: 1.06, title: 'Under the till lid', text: [
+    'To whoever is on the last boat: I gave Nan the last seat tonight, so please look after her.',
+    'If she asks where I am, tell her I still have to count the money.'] },
+  { id: 'seat', ...up(HARBOUR, 17, 78.4), y: 0.57, title: 'On the folded shirt', text: [
+    'I traded my ticket for the morning boat. You always take forever to close up, so I\'m waiting for you here.',
+    'My hand still hurts where that man bit me and I\'m really cold, so I\'m going to lie down for a bit. Wake me up when you\'re done.', 'Nan'] },
   { id: 'bench', ...up(CITY, 157, 10.4), y: 0.55, title: 'If you come back for me', text: [
     'They took the children first, then the old people. They said one more trip.', 'It\'s Wednesday now. I\'m going to try the hotel.',
     'If you find this, I have a blue jacket. Please don\'t shoot me until you\'ve checked.'] },

@@ -29,7 +29,11 @@ export const NEWCOMERS: Record<'driver' | 'mechanic' | 'conductor' | 'cleaner', 
     ],
     bye: 'Okay.',
     nodes: {
-      gate: { say: (g) => from(g, 'harbour')
+      gate: { say: (g) => step(g) === 'cartridge'
+        ? ['We\'ve got the flare gun, but there\'s nothing in it. My cousin won\'t come in without a signal, so we need to find a flare.', 'The fish pier is on the other side of that boat that\'s up on blocks. There\'s an orange boat at the end of it, and I\'m pretty sure it still has a flare in it.']
+        : step(g) === 'dockgate'
+        ? ['The gate to the dock is locked, and the guy who drives the white forklift has the key. He always leaves it hanging on the forklift.', 'It\'s parked in the fish market, that\'s the big hall behind the boat. Bring the key back here and we can all get onto the dock.']
+        : from(g, 'harbour')
         ? ['There\'s one ferry still running and my cousin works on it, but he won\'t come in unless he sees a signal. It goes to the island, where it\'s safe.', 'So we need a flare gun. There\'s one in the customs shed, that\'s the building where they check the cargo. Go straight up past the big containers.']
         : from(g, 'fuse')
         ? ['We came in the back because the front gate won\'t open. The fuse is gone, so there\'s no power to it.', 'There should be a spare one in the workshop, that\'s the last door, by the gate we came in. I\'d go myself, but I heard something moving in there.']

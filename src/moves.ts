@@ -7,7 +7,7 @@ import { ACTS, flask } from './hands';
 import { grenadeMesh } from './grenade';
 import { Bile } from './monsters/bile';
 import { rayBox } from './physics';
-import { bring, floorAt, heightAt, inCondo, inCore, warp, RISE } from './floors';
+import { bring, floorAt, heightAt, inCondo, inCore, roofed, warp, HALLS, RISE } from './floors';
 
 /** Everything the player can do besides shooting and swinging the pipe. Times are in ACTS and CHOP of src/hands.ts. */
 export const KICK = { cost: 20, damage: 12, reach: 1.6, cos: Math.cos(50 * Math.PI / 180), push: 1.2, stagger: 0.75 };
@@ -339,7 +339,7 @@ export class Moves {
       this.pt.x = f.x; this.pt.z = f.z;
       if (warp(this.pt, ox)) { f.x = this.pt.x; f.z = this.pt.z; f.y -= (floorAt(f.x, f.z) - floor) * RISE; }
       const ground = heightAt(f.x, f.z), roof = f.x < 140 && inCondo(f.x, f.z) && !inCore(f.x, f.z);
-      if (roof && f.y > 2.8 && f.vy > 0) hit = true;
+      if ((roof && f.y > 2.8 || roofed(f.x, f.z) && f.y > HALLS.high - 0.2) && f.vy > 0) hit = true;
       if (f.y < ground + 0.06) { f.y = ground + 0.06; hit = true; }
       if (hit || f.t > 4) {
         f.mesh.visible = false; this.flasks.splice(i, 1);

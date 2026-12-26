@@ -86,15 +86,15 @@ function crane(L: Level, lit: number[][], alarm: number[][]) {
   lit.push([26.6, H - 0.95, mz + 0.875, 1.1, 0.3, 0.02]);
 }
 
-function forklift(L: Level, x: number, z: number) {
-  // forks to the south, a pallet of sacks still on them
-  const k = L.kit, o = local(k, x, z, 0), C = 0x9a6a24;
+/** Forks to the south, a pallet still on them. */
+export function forklift(L: Level, x: number, z: number, C = 0x9a6a24, load: 'sacks' | 'fish' = 'sacks') {
+  const k = L.kit, o = local(k, x, z, 0);
   o.box(0, 0.24, -0.35, 1.1, 0.5, 1.9, C, 'grunge'); o.box(0, 0.74, -0.95, 1.1, 0.5, 0.7, dim(C, 0.7), 'grunge'); o.box(0, 0.74, 0.35, 0.9, 0.34, 0.3, SOOT, 'grunge'); o.box(0, 0.74, -0.35, 0.5, 0.14, 0.5, RUBBER, 'fabric'); o.box(0, 0.86, -0.6, 0.5, 0.5, 0.1, RUBBER, 'fabric');
   for (const a of [-0.5, 0.5]) { o.box(a, 1.2, -1.15, 0.07, 0.95, 0.07, IRON); o.box(a, 0.74, 0.5, 0.07, 1.41, 0.07, IRON); o.box(a * 0.72, 0.12, 0.72, 0.1, 2.2, 0.14, IRON, 'grunge'); o.box(a * 0.5, 0.1, 1.32, 0.12, 0.05, 1.1, STEEL); }
   o.box(0, 2.13, -0.33, 1.08, 0.07, 1.75, IRON, 'grunge'); for (const y of [0.5, 1.2, 2.2]) o.box(0, y, 0.72, 0.72, 0.1, 0.08, IRON, 'grunge'); o.box(0, 0.98, 0.36, 0.34, 0.05, 0.05, SOOT, 'flat', 0.5);
   for (const a of [-0.5, 0.5]) for (const [b, r] of [[0.3, 0.32], [-0.95, 0.26]]) { o.geo(new THREE.CylinderGeometry(r, r, 0.22, 14).rotateZ(Math.PI / 2), a, r, b, RUBBER, 'grunge'); o.geo(new THREE.CylinderGeometry(r * 0.5, r * 0.5, 0.24, 10).rotateZ(Math.PI / 2), a, r, b, YELLOW, 'grunge'); }
   L.solid(x - 0.62, x + 0.62, 2.2, z - 1.32, z + 0.8);
-  pallet(L, x, z + 1.4, 'sacks', 1);
+  pallet(L, x, z + 1.4, load, 1);
 }
 
 /** Paint, rails, water and oil on the concrete. */
@@ -124,7 +124,7 @@ export function buildRoadEnd(L: Level) {
     else { k.box(mid, 0, at, wide, 2.7, 0.08, FENCE, 'grunge'); for (const y of [0.35, 1.4, 2.4]) k.box(mid, y, at - 0.07, wide, 0.12, 0.07, dim(FENCE, 0.7), 'grunge'); L.solid(from, to, 2.7, at - W / 2, at + W); }
     for (let i = 0; i <= n; i++) { const p = from + s * i; k.box(axis === 'z' ? at + 0.06 : p, 0, axis === 'z' ? p : at - 0.06, 0.16, 2.9, 0.16, IRON, 'grunge'); }
   };
-  fence('z', 0.05, -10, 31.4); fence('z', 0.05, 35.4, 35.9); fence('x', 35.95, 0, 40.2);
+  fence('z', 0.05, -10, 31.4); fence('z', 0.05, 35.4, 35.9); fence('x', 35.95, 0, 1.9);   // from here on the wall of the ferry terminal is the fence
   // the road gate, shut and chained
   for (const z of [31.4, 35.4]) k.box(0.1, 0, z, 0.3, 3, 0.3, CONCRETE, 'grunge');
   for (const s of [-1, 1]) { const c = 33.4 + s * 0.95; for (const y of [0.15, 1.3, 2.4]) k.box(0.1, y, c, 0.08, 0.1, 1.76, STEEL, 'grunge'); for (let i = 0; i < 9; i++) k.box(0.1, 0.15, c - 0.84 + i * 0.21, 0.045, 2.35, 0.045, STEEL); }
@@ -141,9 +141,9 @@ export function buildRoadEnd(L: Level) {
   pallet(L, 0.8, 30.05, 'empty', 2, 'z');
 }
 
-/** Dark town behind the fences to the west and south: a few lit windows, no more. */
+/** Dark town behind the fences to the west and behind the halls to the south: a few lit windows, no more. */
 export function buildTown(L: Level) {
-  const wall = L.kit, B = [[-14, 6, 12, 11, 9], [-15, 20, 14, 12, 13], [-16, 36, 14, 16, 8], [-13, -4, 10, 7, 7], [-34, 12, 16, 26, 20], [-6, 52, 16, 12, 12], [12, 50, 14, 10, 9], [28, 53, 15, 13, 15], [42, 50, 10, 9, 6], [8, 68, 24, 12, 22], [36, 70, 18, 12, 18]];
+  const wall = L.kit, B = [[-14, 6, 12, 11, 9], [-15, 20, 14, 12, 13], [-16, 36, 14, 16, 8], [-13, -4, 10, 7, 7], [-34, 12, 16, 26, 20], [-10, 52, 16, 12, 12], [8, 98, 24, 12, 22], [36, 101, 18, 12, 18], [60, 97, 15, 13, 13]];
   const panes: number[][] = [];
   B.forEach(([x, z, w, d, h], i) => {
     wall.box(x, 0, z, w, h, d, [0x2b3238, 0x343230, 0x2d3634][i % 3], 'grunge'); wall.box(x, h, z, w + 0.5, 0.4, d + 0.5, 0x20262b, 'grunge');

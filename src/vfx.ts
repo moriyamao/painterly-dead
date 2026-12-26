@@ -1,4 +1,4 @@
-import { heightAt } from './floors';
+import { heightAt, roofed } from './floors';
 import * as THREE from 'three';
 import { Puffs } from './puffs';
 import { uniqueMat } from './materials';
@@ -65,7 +65,7 @@ const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 /** Inside the condo footprint there is a roof: no rain. */
-const indoors = (x: number, z: number) => x > 80 && x < 195 || x > 204 && x < 218 && z > -6 && z < 6 || x > 1.4 && x < 38.6 && z > 3.4 && z < 34.6;
+const indoors = (x: number, z: number) => x > 80 && x < 195 || x > 204 && x < 218 && z > -6 && z < 6 || roofed(x, z) || x > 1.4 && x < 38.6 && z > 3.4 && z < 34.6;
 
 const PISTOL_TIP = new THREE.Vector3(0.2, -0.16, -0.62);
 export class Vfx {

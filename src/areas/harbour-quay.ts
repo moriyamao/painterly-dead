@@ -12,9 +12,11 @@ export function buildWater(L: Level) {
   sea.rotation.x = -Math.PI / 2; sea.position.set(30, -0.95, -60); L.group.add(sea);
   // Kerb along the edge. The boxes over the water are low, so shots pass.
   const kerb = (x0: number, x1: number, z0: number, z1: number) => { k.box((x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, 0.36, z1 - z0, CONCRETE, 'grunge'); k.box((x0 + x1) / 2, 0.36, (z0 + z1) / 2, x1 - x0, 0.02, z1 - z0, dim(YELLOW, 0.75), 'grunge'); };
-  kerb(0, 17.9, -10, -9.7); kerb(28.1, 40, -10, -9.7); kerb(39.7, 40, -9.7, 35.8);
-  L.solid(-1, 17.9, 0.38, -36, -9.7); L.solid(28.1, 45, 0.38, -36, -9.7); L.solid(39.7, 45, 0.38, -9.7, 37);
-  for (const x of [3, 9, 15, 31, 37]) tyre(k, x, -0.3, -10.12, 'z'); for (let z = -7; z < 34; z += 6) tyre(k, 40.12, -0.3, z, 'x');
+  kerb(0, 17.9, -10, -9.7); kerb(28.1, 40, -10, -9.7);
+  // Two ways through the east kerb, into the dry dock.
+  for (const [a, b] of [[-9.7, 7], [11, 25], [29, 35.9]]) { kerb(39.7, 40, a, b); L.solid(39.7, 40, 0.38, a, b); }
+  L.solid(-1, 17.9, 0.38, -36, -9.7); L.solid(28.1, 40, 0.38, -36, -9.7);
+  for (const x of [3, 9, 15, 31, 37]) tyre(k, x, -0.3, -10.12, 'z');
   // Breakwater far to the north-east, with the harbour light at its end.
   for (let i = 0; i < 14; i++) k.box(44 + i * 6, -1.2, -70 - Math.sin(i * 1.3) * 1.5, 6.6, 1.7 + (i * 5 % 4) * 0.35, 5, 0x30383d, 'grunge', { ry: (i % 3 - 1) * 0.12 });
   k.rings(43, 0, -70, [[0, 2.6, 2.6], [6, 1.6, 1.6], [6.2, 2.4, 2.4], [6.5, 2.4, 2.4]], 0x7c7a6c, 'grunge', 0.5); k.rings(43, 8, -70, [[0, 1.7, 1.7], [0.8, 0.3, 0.3]], IRON, 'grunge', 0.5);
@@ -34,8 +36,8 @@ export function buildQuay(L: Level, warm: Lamps, red: Lamps, lit: number[][], al
   patch(k, 18.6, 34, 5.9, 6, 0x8a743a, 0.005); patch(k, 33.9, 34, -9.2, 6, 0x8a743a, 0.005);
   for (const [x, z, a, b] of [[24.6, -6.2, 1.8, 0.8], [30.6, 0.6, 0.9, 1.6], [21, -1.8, 0.7, 1.1], [36.4, 7, 1.1, 0.6], [8, -8.2, 1.7, 0.5], [2.6, 2, 0.6, 1.4], [15, -8, 1, 0.4]]) puddle(k, x, z, a, b);
 
-  // East side: nets on their pallets, fish boxes, a dinghy turned over on trestles.
-  nets(L, 36.6, -5.4); pallet(L, 36, -2, 'fish', 1); pallet(L, 37.3, -2, 'fish', 2); dinghy(L, 36.4, 3.6);
+  // East side: nets on their pallets, fish boxes, spare pallets.
+  nets(L, 36.6, -5.4); pallet(L, 36, -2, 'fish', 1); pallet(L, 37.3, -2, 'fish', 2); pallet(L, 36.6, 3.6, 'empty', 2, 'z');
   // Behind the shed: pots along its back wall, floats beside them.
   for (let i = 0; i < 6; i++) pot(L, 6 + i * 1.02, -6.62, i % 3 ? 2 : 3);
   drum(L, 13, -6.5, 0x55603e); drum(L, 13.7, -6.5, 0x31566a); drum(L, 14.4, -6.5, 0x7a3a26); pallet(L, 16, -6.72, 'empty', 1);
@@ -57,7 +59,7 @@ function block(L: Level, x: number, z: number, alongX: boolean) {
   for (const s of [-0.6, 0.6]) k.add(new THREE.TorusGeometry(0.1, 0.025, 5, 8).rotateY(alongX ? 0 : Math.PI / 2), x + (alongX ? s : 0), 0.9, z + (alongX ? 0 : s), STEEL);
   L.solid(x - w / 2, x + w / 2, 0.9, z - d / 2, z + d / 2);
 }
-function nets(L: Level, x: number, z: number) {
+export function nets(L: Level, x: number, z: number) {
   const k = L.kit;
   for (const s of [-0.62, 0.62]) k.box(x + s, 0, z, 1.2, 0.14, 1.9, dim(WOOD, 0.8), 'planks');
   [[0.14, 2.5, 1.9, 0.42, 0x3c5a4c], [0.52, 2.3, 1.7, 0.36, 0x49604a], [0.84, 1.9, 1.4, 0.3, 0x2f5058]].forEach(([y, w, d, h, c]) => k.drape(x, y, z, w, h, d, c, 'boucle', 0.09));
@@ -65,14 +67,14 @@ function nets(L: Level, x: number, z: number) {
   L.solid(x - 1.25, x + 1.25, 1.1, z - 0.95, z + 0.95);
 }
 /** Rowing boat keel up on two trestles, along z. */
-function dinghy(L: Level, x: number, z: number) {
+export function dinghy(L: Level, x: number, z: number, paint = 0x35606a) {
   const k = L.kit;
-  k.rings(x, 0.42, z, [[0, 1.5, 3.7], [0.1, 1.5, 3.7], [0.4, 1.1, 3.2], [0.56, 0.3, 2.7]], 0x35606a, 'planks', 0.75); k.box(x, 0.97, z, 0.07, 0.08, 2.6, 0x4c3a25, 'planks'); k.rings(x, 0.4, z, [[0, 1.58, 3.8], [0.08, 1.58, 3.8]], 0x9a9078, 'planks', 0.75);
+  k.rings(x, 0.42, z, [[0, 1.5, 3.7], [0.1, 1.5, 3.7], [0.4, 1.1, 3.2], [0.56, 0.3, 2.7]], paint, 'planks', 0.75); k.box(x, 0.97, z, 0.07, 0.08, 2.6, 0x4c3a25, 'planks'); k.rings(x, 0.4, z, [[0, 1.58, 3.8], [0.08, 1.58, 3.8]], 0x9a9078, 'planks', 0.75);
   for (const s of [-0.95, 0.95]) { k.box(x, 0.34, z + s, 1.3, 0.1, 0.12, WOOD, 'planks'); for (const u of [-0.5, 0.5]) k.box(x + u, 0, z + s, 0.08, 0.36, 0.34, WOOD, 'planks'); }
   L.solid(x - 0.76, x + 0.76, 1.05, z - 1.88, z + 1.88);
 }
 /** Wire crab pots piled against a wall. */
-function pot(L: Level, x: number, z: number, n: number) {
+export function pot(L: Level, x: number, z: number, n: number) {
   const k = L.kit, W = 0.9, H = 0.42;
   for (let i = 0; i < n; i++) { const y = i * H; k.box(x, y + 0.03, z, W - 0.1, H - 0.08, 0.7, i % 2 ? 0x24302f : 0x2b2c26, 'boucle'); for (const a of [-1, 1]) for (const b of [-1, 1]) k.box(x + a * 0.42, y, z + b * 0.37, 0.05, H, 0.05, 0x6a5a40); for (const v of [y, y + H - 0.05]) for (const b of [-1, 1]) k.box(x, v, z + b * 0.37, W, 0.05, 0.05, 0x6a5a40); k.box(x, y + H * 0.45, z - 0.37, W, 0.03, 0.03, ROPE); k.box(x, y + 0.04, z - 0.36, 0.03, H - 0.08, 0.03, ROPE); }
   L.solid(x - W / 2, x + W / 2, n * H, z - 0.4, z + 0.4);

@@ -17,7 +17,7 @@ const TOP = 3, HALL = 2, LOBBY = 0;
 export const CHORE_PICKUPS: [Item, number, number, number, number][] = [
   ['cable', TOP, 37.15, 31.58, 0.92], ['pills', HALL, 19.5, 24, 0.86],
   ['jerry', DEPOT, 26, 29.4, 0.74], ['gatekey', DEPOT, 31.9, 20.42, 0.98],
-  ['cartridge', HARBOUR, 35.3, 4.4, 0.3], ['dockkey', HARBOUR, 22.6, 12.55, 0.95],
+  ['cartridge', HARBOUR, 48.9, -26.2, 0.3], ['dockkey', HARBOUR, 38.1, 42.65, 0.95],
 ];
 /** Where a job is done. */
 export const CHORE_AT = {
@@ -29,7 +29,7 @@ const at = (id: string) => STEPS.findIndex((k) => k.id === id);
 const SENT: Record<string, [ZType, number, number, number][]> = {
   aerial: [['walker', TOP, 28, 20], ['runner', TOP, 9, 20]],
   pour: [['walker', DEPOT, 33, 18], ['walker', DEPOT, 6, 18], ['runner', DEPOT, 35, 6]],
-  cartridge: [['walker', HARBOUR, 31.6, 17.8], ['walker', HARBOUR, 36.8, 12], ['drowned', HARBOUR, 33, -8.6]],
+  cartridge: [['walker', HARBOUR, 47, 31], ['walker', HARBOUR, 42, 46], ['drowned', HARBOUR, 45.8, -28]],
   dockgate: [['walker', HARBOUR, 9, 17.8], ['runner', HARBOUR, 14, 27.2], ['dog', HARBOUR, 9, 9.2]],
 };
 /** What is said as a step begins. */
@@ -44,8 +44,8 @@ const SAID: Record<string, string> = {
   pour: 'Nena: "That\'s plenty. The tank\'s on the side of the bus facing the pump."',
   fuse: 'Nena: "She\'s full! Now we just need that fuse for the gate. Try the workshop."',
   lock: 'The gate has power now, but there\'s a padlock at the bottom of it. The keys are on a table by the control room door.',
-  cartridge: 'Ines: "I can\'t... Okay. Okay, we have to go." Theo: "The flare gun\'s empty. Fishermen keep flares, so let\'s look by that upturned boat."',
-  dockgate: 'Theo: "That fits. But the gate to the dock is locked. Maybe whoever drove the forklift had a key?"',
+  cartridge: 'Ines: "I can\'t... Okay. Okay, we have to go." Theo: "The flare gun\'s empty. There\'s a sign for the fish pier over there, and fishermen always have flares in their boats. Let\'s go look."',
+  dockgate: 'Theo: "That fits. But the gate to the dock is locked, and this sign says whoever drives the white forklift has the key. It must be in the fish market."',
   beacon: 'Nena: "It\'s open! Everybody onto the dock, and somebody get to that tower!"',
 };
 
@@ -108,6 +108,20 @@ export class Chores {
     if (id === 'final') for (const k of ['corridor', 'stairs'] as const) { const [x, z] = CHORE_AT[k]; this.g.vfx.dust(x, 0.5, z, 16); this.g.audio.crash(x, z); }
     if (SAID[id]) this.g.say(SAID[id], 7);
     if (SENT[id]) this.g.rouse(SENT[id].map(([type, storey, x, z]) => { const q = up(storey, x, z); return [type, q.x, q.z] as const; }));
+  }
+
+  private hookT = 1.5; private passed = false;
+  /**
+   * On the way to the orange boat a loose hook knocks against the workboat behind you, two taps every few seconds.
+   * With the flare in hand it has stopped, and somebody walks past the opening under the stern.
+   */
+  update(dt: number) {
+    const g = this.g, id = this.id; if (id !== 'cartridge' && id !== 'dockgate') return;
+    const p = g.player, a = up(HARBOUR, 40, -4); if (p.x < a.x) return;
+    if (id === 'cartridge') { if (p.z < a.z && !g.items.has('cartridge') && (this.hookT -= dt) <= 0) { const h = up(HARBOUR, 47.4, 0.1); this.hookT = 3.6 + g.rnd() * 2.2; g.audio.clink(h.x, h.z); g.audio.clink(h.x, h.z, 0.42); } return; }
+    if (this.passed || p.z < a.z - 5 || p.z > a.z + 14) return;
+    this.passed = true; const s = up(HARBOUR, 50.6, 22.6), z = g.zombies.find((z) => z.type === 'runner' && z.state === 'wander' && Math.hypot(z.x - s.x, z.z - s.z) < 16);
+    z?.investigate(s.x - 4, s.z);
   }
 
   private finish(id: string) { this.did.add(id); this.show(); }
