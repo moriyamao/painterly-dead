@@ -215,8 +215,8 @@ export class Acts {
     const g = this.g, before = this.turnedT; this.turnedT += dt;
     const near = (id: PersonId) => { const k = this.person(id); return k ? Math.hypot(k.x - g.player.x, k.z - g.player.z) : Infinity; };
     const ben = this.person('mechanic'), carlo = this.person('conductor');
-    // He holds on until somebody is there to see it, but not for ever.
-    if (ben && !ben.turning && (near('mechanic') < 14 && !g.sightBlocked(g.player.x, g.player.z, ben.x, ben.z) || this.turnedT > 25)) { g.turnPerson(ben); this.turnedT = 100; }
+    // He holds on until the first line has been said and somebody is there to see it, but not for ever.
+    if (ben && !ben.turning && this.turnedT > 4.2 && (near('mechanic') < 14 && !g.sightBlocked(g.player.x, g.player.z, ben.x, ben.z) || this.turnedT > 25)) { g.turnPerson(ben); this.turnedT = 100; }
     if (this.turnedT >= 100) {
       if (before < 102 && this.turnedT >= 102) g.say(benTold(g) ? 'Carlo: "I\'m sorry, Ben. I\'m so sorry, man."' : 'Ines: "Get away from him! Carlo, let go of him!"', 4);
       if (benTold(g)) return;
