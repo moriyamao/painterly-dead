@@ -34,7 +34,7 @@ export interface Step {
 }
 
 /** The two bosses: the caretaker of Marrow Court, and what came up in the harbour. */
-export const BIG = 'Mr. Pruitt', BIGGER = 'The Undertow';
+export const BIG = 'Mr. Pruitt', BIGGER = 'Something huge';
 
 /** The story in order. New objectives are entries here; the rules they check live in Game. */
 export const STEPS: Step[] = [
@@ -45,13 +45,13 @@ export const STEPS: Step[] = [
   },
   {
     id: 'card', act: 'The drop', checkpoint: true,
-    text: () => '28th Street is blocked. Find a <b>gate card</b> at the hotel.',
+    text: () => '28th Street is blocked. Find the <b>card that opens the clinic gate</b> at the hotel.',
     target: g => g.pointAt(up(CITY, ...CITY_AT.card), 'Hotel'), done: g => g.items.has('card'),
   },
   {
     id: 'breaker', act: 'The drop', checkpoint: true,
-    text: g => g.city.locked ? 'The clinic has no power. The key on the card opens the <b>army gate</b> on 9th Avenue.' : 'Switch the power on at the <b>substation</b> on 26th Street.',
-    target: g => g.city.locked ? g.pointAt(up(CITY, ...CITY_AT.north), 'Gate') : g.pointAt(up(CITY, ...CITY_AT.breaker), 'Substation'), done: g => g.city.power,
+    text: g => g.city.locked ? 'The clinic gate has no power. The card came with a key for the <b>army gate</b> on 9th Avenue, go through there.' : 'Turn the power back on at the <b>power station</b> on 26th Street.',
+    target: g => g.city.locked ? g.pointAt(up(CITY, ...CITY_AT.north), 'Gate') : g.pointAt(up(CITY, ...CITY_AT.breaker), 'Power station'), done: g => g.city.power,
   },
   {
     id: 'ward', act: 'The drop', checkpoint: true,
@@ -60,7 +60,7 @@ export const STEPS: Step[] = [
   },
   {
     id: 'valve', act: 'The drop', checkpoint: true,
-    text: g => g.items.has('handle') ? 'Open the <b>hydrant</b> on High Street and put the fire out.' : 'A fuel truck is burning on High Street. Get the <b>hydrant key</b> from the fire engine.',
+    text: g => g.items.has('handle') ? 'Open the <b>hydrant</b> on High Street and put the fire out.' : 'A fuel truck is burning on High Street. Get the <b>key for the hydrant</b> from the fire engine.',
     target: g => g.city.wet ? null : g.items.has('handle') ? g.pointAt(up(CITY, ...CITY_AT.hydrant), 'Hydrant') : g.pointAt(up(CITY, ...CITY_AT.valve), 'Fire engine'), done: g => g.city.through,
   },
   {
@@ -87,7 +87,7 @@ export const STEPS: Step[] = [
   },
   {
     id: 'battery', act: 'The building wakes up', checkpoint: true,
-    text: g => g.items.has('flatkey') ? 'Get the pump battery from <b>flat 2C</b>, on the second floor.' : 'The radio needs a battery. <b>2C</b> has one. The family in <b>2B</b> kept the spare key.',
+    text: g => g.items.has('flatkey') ? 'Get the fish tank battery from <b>flat 2C</b>, on the second floor.' : 'The radio needs a battery. There\'s one in <b>flat 2C</b>, and the family in <b>flat 2B</b> kept the spare key.',
     target: g => g.items.has('flatkey') ? g.pointAt(PLACES.battery, 'Battery') : g.pointAt(PLACES.flatkey, 'Flat 2B'), done: g => g.items.has('battery'),
   },
   {
@@ -143,7 +143,7 @@ export const STEPS: Step[] = [
   },
   {
     id: 'gate', act: 'The depot', checkpoint: true,
-    text: () => 'Put the fuse in the panel in the <b>control room</b>.',
+    text: () => 'Put the fuse in the gate panel in the <b>control room</b>, so the front gate opens.',
     target: g => g.pointAt(up(DEPOT, ...DEPOT_AT.panel), 'Gate panel'), done: g => g.acts.gateOn,
   },
   {
@@ -158,7 +158,7 @@ export const STEPS: Step[] = [
   },
   {
     id: 'harbour', act: 'The harbour', checkpoint: true,
-    text: () => 'The ferry needs a signal. Find a <b>flare</b> in the customs shed.',
+    text: () => 'The ferry needs a signal. Find a <b>flare gun</b> in the customs shed.',
     target: g => g.pointAt(up(HARBOUR, ...HARBOUR_AT.flare), 'Flare'), done: g => g.items.has('flare'),
   },
   {
@@ -169,17 +169,17 @@ export const STEPS: Step[] = [
   },
   {
     id: 'beacon', act: 'The harbour', checkpoint: true,
-    text: () => 'Fire the flare from the <b>tower on the jetty</b>.',
+    text: () => 'Fire the flare from the <b>tower on the dock</b>.',
     target: g => g.pointAt(up(HARBOUR, ...HARBOUR_AT.beacon), 'Tower'), done: g => g.acts.lit,
   },
   {
     id: 'signal', act: 'The harbour', checkpoint: true,
-    text: g => `Hold the jetty until the ferry comes: <b>${Math.max(0, Math.ceil(SIGNAL.end - g.acts.holdT))} s</b>`,
+    text: g => `Hold the dock until the ferry comes: <b>${Math.max(0, Math.ceil(SIGNAL.end - g.acts.holdT))} s</b>`,
     target: () => null, done: g => g.acts.holdT >= SIGNAL.end,
   },
   {
     id: 'hulk', act: 'The harbour', checkpoint: true,
-    text: () => '<b>The Undertow</b> is out of the water.',
+    text: () => '<b>Something huge</b> came out of the water.',
     target: g => g.boss && g.boss.state !== 'dead' && g.boss.state !== 'under' ? g.pointAt(g.boss, BIGGER) : null, done: g => g.acts.hulkDead,
   },
   {
@@ -202,7 +202,7 @@ export const LOCKS: Record<string, Lock> = {
   kiosk: {
     item: 'key', place: 'Laundry', prompt: 'Unlock the kiosk', hold: 0,
     tried: 'Locked. A note on the glass: BACK IN TEN, DOWN IN THE LAUNDRY.',
-    hint: 'The kiosk is locked. Its keeper went to the <b>laundry</b> (room 4 in the condo).',
+    hint: 'The kiosk is locked. The man who runs it went to the <b>laundry</b> (room 4 in the condo).',
     opened: 'The kiosk is open.',
   },
   shed: {
@@ -234,8 +234,8 @@ export const NOTES: Note[] = [
     'He looked scared. He said he was going to chain up the shed and go home.'] },
   { id: 'shopbook', x: -37.42, y: 1, z: 20.72, title: 'Shop book, Monday', text: [
     '18:10  Sold the last of the batteries.', '18:40  Lights out across the whole block.',
-    '19:05  A man by the pumps. Not buying. Just standing there.', '19:20  Four of them now.',
-    'Key is still in my work shirt, down in the laundry. Pulled the door shut behind me. Back in ten.'] },
+    '19:05  There\'s a man by the gas pumps. He\'s not buying anything, he\'s just standing there.', '19:20  Four of them now.',
+    'I left the key in my work shirt, down in the laundry, and I\'ve pulled the door shut behind me. Back in ten minutes.'] },
   { id: 'groundskeeper', x: 69.32, y: 1.5, z: 30.6, wall: '-x', title: 'Third night', text: [
     'The flower beds were flat again this morning. Last night I heard keys again, and something big was standing by the pond.',
     'I shouted at it. It turned around and looked at me.', 'I\'m putting a chain on this door and going home.'] },
@@ -247,12 +247,12 @@ export const NOTES: Note[] = [
     'I am sorry to miss the cake. I have to sit with the tank until the power is back. The little pump battery will not last them the week.',
     'You have my spare key. If I do not come down by Sunday, please feed them.', 'Your neighbour in 2C'] },
   { id: 'watch', ...up(2, 28.1, 28.3), y: 0.83, title: 'Watch list', text: [
-    'Ines, ten to two. Theo, two to six. Okafor, whenever he likes, he does not sleep.',
+    'Ines takes ten to two and Theo takes two to six. Mr. Okafor can do whenever he likes, he doesn\'t sleep anyway.',
     'The shotgun stays in 3C with whoever is on watch. Nobody has been in 3C since Tuesday.',
-    'If you hear keys on the stairs: lights off, no talking. On Monday he tried every door.'] },
+    'If you hear keys on the stairs, turn the lights off and don\'t talk. It\'s Mr. Pruitt, and on Monday he tried every door.'] },
   { id: 'log', ...up(3, 10, 33.4), y: 0.83, title: 'Radio log', text: [
-    'Mon  Fire station. No answer.', 'Tue  Hospital. A recording.', 'Wed  Transit office at the end of the park walk. A voice! She drives the number 9. She still has the bus.',
-    'Thu  Battery flat before I could say how many of us there are.'] },
+    'Mon  Called the fire station, nobody picked up.', 'Tue  Called the hospital and got a recording.', 'Wed  Heard a lady on my radio downstairs. She\'s a bus driver, she\'s at the transit office at the end of the park path, and she still has her bus.',
+    'Thu  Went back up to 4A at six and got through to the army. I told them we\'re in Marrow Court, flat 3B, but the battery died when they asked how many of us there are.', 'Theo, room 5'] },
   { id: 'ledger', ...up(3, 20.55, 25.9), y: 0.85, title: 'Keys', text: [
     '1 to 6, returned. 2A, returned. 2B, returned. 2D, returned.', '3B, not returned. 3B not returned. 3B 3B 3B',
     'why is there furniture on my stairs'] },
@@ -260,11 +260,11 @@ export const NOTES: Note[] = [
     'They took the children first, then the old people. They said one more trip.', 'It\'s Wednesday now. I\'m going to try the hotel.',
     'If you find this, I have a blue jacket. Please don\'t shoot me until you\'ve checked.'] },
   { id: 'checkpoint', ...up(CITY, 134.2, 25.2), y: 0.83, title: 'Checkpoint log', text: [
-    'Mon 21:00  Told to let nobody through. Nobody told them.', 'Tue 03:20  Fired in the air. It only brings more.', 'Tue 04:00  Alvarez got bitten. He says it\'s a cut.',
-    'Wed 01:10  Alvarez is outside the wire. He keeps walking up to it. He still has his helmet on.'] },
+    'Mon 21:00  We were told to let nobody through. Nobody told the people at the fence.', 'Tue 03:20  We fired in the air to scare them off, but the noise only brings more.', 'Tue 04:00  Alvarez got bitten. He says it\'s a cut.',
+    'Wed 01:10  Alvarez is outside the fence now. He keeps walking up to it. He still has his helmet on.'] },
   { id: 'ward', ...up(CITY, 121, 38.2), y: 0.88, title: 'For the next shift', text: [
     'Bites on the hands and arms take about a day. Neck, an hour.', 'We stopped writing the names on the sheets. If one of them sits up, don\'t talk to it.',
-    'The gate card is with Dr. Lim at the hotel. She went to lie down.'] },
+    'Dr. Lim has the card that opens our gate. She went to the hotel to lie down.'] },
 ];
 
 export interface Save {

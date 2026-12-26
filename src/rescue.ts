@@ -68,12 +68,12 @@ export class City {
     const say = (text: string, t = 6) => g.say(text, t);
     if (!resumed && CITY_ZOMBIES[id]) this.rouse(CITY_ZOMBIES[id]);
     switch (id) {
-      case 'drop': if (!resumed) { for (const k of ['lobby', 'north', 'south'] as const) this.gate(k, false, true); this.set('north', true); this.heliT = 0; } say('Pilot: "I can\'t stay, there\'s too much smoke. Marrow Court is at the other end of 28th. Go!"', 7); break;
-      case 'card': say(resumed ? 'Base: "The doctors were staying at the hotel. One of them must have a card."' : 'Base: "28th is gone. You\'ll have to cut through the field clinic. The gate needs a card, and the doctors were staying at the hotel."', 8); break;
-      case 'breaker': say('Base: "That gate has no power. There\'s a substation up on 26th. Go quietly, they\'re all over that street."', 7); break;
+      case 'drop': if (!resumed) { for (const k of ['lobby', 'north', 'south'] as const) this.gate(k, false, true); this.set('north', true); this.heliT = 0; } say('Pilot: "I can\'t stay, there\'s too much smoke. Marrow Court is the apartment building at the other end of 28th Street. Go!"', 7); break;
+      case 'card': say(resumed ? 'Base: "The clinic doctors were staying at the hotel. One of them must have the card for the gate."' : 'Base: "28th Street is blocked, so you\'ll have to cut through the army clinic. You need a card to open the gate, and the doctors who have one were staying at the hotel."', 8); break;
+      case 'breaker': say('Base: "The clinic gate has no power. You can turn it back on at the power station on 26th Street. Go quietly, they\'re all over that street."', 7); break;
       case 'ward': say('Base: "You\'ve got lights! So they can see you now. Get to the clinic gate."', 6); break;
-      case 'valve': say('Base: "There\'s a fuel truck on fire on High Street. The fire engine on 7th should have a key for the hydrant."', 7); break;
-      case 'court': say('Base: "That did it! Right on 5th, then left on 28th. Marrow Court is at the end."', 7); break;
+      case 'valve': say('Base: "There\'s a fuel truck on fire on High Street. There\'s a hydrant on the same street, and the fire engine on 7th Avenue should have the key that opens it."', 7); break;
+      case 'court': say('Base: "That did it! Go right on 5th Avenue, then left on 28th Street. Marrow Court is at the end."', 7); break;
     }
   }
 
@@ -138,7 +138,7 @@ export class City {
         const a = up(CITY, ...EAST[(i + n) % EAST.length]), spot = g.level.nav.randomNear(a.x, a.z, 1.5, g.rnd) ?? a;
         g.spawnZombie(type, spot.x, spot.z).investigate(g.player.x, g.player.z);
       });
-      g.say(['Base: "It\'s slow. Hold on, it\'s coming up."', 'Base: "More from 9th. A lot more."', 'Base: "Nearly there! Something big is behind them!"'][n], 3.5);
+      g.say(['Base: "It\'s slow. Hold on, it\'s coming up."', 'Base: "There\'s more coming from 9th Avenue, a lot more."', 'Base: "Nearly there! Something big is behind them!"'][n], 3.5);
     }
     if (this.gateT >= GATE.end) { this.open = true; this.clear('gate'); g.audio.bang(q.x, q.z); }
   }
@@ -191,7 +191,7 @@ export class City {
     if (!N.want) { const it = id === 'breaker' ? set(CITY_AT.north, 'E   Unlock the gate', () => { this.gate('north', true); g.audio.chain(up(CITY, N.x, N.z).x, N.z); }) : set(CITY_AT.north, 'Padlocked', () => {}); if (it) return it; }
     if (id === 'breaker') return set(CITY_AT.breaker, 'E   Switch the power on', () => this.switchOn());
     if (!this.open && this.gateT < 0) {
-      if (id === 'ward') return set(CITY_AT.panel, 'E   Use the gate card', () => { this.gateT = 0; this.pushes = 0; g.audio.powerUp(); });
+      if (id === 'ward') return set(CITY_AT.panel, 'E   Use the card', () => { this.gateT = 0; this.pushes = 0; g.audio.powerUp(); });
       const shut = set(CITY_AT.panel, this.power ? 'It needs a card' : 'No power', () => {}); if (shut) return shut;
     }
     if (id === 'valve' && !this.wet) return set(CITY_AT.hydrant, g.items.has('handle') ? 'E   Open the hydrant' : 'It needs a key', () => { if (g.items.has('handle')) this.flood(); });

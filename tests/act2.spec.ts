@@ -144,3 +144,42 @@ test('the harbour is quiet until the flare is found', async ({ page }) => {
   expect(await here()).toBeGreaterThan(5);
   expect(errors).toEqual([]);
 });
+
+test('the call from 4A names the people Ines introduced, or else counts them, and is never made twice', async ({ page }) => {
+  const errors = await boot(page);
+  const atRadio = () => page.evaluate(() => { const g = window.__game; g.killAllZombies(); g.teleportPlayer(90 + 4.6, 0, -40 + 24.8); g.lookAt(90 + 2.6, -40 + 24.8); g.advance(0.05); window.__perf.draw(); return document.getElementById('prompt')!.textContent!; });
+  const call = () => page.evaluate(() => { const g = window.__game; g.interact(); g.advance(0.1); window.__perf.draw(); return { line: document.getElementById('msg')!.textContent!, step: g.getState().objective.step }; });
+  const meet = (id: string) => page.evaluate((id) => {
+    const g = window.__game, k = g.getState().people.find((p: any) => p.id === id);
+    for (let i = 0; i < 8 && !g.getState().talk; i++) { const a = Math.PI + i * Math.PI / 4; g.teleportPlayer(k.x + Math.sin(a) * 1.4, 0, k.z + Math.cos(a) * 1.4); g.lookAt(k.x, k.z, 1.4); g.advance(0.1); g.interact(); }
+    return !!g.getState().talk;
+  }, id);
+  const leave = async () => { for (let i = 0; i < 12 && (await page.evaluate(() => !!window.__game.getState().talk)); i++) await page.evaluate(() => { const g = window.__game, t = g.getState().talk; if (t.replies.length) g.choose(t.replies.length - 1); else window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', bubbles: true })); }); };
+  const again = async () => { await page.reload(); await page.waitForFunction(() => !!window.__game); await page.click('#continueBtn'); await page.evaluate(() => { window.__game.setGodMode(true); window.__game.advance(0.1); }); };
+
+  // No battery, no call.
+  await to(page, 'battery');
+  expect(await atRadio()).toContain('needs a battery');
+  // The two others alone do not give all three names.
+  await to(page, 'radio');
+  for (const id of ['student', 'groundskeeper']) { expect(await meet(id), id).toBe(true); await leave(); }
+  expect(await atRadio()).toBe('E   Call for four people');
+  let r = await call();
+  expect(r.step).toBe('hunt');
+  expect(r.line).toBe('RadioOh thank god. Four of you? Yeah, I\'ve got room. I\'m Nena, I\'m a bus driver and I\'ve still got my bus. Get to the transit office and I\'ll take you all.');
+  // (The speaker's name stands in a box of its own, ahead of the words.) A continued run is past the call: the radio is quiet.
+  await again();
+  expect(await atRadio()).toBe('');
+  expect((await page.evaluate(() => document.getElementById('msg')!.textContent!))).not.toContain('Nena');
+
+  await page.evaluate(() => localStorage.clear());
+  await page.reload(); await page.waitForFunction(() => !!window.__game);
+  await page.evaluate(() => { const g = window.__game; g.start(); g.setGodMode(true); });
+  await to(page, 'radio');
+  expect(await meet('nurse')).toBe(true); await leave();
+  expect(await atRadio()).toBe('E   Call for Ines, Theo and Mr. Okafor');
+  r = await call();
+  expect(r.step).toBe('hunt');
+  expect(r.line).toBe('RadioOh thank god. Okay, Ines, Theo, Mr. Okafor and you, that\'s four. I\'m Nena, I\'m a bus driver and I\'ve still got my bus. Get to the transit office and I\'ll take you all.');
+  expect(errors).toEqual([]);
+});

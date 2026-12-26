@@ -751,7 +751,7 @@ export class Game {
       else if (lock.hold) this.say('Hold E to cut the chain.');
       else this.unlock(d);
     } else if (d.name === 'stairs') this.say('The stairs are blocked with furniture. No way through.', 4);
-    else if (d.locked) this.say(d.isExit ? 'Locked. The mag-lock needs power.' : 'Locked.');
+    else if (d.locked) this.say(d.isExit ? 'Locked. It won\'t open without power.' : 'Locked.');
     else if (d.barricaded) this.say('Barricaded. Hold E to pull the boards off.');
     else this.setDoor(d, !d.open);
   }
@@ -904,7 +904,7 @@ export class Game {
     if (id === 'siege' || id === 'final') for (const k of this.people) if (k.state === 'idle') k.guard(...GUARD[k.id]);
     if (id === 'gather' && this.storey === 2 && p.x > OFFSET[2].x + 20 && p.z > OFFSET[2].z + 22.3) {
       this.escorting = true; this.escort(true);
-      this.say('Theo: "I heard her! She\'s got a bus! Okay, let\'s go, let\'s go!"', 5);
+      this.say('Theo: "Ines, she actually heard us! She\'s waiting for us, so grab your stuff and let\'s go!"', 5);
     } else if (id === 'down' && this.storey === 0 && p.x > 26 && p.z < 17.5) {
       this.downT += dt;
       // Wait for the slowest, but not for ever.
@@ -1143,6 +1143,8 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     this.rouse([['walker', ...xz(up(1, 19, 20))], ['walker', ...xz(up(1, 10, 20))], ['brute', ...xz(up(1, 27, 20))]]);
   }
 
+  /** Ines names all three of them when she says hello. Anybody who has not met her can only give a number: those three and the player. */
+  private get knowsNames() { return this.said.has('nurse:met'); }
   private useRadio() {
     if (this.radioUsed) return;
     if (!this.items.has('battery')) { this.say('No power. It needs a battery.', 4); return; }
@@ -1151,7 +1153,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     this.superStage = 4;
     this.callSuper(PLACES.hall.x, PLACES.hall.z, 0.6, 0.25).investigate(this.player.x, this.player.z);
     this.advanceStory();
-    this.say('Radio: "Hello? Oh my god, hello! I\'m Nena, I drive the number 9. I\'ve still got my bus. Get here and I\'ll take you!"', 7);
+    this.say(this.knowsNames ? 'Radio: "Oh thank god. Okay, Ines, Theo, Mr. Okafor and you, that\'s four. I\'m Nena, I\'m a bus driver and I\'ve still got my bus. Get to the transit office and I\'ll take you all."' : 'Radio: "Oh thank god. Four of you? Yeah, I\'ve got room. I\'m Nena, I\'m a bus driver and I\'ve still got my bus. Get to the transit office and I\'ll take you all."', 8);
   }
 
   // ---- story steps and checkpoints ------------------------------------------------
@@ -1266,7 +1268,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     else if (t.kind === 'sneak') this.prompt = 'E   Take it down quietly';
     else if (t.kind === 'note') this.prompt = 'E   Read';
     else if (t.kind === 'person') this.prompt = this.said.has(`${t.person.id}:met`) ? `E   Talk to ${nameOf(t.person.id)}` : 'E   Talk';
-    else if (t.kind === 'radio') this.prompt = this.radioUsed ? '' : this.items.has('battery') ? 'E   Connect the battery and call' : 'The radio is dead. It needs a battery';
+    else if (t.kind === 'radio') this.prompt = this.radioUsed ? '' : this.items.has('battery') ? `E   Call for ${this.knowsNames ? 'Ines, Theo and Mr. Okafor' : 'four people'}` : 'The radio is dead. It needs a battery';
     else {
       const d = t.door, lock = LOCKS[d.name];
       if (d.barricaded) this.prompt = 'Hold E   Remove barricade';
