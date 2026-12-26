@@ -127,7 +127,7 @@ export class Acts {
       case 'beacon': this.toJetty(resumed); break;
       case 'signal': this.guard(JETTY_GUARD, HARBOUR); break;
       case 'hulk': this.hulkComes(); break;
-      case 'ferry': this.ferryT = resumed ? 9 : 0; if (!resumed) g.say('Nena: "That\'s him! That\'s my cousin! Go, go!"', 5); break;
+      case 'ferry': this.ferryT = resumed ? 4.4 : 0; if (!resumed) g.say('Nena: "That\'s him! That\'s my cousin! Go, go!"', 5); break;
     }
   }
 
