@@ -181,3 +181,19 @@ The army's fence (`bgc/fences.ts`) closes each district until its step. The hote
 - **High Street** (`west-high.ts`) x 50..88, z 38..56: two lines of trees in planters that go from green to burnt, stalls and shops along both sides, fountain at (74.3, 47), the burning fuel truck at x 53..58, the hydrant at (64, 39).
 - **5th Avenue and 28th Street west** (`west.ts`): stopped bus and a jam as cover, crash at the crossing, then a quiet street of flats to the stone gateposts of Marrow Court, z 18.8..23.2. City x 0 is street x 79 (`SEAM` in `floors.ts`): the street of the condo is drawn beside the city, and walking through the gate moves the player from one patch to the other without a cut.
 - **Out of reach**: blocks on the same grid on all sides (stepped towers, spires, water tanks), low roofs in the old town to the south, and three more towers that fall. Building shapes are in `areas/build.ts`.
+
+## Sampaguita Bend Hospital (`ines/hospital.ts`, `ines/furniture.ts`, plan in `ines/hospital.json`)
+
+Ines's chapter, on 26th Street in Bonifacio Global City. Coordinates are those of the plan; the world is the plan plus (40, -46). Walls 3.2 high, doors 2.3 high and 1.8 to 3.4 wide. x 2..38, z 0..36. The furniture is a list in the plan: a rectangle, a height and the way it faces, and `furnish()` draws it exactly there. Add things to that list, not to the code.
+
+- **Halls**, 3 m wide, running west to east: front hall (z 0..3: broken lift, seats, leaflets, water), visitors' hall (z 10.5..13.5: seats, drinks machine, notices), bed transfer hall (z 23.5..26.5: trolleys, wheelchair, oxygen), loading hall (z 33..36: fuse box at (20.2, 33.2), route board, bench, gear locker). Six cross passages and the lift passage join them, each with a notice frame, seats or a stand flush to one side. Keep the middle 1.4 m clear: the screen walks here.
+- **Receiving** x 4.7..12.7, z 3..10.5: sink and phone, exam couch, instrument bench with the loading door key, cot. The gurney at (6.85, 6.75) is the trolley Ines takes.
+- **Admissions** x 15.5..25: counter, files along the west wall, switchboard and sign-in along the east one. **Security** x 28..33: camera console, radio rack, key cabinet, desk with the pistol. **Waiting room** x 33..38: seats round the walls, coats, books, a pane to the hall. All z 3..10.5.
+- **West ward** x 2..14 and **east ward** x 26..38, z 13.5..23.5: six beds each, three to a side, each with a locker, chair and curtain, a tray sink, and one ward table on the axis. Bed numbers glow faintly on plates over the heads (y 2.24..2.66); beds 3 in the west and 5 and 6 in the east have the red ribbon. The pane at (5.3, 23.5) is 2.2 wide so that the west ward's 3 can be read from the hall; do not narrow it.
+- **Nurses' station** x 17..23, z 13.5..23.5: double desk in the middle, medicine cupboard, sink and forms east, charts and shift counter west.
+- **Linen room** x 2..7, **staff room** x 7..13 (safe: bench to sleep on, lockers, night book), **treatment room** x 16..21, all z 26.5..33.
+- **Ambulance bay** x 24..38, z 26.5..33: the ambulance stands along the north wall, x 29.95..35.65, nose to the east, with 1.4 m left at the nose. Blankets and charger west, tyres, jack, chocks, hose and ramps east, stretchers along the south wall.
+- **26th Street** outside the front door (z -14..0): pavement, zebra crossing, parked cars, planted wall with the street sign. **Loading yard** outside the back door (z 36..46): waste bins, van, bollards, shut gate, and the outside of the building up to y 7.4. Nobody walks here except in two scenes. Keep x 26..30, z 36..38.6 free, and x 30..36, z 36..38 low, where two shapes stand at the window.
+- **Views**: four painted walls round the block (`OUT`), x -0.2..40.2 and z -14..46, one texture by day and one by night.
+- **Doors** slide into the wall. Where there is glass on one side, both leaves go to the other.
+- **Lights**: five point lights move between 35 painted tubes. Add none.
