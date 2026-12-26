@@ -158,7 +158,7 @@ export class Dead {
   constructor(private w: Ward, key: string, x: number, z: number, yaw: number, mode: DeadMode, look: Person | 'blind' | 'jacket' | 'green' | 'gown') {
     this.key = key; this.blind = look === 'blind'; this.mode = mode; this.home = this.spot = { x, z }; this.hp = this.blind ? 150 : 120;
     this.z = look === 'blind' ? new Zombie('listener', x, z, rnd) : Zombie.wearing('driver', x, z, rnd, typeof look === 'string' ? stranger(look) : look);
-    this.feet = new Mover(w, x, z, yaw, 0.28, this.blind ? 0.7 : 2.2, undefined, (d) => d.room === 'H');   // nothing goes into the staff room this.z.x = x; this.z.z = z; this.z.yaw = yaw; this.z.stage(1 / 60, w.stand, x, z, yaw, 'idle'); if (mode === 'lie') this.z.lie();
+    this.feet = new Mover(w, x, z, yaw, 0.28, this.blind ? 0.7 : 2.2, undefined, (d) => d.room === 'H'); this.z.x = x; this.z.z = z; this.z.yaw = yaw; this.z.stage(1 / 60, w.stand, x, z, yaw, 'idle'); if (mode === 'lie') this.z.lie();
   }
   get x() { return this.feet.x; } get zz() { return this.feet.z; } get up() { return this.mode !== 'lie' && this.mode !== 'down' && this.mode !== 'dead'; }
   /** Can it do anything to anybody just now? */
