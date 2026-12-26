@@ -506,9 +506,10 @@ function frame(now: number) {
   }
   if (lost) return;
   if (guest) {
+    if (guest.leaving) { void openInes(false); return; }
     if (testMode) return;
     accumulator += dt; while (accumulator >= 1 / 60) { guest.update(1 / 60); accumulator -= 1 / 60; if (!guest) return; }
-    if (guest.leaving) void openInes(false); else guest.draw(now); return;
+    if (!guest.leaving) guest.draw(now); return;
   }
   const player = game.player;
   player.invertY = settings.invertY;
