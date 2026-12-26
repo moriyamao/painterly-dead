@@ -50,7 +50,7 @@ export const SCENES: Record<string, Shot[]> = {
     },
     { // She stops to help.
       secs: 9, place: 0, night: 0.85, light: 2.6, from: [-11.6, 1.55, 27.3], to: [-10.6, 1.5, 26.6], look: [-7.3, 1.25, 24.5], lookTo: [-6.9, 1.05, 24.9], fov: 46,
-      start: (s) => { sick = s.risen('mechanic', -7.6, 24, E, 0.12); hurt = s.person('cleaner', -8.6, 30, S, 0.9); s.go(hurt, 1.7, [-6.89, 24.9]); hurt.face = -2.47; },
+      start: (s) => { sick = s.risen('mechanic', -7.6, 24, E, 0.12); hurt = s.person('cleaner', -8.6, 30, S, 0.9); s.go(hurt, 1.7, [-7.04, 24.7]); hurt.face = -2.47; },
       tick: (s, t) => {
         if (s.cue(1.4)) s.g.say('Woman: "Sir? Are you okay? Do you need a doctor?"', 3.4);
         if (s.cue(3.2)) s.sound('walker.idle', -7.6, 24, 1);

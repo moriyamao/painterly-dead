@@ -27,7 +27,7 @@ const OTHER: Record<string, CastId> = { ruel: 'cora', cora: 'ruel', dely: 'lito'
 
 /** What happens at the hospital, in order, and what each part needs. */
 export class Story {
-  at: StepId = 'tray'; drag = 1; private reel: ((dt: number) => void) | null = null; private t = 0; private lineT = 0; private calls: { t: number; go: () => void }[] = []; private escort: { to: { x: number; z: number }; went: number; think: number; stuck: boolean; name: string } | null = null; private laundry = false; private phoneT = 0; private hound = 0; private sawSeat = false; private seatMoves = 0; private seats: THREE.Object3D | null = null;
+  at: StepId = 'tray'; drag = 1; private reel: ((dt: number) => void) | null = null; private t = 0; private lineT = 0; private calls: { t: number; go: () => void }[] = []; private escort: { to: { x: number; z: number }; went: number; think: number; stuck: boolean; name: string } | null = null; private laundry = false; private phoneT = 0; private hound = 0; private pushing = false; private sawSeat = false; private seatMoves = 0; private seats: THREE.Object3D | null = null;
   constructor(private c: Chapter) { this.spots(); }
   has(f: string) { return this.c.flags.has(f); }
   private mark(f: string) { this.c.flags.add(f); }
@@ -386,6 +386,8 @@ export class Story {
   }
   private lead(dt: number) {
     const c = this.c, e = this.escort, chair = c.props.get('chair'), a = c.cast.get('tess')!; if (chair && a.here) { const g = a.feet, k = e ? 0.62 : 0.8; chair.position.set(g.x + Math.sin(g.yaw) * k, 0, g.z + Math.cos(g.yaw) * k); chair.rotation.y = g.yaw; chair.updateMatrixWorld(true); }
+    // Both hands on its handles whenever it is with her.
+    if (chair && a.here && !a.p.seat && a.mood !== 'run') { const g = a.feet, k = (e ? 0.62 : 0.8) - 0.36; for (const [w, s] of [[a.p.wantR, -1], [a.p.wantL, 1]] as const) { w.at.set(g.x + Math.sin(g.yaw) * k + Math.cos(g.yaw) * 0.19 * s, 0.94, g.z + Math.cos(g.yaw) * k - Math.sin(g.yaw) * 0.19 * s); w.w = Math.min(1, w.w + dt * 3); } this.pushing = true; } else if (this.pushing) { this.pushing = false; a.p.freeHands(); }
     if (!e) return; const m = c.me, f = a.feet, d = Math.hypot(m.x - f.x, m.z - f.z), h = Math.hypot(c.hunter.x - f.x, c.hunter.zz - f.z), wait = e.stuck || (this.at !== 'leave' && (h < 4.5 || c.hunter.after)); const s = c.spots.find((q) => q.id === 'wheel')!; s.x = f.x; s.z = f.z; a.mood = wait && !e.stuck ? 'held' : 'push'; a.pace = d > 5 ? 2 : 1.6;
     if (wait) f.stop(); else if ((e.think -= dt) <= 0) { e.think = 0.35; if (Math.hypot(f.x - e.to.x, f.z - e.to.z) < 3.2 && Math.hypot(m.x - e.to.x, m.z - e.to.z) < 5) f.go(e.to.x, e.to.z); else if (d > 1.9) f.go(m.x, m.z); else f.stop(); }
     e.went += f.pace * dt; if (f.pace > 0.5) { const n = Math.floor(e.went / 0.9); if (n !== Math.floor((e.went - f.pace * dt) / 0.9)) { if (c.first !== 'cora') { c.audio.squeak(f.x, f.z, 0.15); c.hunter.hear(f.x, f.z, 5); } } }
