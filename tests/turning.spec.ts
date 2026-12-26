@@ -157,7 +157,7 @@ test('the hulk hits hard, and each blow can be avoided', async ({ page }) => {
 test('the hulk gets about the harbour and never stands in a wall', async ({ page }) => {
   await boot(page);
   const r = await page.evaluate(() => {
-    const w = window as any, g = w.own; w.clear();
+    const w = window as any, g = w.own; w.clear(); g.chores.complete('dockgate');   // the way onto the jetty is open by the time he comes
     const z = g.spawnZombie('hulk', 222, 0); let inside = 0; const ends: number[] = [];
     for (const [x, zz] of [[223, -28], [237.5, 24], [211, 1.5], [222, 31]]) {
       g.teleportPlayer(x, 0, zz); z.state = 'chase';
