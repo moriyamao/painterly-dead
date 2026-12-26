@@ -119,7 +119,7 @@ test('what people say follows the run, and gifts are given once', async ({ page 
   await leave(page);
 
   // The Super on the run.
-  await page.evaluate(() => { const g = window.__game; g.teleportPlayer(10, 0, 20); for (let i = 0; i < 9 && g.getState().objective.superStage !== 1; i++) { g.completeObjectiveStep(); g.advance(0.1); } });
+  await page.evaluate(() => { const g = window.__game; g.teleportPlayer(10, 0, 20); for (let i = 0; i < 90 && g.getState().objective.superStage !== 1; i++) { g.completeObjectiveStep(); g.advance(0.1); } });
   expect((await state(page)).objective.superStage).toBe(1);
   await first('nurse');
   expect(await reply(page, 'big thing')).toBe(true);
@@ -128,7 +128,7 @@ test('what people say follows the run, and gifts are given once', async ({ page 
   expect(alive).toBeTruthy();
 
   // He fled a last time and the bus is waiting: they come along, and still have time to talk about him.
-  await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 9 && g.getState().objective.superStage !== 5; i++) { g.completeObjectiveStep(); g.advance(0.05); } g.killAllZombies(); g.advance(2); });
+  await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 90 && g.getState().objective.superStage !== 5; i++) { g.completeObjectiveStep(); g.advance(0.05); } g.killAllZombies(); g.advance(2); });
   expect((await state(page)).objective).toMatchObject({ superStage: 5, bossDead: false });
   await first('nurse');
   expect(await reply(page, 'look at this')).toBe(true);   // a new step, so she sees to the wound first
@@ -136,7 +136,7 @@ test('what people say follows the run, and gifts are given once', async ({ page 
   await leave(page);
 
   // Once he is dead everybody runs for the bus, and nobody stops for a chat.
-  await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 9 && !g.getState().objective.bossDead; i++) { g.completeObjectiveStep(); g.advance(0.05); } g.killAllZombies(); });
+  await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 90 && !g.getState().objective.bossDead; i++) { g.completeObjectiveStep(); g.advance(0.05); } g.killAllZombies(); });
   expect((await state(page)).objective).toMatchObject({ bossDead: true, step: 'run' });
   expect((await state(page)).people.map((p: any) => p.id)).toEqual(['nurse', 'student', 'groundskeeper', 'driver']);   // Nena is at her bus
   expect(await visit(page, 'nurse')).not.toContain('Talk');

@@ -11,7 +11,7 @@ async function boot(page: Page) {
 }
 const to = (page: Page, step: string) => page.evaluate((step) => {
   const g = window.__game;
-  for (let i = 0; i < 40 && g.getState().objective.step !== step; i++) { g.completeObjectiveStep(); g.advance(0.1); }
+  for (let i = 0; i < 90 && g.getState().objective.step !== step; i++) { g.completeObjectiveStep(); g.advance(0.1); }
   return g.getState();
 }, step);
 const walk = (page: Page, x: number, z: number) => page.evaluate(([x, z]) => {
@@ -26,12 +26,16 @@ test('fetch the others, reach the lobby, and hold it through three pushes', asyn
   const errors = await boot(page);
   await to(page, 'gather');
   expect(await walk(page, 119, 65)).toBeLessThan(90);
-  expect((await page.evaluate(() => { window.__game.advance(0.1); return window.__game.getState(); })).objective.step).toBe('down');
+  const step = () => page.evaluate(() => { window.__game.advance(0.1); return window.__game.getState().objective.step; });
+  expect(await step()).toBe('pills');
+  expect(await walk(page, 90 + 18.6, 40 + 24)).toBeLessThan(60); expect(await step()).toBe('down');
   expect(await walk(page, 30, 13)).toBeLessThan(90);
   const r = await page.evaluate(() => {
     const g = window.__game; let wait = 0;
     for (; wait < 20 && g.getState().objective.step === 'down'; wait += 0.1) g.advance(0.1);   // the others are a few steps behind
-    const out: any = { wait, start: g.getState().objective.step, peak: 0, early: 0, near: 99, low: 99 };
+    const press = (x: number, z: number, lx: number, lz: number) => { g.teleportPlayer(x, 0, z); g.lookAt(lx, lz); g.advance(0.1); g.interact(); g.advance(0.2); return g.getState().objective.step; };
+    const jobs = [g.getState().objective.step, press(32, 14.2, 32, 15.8), press(33, 12.6, 34.6, 12.6), press(36.6, 14, 37.8, 14)]; g.teleportPlayer(30, 0, 13);
+    const out: any = { wait, jobs, start: g.getState().objective.step, peak: 0, early: 0, near: 99, low: 99 };
     out.people = g.getState().people.map((k: any) => k.x > 25 && k.x < 38 && k.z < 18);
     g.killAllZombies(); g.advance(2.5);
     const t0 = g.getState().time;
@@ -45,7 +49,7 @@ test('fetch the others, reach the lobby, and hold it through three pushes', asyn
     out.took = g.getState().time - t0; g.advance(0.1); out.s = g.getState();
     return out;
   });
-  expect(r.start).toBe('siege');
+  expect(r.jobs).toEqual(['brace', 'brace', 'flash', 'siege']); expect(r.start).toBe('siege');
   expect(r.wait).toBeLessThan(12);
   expect(r.people).toEqual([true, true, true]);
   expect(r.early).toBe(0);
@@ -86,7 +90,7 @@ test('the last fight ends him, the street fills, and the bus is a real way out',
 
 test('every Act 3 checkpoint can be continued', async ({ page }) => {
   const errors = await boot(page);
-  for (const id of ['gather', 'down', 'siege', 'final', 'run']) {
+  for (const id of ['gather', 'pills', 'down', 'brace', 'flash', 'siege', 'final', 'run']) {
     await to(page, id);
     await page.reload();
     await page.waitForFunction(() => !!window.__game);

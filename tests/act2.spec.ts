@@ -11,7 +11,7 @@ async function boot(page: Page) {
 }
 const to = (page: Page, step: string) => page.evaluate((step) => {
   const g = window.__game;
-  for (let i = 0; i < 24 && g.getState().objective.step !== step; i++) { g.completeObjectiveStep(); g.advance(0.1); }
+  for (let i = 0; i < 90 && g.getState().objective.step !== step; i++) { g.completeObjectiveStep(); g.advance(0.1); }
   return g.getState();
 }, step);
 const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('pd.save') || 'null'));
@@ -71,7 +71,7 @@ test('climb, key, battery, ambush, radio and the last fight can be walked throug
   await reach(90 + 34, 28.3);
   let s = await step();
   expect(s.player.items).toContain('battery');
-  expect(s.objective).toMatchObject({ step: 'radio', superStage: 2 });
+  expect(s.objective).toMatchObject({ step: 'plug', superStage: 2 });
   const boss = s.zombies.find((z: any) => z.type === 'boss');
   expect(boss.hp).toBe(360);
   expect(Math.hypot(boss.x - s.player.x, boss.z - s.player.z)).toBeGreaterThan(9);
@@ -79,8 +79,13 @@ test('climb, key, battery, ambush, radio and the last fight can be walked throug
   const hunt = await page.evaluate(() => { const g = window.__game; let near = 99, t = 0; for (; t < 100 && g.getState().objective.superStage === 2; t += 0.1) { g.advance(0.1); const s = g.getState(), b = s.zombies.find((z: any) => z.type === 'boss'); if (b) near = Math.min(near, Math.hypot(b.x - s.player.x, b.z - s.player.z)); } return { near, t }; });
   expect(hunt.near).toBeLessThan(3);
   expect(hunt.t).toBeLessThan(90);
-  await reach(90 + 4.6, -40 + 24.8);
-  await page.evaluate(() => { const g = window.__game; g.lookAt(90 + 2.6, -40 + 24.8); g.advance(0.05); g.interact(); g.advance(0.1); });
+  const press = (x: number, z: number) => page.evaluate(([x, z]) => { const g = window.__game; g.lookAt(x, z); g.advance(0.05); g.interact(); g.advance(0.1); return g.getState().objective.step; }, [x, z]);
+  // The battery alone is not enough: the cable is in 4B, and it goes in at the window of 4D.
+  await reach(90 + 4.6, -40 + 24.8); expect(await press(90 + 2.6, -40 + 24.8)).toBe('aerial');
+  await reach(90 + 15.5, -40 + 9.6); expect(await press(90 + 15.5, -40 + 8)).toBe('aerial');
+  await reach(90 + 36.4, -40 + 31.58); expect((await step()).player.items).toContain('cable');
+  await reach(90 + 15.5, -40 + 9.6); expect(await press(90 + 15.5, -40 + 8)).toBe('radio');
+  await reach(90 + 4.6, -40 + 24.8); await press(90 + 2.6, -40 + 24.8);
   s = await step();
   expect(s.objective).toMatchObject({ step: 'hunt', superStage: 4 });
   // A reload brings back the last fight, not a second one.
@@ -98,7 +103,7 @@ test('climb, key, battery, ambush, radio and the last fight can be walked throug
 test('every Act 2 checkpoint can be continued', async ({ page }) => {
   test.setTimeout(300_000);   // loads the game many times over
   const errors = await boot(page);
-  for (const id of ['climb', 'refuge', 'battery', 'radio', 'hunt']) {
+  for (const id of ['climb', 'refuge', 'battery', 'plug', 'aerial', 'radio', 'hunt']) {
     const before = await to(page, id);
     await page.reload();
     await page.waitForFunction(() => !!window.__game);

@@ -14,7 +14,7 @@ async function boot(page: Page, step: string) {
 }
 const to = (page: Page, step: string) => page.evaluate((step) => {
   const g = window.__game;
-  for (let i = 0; i < 24 && g.getState().objective.step !== step; i++) { g.completeObjectiveStep(); g.advance(0.1); }
+  for (let i = 0; i < 90 && g.getState().objective.step !== step; i++) { g.completeObjectiveStep(); g.advance(0.1); }
   g.setGodMode(true); expect_(g.getState().objective.step === step);
   function expect_(ok: boolean) { if (!ok) throw Error('no step ' + step); }
 }, step);
@@ -160,7 +160,7 @@ test('the main story never needs or mentions them, and an old save still loads',
   const errors = await boot(page, 'climb');
   const seen = await page.evaluate(() => {
     const g = window.__game, out: string[] = [];
-    for (let i = 0; i < 24 && g.getState().objective.step !== 'depot'; i++) { window.__perf.draw(); out.push(document.getElementById('objective')!.textContent!); g.completeObjectiveStep(); g.advance(0.1); }
+    for (let i = 0; i < 90 && g.getState().objective.step !== 'depot'; i++) { window.__perf.draw(); out.push(document.getElementById('objective')!.textContent!); g.completeObjectiveStep(); g.advance(0.1); }
     return { text: out.join(' '), s: g.getState() };
   });
   expect(seen.s.objective.step).toBe('depot'); expect(seen.text).not.toMatch(/2E|3E|4C|2D|3D/);

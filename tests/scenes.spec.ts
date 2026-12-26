@@ -60,7 +60,7 @@ test('every scene plays to its end, leaves nothing behind, and can be skipped', 
 
 test('a scene runs between the acts, holds the world, and Space ends it', async ({ page }) => {
   const errors = await boot(page, true);
-  await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 40 && g.getState().objective.step !== 'depot'; i++) { g.skipScene(); g.completeObjectiveStep(); g.advance(0.05); } });
+  await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 90 && g.getState().objective.step !== 'depot'; i++) { g.skipScene(); g.completeObjectiveStep(); g.advance(0.05); } });
   await draw(page);
   let s = await state(page);
   expect(s).toMatchObject({ scene: 'depot', objective: { step: 'depot' } });

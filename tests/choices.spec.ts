@@ -11,7 +11,7 @@ async function boot(page: Page, scenes = false) {
 }
 const to = (page: Page, step: string) => page.evaluate((step) => {
   const g = window.__game;
-  for (let i = 0; i < 60 && g.getState().objective.step !== step; i++) { g.completeObjectiveStep(); g.skipScene(); g.advance(0.1); }
+  for (let i = 0; i < 90 && g.getState().objective.step !== step; i++) { g.completeObjectiveStep(); g.skipScene(); g.advance(0.1); }
   g.killAllZombies(); g.advance(3.5);
 }, step);
 const state = (page: Page) => page.evaluate(() => window.__game.getState());
@@ -65,7 +65,7 @@ test('Ben can be talked into telling the others, and then Carlo lives to the end
     const spots = await page.evaluate(() => window.__game.getState().people.map((p: any) => [p.x, p.z]));
     for (let i = 0; i < spots.length; i++) for (let j = 0; j < i; j++) expect(Math.hypot(spots[i][0] - spots[j][0], spots[i][1] - spots[j][1]), step).toBeGreaterThan(0.5);
   }
-  await page.evaluate(() => { const g = window.__game; g.completeObjectiveStep(); for (let i = 0; i < 60; i++) g.advance(0.1); });
+  await page.evaluate(() => { const g = window.__game; g.completeObjectiveStep(); for (let i = 0; i < 90; i++) g.advance(0.1); });
   await expect(page.locator('#winText')).toContainText('Six of you'); await expect(page.locator('#winText')).toContainText('You left Ben and Mr. Okafor behind');
   expect(errors).toEqual([]);
 });
@@ -110,7 +110,7 @@ test('something gets hold of Joy: the player can save her, and if nobody does sh
   s = await state(page); expect(s.people.find((p: any) => p.id === 'cleaner').bitten).toBe(true);
   await run(page, 12);
   expect(await ids(page)).toEqual(['cleaner']);              // the rest are on board
-  await page.evaluate(() => { const g = window.__game; g.completeObjectiveStep(); for (let i = 0; i < 60; i++) g.advance(0.1); });
+  await page.evaluate(() => { const g = window.__game; g.completeObjectiveStep(); for (let i = 0; i < 90; i++) g.advance(0.1); });
   await expect(page.locator('#winText')).toContainText('Four of you'); await expect(page.locator('#winText')).toContainText('Joy\'s two boys');
   expect(errors).toEqual([]);
 });
@@ -144,7 +144,7 @@ test('a nightmare gives half the rounds and keeps your place only now and then, 
     const play = (mode: string) => {
       const g: any = new Game(false, mode), kept: string[] = []; g.cinema.enabled = false; g.campaign = true; g.start(); g.setGodMode(true); g.onCheckpoint = (s: any) => kept.push(s.step);
       const had = g.player.reserve; g.giveRounds(12); const rounds = g.player.reserve - had;
-      for (let i = 0; i < 60 && STEPS[g.step].id !== 'ferry'; i++) { g.completeObjectiveStep(); g.advance(0.1); }
+      for (let i = 0; i < 90 && STEPS[g.step].id !== 'ferry'; i++) { g.completeObjectiveStep(); g.advance(0.1); }
       return { rounds, kept: [...new Set(kept)], save: g.checkpoint };
     };
     const normal = play('normal'), dark = play('nightmare'); storeSave(dark.save); const loads = !!loadSave();

@@ -15,14 +15,14 @@ import type { Spot } from './areas/spots';
 const TOP = 3, HALL = 2, LOBBY = 0;
 /** Where things lie: storey, x, z, height. */
 export const CHORE_PICKUPS: [Item, number, number, number, number][] = [
-  ['cable', TOP, 37.35, 31.58, 0.92], ['pills', HALL, 19.5, 24, 0.86],
+  ['cable', TOP, 37.15, 31.58, 0.92], ['pills', HALL, 19.5, 24, 0.86],
   ['jerry', DEPOT, 26, 29.4, 0.74], ['gatekey', DEPOT, 31.9, 20.42, 0.98],
   ['cartridge', HARBOUR, 35.3, 4.4, 0.3], ['dockkey', HARBOUR, 22.6, 12.55, 0.95],
 ];
 /** Where a job is done. */
 export const CHORE_AT = {
   aerial: [15.5, 8.5] as Spot, corridor: [32, 15.8] as Spot, stairs: [34.6, 12.6] as Spot, window: [37.4, 14] as Spot,
-  pump: [19.8, 5.3] as Spot, tank: [13.4, 9.7] as Spot, lock: [37.3, 11] as Spot, dock: [23, -9.8] as Spot, rope: [25.7, -32.7] as Spot,
+  pump: [19.8, 5.3] as Spot, tank: [13.4, 9.7] as Spot, lock: [37.3, 11] as Spot, dock: [23, -9.8] as Spot, rope: [27.25, -32] as Spot,
 };
 const at = (id: string) => STEPS.findIndex((k) => k.id === id);
 /** Who comes to look when a step begins, never in plain sight. */
@@ -60,7 +60,7 @@ export class Chores {
     const put = (o: THREE.Object3D, w: number, h: number, d: number, color: number, x: number, y: number, z: number, glow = 0.1) => { const m = new THREE.Mesh(boxGeo(w, h, d), mat(color, 'grunge', color, glow)); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; o.add(m); return m; };
     const place = (o: THREE.Object3D, storey: number, [x, z]: Spot) => { const q = up(storey, x, z); o.position.set(q.x, 0, q.z); o.visible = false; scene.add(o); };
     // The cable in the hall: in at the window, along the wall and off towards the door.
-    put(this.wire, 0.05, 1.5, 0.05, 0x1c1d1e, 0, 0.85, -0.33); put(this.wire, 3, 0.05, 0.05, 0x1c1d1e, 1.5, 0.1, -0.33); put(this.wire, 0.2, 0.14, 0.1, 0xb87a2c, 0, 1.6, -0.33, 0.4);
+    put(this.wire, 0.05, 0.9, 0.05, 0x1c1d1e, 0.7, 0.5, -0.4); put(this.wire, 2.6, 0.05, 0.05, 0x1c1d1e, 2, 0.08, -0.4); put(this.wire, 0.2, 0.26, 0.08, 0x8f999c, 0.7, 1.05, -0.42, 0.2); put(this.wire, 0.08, 0.08, 0.1, 0xb87a2c, 0.7, 0.98, -0.38, 0.4);
     place(this.wire, TOP, CHORE_AT.aerial);
     const barrier = (spot: Spot, along: 'x' | 'z') => {
       const mesh = new THREE.Group(), body = new THREE.Group(), [x, z] = spot, w = along === 'x' ? 1 : 0.36, d = along === 'x' ? 0.36 : 1;
@@ -80,10 +80,8 @@ export class Chores {
     put(this.shut, 0.3, 0.24, 0.14, 0xb98a2e, 0, 1.1, 0.06, 0.5);
     for (const o of [this.shut, this.open]) { o.position.set(mid.x, 0, mid.z); scene.add(o); }
     this.dock = { on: false, box: { minX: mid.x - 5, maxX: mid.x + 5, minY: 0, maxY: 2.3, minZ: z - 0.12, maxZ: z + 0.12 } };
-    // The post the ferry is tied to, and its rope.
-    const post = new THREE.Group(); put(post, 0.3, 0.7, 0.3, 0x3a4044, 0, 0.35, 0); put(post, 0.46, 0.12, 0.46, 0xb8902e, 0, 0.72, 0, 0.3); place(post, HARBOUR, CHORE_AT.rope); post.visible = true;
-    const b = up(HARBOUR, ...CHORE_AT.rope); g.level.solid(b.x - 0.2, b.x + 0.2, 0.75, b.z - 0.2, b.z + 0.2);
-    for (const y of [0.42, 0.5, 0.58]) put(this.rope, 0.4, 0.06, 0.4, 0xc2a878, 0, y, 0, 0.25); const line = put(this.rope, 0.06, 0.06, 2.6, 0xc2a878, -0.2, 0.62, -1.3, 0.25); line.rotation.x = -0.1; place(this.rope, HARBOUR, CHORE_AT.rope);
+    // The ferry's rope, round the last post on the jetty.
+    for (const y of [0.3, 0.38, 0.46]) put(this.rope, 0.46, 0.06, 0.46, 0xc2a878, 0, y, 0, 0.25); const line = put(this.rope, 0.06, 0.06, 2.6, 0xc2a878, -0.2, 0.42, -1.3, 0.25); line.rotation.x = -0.04; place(this.rope, HARBOUR, CHORE_AT.rope);
     if (!g.waveMode) this.block(this.dock, true); this.show();
   }
 
@@ -97,15 +95,17 @@ export class Chores {
   private show() {
     const n = this.g.step, has = (id: string) => n > at(id) || this.did.has(id);
     this.wire.visible = has('aerial');
-    for (const k of ['corridor', 'stairs'] as const) { const b = this.barriers[k], on = n > at('brace') && n < at('depot') || this.did.has(k); b.mesh.visible = on; this.block(b, on); }
+    for (const k of ['corridor', 'stairs'] as const) { const b = this.barriers[k], on = (n > at('brace') || this.did.has(k)) && n < at('final'); b.mesh.visible = on; this.block(b, on); }
     this.padlock.visible = !has('lock');
     const open = has('dockgate'); this.shut.visible = !open; this.open.visible = open; if (!this.g.waveMode) this.block(this.dock, !open);
-    this.rope.visible = has('rope');
+    this.rope.visible = this.did.has('rope') || n >= at('done');
   }
 
   /** A step begins, or a run goes on at it. */
   enter(id: string, resumed = false) {
     this.show(); if (resumed) return;
+    // Mr. Pruitt does not go round things.
+    if (id === 'final') for (const k of ['corridor', 'stairs'] as const) { const [x, z] = CHORE_AT[k]; this.g.vfx.dust(x, 0.5, z, 16); this.g.audio.crash(x, z); }
     if (SAID[id]) this.g.say(SAID[id], 7);
     if (SENT[id]) this.g.rouse(SENT[id].map(([type, storey, x, z]) => { const q = up(storey, x, z); return [type, q.x, q.z] as const; }));
   }

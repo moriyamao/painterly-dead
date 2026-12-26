@@ -34,7 +34,7 @@ test('bosses have a name on the marker and no health bar anywhere', async ({ pag
   const errors = await boot(page);
   for (const step of ['boss', 'hulk']) {
     const r = await page.evaluate((step) => {
-      const g = window.__game as any; for (let i = 0; i < 60 && g.getState().objective.step !== step; i++) { g.completeObjectiveStep(); g.advance(0.05); }
+      const g = window.__game as any; for (let i = 0; i < 90 && g.getState().objective.step !== step; i++) { g.completeObjectiveStep(); g.advance(0.05); }
       g.advance(1); (window as any).__perf.draw(); return { step: g.getState().objective.step, bar: !!document.querySelector('#boss, #bossFill'), hud: document.getElementById('hud')!.textContent };
     }, step);
     expect(r.step).toBe(step); expect(r.bar).toBe(false);
@@ -47,7 +47,7 @@ test('the Undertow takes more than two dozen shells, goes under twice and comes 
   const errors = await boot(page);
   const r = await page.evaluate(async () => {
     const { Game } = await import('/src/game.ts' as string), g = new Game(); g.cinema.enabled = false; g.start(); g.setGodMode(true);
-    for (let i = 0; i < 60 && g.getState().objective.step !== 'hulk'; i++) { g.completeObjectiveStep(); g.advance(0.05); }
+    for (let i = 0; i < 90 && g.getState().objective.step !== 'hulk'; i++) { g.completeObjectiveStep(); g.advance(0.05); }
     g.acts.card = null; g.addPickup('shotgun', g.player.x, g.player.z); g.advance(0.1);
     const z = g.boss, out: any = { hp: z.maxHp, ups: [], dark: [], spot: [], warnings: [], ammo: [g.player.reserve, g.player.shells] };
     for (const q of g.zombies) if (q !== z) q.removed = true;
@@ -124,7 +124,7 @@ test('gunshots do not call the Undertow off his dive, so he always comes back up
   const errors = await boot(page);
   const r = await page.evaluate(async () => {
     const { Game } = await import('/src/game.ts' as string), g = new Game(); g.cinema.enabled = false; g.start(); g.setGodMode(true);
-    for (let i = 0; i < 60 && g.getState().objective.step !== 'hulk'; i++) { g.completeObjectiveStep(); g.advance(0.05); }
+    for (let i = 0; i < 90 && g.getState().objective.step !== 'hulk'; i++) { g.completeObjectiveStep(); g.advance(0.05); }
     const z = g.boss, out: any[] = [];
     for (const share of [0.74, 0.49, 0.24]) {
       g.teleportPlayer(223, 0, -20); z.x = 223; z.z = -14; z.state = 'chase'; z.sink = 0; g.lookAt(223, 0);

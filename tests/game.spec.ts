@@ -311,7 +311,7 @@ test('scripted bot delivers 3 fuel cans, the boss spawns, killing it wins', asyn
   expect(boss.hp).toBe(600);
   expect(boss.x).toBeGreaterThan(26);   // in the stairwell lobby
   expect(boss.z).toBeLessThan(18);
-  const s2 = await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 40 && g.getState().objective.step !== 'done'; i++) { g.completeObjectiveStep(); g.advance(0.1); } g.advance(3); return g.getState(); });
+  const s2 = await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 90 && g.getState().objective.step !== 'done'; i++) { g.completeObjectiveStep(); g.advance(0.1); } g.advance(3); return g.getState(); });
   expect(s2.objective.bossDead).toBe(true);
   expect(s2.phase).toBe('won');
   await expect(page.locator('#win')).toBeVisible();

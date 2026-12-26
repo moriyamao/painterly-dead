@@ -1536,9 +1536,14 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
   fuelText(): string {
     const carried = this.player.fuel;
     if (this.fuelDelivered + carried >= FUEL_NEEDED) return `Bring the fuel to the <b>generator</b> in the condo (last door on the left of the corridor). <b>${this.fuelDelivered}/${FUEL_NEEDED}</b>`;
-    let hints = '';
-    for (const d of this.level.doors) if (d.locked && d.tried && LOCKS[d.name] && !this.items.has(LOCKS[d.name].item)) hints += '<br>' + LOCKS[d.name].hint;
-    return `Find fuel cans: one in the condo, one at the gas station, one in the park shed. <b>${this.fuelDelivered}/${FUEL_NEEDED}</b>` + (carried ? ` &middot; carrying ${carried}` : '') + hints;
+    // One job at a time: a door that turned out to be locked comes first, then the cans still out there.
+    const left = this.pickups.filter((p) => p.type === 'fuel' && !p.taken).map((p) => p.x < 0 ? 'the <b>gas station</b>' : p.x > 40 ? 'the <b>park shed</b>' : '<b>room 3</b> in the condo');
+    const cans = `<b>${this.fuelDelivered}/${FUEL_NEEDED}</b>` + (carried ? ` &middot; carrying ${carried}` : '');
+    for (const [name, k] of Object.entries(LOCKS)) {
+      const d = this.level.doors.find((o) => o.name === name); if (!d?.locked || !d.tried || name.length < 3) continue;
+      return `${this.items.has(k.item) ? `You have what you need. Go back and open the <b>${name === 'shed' ? 'park shed' : 'gas station'}</b>.` : k.hint}<br>Fuel cans: ${cans}`;
+    }
+    return `Find fuel for the generator. There ${left.length > 1 ? 'are cans' : 'is a can'} in ${left.join(', ').replace(/, ([^,]*)$/, ' and $1')}. ${cans}`;
   }
 
   pointAt(target: Pt, label: string) {

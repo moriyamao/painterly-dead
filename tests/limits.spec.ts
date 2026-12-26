@@ -8,7 +8,7 @@ async function boot(page: Page, query: string) {
 }
 const to = (page: Page, step: string) => page.evaluate((step) => {
   const g = window.__game;
-  for (let i = 0; i < 60 && g.getState().objective.step !== step; i++) { g.completeObjectiveStep(); g.advance(0.05); }
+  for (let i = 0; i < 90 && g.getState().objective.step !== step; i++) { g.completeObjectiveStep(); g.advance(0.05); }
   g.setGodMode(true); return g.getState().objective.step;
 }, step);
 
@@ -71,8 +71,8 @@ test('in the condo nothing of a later task can be opened or picked up', async ({
     expect(await tries(['2A', '2B', '4A', '4B'])).toEqual([false, false, false, false]);
   }
   await to(page, 'battery'); expect(await tries(['2A', '2B', '4A'])).toEqual([true, true, false]);
-  await to(page, 'radio'); expect(await tries(['4A', '4B'])).toEqual([true, true]);
+  await to(page, 'plug'); expect(await tries(['4A', '4B'])).toEqual([true, true]);
   await to(page, 'depot'); await page.evaluate(() => window.__game.advance(4)); expect(await tries(['depot-workshop', 'depot-control'])).toEqual([false, false]);
-  await to(page, 'fuse'); expect(await tries(['depot-workshop', 'depot-control'])).toEqual([true, false]);
+  await to(page, 'diesel'); expect(await tries(['depot-workshop', 'depot-control'])).toEqual([true, false]);
   await to(page, 'gate'); expect(await tries(['depot-control'])).toEqual([true]);
 });
