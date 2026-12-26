@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { binding } from '../settings';
 import { furnishRoom4 } from '../interiors/storage';
-import { Shade } from '../areas/build';
 import type { Act, Chapter, Save, Wait } from './chapter';
 import { loose, type HDoor, type Shut } from './hospital';
 import { furnish } from './furniture';
@@ -26,7 +25,7 @@ const OTHER: Record<string, CastId> = { ruel: 'cora', cora: 'ruel', dely: 'lito'
 
 /** What happens at the hospital, in order, and what each part needs. */
 export class Story {
-  at: StepId = 'tray'; drag = 1; private reel: ((dt: number) => void) | null = null; private t = 0; private lineT = 0; private calls: { t: number; go: () => void }[] = []; private scare = new Set<string>(); private escort: { to: { x: number; z: number }; went: number; think: number; stuck: boolean; name: string } | null = null; private laundry = false; private phoneT = 0; private hound = 0; private seats: THREE.Object3D | null = null;
+  at: StepId = 'tray'; drag = 1; private reel: ((dt: number) => void) | null = null; private t = 0; private lineT = 0; private calls: { t: number; go: () => void }[] = []; private escort: { to: { x: number; z: number }; went: number; think: number; stuck: boolean; name: string } | null = null; private laundry = false; private phoneT = 0; private hound = 0; private sawSeat = false; private seatMoves = 0; private seats: THREE.Object3D | null = null;
   constructor(private c: Chapter) { this.spots(); this.things(); }
   has(f: string) { return this.c.flags.has(f); }
   private mark(f: string) { this.c.flags.add(f); }
@@ -90,13 +89,12 @@ export class Story {
     lay('fuse1', 'fuse', 1, 28.5, null, 6.8, when('night')); lay('fuse2', 'fuse', 1, 20.5, null, 29.1, when('night')); lay('pistol', 'pistol', 1, 32.45, null, 8.5, when('night'));
     lay('scissors1', 'scissors', 1, 20.1, null, 18.9, when('night')); lay('scissors2', 'scissors', 1, 20.55, null, 28.1, when('night'));
     lay('bottleA', 'bottle', 1, 5.4, null, 4.1, when('night')); lay('bottleG', 'bottle', 1, 2.55, null, 28.4, when('night')); lay('bottleH', 'bottle', 1, 7.45, null, 27.2, when('night')); lay('bottleQ', 'bottle', 1, 37.6, null, 4.3, when('night')); lay('bottleI', 'bottle', 1, 37.5, null, 28.6, when('dose2')); lay('bottleK', 'bottle', 1, 35.3, null, 24, when('night'));
-    lay('gauze1', 'gauze', 1, 13.4, null, 7.6 - 0, () => false); lay('gauzeE', 'gauze', 1, 22.55, null, 22.3, when('night')); lay('gauzeM', 'gauze', 1, 20.55, null, 28.8, () => false); lay('gauzeA', 'gauze', 1, 5.2, null, 5.45, when('night')); lay('gauzeM2', 'gauze', 1, 16.5, null, 29.6, when('night')); lay('gauzeI', 'gauze', 1, 35.5, null, 32.5, when('dose2'));
+    lay('gauzeE', 'gauze', 1, 22.55, null, 22.3, when('night')); lay('gauzeA', 'gauze', 1, 5.2, null, 5.45, when('night')); lay('gauzeM2', 'gauze', 1, 16.5, null, 29.6, when('night')); lay('gauzeI', 'gauze', 1, 35.5, null, 32.5, when('dose2'));
     lay('spiritM', 'spirit', 1, 16.4, null, 27.2, when('night')); lay('spiritA', 'spirit', 1, 12.1, null, 4.7, when('night')); lay('spiritE', 'spirit', 1, 22.5, null, 16.9, when('night'));
     lay('roundsC', 'rounds', 2, 32.55, null, 7.1, when('night')); lay('roundsQ', 'rounds', 2, 33.4, null, 5.2, when('night')); lay('roundsI', 'rounds', 2, 24.5, null, 29.9, when('dose2')); lay('roundsA', 'rounds', 2, 11.1, null, 9.95, when('night'));
     if (!this.has('bag')) { const g = loose((k) => { k.soft(0, 0, 0, 0.34, 0.36, 0.2, 0x6a5a3a, 'fabric', 0.06); k.box(0, 0.36, 0, 0.16, 0.2, 0.03, 0x4a3e28, 'fabric'); }), p = at(32.6, 9.5); g.position.set(p.x, 0.8, p.z); c.prop('bag', g); }
-    // The chair nearest the pane in the waiting room, and somebody's sleeve behind the lift door.
+    // One chair in the waiting room that does not stay where it is put.
     const seat = loose((k) => { k.box(0, 0.42, 0, 0.44, 0.05, 0.42, 0x3f6a7a, 'grunge'); k.box(0, 0.46, -0.2, 0.44, 0.42, 0.04, 0x3f6a7a, 'grunge'); for (const s of [-1, 1]) for (const t of [-1, 1]) k.box(s * 0.18, 0, t * 0.17, 0.035, 0.42, 0.035, 0x2c3032); }), s = at(34.5, 9.7); seat.position.set(s.x, 0, s.z); this.seats = seat; c.prop('seat', seat);
-    c.prop('dark', loose((k) => { for (const x of [0, 0.72]) { k.soft(x, 0.5, 0, 0.46, 0.95, 0.12, 0x090c10, 'fabric', 0.08); k.soft(x, 1.44, 0, 0.2, 0.26, 0.12, 0x090c10, 'flat', 0.08); } })); const q = at(31.2, 36.35), d = c.props.get('dark')!; d.position.set(q.x, 0, q.z); d.visible = false; d.updateMatrixWorld(true);
   }
 
   // ==== talk that is not a scene ================================================================
@@ -121,7 +119,7 @@ export class Story {
     yield* c.say('dely', "They've hung up. That's six times it's stopped just when I got to it."); yield* c.say('dely', "We need a message on this thing. You do it, Ines. I sound exactly like my mother and I can't stand it."); yield* c.say('ines', "Tomorrow. I haven't even been round the wards yet."); this.next('bites');
   }
   private *begin(): Act {
-    const c = this.c; c.hud.black(1); yield* c.fade(1, 0.01); c.view([33.5, 2.5, 11.4], [20, 1.3, 11.9], 6, [25.6, 2.0, 12.6]); void c.fade; yield* this.up(1.6); yield* c.card('Bonifacio Global City, Taguig', 'The night desk', 'Sampaguita Bend Hospital. Sunday, 17:40', 3.4);
+    const c = this.c; c.hud.black(1); yield* c.fade(1, 0.01); c.view([33.5, 2.5, 11.4], [20, 1.3, 11.9], 6, [25.6, 2.0, 12.6]); yield* this.up(1.6); yield* c.card('Bonifacio Global City, Taguig', 'The night desk', 'Sampaguita Bend Hospital. Sunday, 17:40', 3.4);
     c.view([22, 1.75, 21.8], [20.8, 1.35, 16.6], 4.5, [21.9, 1.6, 20.2]); yield 1.2; yield* c.say('ines', "Tess hasn't had anything since lunch. I'll take her some crackers before it gets busy."); yield 0.3; c.behind(0.35);
     c.tip(`Walk with WASD. Look round with the mouse. <b>${binding('KeyE')}</b> to talk and to use things. <b>M</b> for the map.`, 9);
   }
@@ -240,7 +238,7 @@ export class Story {
   next(id: StepId) { this.at = id; this.reel = null; this.escort = null; this.goalText = ''; const cut = id !== 'fuses' && id !== 'dose2' && id !== 'leave'; this.setup(cut); if (cut) this.c.place(...FROM[id]); this.c.store(id); this.scene(); }
   private scene() {
     const s: Record<StepId, () => Act> = { tray: () => this.begin(), bites: () => this.bites(), dose1: () => this.dose1(), night: () => this.night(), turn1: () => this.turn1(), sleep: () => this.sleepy(), greeting: () => this.greeting(), fuses: () => this.fuses(), dose2: () => this.dose2(), bites2: () => this.bites2(), dose2give: () => this.give2in(), tess: () => this.tess(), key: () => this.key(), leave: () => this.leaving(), laundry: () => this.washday() };
-    const me = this, c = this.c, cut = this.at !== 'fuses' && this.at !== 'dose2' && this.at !== 'leave', act = s[this.at](); c.play((function* (): Act { if (cut) { c.hud.black(1); yield* c.fade(1, 0.01); } else yield* c.fade(0, 0.3); yield* act; void me; })(), this.at !== 'leave');
+    const c = this.c, cut = this.at !== 'fuses' && this.at !== 'dose2' && this.at !== 'leave', act = s[this.at](); c.play((function* (): Act { if (cut) { c.hud.black(1); yield* c.fade(1, 0.01); } else yield* c.fade(0, 0.3); yield* act; })(), this.at !== 'leave');
   }
   /** Everybody and everything where this part needs it. */
   private setup(all = true) {
@@ -258,7 +256,7 @@ export class Story {
     if (s === 'bites2') { c.put('lito', 19.9, 8.9, PI); c.put('dely', 21.2, 8.8, W); } if (s === 'dose2give') { c.put('lito', 27.7, 15.73, 0, true); c.put('dely', 36.3, 15.73, 0, true); c.put('tess', 31, 21.9, PI); }
     if (s === 'tess') { c.put('tess', 32.4, 25, W); const two = c.second as CastId; c.put(two, two === 'lito' ? 27.7 : 36.3, 15.73, 0, true); } if (s === 'key' || s === 'leave') { if (this.has('dock')) { this.mark('tesshere'); c.put('tess', 31, 34.5, W); } else { this.mark('tessstaff'); c.put('tess', 11.4, 28.2, W); } }
     // ---- the others
-    c.foes = c.foes.filter((f) => n > 2 && n < 14 && !(f.key === 'lost1' && s === 'turn1')); c.unfoe('first', 'second'); if (n >= 3 && n < 14) { const g = c.foe('green', 4.7, 30.2, 0, c.took.has('greenkey') ? 'idle' : 'lie', 'green'); void g; } if (n >= 5 && n < 14) { c.unfoe('lost1'); c.foe('lost1', 5.6, 14.3, PI, 'pane', make(this.lost1)); }
+    c.foes = c.foes.filter((f) => n > 2 && n < 14 && !(f.key === 'lost1' && s === 'turn1')); c.unfoe('first', 'second'); if (n >= 3 && n < 14) { const g = c.foe('green', 4.7, 30.2, 0, c.took.has('greenkey') ? 'idle' : 'lie', 'green'); } if (n >= 5 && n < 14) { c.unfoe('lost1'); c.foe('lost1', 5.6, 14.3, PI, 'pane', make(this.lost1)); }
     if (n >= 8 && n < 14) c.foe('blind', 35.6, 29.6, W, 'idle', 'blind'); if (n >= 10 && n < 14) { c.unfoe('jacket'); c.foe('jacket', 16.5, 1.5, E, 'idle', 'jacket'); } if (n >= 12 && n < 14) { c.unfoe('lost2'); c.foe('lost2', 30.2, 22.7, 0, 'pane', make(this.lost2)); c.foe('second', 29.4, 14.3, PI, 'pane', make(c.second as CastId)); if (!c.fallen.has('first')) c.foe('first', 8.3, 6.8, W, 'busy', make(one)); }
     if (all) { if (n < 3 || n === 14 || s === 'bites2') h.off(); else { const [x, z] = s === 'night' ? [33, 1.6] : s === 'turn1' ? [33, 1.6] : s === 'sleep' ? [26.5, 7] : s === 'greeting' ? [15.5, 1.6] : s === 'dose2give' ? [15.5, 18.5] : s === 'tess' ? [14.5, 30] : [20, 12]; h.put(at(x, z).x, at(x, z).z); } } else if (s === 'fuses') h.put(at(31, 1.6).x, at(31, 1.6).z); else if (s === 'leave') { const p = at(20, 12); if (Math.hypot(h.x - c.me.x, h.zz - c.me.z) > 9) h.put(p.x, p.z); this.later(0.3, () => h.send(c.me.x, c.me.z)); }
     if (n < 3 || n === 14) h.frame.visible = false; c.prop('chair', null); if (n >= 11 && n < 14 && !this.has('tesshere') || s === 'tess') { const g = loose((k, group) => { const L = c.hosp.stand(group), was = c.hosp.colliders.length; (L as unknown as { kit: typeof k }).kit = k; furnish(L, { room: '', kind: 'wheelchair', rect: [-0.4, -0.45, 0.4, 0.45], height: 0.95, faces: '+z' }); c.hosp.colliders.length = was; }); if (one === 'cora') { const y = loose((k) => { for (const q of [-1, 1]) k.box(q * 0.33, 0.02, 0, 0.09, 0.1, 0.42, 0xc9a02e, 'fabric'); }); g.add(y); } c.prop('chair', g); }
@@ -268,7 +266,7 @@ export class Story {
   private room4() {
     if (this.laundry) return; this.laundry = true; const c = this.c, g = new THREE.Group(), L = c.hosp.stand(g), k = L.kit, wall = 0x8c8770, solid = (x0: number, x1: number, z0: number, z1: number) => { k.box((x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, 3.2, z1 - z0, wall, 'peeling'); c.hosp.colliders.push({ minX: x0, maxX: x1, minY: 0, maxY: 3.2, minZ: z0, maxZ: z1 }); };
     solid(1.9, 2.1, 7.9, 18.1); solid(9.9, 10.1, 7.9, 18.1); solid(1.9, 10.1, 7.9, 8.1); solid(1.9, 10.1, 17.9, 18.1); k.box(6, -0.04, 13, 8, 0.04, 10, 0x4a4a42, 'tiles'); k.box(6, 3.2, 13, 8, 0.05, 10, 0x77766a, 'peeling'); k.box(6, 0, 17.88, 1.5, 2.3, 0.06, 0x5a4630, 'planks'); k.box(6.6, 1.05, 17.83, 0.05, 0.05, 0.08, 0xb08d45); k.box(6, 1.25, 8.12, 1.5, 1.2, 0.04, 0x1a2230, 'flat'); for (const y of [1.2, 2.45]) k.box(6, y, 8.14, 1.66, 0.08, 0.08, 0x5a4630, 'planks'); for (const x of [5.2, 6, 6.8]) k.box(x, 1.2, 8.14, 0.06, 1.3, 0.07, 0x5a4630, 'planks');
-    furnishRoom4({ ...L, kit: k, solid: (x0: number, x1: number, h: number, z0: number, z1: number) => { c.hosp.colliders.push({ minX: x0, maxX: x1, minY: 0, maxY: h, minZ: z0, maxZ: z1 }); } } as unknown as typeof L); k.soft(5.15, 1.32, 12.75, 0.44, 0.06, 0.36, 0x3a5a7a, 'fabric', 0.03); k.finish(); new Shade(); c.scene.add(g); g.updateMatrixWorld(true);
+    furnishRoom4({ ...L, kit: k, solid: (x0: number, x1: number, h: number, z0: number, z1: number) => { c.hosp.colliders.push({ minX: x0, maxX: x1, minY: 0, maxY: h, minZ: z0, maxZ: z1 }); } } as unknown as typeof L); k.soft(5.15, 1.32, 12.75, 0.44, 0.06, 0.36, 0x3a5a7a, 'fabric', 0.03); k.finish(); c.scene.add(g); g.updateMatrixWorld(true);
   }
 
   // ==== every frame ================================================================================
@@ -285,7 +283,7 @@ export class Story {
       case 'dose2': return c.count('dose') ? ['Take the medicine back to Dely and Lito in Admissions.', p(20, 10.5)] : ['Get the medicine from the blanket shelf in the ambulance bay.', p(24.6, 27.5)]; case 'dose2give': return ['Give the medicine to Dely or to Lito.', p(32, 15.5)];
       case 'tess': return this.escort ? [this.escort.stuck ? 'The wheel is stuck. Free it.' : this.escort.name === 'dock' ? 'Take Tess to the loading door.' : 'Take Tess to the staff room.', this.escort.to] : ['', null]; case 'key': return ['Get the key to the back door. It is on the bench in Receiving.', p(12, 5.3)];
       case 'leave': return this.escort ? ['Take Tess to the loading door.', p(28, 35)] : [this.has('tessstaff') && !this.has('tesshere') ? 'Get out by the loading door. Tess is still in the staff room.' : 'Get out by the loading door.', p(28, 35)];
-      case 'laundry': return [this.has('l2') ? 'Leave the key on the table with a note.' : this.has('l1') ? "Check the pocket of Dom's work shirt." : 'Take the uniform out of the washing machine.', null]; default: void n; return ['', null];
+      case 'laundry': return [this.has('l2') ? 'Leave the key on the table with a note.' : this.has('l1') ? "Check the pocket of Dom's work shirt." : 'Take the uniform out of the washing machine.', null]; default: return ['', null];
     }
   }
   tick(dt: number) {
@@ -302,10 +300,19 @@ export class Story {
   }
   /** Three small things that are only seen by somebody who stops to look. */
   private scares(dt: number, near: (x: number, z: number, r: number) => boolean) {
-    const c = this.c, on = this.after('night') && !c.hunter.after && this.at !== 'laundry', looks = (x: number, z: number, k = 0.8) => { const p = at(x, z), dx = p.x - c.me.x, dz = p.z - c.me.z, d = Math.hypot(dx, dz); return (dx * Math.sin(c.cam.yaw) + dz * Math.cos(c.cam.yaw)) / d > k; };
-    const seat = this.seats!; if (on && this.after('greeting') && !this.scare.has('seat') && !this.has('seat') && near(34, 12, 1.6) && looks(34.4, 9)) { this.scare.add('seat'); this.mark('seat'); this.t = 0; c.audio.play('creak', seat.position.x, seat.position.z, { gain: 0.35, rate: 0.7 }); }
-    if (this.scare.has('seat') && seat.rotation.x > -0.42) { seat.rotation.x = Math.max(-0.42, seat.rotation.x - dt * 0.16); seat.position.y = Math.sin(-seat.rotation.x) * 0.17; seat.updateMatrixWorld(true); }
-    const dark = c.props.get('dark')!; if (on && this.after('dose2') && !this.has('dark') && near(31, 34.4, 1.7) && looks(31.5, 36, 0.7)) { if (!dark.visible) { dark.visible = true; this.t = 0; } if (this.t > 2.6) { this.mark('dark'); dark.visible = false; c.audio.gasp(c.me.x, c.me.z - 0.6, 0.6); } } else if (dark.visible) dark.visible = false;
+    const c = this.c, m = c.me, on = this.after('night') && !c.hunter.after && this.at !== 'laundry', looks = (x: number, z: number, k = 0.8) => { const p = at(x, z), dx = p.x - c.me.x, dz = p.z - c.me.z, d = Math.hypot(dx, dz); return (dx * Math.sin(c.cam.yaw) + dz * Math.cos(c.cam.yaw)) / d > k; };
+    // The chair in the waiting room: every time she has looked at it and turns her back, it stands nearer and faces her.
+    const seat = this.seats!, q = seat.position, d = Math.hypot(m.x - q.x, m.z - q.z), at_ = looks(q.x - OX, q.z - OZ, 0.75), away = !looks(q.x - OX, q.z - OZ, 0.25);
+    if (on && this.after('greeting') && !this.has('seat') && roomAt(m.x, m.z)?.id === roomAt(q.x, q.z)?.id && d > 1.5) {
+      if (at_) { this.sawSeat = true; this.t = 0; } else if (away && this.sawSeat && this.t > 0.7) {
+        const go = Math.min(1.1, d - 1.35), x = q.x + (m.x - q.x) / d * go, z = q.z + (m.z - q.z) / d * go; this.sawSeat = false;
+        if (c.grid.open(x, z)) { seat.position.set(x, 0, z); seat.rotation.y = Math.atan2(m.x - x, m.z - z); seat.updateMatrixWorld(true); c.audio.play('creak', x, z, { gain: 0.5, rate: 0.7, clear: true }); if (++this.seatMoves > 2) this.mark('seat'); }
+      }
+    }
+    // Two of them outside the window by the loading door, right up against the glass. Nobody is there when she looks again.
+    const there = c.foes.some((f) => f.key === 'glass1');
+    if (on && this.after('dose2') && !this.has('dark') && near(31, 34.4, 2) && looks(31.5, 36, 0.7)) { if (!there) { c.foe('glass1', 31.1, 37, PI, 'pane', 'gown'); c.foe('glass2', 31.9, 37.05, PI, 'pane', 'green'); this.t = 0; c.audio.gasp(m.x, m.z, 0.5); } }
+    else if (there) { c.unfoe('glass1', 'glass2'); if (this.t > 1) this.mark('dark'); }
     if (on && !this.has('lift') && near(6.5, 1.5, 2) && looks(4.5, 0.4)) { this.mark('lift'); const p = at(4.5, 0.4); c.audio.play('zap', p.x, p.z, { gain: 0.25 }); this.later(1.1, () => c.audio.pound(p.x, p.z, 0.5)); this.later(2.4, () => { c.audio.cloth(); c.caption('Something slides down behind the lift doors', p.x, p.z); }); }
   }
   private lead(dt: number) {
