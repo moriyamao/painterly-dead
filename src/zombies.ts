@@ -291,6 +291,10 @@ export class Zombie {
   footL = new THREE.Group(); footR = new THREE.Group();
   keys?: THREE.Group; private hipL = -0.12; private hipR = 0.14;
   stride = 0; private lastPhase = 0; private hang = 0;
+  /** For the tests: how the body is held just now. */
+  get stance() { return { left: this.armL.rotation.x, right: this.armR.rotation.x, twist: this.upper.rotation.y, pitch: this.group.rotation.x, wind: this.state === 'attack' ? this.windK : 0 }; }
+  /** A Walker's blow: how far along it is, where the arms, the shoulders and the back were when it began and are now, and seconds left of coming out of it. */
+  private claw = { k: 1, l: 0, z: 0, y: 0, x: 0, l0: 0, r0: 0, z0: 0, y0: 0, x0: 0, after: 0 };
   // Drawing only: none of this feeds back into the simulation.
   private pose = new Float32Array(14); private drift = new Float32Array(14); private posed = false; ease = 0;
   clock = 0; flinch = 0; hurtSide = 1; span = 0; private drawnX = 0; private drawnZ = 0;
@@ -1746,9 +1750,18 @@ export class Zombie {
     const g = this.group;
     let aL = -1.35, aR = -1.35;
     if (this.state === 'attack') {
-      const k = 1 - this.attackT / Z_STATS[this.type].windup;
-      aL = aR = this.windingUp ? -1.35 - k * 1.55 : -1.5;
-      g.rotation.x = this.windingUp ? -0.14 * k : 0.32;
+      const c = this.claw;
+      if (this.windingUp) {
+        // One shoulder goes back, that arm comes up over the head while the other gropes ahead, and then it falls. It arrives as the blow lands.
+        const k = this.windK, on = smooth(unit(k / 0.3)), high = smooth(unit((k - 0.35) / 0.35)), hit = unit((k - 0.7) / 0.3) ** 2, mix = (a: number, b: number, h: number, d: number) => { const v = a + (b - a) * on; return v + (h - v) * high + (d - h) * hit; };
+        if (k < c.k) { c.l0 = this.armL.rotation.x; c.r0 = this.armR.rotation.x; c.z0 = c.z; c.y0 = c.y; c.x0 = c.x; }
+        c.k = k; aL = mix(c.l0, -1.75, -2.85, -1.3); aR = mix(c.r0, -0.1, -0.85, -0.45);
+        c.z = mix(c.z0, -0.32, -0.12, 0.3); c.y = mix(c.y0, -0.16, -0.2, 0.26); c.x = mix(c.x0, -0.1, -0.14, 0.3);
+      } else {
+        const k = smooth(unit(1 - this.attackT / (Z_STATS[this.type].period - Z_STATS[this.type].windup)));
+        c.k = 1; aL = -1.3 + 0.25 * k; aR = -0.45; c.z = 0.3 + 0.25 * k; c.y = 0.26 - 0.14 * k; c.x = 0.3 - 0.16 * k;
+      }
+      c.l = aL; c.after = 0.15; this.hang = aR; g.rotation.x = c.x;
     } else if (this.state === 'lunge') {
       // Back on its heels with a long breath in, arms opening, and then all of it at once.
       const t = this.stateT, k = smooth(unit(t / (LUNGE.tell - 0.1))), go = smooth(unit((t - LUNGE.tell + 0.08) / 0.16));
@@ -1758,16 +1771,21 @@ export class Zombie {
       const f = Math.sin(performance.now() * 0.012 + this.id);
       aL = -1.6 + f * 0.6; aR = -1.6 - f * 0.6;
     }
+    // Out of a blow that found nobody, or was broken off, the body straightens instead of snapping back.
+    const c = this.claw, left = this.state === 'attack' ? 1 : (c.after = Math.max(0, c.after - dt)) / 0.15;
+    if (this.state !== 'attack') { c.k = 1; if (left && this.state !== 'stagger') g.rotation.x += c.x * left; }
     const weight = this.shuffle(dt);
+    this.upper.rotation.y += c.y * left;
     if (this.state === 'lunge' && this.stateT < LUNGE.tell) { this.head.rotation.x -= 0.5 * smooth(unit(this.stateT / 0.45)); this.upper.rotation.x -= 0.1; }
     else if (this.state === 'bite') { this.head.rotation.x += 0.12 + 0.22 * Math.sin(this.stateT * 15); this.head.rotation.z += 0.3 + 0.15 * Math.sin(this.stateT * 9); }
     if (this.state !== 'attack' && this.state !== 'lunge' && this.state !== 'bite' && this.state !== 'recover' && !this.breaking) {
       aL = (this.alerted ? -1.3 : -0.75) - weight * 0.12 + (this.was ? WORN[this.was].reach : 0);
       aR = 0.06 + weight * 0.1;
     }
+    if (left && this.state !== 'attack') aL += (c.l - aL) * left; else if (!left) c.x = c.y = c.z = 0;
     // The hanging arm swings up into an attack instead of snapping.
-    aR = this.hang += (aR - this.hang) * Math.min(1, dt * 14);
-    this.armL.rotation.z = 0.06; this.armR.rotation.z = this.state === 'bite' ? -0.12 : 0.2;
+    if (this.state !== 'attack') aR = this.hang += (aR - this.hang) * Math.min(1, dt * 14);
+    this.armL.rotation.z = 0.06 + c.z * left; this.armR.rotation.z = this.state === 'bite' ? -0.12 : 0.2;
     if (this.state === 'lunge') { const k = smooth(unit(this.stateT / 0.4)) * (1 - 0.8 * smooth(unit((this.stateT - LUNGE.tell) / 0.15))); this.armL.rotation.z -= 0.55 * k; this.armR.rotation.z += 0.45 * k; }
     this.armL.rotation.x = aL; this.armR.rotation.x = aR;
   }

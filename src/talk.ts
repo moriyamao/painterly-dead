@@ -1,5 +1,5 @@
 import type { Game } from './game';
-import type { Person, PersonId } from './people';
+import type { Cue, Person, PersonId } from './people';
 import { STEPS } from './story';
 import { LATER, NEWCOMERS } from './talk-later';
 
@@ -40,6 +40,10 @@ export interface Script {
   nodes: Record<string, Node>;
 }
 
+/** Lines with a beat of their own, by the words, since what comes before them differs from run to run. */
+const HALT = 'Whoa, whoa. Hands... oh. You\'re army. You\'re really army.', PILLOWCASE = 'We waved a pillowcase out the window. Did they see us?', BLEEDING = 'Wait, you\'re bleeding. Come here, I\'ll take a look.';
+const CUES: Record<string, Cue> = { [HALT]: 'halt', [PILLOWCASE]: 'window', [BLEEDING]: 'offer' };
+
 const hurt = (g: Game, below: number) => g.player.health < below;
 const shedCut = (g: Game) => g.level.doors.some((d) => d.name === 'shed' && !d.locked) && !g.waveMode;
 const treatedNow = (g: Game) => `nurse:treated:${STEPS[g.step].id}`;
@@ -57,10 +61,10 @@ export const TALKS: Record<PersonId, Script> = {
   nurse: {
     name: 'Ines',
     meet: (g) => [
-      ...(g.player.soldier ? ['Whoa, whoa. Hands... oh. You\'re army. You\'re really army.', 'We heard a helicopter. We thought it just flew past us again.']
+      ...(g.player.soldier ? [HALT, PILLOWCASE]
         : ['Whoa, whoa. Hands up. Let me see them.', 'Okay. You\'re okay. Sorry, we\'ve had a rough couple of days.']),
       'I\'m Ines, I\'m a nurse. That\'s Theo by the radio and Mr. Okafor with the spade.',
-      ...(hurt(g, 60) ? ['Wait, you\'re bleeding. Come here, I\'ll take a look.'] : []),
+      ...(hurt(g, 60) ? [BLEEDING] : []),
       ...(g.kills >= 15 && !g.player.soldier ? ['Was that you shooting down there? We thought it was the army or something.'] : []),
     ],
     remarks: [
@@ -281,8 +285,10 @@ export class Conversation {
     this.line = 0; this.picked = 0; this.next = n.next;
     n.run?.(this.g);
     this.replies = n.next ? [] : (n.replies ?? this.menu()).filter((r) => !r.when || r.when(this.g)).slice(0, 4);
-    this.person.speak();
+    this.say();
   }
+
+  private say() { const l = this.lines[this.line]; this.person.speak(l, CUES[l]); }
 
   /** One aside at most, then the topics, then a way out. Whatever has been asked is gone, and with nothing left to ask the talk just ends. */
   private menu(): Reply[] {
@@ -298,7 +304,7 @@ export class Conversation {
   /** E, a click or a tap: the next line, the highlighted reply, or the end. */
   press() {
     if (this.done) return;
-    if (this.line < this.lines.length - 1) { this.line++; this.person.speak(); }
+    if (this.line < this.lines.length - 1) { this.line++; this.say(); }
     else if (this.replies.length) this.choose(this.picked);
     else if (this.next) this.show(this.next, this.script.nodes[this.next]);
     else this.done = true;

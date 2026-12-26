@@ -6,6 +6,8 @@ import { PLANS, type Dir } from './condo/plan';
 import type { Game } from './game';
 import type { Pt } from './nav';
 
+/** Something played with one particular line of talk instead of the usual hand. */
+export type Cue = 'halt' | 'window' | 'offer';
 export type PersonId = 'nurse' | 'student' | 'groundskeeper' | 'driver' | 'mechanic' | 'conductor' | 'cleaner';
 export const PERSON_IDS: readonly PersonId[] = ['nurse', 'student', 'groundskeeper', 'driver', 'mechanic', 'conductor', 'cleaner'];
 /** What somebody in a cutscene is doing on top of standing or walking. */
@@ -102,6 +104,8 @@ export function spawnPeople(): Person[] {
 const LEAN = 0, TWIST = 1, ROLL = 2, DROP = 3, NOD = 4, TURN = 5, TILT = 6;
 const ARM_L = 7, OUT_L = 8, IN_L = 9, ELBOW_L = 10, ARM_R = 11, OUT_R = 12, IN_R = 13, ELBOW_R = 14, SWAY = 15, JOINTS = 16;
 
+/** The two windows of 3B. */
+const REFUGE_WINDOWS: Pt[] = [24.5, 33.5].map((x) => ({ x: x + OFFSET[2].x, z: 33.9 + OFFSET[2].z }));
 const spot: Pt = { x: 0, z: 0 };
 /** How things lie on the floor: on their back, or a long handle on its side. */
 const FLAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0.5)), FLAT_POLE = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.35, Math.PI / 2 - 0.02));
@@ -135,6 +139,8 @@ export class Person {
   /** Recoil, or the slingshot let go: 1 at the shot, then back to 0. */
   private kick = 0;
   private arms = new THREE.Group();
+  /** Ines's pen, and her open hand in place of it. */
+  private pen = new THREE.Group(); private open = new THREE.Group();
   /** Greetings used so far this run. */
   talks = 0;
   private upper = new THREE.Group(); private head = new THREE.Group();
@@ -252,7 +258,11 @@ export class Person {
     const steel = mat(0x3b4046);
     attach(this.arms, steel, 0.042, 0.2, 0.05, 0, -0.42, 0.055, 0, 0, 0, cube); attach(this.arms, mat(0x5b3a24), 0.036, 0.06, 0.12, 0, -0.345, 0, 0, 0, 0, cube);
     this.arms.visible = false; this.foreR.add(this.arms);
-    attach(this.foreR, mat(0x2d4f8f), 0.014, 0.014, 0.14, 0.03, -0.35, 0.05, 0.4, 0, 0, cube);
+    attach(this.pen, mat(0x2d4f8f), 0.014, 0.014, 0.14, 0.03, -0.35, 0.05, 0.4, 0, 0, cube);
+    // The same hand with the fingers spread, for when it has something to say.
+    const palm = mat(0xa26d4c); attach(this.open, palm, 0.105, 0.09, 0.05, 0, -0.33, 0.01);
+    for (const [i, len] of [0.085, 0.1, 0.095, 0.075].entries()) attach(this.open, palm, 0.021, len, 0.026, -0.045 + i * 0.03, -0.375 - len / 2, 0.012, 0, 0, (i - 1.5) * 0.17, cube);
+    this.open.visible = false; this.foreR.add(this.pen, this.open);
   }
 
   /** Theo: a lilac hoodie too big in the body, a mop of curls, cream headphones round the neck, a radio with its aerial up. */
@@ -506,8 +516,31 @@ export class Person {
   private off(at: Pt) { const a = Math.atan2(at.x - this.x, at.z - this.z) - this.yaw; return a - Math.round(a / (Math.PI * 2)) * Math.PI * 2; }
   /** Put down somewhere at once, for a checkpoint. */
   put(x: number, z: number) { this.x = this.drawnX = x; this.z = this.drawnZ = z; this.path = null; }
-  /** A new line of talk: move a hand with it. */
-  speak() { this.talkT = 0; this.frightT = 9; }
+  /** A new line of talk: move a hand with it, or play what belongs to that line. The mouth follows the words. */
+  speak(line = '', cue?: Cue) {
+    this.talkT = 0; this.frightT = 9; this.cue = cue; this.said.length = 0;
+    let at = 0.08;
+    for (const m of line.matchAll(/[^.,!?]+[.,!?]*/g)) {
+      const n = m[0].replace(/[^a-z]/gi, '').length; if (!n) continue;
+      const secs = Math.min(1.5, 0.14 + n * 0.05);
+      this.said.push({ from: at, secs, opens: n < 5 ? 1 : n < 14 ? 2 : 3 }); at += secs + 0.16;
+    }
+    if (!line) this.said.push({ from: 0, secs: 0.8, opens: 2 }, { from: 0.95, secs: 0.9, opens: 3 });
+  }
+  /** For the tests: the beat being played, how high the right hand is over the hips, and the mouth. */
+  get acting() { const p = this.pose, up = -0.29 * Math.cos(p[ARM_R]) - 0.31 * Math.cos(p[ARM_R] + p[ELBOW_R]); return { cue: this.cue ?? null, hand: 0.5 + up, open: this.open.visible, turn: p[TURN], lean: p[LEAN], mouth: this.mouth.scale.y }; }
+  /** The phrases of the line being said, in seconds since it began. */
+  private said: { from: number; secs: number; opens: number }[] = [];
+  private cue?: Cue; private loose = 0;
+  /** How far the mouth is open, 0 to 1: a few uneven openings to a phrase, shut in between and after. */
+  private get jaw() {
+    for (const s of this.said) {
+      const u = (this.talkT - s.from) / s.secs; if (u < 0 || u >= 1) continue;
+      const v = u * s.opens, i = Math.floor(v);
+      return Math.sin((v - i) * Math.PI) * (0.55 + 0.45 * Math.abs(Math.sin(s.from * 7 + i * 2.4)));
+    }
+    return 0;
+  }
 
   /** Is the player close, in front of the camera and not behind a wall? Returns the distance or Infinity. */
   inReach(g: Game): number {
@@ -746,7 +779,9 @@ export class Person {
     } else if (k < 0.3 && side > 0.6) { q[TURN] = (side > 0.8 ? 1 : -1) * 0.7; q[NOD] = -0.04; }
     else if (k > 0.3) q[NOD] = -q[LEAN];
     if (this.bitten) this.sicken(dt, g, k, wave);
-    if (talking) this.gesture(q);
+    if (talking) { if (this.cue) this.play(q); else this.gesture(q); }
+    else if (this.cue) { this.cue = undefined; this.loose = 0.25; }
+    this.loose = Math.max(0, this.loose - dt);
     if (this.foe && !talking) this.fight(q, k);
     if (this.mood) this.perform(q, k, wave);
     if (this.fright > 0.25) {
@@ -754,7 +789,7 @@ export class Person {
       q[DROP] = -0.2; q[LEAN] = 0.42; q[NOD] = 0.35; q[TURN] = 0;
       this.arm(false, -1.5, 0.12, -0.5, -2.2); this.arm(true, -1.5, 0.12, -0.5, -2.2);
     }
-    this.ease(this.fright > 0.25 ? 22 : this.foe || this.mood ? 14 : 7, dt);
+    this.ease(this.fright > 0.25 ? 22 : this.cue || this.loose ? 16 : this.foe || this.mood ? 14 : 7, dt);
     this.apply(k, talking);
   }
   private ease(speed: number, dt: number) {
@@ -987,6 +1022,30 @@ export class Person {
     }
   }
 
+  /** The beats that belong to a line. Seconds are from the start of it, long enough to be seen after the words are read. */
+  private play(q: Float32Array) {
+    const u = this.talkT, over = (a: number, b: number) => smooth(unit((u - a) / (b - a)));
+    if (this.cue === 'halt') {
+      // A palm on its way up to stop somebody. Then the uniform, and it goes no further. The shoulder lets go before the hand.
+      const up = over(0, 0.36), sink = over(1.05, 1.35), down = over(1.2, 1.75), look = over(0.22, 0.4) * (1 - over(0.95, 1.25));
+      this.blend(q, up * (1 - down), -0.66 + 0.2 * sink, -0.06, -0.3, -1.72 + 0.2 * sink);
+      q[LEAN] += -0.05 * up * (1 - sink) + 0.03 * sink * (1 - down); q[ROLL] += 0.05 * up * (1 - sink); q[NOD] += 0.3 * look;
+    } else if (this.cue === 'window') {
+      // A breath, and a look over the shoulder at the glass.
+      const w = over(0.2, 0.5) * (1 - over(1.25, 1.6)), breath = over(0, 0.2) * (1 - over(0.3, 0.7));
+      const off = REFUGE_WINDOWS.map((o) => this.off(o)).reduce((a, b) => Math.abs(b) < Math.abs(a) ? b : a);
+      q[LEAN] -= 0.04 * breath; q[TURN] += Math.max(-0.85, Math.min(0.85, off)) * w; q[TWIST] += Math.max(-0.12, Math.min(0.12, off)) * w; q[NOD] -= 0.08 * w;
+    } else {
+      // Leaning in with a hand out, palm up, eyes on the arm that bleeds.
+      const up = over(0, 0.24) * (1 - over(1.5, 1.9)), look = over(0.05, 0.25) * (1 - over(1.1, 1.4));
+      this.blend(q, up, -0.78, -0.14, -0.42, -1.62); q[LEAN] += 0.105 * up; q[NOD] += 0.3 * look - 0.1 * up; q[TURN] += 0.12 * look; q[TILT] += 0.08 * up;
+    }
+  }
+  /** Bring the free right arm part of the way from what it was doing. */
+  private blend(q: Float32Array, w: number, pitch: number, out: number, inward: number, elbow: number) {
+    q[ARM_R] += (pitch - q[ARM_R]) * w; q[OUT_R] += (out - q[OUT_R]) * w; q[IN_R] += (inward - q[IN_R]) * w; q[ELBOW_R] += (elbow - q[ELBOW_R]) * w;
+  }
+
   /** A hand comes up with each new line and settles again. */
   private gesture(q: Float32Array) {
     const u = this.talkT, up = smooth(unit(u / 0.35)) * (1 - smooth(unit((u - 1.5) / 0.7))), beat = Math.sin(u * 6.5) * up;
@@ -1017,12 +1076,15 @@ export class Person {
     this.foreL.rotation.x = p[ELBOW_L]; this.foreR.rotation.x = p[ELBOW_R];
     const t = this.clock;
     this.eyes.scale.y = t % 3.7 < 0.13 ? 0.15 : this.fright > 0.25 ? 1.35 : 1;
-    this.mouth.scale.y = talking && this.talkT < 1.9 ? 1 + 1.6 * Math.abs(Math.sin(t * 13) * Math.sin(t * 5.1)) : 1;
+    const jaw = talking ? this.jaw : 0; this.mouth.scale.y = 1 + 1.9 * jaw; this.mouth.position.y = 0.018 - 0.01 * jaw;
     this.dangle.rotation.x = -p[LEAN] - 0.08 * Math.abs(Math.sin(this.phase)) * k;
     if (this.turning && (this.dropT >= 0 || !this.staff)) return;
     // The clipboard and the radio go away while the hands are needed.
     const armed = this.aim > 0.45 && !this.staff;
     this.arms.visible = armed;
+    this.open.visible = !armed && (this.cue === 'halt' || this.cue === 'offer'); this.pen.visible = !this.open.visible;
+    // Offered, the hand tips over at the wrist so that the palm lies open to whoever is looking.
+    const tip = this.cue === 'offer' ? 0.95 : 0; this.open.rotation.x = tip; this.open.position.set(0, 0.27 * (Math.cos(tip) - 1), 0.27 * Math.sin(tip));
     if (!this.staff) this.thing.visible = !armed;
     if (this.id === 'cleaner') {
       // The head of the mop slides about in front of her; on the move it is carried at her side.
