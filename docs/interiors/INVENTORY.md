@@ -130,7 +130,16 @@ Three optional flats. No furniture was moved and nothing solid was added; coordi
 
 - **Hall** x 2..38, z 2..20: two buses, tyre stacks, benches, route map, gates at both ends. The drive lane between the gates stays clear.
 - **Workshop** x 2..11: bench with the fuse, tool wall, engine on a stand. **Canteen** x 11..22: tables, counter with fire bottles, camp beds.
-- **Lockers** x 22..30: the fire axe, first-aid couch with a bandage. **Control room** x 30..38: desk, screens, gate panel. All z 20..34, each opening only onto the hall.
+- **Lockers** x 22..30: the fire axe, first-aid couch with a bandage. **Control room** x 30..38: desk, screens, gate panel. All z 20..34, each opening only onto the hall, except the control room, whose side door leads to the offices.
+- **Bus yard** x -7.5..37, z -28..4, open to the sky, through the door beside the pump (21.6, 4): six parked coaches in marked bays, wash lane, bike cage, skips. The lanes x 18.5..24.7 and z -14.5..-10.5 stay clear. The loose sheet on the roof of the coach at (15.6, -9) dips once, when the can is carried back.
+- **Fuel store** x -7.5..37, z -39.5..-28: the diesel can on the bench on the axis of the way in (21.6, -35.2), with a note beside it; the big tank on two saddles, barrels along the back wall, pallets of tins, tool counters under the windows.
+- **Service run** x 37..43.5, z -39.5..4: shelves, hose reels, oil bench. It joins the fuel store and the yard at both ends.
+- **Staff link** x 38..43.5, z 20..34 and **staff corridor** x 2..43.5, z 34..40: coats, drinking water, time cards, lockers, the roster with a bench under it. Two painted lines on the floor lead to dispatch.
+- **Lost property** x 2..14, **payroll** x 14..26, **route office** x 26..37, all z 40..52, and the **public entry** x 37..43.5 behind them. A note on the west wall of lost property (2.14, 45.05).
+- **Ticket hall** x 14..43.5, z 52..74.5: seats in rows between four pillars, ticket counter, departure board, closed street doors. **Dispatch** x 2..14, z 52..74.5: radio desks, and the gate key on the desk at the far end (8, 68.5).
+- Between these rooms there is nothing to stand on: `DEPOT_ROOMS` in `areas/spots.ts` lists them, and the walking map is cut to that list. A new room must be added there.
+- The yard and the offices are drawn only when they can be seen (`Level.showWings`), and they borrow the lamps of rooms that cannot (`WING_LAMPS` in `areas/depot.ts`). Add no lights of their own.
+- Both ways out are shut while the bus is being defended, so the fight stays in the hall.
 
 ## The harbour (`areas/harbour*.ts`, map patch at x 200)
 
