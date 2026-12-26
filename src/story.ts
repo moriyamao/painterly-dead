@@ -251,8 +251,8 @@ export const NOTES: Note[] = [
     'The shotgun stays in 3C with whoever is on watch. Nobody has been in 3C since Tuesday.',
     'If you hear keys on the stairs: lights off, no talking. On Monday he tried every door.'] },
   { id: 'log', ...up(3, 10, 33.4), y: 0.83, title: 'Radio log', text: [
-    'Mon  Fire station. No answer.', 'Tue  Hospital. A recording.', 'Wed  Transit office at the end of the park walk. A voice! She drives the number 9. She still has the bus.',
-    'Thu  Battery flat before I could say how many of us there are.'] },
+    'Mon  Fire station. No answer.', 'Tue  Hospital. A recording.', 'Wed  Heard a lady on my set downstairs. Transit office, end of the park path. She still has the number 9.',
+    'Thu  Back up in 4A at six. Base got Marrow Court, 3B. Battery went flat when they asked how many.', 'Theo, room 5'] },
   { id: 'ledger', ...up(3, 20.55, 25.9), y: 0.85, title: 'Keys', text: [
     '1 to 6, returned. 2A, returned. 2B, returned. 2D, returned.', '3B, not returned. 3B not returned. 3B 3B 3B',
     'why is there furniture on my stairs'] },

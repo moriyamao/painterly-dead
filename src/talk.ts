@@ -29,7 +29,7 @@ export interface Script {
   meet: (g: Game) => string[];
   remarks: Remark[];
   /** Plain greetings, for when there is nothing new. */
-  hello: string[];
+  hello: (string | ((g: Game) => string))[];
   /** Offered one at a time, before the topics. */
   asides: Reply[];
   /** The big thing, themselves, what to do next. Each can be asked once. */
@@ -140,14 +140,14 @@ export const TALKS: Record<PersonId, Script> = {
     ],
     remarks: [
       { id: 'dead', when: (g) => g.bossDead, say: 'You killed him? I heard the whole thing through the floor. I had my hands over my ears.' },
-      { id: 'radio', when: (g) => radio(g) === 'used', say: 'You got through! I heard the whole thing on my radio. She\'s got a bus!' },
+      { id: 'radio', when: (g) => radio(g) === 'used', say: 'She said four. She counted you too.' },
       { id: 'battery', when: (g) => radio(g) === 'battery', say: 'You got the battery? Yes! The aquarium one? Oh man, yes!' },
       { id: 'key', when: (g) => radio(g) === 'key', say: 'Is that the key for 2C? So you went in 2B. Was it bad?' },
       { id: 'fled', when: (g) => superState(g) === 'fled', say: 'Mr. Pruitt ran up the stairs. He ran away. From you! What did you do to him?' },
       { id: 'power', met: true, when: (g) => g.powerOn, say: 'The fridge is humming again! That\'s the best sound I\'ve ever heard. Was that you?' },
       { id: 'hurt', met: true, when: (g) => hurt(g, 35), say: 'Uh, Ines? Ines! They need help over here!' },
     ],
-    hello: ['Hey! Still nothing on the radio.', 'Shh. Wait. No, nothing. I thought I heard keys.', 'Oh, it\'s you. You scared me.'],
+    hello: [(g) => g.radioUsed ? 'I\'m leaving it on in case she calls back.' : 'Hang on. She does this every few minutes.', (g) => g.bossDead ? 'Oh, it\'s you. You scared me.' : 'Shh. Wait. No, nothing. I thought I heard keys.', 'Oh, it\'s you. You scared me.'],
     startled: 'Was that you?! My ears are ringing.',
     asides: [
       { text: 'I cut the shed open with your bolt cutters.', to: 'chain', when: (g) => shedCut(g) },
@@ -167,7 +167,7 @@ export const TALKS: Record<PersonId, Script> = {
       plan: {
         say: byRadio({
           used: ['We get to the transit office. It\'s past the park, at the end of the path.', 'I hope she waits for us.'],
-          battery: ['Okay, so take it up to 4A. There\'s a real transmitter up there, mine can only listen.', 'Hook the battery up and just start talking. Somebody\'ll hear you.'],
+          battery: ['Take it up to 4A. I left it on the right channel.', 'I went up at six. Took my shoes off at the stairs. All I could hear was my own keys.'],
           key: ['So mine can only listen. There\'s a proper one in 4A, upstairs, but it\'s got no power.', 'The guy in 2C has a battery for his fish tank. You\'ve got his key already, so go get it.'],
           none: [
             'So mine can only listen. There\'s a proper one in 4A, upstairs, but it\'s got no power.',
@@ -276,7 +276,7 @@ export class Conversation {
     const news = t.remarks.find((r) => !said.has(flagOf(who, seenRemark(r.id))) && r.when(g));
     if (news) said.add(flagOf(who, seenRemark(news.id)));
     const hello = person.startled ? t.startled : news?.say ?? t.hello[person.talks++ % t.hello.length];
-    this.show('hello', { say: [hello] });
+    this.show('hello', { say: [typeof hello === 'string' ? hello : hello(g)] });
   }
 
   private show(id: string, n: Node) {
