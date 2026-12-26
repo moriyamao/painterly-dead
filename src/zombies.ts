@@ -1256,10 +1256,12 @@ export class Zombie {
       if (t < 0.32) { this.body(13, 0.5, 0, -0.08, -0.04, 0.02, 0.35); this.arms(13, -0.9, -0.9, -1.9, -1.9, 0.05, 0.05); }
       else { this.body(19, -0.3 + shake, 0, 0.0, 0.03, 0.05, -0.68 + shake * 2); this.arms(17, 0.55 + shake * 2, 0.55 - shake * 2, -0.35, -0.35, 0.75, 0.75); }
     } else if (this.state === 'attack') {
-      const up = this.windingUp && this.windK < 0.64;
-      this.to(ROLL, 0, 12);
-      if (up) { this.body(12, -0.08, 0.3, 0, 0, 0.03, 0.1); this.arms(12, -0.4, -2.3, -0.8, -0.9, 0.2, 0.2); }
-      else { this.body(18, 0.3, -0.3, -0.04, -0.05, 0.04, -0.2); this.arms(20, -0.2, -1.1, -0.6, -0.15, 0.2, 0); }
+      const up = this.windingUp && this.windK < 0.81;
+      this.to(ROLL, up ? -0.16 : 0.12, 14);
+      // Bends away like a reed, one long arm over the hair and the other hand almost on the face, and rakes down with her mouth open.
+      open = up ? 1.1 : 2.6;
+      if (up) { this.body(14, -0.24, 0.5, 0, -0.08, 0.03, 0.34); this.arms(14, -1.05, -2.35, -0.3, -1.05, -0.12, 0.05); }
+      else { this.body(28, 0.34, -0.5, -0.05, -0.05, 0.04, -0.2); this.arms(30, 0.35, this.windingUp ? -1.15 : -0.8, -0.6, -0.1, 0.3, -0.35); }
     } else {
       const hot = this.alerted, lean = 0.1 + 0.06 * k;
       this.to(ROLL, 0.05 * sway, 5);
@@ -1275,11 +1277,11 @@ export class Zombie {
     const t = this.stateT, breath = Math.sin(this.clock * 1.6) * 0.025;
     this.to(ROLL, -0.08, 7);
     if (this.state === 'swing') {
-      if (t < HULK.swing.windup - 0.17) { this.body(8, -0.06, 0.6, -0.06, -0.05, 0.1, 0.05); this.arms(8, -0.7, -1.9, -0.7, -0.45, 0.25, 0.95); this.to(ROLL, -0.2, 8); }
-      else { this.body(19, 0.34, -0.85, -0.14, -0.12, 0.14, -0.15); this.arms(19, 0.35, -1.35, -0.5, -0.1, 0.4, 0.3); this.to(ROLL, 0.12, 16); }
+      if (t < HULK.swing.windup - 0.14) { this.body(9, -0.08, 0.55, -0.06, -0.12, 0.12, 0.1); this.arms(9, -0.3, -1.75, -0.6, -0.95, 0.2, 0.85); this.to(ROLL, -0.22, 8); }
+      else { this.body(22, 0.34, -0.85, -0.14, -0.12, 0.14, -0.15); this.arms(23, 0.35, -0.85, -0.5, -0.1, 0.4, 0.25); this.to(ROLL, 0.12, 16); }   // under the eyes, or it is all that is seen
     } else if (this.state === 'slam') {
       const tremble = Math.sin(t * 50) * 0.015 * unit(t - 0.4);
-      if (t < HULK.slam.windup - 0.15) { this.body(7, -0.24 + tremble, 0, 0.01, 0, 0.12, -0.15); this.arms(8, -2.85, -2.75 + tremble, -0.45, -0.3, 0.1, 0.1); this.to(ROLL, 0, 8); }
+      if (t < HULK.slam.windup - 0.15) { this.body(7, -0.14 + tremble, 0, 0.01, -0.08, 0.14, 0.24); this.arms(8, -2.3, -2.2 + tremble * 3, -1.35, -1.1, -0.05, -0.02); this.to(ROLL, 0, 8); }
       else { this.body(24, 0.85, 0, -0.26, -0.2, 0.16, -0.45); this.arms(26, -1.15, -1.15, -0.1, -0.05, 0.02, 0.02); this.to(ROLL, 0, 16); }
     } else if (this.state === 'tear') {
       const shake = Math.sin(t * 46) * 0.03 * unit(t / 0.5), out = t > HULK.tear.at;
@@ -1288,19 +1290,19 @@ export class Zombie {
       else { this.body(12, -0.3 + shake, -0.2, -0.02, 0, 0.16, -0.5); this.arms(15, 0.4, -1.0 + shake * 3, -0.6, -0.2, 0.7, 1.15); }
     } else if (this.state === 'drag') {
       const w = HULK.drag.windup;
-      if (t < w - 0.12) { this.body(9, -0.1, 0.55, -0.05, -0.06, 0.12, 0.05); this.arms(10, -0.6, 0.9 + 0.35 * Math.sin(t * 13), -0.8, -0.25, 0.3, 0.75 + 0.2 * Math.cos(t * 13)); }
+      if (t < w - 0.12) { this.body(9, -0.1, 0.45, -0.05, -0.1, 0.13, 0.12); this.arms(12, -1.1, -2.55 + 0.4 * Math.sin(t * 13), -0.3, -0.5, 0, 0.3 + 0.45 * Math.cos(t * 13)); }
       else if (this.hook > 0) { this.body(14, -0.2, 0.5, -0.12, 0.04, 0.16, 0); this.arms(14, -0.8, -1.0, -1.2, -0.9, 0.1, 0.4); }
       else { this.body(22, 0.45, -0.5, -0.12, -0.14, 0.13, -0.2); this.arms(24, 0.3, -1.5, -0.5, -0.05, 0.35, 0.05); }
     } else if (this.state === 'telegraph') {
       const s = smooth(unit(t / 0.6));
-      this.body(12, 0.15 + 0.4 * s, 0.45 * s, -0.18 * s, -0.12 * s, 0.13, -0.25 * s); this.arms(11, -0.7 * s, 0.75 * s, -1.4 * s, -0.4, 0.2, 0.35);
+      this.body(12, 0.15 + 0.45 * s, 0.5 * s, -0.22 * s, -0.14 * s, 0.14, -0.35 * s); this.arms(11, -1.05 * s, 0.45 * s + 0.04 * Math.sin(t * 43) * s, -0.15, -0.5, 0.05, 0.2 + 0.95 * s);
     } else if (this.state === 'charge') {
       this.body(18, 0.62, -0.3 + 0.1 * wave, -0.1, -0.2, 0.03, -0.35); this.arms(18, -0.6 - 0.3 * wave, -1.5 + 0.1 * wave, -1.2, -0.75, 0.2, -0.05);
     } else if (this.state === 'recover') {
       const heave = Math.sin(t * 8) * 0.04;
       if (this.spent === 'slam' && this.phase === 2) { this.body(14, 0.62 + heave, 0.25, -0.24, -0.16, 0.15, -0.3); this.arms(14, -0.7, -1.15 + heave, -0.6, -0.15, 0.1, 0.3); this.to(ROLL, 0.12, 9); }
       else if (this.spent === 'slam') { this.body(t < 0.55 ? 24 : 5, t < 0.55 ? 0.88 : 0.45 + heave, 0, t < 0.55 ? -0.28 : -0.1, -0.2, 0.16, t < 0.55 ? -0.4 : -0.1); this.arms(t < 0.55 ? 24 : 6, -1.1, -1.1, -0.1, -0.08, 0.05, 0.05); this.to(ROLL, 0, 9); }
-      else if (this.spent === 'swing') { const late = t > 0.3; this.body(late ? 6 : 19, 0.34 + heave, late ? -0.4 : -0.95, -0.12, -0.12, 0.13, -0.1); this.arms(late ? 6 : 19, 0.2, late ? -0.6 : -1.1, -0.5, -0.12, 0.35, late ? 0.05 : -0.15); this.to(ROLL, 0.08, 10); }
+      else if (this.spent === 'swing') { const late = t > 0.3; this.body(late ? 6 : 19, 0.34 + heave, late ? -0.4 : -0.95, -0.12, -0.12, 0.13, -0.1); this.arms(late ? 6 : 19, 0.2, late ? -0.6 : -0.85, -0.5, -0.12, 0.35, late ? 0.05 : -0.1); this.to(ROLL, 0.08, 10); }
       else { this.body(9, 0.5 + heave, 0, -0.16, -0.16, 0.14, 0.1); this.arms(8, -0.5, -0.75, -0.2, -0.1, 0.15, 0.1); }
     } else {
       const hot = this.alerted, lean = 0.2 + breath + 0.04 * Math.abs(wave);
@@ -1616,20 +1618,20 @@ export class Zombie {
     if (this.mane) this.mane.rotation.x = Math.max(-0.12, -0.75 * p[NOD] - 0.6 * p[LEAN]);
   }
 
-  /** 0 to 1 while the claws go up; past 0.62 they are already coming down, so the blow is drawn as it lands. */
+  /** 0 to 1 while a blow is drawn back. The strike starts at about four fifths, so that it arrives as the blow lands. */
   get windK() { return this.windingUp ? 1 - this.attackT / Z_STATS[this.type].windup : 1; }
 
   /** A sprinter: long forward diagonal, one arm pumping, the other trailing loose behind. */
   private runnerPose(wave: number, k: number) {
     const mirror = this.id % 2 ? 1 : -1, slump = 0.05 * quirk(this.id, 2), pant = Math.sin(this.clock * 6 + this.id) * 0.03 * (1 - k);
     if (this.state === 'attack') {
-      const up = this.windK < 0.62;
-      this.to(ROLL, up ? -0.12 * mirror : 0.1 * mirror, 20);
-      // Coil, then rake with the leading claw. The whole body tips over the blow.
-      if (up) this.body(15, 0.12, 0.45 * mirror, -0.13, -0.1, 0.06, -0.05); else this.body(23, 0.3, -0.35 * mirror, -0.08, -0.06, 0.06, -0.35);
-      const claw = up ? -2.75 : -1.15, guard = up ? -1.25 : -0.1, bent = up ? -1.0 : -0.25, other = up ? -1.2 : -0.7;
-      if (mirror > 0) this.arms(up ? 15 : 23, guard, claw, other, bent, 0.25, 0.3); else this.arms(up ? 15 : 23, claw, guard, bent, other, 0.3, 0.25);
-      this.to(TILT, up ? -0.1 : 0.34, up ? 15 : 24);
+      const up = this.windK < 0.8, past = !this.windingUp, shiver = up ? Math.sin(this.clock * 71) * 0.09 : 0;
+      this.to(ROLL, up ? -0.14 * mirror : 0.12 * mirror, 24);
+      // Rears back with one claw shaking over the head and the other snatching at the face, then rakes across. The whole body tips over the blow.
+      if (up) this.body(17, -0.04, 0.6 * mirror, -0.12, -0.16, 0.08, 0.02 + shiver * 0.5); else this.body(32, 0.3, (past ? -0.6 : -0.45) * mirror, -0.08, -0.06, 0.06, -0.35);
+      const claw = up ? -2.6 + shiver : past ? -0.8 : -1.15, guard = up ? -1.3 - shiver : 0.35, bent = up ? -1.0 : -0.2, other = up ? -0.45 : -0.9, wide = up ? 0.12 : -0.4, near = up ? -0.12 : 0.4;
+      if (mirror > 0) this.arms(up ? 17 : 32, guard, claw, other, bent, near, wide); else this.arms(up ? 17 : 32, claw, guard, bent, other, wide, near);
+      this.to(TILT, up ? -0.12 : 0.34, up ? 15 : 32);
       return;
     }
     this.to(TILT, 0, 14);
@@ -1647,9 +1649,11 @@ export class Zombie {
   private brutePose(wave: number, k: number) {
     const slump = 0.04 * quirk(this.id, 2), breath = Math.sin(this.clock * 1.9 + this.id) * 0.025;
     if (this.state === 'attack') {
-      const wind = this.windK, up = this.windingUp && wind < 0.66, sunk = !this.windingUp && this.attackT < 0.3;
-      if (up) { this.body(9, -0.2, -0.3, 0, -0.02, 0.07, 0.16); this.arms(9, -0.9, -2.9, -0.9, -0.6, 0.35, 0.12); this.to(ROLL, 0.12, 9); }
-      else if (!sunk) { this.body(15, 0.4, 0.3, -0.2, -0.16, 0.09, -0.12); this.arms(16, 0.3, -1.0, -0.6, -0.05, 0.5, 0); this.to(ROLL, -0.1, 20); }
+      const wind = this.windK, up = this.windingUp && wind < 0.82, sunk = !this.windingUp && this.attackT < 0.3;
+      // The cast is hauled back past the hip, goes up over the head by its own weight, and comes down through the middle.
+      if (up && wind < 0.24) { this.body(12, 0.12, 0.5, -0.08, -0.06, 0.08, -0.05); this.arms(12, -0.9, 0.7, -0.6, -0.3, 0.1, 0.3); this.to(ROLL, -0.14, 10); }
+      else if (up) { this.body(11, -0.2, 0.42, 0.01, -0.12, 0.09, 0.2); this.arms(12, -0.75, -2.45, -0.5, -1.0, 0.1, -0.05); this.to(ROLL, -0.1, 9); }
+      else if (!sunk) { this.body(23, 0.42, -0.35, -0.2, -0.16, 0.09, -0.12); this.arms(25, 0.3, -0.95, -0.6, -0.05, 0.5, -0.22); this.to(ROLL, 0.12, 20); }
       else { this.body(6, 0.22, 0.05, -0.08, -0.08, 0.07, -0.1); this.arms(6, -0.2, -0.5, -0.5, -0.3, 0.3, 0.12); this.to(ROLL, 0, 6); }
       return;
     }
@@ -1678,10 +1682,11 @@ export class Zombie {
       this.arms(8, -0.5, -0.95, -0.12, -0.25, 0.12, 0.05);
       this.to(ROLL, 0.12, 8);
     } else if (this.state === 'attack') {
-      const up = this.windingUp && this.windK < 0.64;
-      this.to(ROLL, up ? 0.1 : -0.12, 18);
-      if (up) { this.body(12, -0.1, -0.5, 0, -0.04, 0.07, 0.1); this.arms(12, -0.8, -2.5, -1.2, -1.2, 0.2, 0.35); }
-      else { this.body(18, 0.36, 0.4, -0.12, -0.14, 0.09, -0.1); this.arms(19, 0.2, -1.25, -0.9, -0.2, 0.35, -0.05); }
+      const up = this.windingUp && this.windK < 0.81;
+      this.to(ROLL, up ? -0.12 : 0.12, 18);
+      // One hand gropes ahead while the other goes up behind his ear. Then he slaps down across.
+      if (up) { this.body(14, -0.1, 0.5, -0.03, -0.12, 0.09, 0.22); this.arms(14, -0.6, -2.15, -0.8, -1.45, 0.05, 0.12); }
+      else { this.body(27, 0.36, this.windingUp ? -0.42 : -0.55, -0.12, -0.14, 0.09, -0.1); this.arms(29, 0.2, -1.05, -0.9, -0.15, 0.35, -0.3); }
     } else {
       const hot = this.alerted, lean = 0.12 + breath;
       this.body(9, lean, 0.15 * wave, -0.02, -0.06, 0.02, -lean + 0.1);

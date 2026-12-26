@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mat } from '../materials';
 import type { Game } from '../game';
-import { ARM_L, attach, DULL_EYE, HEAD_YAW, JAW, lerpAngle, unit, smooth, type Zombie } from '../zombies';
+import { ARM_L, attach, DULL_EYE, HEAD_YAW, JAW, lerpAngle, ROLL, unit, smooth, type Zombie } from '../zombies';
 import type { Kind } from './kind';
 import { limb, walk } from './quad';
 
@@ -95,13 +95,15 @@ export const DOG: Kind = {
   pose(z, _wave, k, dt) {
     const t = z.stateT, leap = z.state === 'leap' ? Math.sin(Math.PI * unit(t / BITE.leap)) : 0, low = z.state === 'crouch' ? smooth(unit(t / 0.28)) : 0, run = unit((z.span - 0.9) / 0.6) * k, beat = Math.sin(z.walkPhase * (run > 0.5 ? 1 : 2));
     const pant = Math.sin(z.clock * 9 + z.id) * 0.012 * (1 - k), hurt = z.flinch;
-    if (z.state === 'crouch') { z.body(22, 0.16 * low, 0, -0.27 * low, -0.06 * low, 0, -0.12 * low); z.to(JAW, 0.12, 20); }
+    // Chest on the floor, rump up and shivering, the eyes on whoever it is. The teeth only show at the last.
+    if (z.state === 'crouch') { const shake = Math.sin(t * 38) * 0.05 * low, last = t > BITE.crouch - 0.14; z.body(last ? 30 : 20, 0.27 * low, shake, -0.25 * low - (last ? 0.02 : 0), (last ? -0.2 : -0.12) * low, 0, -0.6 * low); z.to(ROLL, -shake * 1.4, 26); z.to(JAW, last ? 0.6 : 0.12, 24); }
     else if (z.state === 'leap') { z.body(24, -0.3 + 0.6 * unit(t / BITE.leap), 0, 0.02, 0.05, 0, -0.1); z.to(JAW, 0.75, 30); }
     else if (z.state === 'stagger') { z.body(18, -0.12, 0.3 * z.hurtSide, -0.08, -0.08, 0, 0.3); z.to(JAW, 0.4, 18); }
     else { z.body(13, 0.02 + 0.1 * run * beat, 0, pant + LEGS.bob * k * beat, 0, 0, z.alerted ? 0.12 : 0.55); z.to(JAW, z.alerted ? 0.3 + 0.1 * Math.sin(z.clock * 11) : 0.12, 10); }
+    if (z.state !== 'crouch') z.to(ROLL, 0, 14);
     const look = z.state === 'circle' ? Math.max(-1.1, Math.min(1.1, lerpAngle(0, z.faceT - z.yaw, 1))) : 0;
     z.to(HEAD_YAW, look, 9); z.to(ARM_L, 0, 9);
-    z.trunk(LEGS.height, hurt, dt); walk(z, LEGS, leap, low);
+    z.trunk(LEGS.height, hurt, dt); walk(z, LEGS, leap, 3.2 * low);
     z.keys!.rotation.set(-z.upper.rotation.x + 0.5 * leap + 0.3 * k * Math.sin(z.walkPhase * 2), 0, 0.25 * k * Math.sin(z.walkPhase));
   },
 };

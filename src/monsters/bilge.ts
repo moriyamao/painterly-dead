@@ -78,8 +78,10 @@ export const BILGE: Kind = {
       if (!out) { full = 1 + 0.42 * s + 0.03 * Math.sin(t * 34) * s; z.body(7, -0.26 * s, 0, -0.03, -0.03, 0.1, -0.45 * s); z.arms(7, 0.35 * s, 0.35 * s, -0.7 * s, -0.7 * s, 0.75 * s, 0.75 * s); open = 0.5; }
       else { full = 0.86; z.body(24, 0.5, 0, -0.1, -0.1, 0.1, -0.35); z.arms(16, 0.55, 0.55, -0.3, -0.3, 0.5, 0.5); open = 3.2; }
     } else if (z.state === 'attack') {
-      const up = z.windingUp && z.windK < 0.64;
-      z.body(up ? 10 : 18, up ? -0.1 : 0.26, up ? 0.35 : -0.35, -0.04, -0.06, 0.06, 0.05); z.arms(up ? 10 : 18, up ? -0.6 : -0.2, up ? -2.2 : -1.1, -0.5, up ? -0.9 : -0.15, 0.4, 0.4);
+      // The belly swings out of the way first, then the wet hand comes over the head and slaps down, and the belly follows it.
+      const up = z.windingUp && z.windK < 0.82;
+      full = up ? 1.1 : 0.95; z.to(ROLL, up ? -0.16 : 0.12, 12);
+      z.body(up ? 10 : 24, up ? -0.2 : 0.3, up ? 0.5 : -0.45, -0.04, up ? -0.1 : -0.04, 0.08, up ? 0.2 : -0.05); z.arms(up ? 11 : 26, up ? -1.0 : 0.2, up ? -2.35 : z.windingUp ? -1.1 : -0.8, -0.4, up ? -0.95 : -0.1, up ? 0 : 0.4, up ? 0.05 : -0.3);
     } else {
       z.body(6, -0.05 + 0.02 * breath, 0.1 * wave, -0.02, 0.02, 0.05, 0.12);
       if (z.breaking) z.pound(1.0); else z.arms(6, 0.1 + 0.22 * wave, 0.1 - 0.22 * wave, -0.35, -0.35, 0.42, 0.42);
