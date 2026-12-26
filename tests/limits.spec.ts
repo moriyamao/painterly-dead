@@ -61,7 +61,7 @@ test('the army gate opens with the key on the card, and the other one with the p
 test('in the condo nothing of a later task can be opened or picked up', async ({ page }) => {
   await boot(page, '');
   const go = (x: number, z: number) => page.evaluate(([x, z]) => { const g = window.__game; g.teleportPlayer(x, 0, z); g.advance(0.2); return g.getState(); }, [x, z]);
-  const tries = (names: string[]) => page.evaluate((names) => { const g = window.__game; return names.map((n) => { const d = g.getState().doors.find((k: any) => k.name === n); g.teleportPlayer(d.x, 0, d.z + (d.z > (d.x > 140 ? 19.5 : d.z < 0 ? -20 : 20) ? -1.2 : 1.2)); g.advance(0.1); const ok = d.open || g.setDoor(n, true); g.setDoor(n, false); return ok; }); }, names);
+  const tries = (names: string[]) => page.evaluate((names) => { const g = window.__game; return names.map((n) => { const d = g.getState().doors.find((k: any) => k.name === n); g.teleportPlayer(d.x, 0, d.z + (d.z > (d.x > 140 ? 19.5 : d.z < 0 ? -20 : 20) ? -1.2 : 1.2)); if (n === 'depot-link') g.teleportPlayer(d.x - 1.2, 0, d.z); g.advance(0.1); const ok = d.open || g.setDoor(n, true); g.setDoor(n, false); return ok; }); }, names);
   for (const step of ['climb', 'refuge']) {
     await to(page, step);
     // The key in 2B and the battery in 2C stay where they are, even for somebody who gets in.
@@ -72,7 +72,9 @@ test('in the condo nothing of a later task can be opened or picked up', async ({
   }
   await to(page, 'battery'); expect(await tries(['2A', '2B', '4A'])).toEqual([true, true, false]);
   await to(page, 'plug'); expect(await tries(['4A', '4B'])).toEqual([true, true]);
-  await to(page, 'depot'); await page.evaluate(() => window.__game.advance(4)); expect(await tries(['depot-workshop', 'depot-control'])).toEqual([false, false]);
-  await to(page, 'diesel'); expect(await tries(['depot-workshop', 'depot-control'])).toEqual([true, false]);
-  await to(page, 'gate'); expect(await tries(['depot-control'])).toEqual([true]);
+  await to(page, 'depot'); await page.evaluate(() => window.__game.advance(4)); expect(await tries(['depot-workshop', 'depot-control', 'depot-yard', 'depot-link'])).toEqual([false, false, false, false]);
+  await to(page, 'diesel'); expect(await tries(['depot-workshop', 'depot-control', 'depot-yard', 'depot-link'])).toEqual([true, false, true, false]);
+  await to(page, 'gate'); expect(await tries(['depot-control', 'depot-link'])).toEqual([true, false]);
+  await to(page, 'lock'); expect(await tries(['depot-yard', 'depot-link', 'depot-lost', 'depot-pay', 'depot-route'])).toEqual([true, true, true, true, true]);
+  await to(page, 'hold'); expect(await tries(['depot-yard', 'depot-link'])).toEqual([false, false]);
 });

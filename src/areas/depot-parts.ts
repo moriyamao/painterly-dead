@@ -3,6 +3,8 @@ import { mat, signMaterial } from '../materials';
 import type { Level } from '../level';
 import { Kit, type Finish } from '../interiors/kit';
 import { INK, IVORY, Piece } from '../condo/floor4-parts';
+import { band, doorTrim } from '../interiors/common';
+import { light } from './build';
 
 /** Shared parts of the depot. A Wall is a frame against one wall: u runs along it, v out into the room. */
 export const HAZARD = 0xb08a2c, STEEL = 0x59646a, STEEL_DARK = 0x353d42, RUST = 0x7a4a30, RUBBER = 0x1d1f21, PAPER = 0xc9bea2, SKIRT = 0x2a2d2e, ORANGE = 0xa8582c;
@@ -93,3 +95,58 @@ export function moving(L: Level, into: THREE.Object3D, draw: () => void) {
 
 /** Cold light behind dirty glass. */
 export const night = () => mat(0x4a607c, 'none', 0x5f80b0, 0.5);
+
+// ---- the wings: the yard side and the offices ------------------------------------------------------
+/** An opening along a wall: its middle and its width. */
+export type Gap = [at: number, wide: number];
+type Axis = 'x' | 'z';
+const SILL = 1.2, HEAD = 2.45, DOOR = 2.2;
+
+/** A wall 0.2 thick drawn into the kit, with doorways 2.2 m high and windows from 1.2 to 2.45. Same shape and hit boxes as Level.wall. */
+export function run(L: Level, axis: Axis, at: number, from: number, to: number, doors: Gap[], windows: Gap[], c: number, high = 3, f: Finish = 'grunge') {
+  const put = (a: number, b: number, y0: number, y1: number) => {
+    if (b - a < 0.01) return; const m = (a + b) / 2, x = axis === 'x';
+    L.kit.box(x ? m : at, y0, x ? at : m, x ? b - a : 0.2, y1 - y0, x ? 0.2 : b - a, c, f);
+    L.colliders.push(x ? { minX: a, maxX: b, minY: y0, maxY: y1, minZ: at - 0.1, maxZ: at + 0.1 } : { minX: at - 0.1, maxX: at + 0.1, minY: y0, maxY: y1, minZ: a, maxZ: b });
+  };
+  let cur = from;
+  for (const [m, w, pane] of [...doors.map(([m, w]) => [m, w, 0]), ...windows.map(([m, w]) => [m, w, 1])].sort((p, q) => p[0] - q[0])) {
+    put(cur, m - w / 2, 0, high); if (pane) { put(m - w / 2, m + w / 2, 0, SILL); put(m - w / 2, m + w / 2, HEAD, high); } else put(m - w / 2, m + w / 2, DOOR, high); cur = m + w / 2;
+  }
+  put(cur, to, 0, high);
+}
+/** Frames for the windows of a wall. Nobody gets through the bars. `shut` puts black glass with a little night in it behind them. */
+export function frames(L: Level, axis: Axis, at: number, windows: Gap[], c: number, shut = false) {
+  const x = axis === 'x', b = (u: number, y: number, w: number, h: number, d: number, q: number, f: Finish = 'grunge') => L.kit.box(x ? u : at, y, x ? at : u, x ? w : d, h, x ? d : w, q, f);
+  for (const [m, w] of windows) {
+    b(m, SILL - 0.05, w + 0.16, 0.07, 0.32, c); b(m, HEAD - 0.05, w + 0.1, 0.08, 0.26, c); for (const s of [-1, 1]) b(m + s * (w / 2 - 0.02), SILL, 0.08, HEAD - SILL, 0.26, c);
+    const n = Math.round(w / 0.5); for (let i = 1; i < n; i++) b(m - w / 2 + i * w / n, SILL, i % 2 ? 0.03 : 0.06, HEAD - SILL, i % 2 ? 0.03 : 0.07, STEEL_DARK); b(m, 1.86, w, 0.05, 0.06, STEEL_DARK);
+    if (shut) b(m, SILL, w, HEAD - SILL, 0.02, light(0x5f80b0, 0.13), 'glow');
+  }
+}
+/** A side of a room: doorways, windows, and where there is no wall at all. */
+export interface Side { d?: Gap[]; w?: Gap[]; o?: Gap[] }
+/** A room by its walls' middle lines. N is the low z side. */
+export interface Room { x0: number; x1: number; z0: number; z1: number; N?: Side; S?: Side; W?: Side; E?: Side }
+/** Courses round a room, each cut away at the openings it would cross. [from, to, thickness, colour, finish]. `only` some of its walls, by letter. */
+export function dress(L: Level, r: Room, courses: [number, number, number, number, Finish?][], trim?: number, only = 'NSWE') {
+  for (const [i, [side, axis, inner, into, a, b]] of ([[r.N, 'x', r.z0 + 0.1, 1, r.x0 + 0.1, r.x1 - 0.1], [r.S, 'x', r.z1 - 0.1, -1, r.x0 + 0.1, r.x1 - 0.1], [r.W, 'z', r.x0 + 0.1, 1, r.z0 + 0.1, r.z1 - 0.1], [r.E, 'z', r.x1 - 0.1, -1, r.z0 + 0.1, r.z1 - 0.1]] as [Side | undefined, Axis, number, 1 | -1, number, number][]).entries()) {
+    if (!only.includes('NSWE'[i])) continue;
+    const ends = (g?: Gap[]) => (g ?? []).map(([m, w]) => [Math.max(a, m - w / 2), Math.min(b, m + w / 2)] as [number, number]);
+    for (const [y0, y1, t, c, f = 'grunge'] of courses) {
+      const cuts = [y0, ...[SILL, 2.3, HEAD].filter((y) => y > y0 && y < y1), y1];
+      for (let i = 0; i + 1 < cuts.length; i++) { const p = cuts[i], q = cuts[i + 1]; band(L.kit, axis, inner, into, a, b, [...ends(side?.o), ...(p < 2.29 ? ends(side?.d) : []), ...(q > SILL + 0.01 && p < HEAD - 0.01 ? ends(side?.w) : [])], p, q, t, c, f); }
+    }
+    if (trim !== undefined) for (const [m, w] of side?.d ?? []) doorTrim(L.kit, axis, inner, into, m, w, trim);
+  }
+}
+/** Lamp tray under the ceiling at (x, z), the tube along `along`. With a lamp's own material it goes with that lamp, else it is dead. */
+export function tray(L: Level, x: number, z: number, along: Axis = 'x', m: THREE.Material | null = null, top = 3, drop = 0) {
+  const k = L.kit, w = along === 'x' ? 1.9 : 0.34, d = along === 'x' ? 0.34 : 1.9, y = top - 0.12 - drop, tw = along === 'x' ? 1.7 : 0.2, td = along === 'x' ? 0.2 : 1.7;
+  k.box(x, y + 0.02, z, w, 0.06, d, STEEL); if (drop) for (const s of [-0.7, 0.7]) k.box(x + (along === 'x' ? s : 0), y + 0.08, z + (along === 'x' ? 0 : s), 0.03, drop, 0.03, STEEL_DARK);
+  if (m) L.box(x - tw / 2, x + tw / 2, y - 0.05, y + 0.02, z - td / 2, z + td / 2, m, false); else k.box(x, y - 0.05, z, tw, 0.07, td, 0x5a5e5a);
+}
+/** A suitcase standing on its long edge. */
+export function suitcase(s: Wall, u: number, y: number, v: number, w: number, h: number, d: number, c: number) {
+  s.soft(u, y, v, w, h, d, c, 0.03); for (const a of [-0.28, 0.28]) s.box(u + a * w, y, v, 0.04, h + 0.006, d + 0.012, SKIRT); s.box(u, y + h, v, 0.16, 0.035, 0.04, SKIRT);
+}

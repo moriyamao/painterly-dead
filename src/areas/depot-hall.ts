@@ -19,13 +19,14 @@ const doors = Object.values(DEPOT_AT.doors);
 export function furnishHall(L: Level) { shell(L); floor(L); roof(L); northSide(L); southSide(L); ends(L); middle(L); }
 
 function shell(L: Level) {
-  const k = L.kit, gaps = doors.map((x) => [x - 0.8, x + 0.8] as [number, number]), gate: [number, number][] = [[7.4, 14.6]];
-  for (const [axis, inner, into, a, b, g] of [['x', N, 1, W, E, []], ['x', S, -1, W, E, gaps], ['z', W, 1, N, S, gate], ['z', E, -1, N, S, gate]] as ['x' | 'z', number, 1 | -1, number, number, [number, number][]][]) {
+  const k = L.kit, yard: [number, number][] = [[DEPOT_AT.yard[0] - 0.8, DEPOT_AT.yard[0] + 0.8]], gaps = doors.map((x) => [x - 0.8, x + 0.8] as [number, number]), gate: [number, number][] = [[7.4, 14.6]];
+  for (const [axis, inner, into, a, b, g] of [['x', N, 1, W, E, yard], ['x', S, -1, W, E, gaps], ['z', W, 1, N, S, gate], ['z', E, -1, N, S, gate]] as ['x' | 'z', number, 1 | -1, number, number, [number, number][]][]) {
     const run = (y0: number, y1: number, t: number, c: number, open = g, f: 'grunge' | 'flat' | 'tiles' = 'grunge') => band(k, axis, inner, into, a, b, open, y0, y1, t, c, f);
     run(0, 0.2, 0.04, SKIRT); run(0.2, 1.4, 0.022, GREEN); run(1.4, 1.5, 0.03, ORANGE, g, 'flat');
     run(1.5, 2.3, 0.012, CREAM); run(2.3, 4.5, 0.012, CREAM, axis === 'z' ? g : []); run(4.2, 4.5, 0.08, STEEL_DARK, axis === 'z' ? g : []);
   }
   for (const x of doors) doorTrim(k, 'x', S, -1, x, 1.6, STEEL_DARK);
+  doorTrim(k, 'x', N, 1, DEPOT_AT.yard[0], 1.6, STEEL_DARK); sign(new Wall(L, '+z', 0, N), DEPOT_AT.yard[0], 2.52, 0.01, 1.3, 'YARD');
   const s = new Wall(L, '-z', 0, S), names = ['WORKSHOP', 'CANTEEN', 'LOCKERS', 'CONTROL'];
   doors.forEach((x, i) => sign(s, -x, 2.6, 0.01, 1.76, names[i]));
   for (const [face, x, w, n] of [['+z', 5.6, 2.4, 1], ['+z', 19, 2.8, 2], ['+z', 31, 2.6, 5], ['-z', 9.2, 1.8, 3], ['-z', 28.4, 2.4, 4]] as const) damp(k, face, x, 4.2, face === '+z' ? N + 0.017 : S - 0.017, w, 1.5, GRIME, n);

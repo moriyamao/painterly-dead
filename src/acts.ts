@@ -2,9 +2,9 @@ import type { Game } from './game';
 import type { PersonId } from './people';
 import { Person } from './people';
 import type { ZType } from './zombies';
-import { DEPOT, HARBOUR, floorAt } from './floors';
+import { DEPOT, HARBOUR, OFFSET, floorAt } from './floors';
 import { DEPOT_AT, HARBOUR_AT, type Spot } from './areas/spots';
-import { DEPOT_ZOMBIES } from './areas/depot';
+import { DEPOT_YARD_ZOMBIES, DEPOT_ZOMBIES } from './areas/depot';
 import { HARBOUR_CLIMBS, HARBOUR_WAVES, HARBOUR_ZOMBIES } from './areas/harbour';
 import type { Zombie } from './zombies';
 import { STEPS, up } from './story';
@@ -108,12 +108,15 @@ export class Acts {
     if (resumed && this.scene === HARBOUR && n < at('beacon') && id !== 'goodbye') this.follow(['nurse', 'student', 'groundskeeper']);
     switch (id) {
       case 'harbour': this.follow(['nurse', 'student', 'groundskeeper']); break;
-      case 'diesel': if (!resumed) for (const [type, x, z] of DEPOT_ZOMBIES) { const q = up(DEPOT, x, z); g.spawnZombie(type, q.x, q.z); } break;
+      case 'diesel': if (!resumed) for (const [type, x, z] of [...DEPOT_ZOMBIES, ...DEPOT_YARD_ZOMBIES]) { const q = up(DEPOT, x, z); g.spawnZombie(type, q.x, q.z); } break;
       case 'turned': this.benTurns(); break;
       case 'gate':
         g.say(resumed ? 'Put the fuse in the gate panel.' : benTold(g) ? 'Joy: "At least he told us, dear. Carlo would have been standing right next to him."' : 'Joy: "He only went to get Ben a chair. That\'s all he was doing."', 5);
         break;
-      case 'hold': this.guard(DEPOT_GUARD, DEPOT); g.audio.powerUp(); break;
+      case 'hold':
+        // The yard and the offices are shut from now on. Whoever is still out there stays there, and does not count towards the crowd in the hall.
+        for (const z of g.zombies) { const lx = z.x - OFFSET[DEPOT].x; if (floorAt(z.x, z.z) === DEPOT && (z.z < 4 || z.z > 34 || lx > 38)) z.removed = true; }
+        this.guard(DEPOT_GUARD, DEPOT); g.audio.powerUp(); break;
       case 'leave':
         for (const k of g.people) if (k.state === 'guard') k.stay();
         if (!resumed) g.say('Nena: "It\'s open! Everybody on the bus!"', 5);
@@ -183,7 +186,7 @@ export class Acts {
   update(dt: number) {
     const g = this.g, id = STEPS[g.step].id;
     if (at(id) < at('depot')) return;
-    this.moveParts(dt);
+    this.moveParts(dt); g.chores.tick(dt);
     if (id === 'turned') this.watchTurning(dt);
     else if (id === 'hold') this.stand(dt, HOLD.pushes, DEPOT);
     else if (id === 'signal') this.stand(dt, SIGNAL.pushes, HARBOUR);
