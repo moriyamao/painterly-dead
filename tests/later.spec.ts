@@ -18,7 +18,7 @@ const to = (page: Page, step: string) => page.evaluate((step) => {
 const walk = (page: Page, x: number, z: number, near = 0.6) => page.evaluate(([x, z, near]) => {
   const g = window.__game; let t = 0;
   if (!g.botWalkTo(x, z)) return 999;
-  for (; t < 60 && g.getState().phase === 'playing' && Math.hypot(g.getState().player.x - x, g.getState().player.z - z) > near; t += 0.1) g.advance(0.1);
+  for (; t < 90 && g.getState().phase === 'playing' && Math.hypot(g.getState().player.x - x, g.getState().player.z - z) > near; t += 0.1) g.advance(0.1);
   return t;
 }, [x, z, near]);
 const state = (page: Page) => page.evaluate(() => window.__game.getState());
@@ -42,8 +42,8 @@ test('Act 4 on foot: the driver, the fuse, two people who turn, the gate and the
   // The bus is empty: the can, the pump, the tank.
   const press = () => page.evaluate(() => { const g = window.__game; g.advance(0.1); g.interact(); g.advance(0.2); return g.getState().objective.step; });
   expect(await walk(page, ...D(19.8, 6), 0.8)).toBeLessThan(20); expect(await press()).toBe('diesel');   // nothing to put it in yet
-  expect(await walk(page, ...D(25, 29.4), 0.8)).toBeLessThan(40); expect((await state(page)).player.items).toContain('jerry');
-  expect(await walk(page, ...D(19.8, 6), 0.8)).toBeLessThan(40); expect(await press()).toBe('pour');
+  expect(await walk(page, ...D(21.6, -34.3), 0.35)).toBeLessThan(60); expect((await state(page)).player.items).toContain('jerry');
+  expect(await walk(page, ...D(19.8, 6), 0.8)).toBeLessThan(60); expect(await press()).toBe('pour');
   expect(await walk(page, ...D(13.4, 8.6), 0.8)).toBeLessThan(20); expect(await press()).toBe('fuse');
   expect(await walk(page, ...D(5, 31.8), 1)).toBeLessThan(40);
   await page.evaluate(() => { const g = window.__game, k = g.getState().pickups.find((p: any) => p.type === 'fuse'); if (k) { g.botWalkTo(k.x, k.z); g.advance(2); } });
@@ -66,8 +66,8 @@ test('Act 4 on foot: the driver, the fuse, two people who turn, the gate and the
   await page.evaluate(() => { window.__game.advance(0.1); window.__game.interact(); window.__game.advance(0.2); });
   expect((await state(page)).objective.step).toBe('lock');
   expect(await walk(page, ...D(36.4, 11), 0.8)).toBeLessThan(40); expect(await press()).toBe('lock');   // no key yet
-  expect(await walk(page, ...D(31.9, 21.3), 0.8)).toBeLessThan(40); expect((await state(page)).player.items).toContain('gatekey');
-  expect(await walk(page, ...D(36.4, 11), 0.8)).toBeLessThan(40); expect(await press()).toBe('hold');
+  expect(await walk(page, ...D(8, 69.3), 0.35)).toBeLessThan(80); expect((await state(page)).player.items).toContain('gatekey');
+  expect(await walk(page, ...D(36.4, 11), 0.8)).toBeLessThan(80); expect(await press()).toBe('hold');
   await page.evaluate(() => window.__game.teleportPlayer(166, 0, 15));
   const hold = await page.evaluate(() => {
     const g = window.__game; let peak = 0, near = 99, t = 0; const types = new Set<string>();
