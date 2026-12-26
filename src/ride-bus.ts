@@ -228,9 +228,9 @@ function overhead(L: Level, parts: RideParts) {
   parts.cord = moving(L, 5.67, 2.08, 0.15, (q) => { q.box(0, -0.42, 0, 0.014, 0.42, 0.014, 0xb09a5c); for (const s of [-1, 0, 1]) q.box(s * 0.012, -0.48, 0, 0.006, 0.08, 0.006, 0xb09a5c, 'flat', { rz: s * -0.25 }); });
   k.picture('+z', 5.675, 1.32, 0.1, 0.2, 0.26, 0x3a3f42, 0xd8ccb0, [[0.1, 0.9, 0.72, 0.84, 0x26272a], [0.1, 0.8, 0.54, 0.64, 0x26272a], [0.1, 0.9, 0.36, 0.46, 0x26272a], [0.1, 0.5, 0.18, 0.28, 0x26272a]], 0.03, 0.012);
   // A dent is a shallow cone pushed down out of the ceiling. There are eight, used over and over.
-  const lining = mat(0x8d8468, 'grunge'), cone = new THREE.ConeGeometry(0.34, 0.1, 9, 2).rotateX(Math.PI); cone.translate(0, -0.05, 0); cone.rotateY(0.3);
+  const lining = mat(0x6b6450, 'grunge'), cone = new THREE.ConeGeometry(0.34, 0.15, 9, 2).rotateX(Math.PI); cone.translate(0, -0.075, 0); cone.rotateY(0.3);
   parts.dents = Array.from({ length: 8 }, () => { const m = new THREE.Mesh(cone, lining); m.position.set(0, H + 0.003, 0); m.visible = false; m.receiveShadow = true; L.group.add(m); return m; });
-  parts.scratch = new THREE.Mesh(boxGeo(1, 0.004, 0.014), glowMat(0x9a937c)); parts.scratch.visible = false; parts.scratch.position.y = H - 0.004; L.group.add(parts.scratch);
+  parts.scratch = new THREE.Mesh(boxGeo(1, 0.004, 0.014), glowMat(0x1d1b16)); parts.scratch.visible = false; parts.scratch.position.y = H - 0.004; L.group.add(parts.scratch);
 }
 
 /** Dirt and rubber round the glass, and the panes that break. */
@@ -255,11 +255,11 @@ function windows(L: Level, parts: RideParts) {
   const pane = (axis: 'x' | 'z', c: number, w: number, at: number, seed: number): Pane => {
     const lines = (q: Kit, g: THREE.Group) => {
       g.visible = false;
-      for (let i = 0; i < 13; i++) { const a = i * 0.483 + Math.sin(i * 5 + seed) * 0.2, len = 0.25 + 0.42 * Math.abs(Math.sin(i * 2.7 + seed)), m = len / 2 + 0.03; const y = 1.5 + Math.sin(a) * m * 0.75, u = Math.cos(a) * m; if (axis === 'x') q.box(u, y - 0.004, 0, len, 0.008, 0.006, 0x8fa0a4, 'flat', { rz: Math.atan2(Math.sin(a) * 0.75, Math.cos(a)) }); else q.box(0, y - 0.004, u, 0.006, 0.008, len, 0x8fa0a4, 'flat', { rx: -Math.atan2(Math.sin(a) * 0.75, Math.cos(a)) }); }
-      for (const r of [0.13, 0.27]) for (let i = 0; i < 9; i++) { const a = i * 0.698 + r * 9, u = Math.cos(a) * r, y = 1.5 + Math.sin(a) * r * 0.75; if (axis === 'x') q.box(u, y, 0, r * 0.62, 0.006, 0.006, 0x7a8b90, 'flat', { rz: a + 1.57 }); else q.box(0, y, u, 0.006, 0.006, r * 0.62, 0x7a8b90, 'flat', { rx: -a - 1.57 }); }
+      for (let i = 0; i < 13; i++) { const a = i * 0.483 + Math.sin(i * 5 + seed) * 0.2, len = 0.25 + 0.42 * Math.abs(Math.sin(i * 2.7 + seed)), m = len / 2 + 0.03; const y = 1.5 + Math.sin(a) * m * 0.75, u = Math.cos(a) * m; if (axis === 'x') q.box(u, y - 0.008, 0, len, 0.01, 0.006, 0x2a3438, 'flat', { rz: Math.atan2(Math.sin(a) * 0.75, Math.cos(a)) }); else q.box(0, y - 0.008, u, 0.006, 0.01, len, 0x2a3438, 'flat', { rx: -Math.atan2(Math.sin(a) * 0.75, Math.cos(a)) }); }
+      for (const r of [0.13, 0.27]) for (let i = 0; i < 9; i++) { const a = i * 0.698 + r * 9, u = Math.cos(a) * r, y = 1.5 + Math.sin(a) * r * 0.75; if (axis === 'x') q.box(u, y, 0, r * 0.7, 0.012, 0.006, 0x242d31, 'flat', { rz: a + 1.57 }); else q.box(0, y, u, 0.006, 0.012, r * 0.7, 0x242d31, 'flat', { rx: -a - 1.57 }); }
     };
     const teeth = (q: Kit, g: THREE.Group) => {
-      g.visible = false; const n = Math.round(w / 0.17), tri = (u: number, y: number, s: number, tall: number, lean: number) => { const t = new THREE.CylinderGeometry(0.0, 0.075, tall, 3).scale(1, 1, 0.12).translate(0, tall / 2, 0); if (axis === 'z') t.rotateY(Math.PI / 2); q.add(t, axis === 'x' ? u : 0, y, axis === 'x' ? 0 : u, 0x8ba0a6, 'flat', axis === 'x' ? { rz: s > 0 ? lean : Math.PI + lean } : { rx: s > 0 ? lean : Math.PI + lean }); };
+      g.visible = false; const n = Math.round(w / 0.17), tri = (u: number, y: number, s: number, tall: number, lean: number) => { const t = new THREE.CylinderGeometry(0.0, 0.075, tall, 3).scale(1, 1, 0.12).translate(0, tall / 2, 0); if (axis === 'z') t.rotateY(Math.PI / 2); q.add(t, axis === 'x' ? u : 0, y, axis === 'x' ? 0 : u, 0x35444a, 'flat', axis === 'x' ? { rz: s > 0 ? lean : Math.PI + lean } : { rx: s > 0 ? lean : Math.PI + lean }); };
       for (let i = 0; i < n; i++) { const u = -w / 2 + 0.09 + i * 0.17, r = Math.abs(Math.sin(i * 3.3 + seed)); tri(u, sill + 0.02, 1, 0.08 + 0.2 * r, (r - 0.5) * 0.5); if (i % 2 || Math.abs(u) > w * 0.3) tri(u, head - 0.02, -1, 0.07 + 0.16 * Math.abs(Math.sin(i * 5.1 + seed)), (0.5 - r) * 0.5); }
     };
     const g = [lines, teeth].map((f) => axis === 'x' ? moving(L, c, 0, at, f) : moving(L, at, 0, c, f));
@@ -286,6 +286,12 @@ export function slide(parts: RideParts, gone: number, still: boolean) {
   parts.covers.instanceColor!.needsUpdate = true;
 }
 const SODIUM = new THREE.Color(0xc77a2a);
+/** The lit street lamp nearest to the middle of the bus: how far along, and which side it is on. */
+export function lampBy(parts: RideParts): { x: number; side: number } {
+  let x = 99, side = -1;
+  parts.street.children.forEach((g, n) => { for (const [lx, s] of LAMPS[n]) if (Math.abs(g.position.x + lx - 4.8) < Math.abs(x - 4.8)) { x = g.position.x + lx; side = s; } });
+  return { x, side };
+}
 /** Where the burning car is in its piece of street. */
 export const BLAZE = { piece: 2, x: 7, z: -4.6 };
 export const streetAt = (parts: RideParts, piece: number, x: number) => parts.street.children[piece].position.x + x;

@@ -5,7 +5,7 @@ import { Person, type PersonId } from './people';
 import { OFFSET, RIDE, floorAt } from './floors';
 import { benTold } from './fates';
 import { BellPull, ease, type Hold } from './monsters/bellpull';
-import { BLAZE, CABIN, SEATS, VENT, slide, streetAt } from './ride-bus';
+import { BLAZE, CABIN, SEATS, VENT, lampBy, slide, streetAt } from './ride-bus';
 
 /**
  * The way from the depot to the harbour. Everybody sits in Nena's bus, and something that held on to it as it
@@ -42,7 +42,7 @@ export class Ride {
   private x = 0; private side: -1 | 1 = -1; private stepT = 0; private stepN = 0; private groanT = 4;
   private gone = 0; private speed = 8; private dents: { i: number; t: number; k: number }[] = []; private dentN = 0;
   private bellT = -1; private loopT = -1; private railDrop = { rear: 0, front: 0 }; private railLost: 'rear' | 'front' | '' = ''; private lidUp = 0; private lidLoose = 0;
-  private aim = new THREE.Vector3(); private elbow = new THREE.Vector3(); private live = false; private hold: Hold = OFF; private rate = 9; private flameT = 0;
+  private aim = new THREE.Vector3(); private elbow = new THREE.Vector3(); private live = false; private hold: Hold = OFF; private spot = 'side-1'; private flameT = 0;
 
   constructor(private g: Game) {}
 
@@ -75,7 +75,7 @@ export class Ride {
   }
   private reset() {
     const q = this.parts;
-    Object.assign(this, { t: 0, breaks: 0, got: 0, stage: 'way', stageT: 0, attack: null, away: 0, feint: 0, feinted: false, misses: 0, x: 0.55, side: -1, stepT: 0, stepN: 0, groanT: 4, gone: 0, speed: 8, dents: [], bellT: -1, loopT: -1, railDrop: { rear: 0, front: 0 }, railLost: '', lidUp: 0, lidLoose: 0, live: false, hold: OFF, rate: 9 });
+    Object.assign(this, { t: 0, breaks: 0, got: 0, stage: 'way', stageT: 0, attack: null, away: 0, feint: 0, feinted: false, misses: 0, x: 0.55, side: -1, stepT: 0, stepN: 0, groanT: 4, gone: 0, speed: 8, dents: [], bellT: -1, loopT: -1, railDrop: { rear: 0, front: 0 }, railLost: '', lidUp: 0, lidLoose: 0, live: false, hold: OFF, spot: 'side-1' });
     this.thing.reset(); this.thing.move(0, OFF, 0);
     for (const k of q.panes) { k.broken = k.crack.visible = k.teeth.visible = false; } for (const k of q.cuffs) k.visible = false; for (const k of q.dents) k.visible = false; for (const k of q.trims) k.visible = false;
     q.scratch.visible = q.loop.visible = false; q.lid.rotation.set(0, 0, 0); q.handle.rotation.y = 0;
@@ -104,17 +104,17 @@ export class Ride {
   hit(x: number, y: number, z: number, dx: number, dz: number) {
     const g = this.g, a = this.attack; g.vfx.blood(x, y, z, dx, dz, 1.3); g.hitT = 0.18; g.hitHead = a?.kind === 'drop';
     if (!a || !this.live) return;
-    this.live = false; a.beaten = a.t; this.breaks++; this.thing.pain = 1; this.thing.stain(Math.min(1, this.breaks * 0.22));
+    this.live = false; a.beaten = a.t; this.breaks++; g.messageT = 0; this.thing.pain = 1; this.thing.stain(Math.min(1, this.breaks * 0.22));
     this.play('head', x - X, z - Z, 1); this.play('listener.hurt', x - X, z - Z, 1.5, 0.78, 0.03); this.play('tear', x - X, z - Z, 0.9, 1, 0.08); this.play('claw', x - X, z - Z, 0.6, 1.2, 0.2);
     g.player.shake = Math.max(g.player.shake, 0.35); g.vfx.blood(x, y, z, -dx, 0, 0.8);
     if (a.kind === 'hook') this.parts.cuffs[a.side < 0 ? 0 : 1].visible = true;
     // The cord it was holding springs back: one short knock of the bell.
     this.ring(0.35, 1.25);
     if (this.breaks === 3) { this.railLost = a.x0 > 1 ? 'front' : 'rear'; this.play('chain', MIDDLE, 1, 0.9); }
-    if (this.breaks === 4) { this.play('groan', MIDDLE, D / 2, 1.2, 1.3); this.play('crack', MIDDLE, D / 2, 0.9); g.vfx.dust(X + MIDDLE, 2.2, Z + D / 2, 14); }
+    if (this.breaks === 4) { this.play('groan', MIDDLE, D / 2, 1.2, 1.3); this.play('crack', MIDDLE, D / 2, 0.9); g.vfx.dust(X + MIDDLE, 2.2, Z + D / 2, 18, 0.25); }
     if (this.breaks === 5) { this.thing.unveil(); this.play('tear', MIDDLE, D / 2, 1.4, 0.8); this.play('screamer.hurt', MIDDLE, D / 2, 1.1, 0.8, 0.25); }
     if (this.breaks < ORDER.length) return;
-    this.thing.dropLoop(); this.loopT = 0; this.stage = 'over'; this.stageT = 0; g.killT = 0.35; g.audio.setBoss(false);
+    this.thing.dropLoop(); this.loopT = 0; this.stage = 'over'; this.stageT = 0; this.attack = null; g.killT = 0.35; g.audio.setBoss(false);
     this.play('listener.death', MIDDLE, D / 2, 1.5, 0.8);
   }
   /** For tests: whatever it is doing, get to the next chance to hit it, and take that. */
@@ -217,7 +217,7 @@ export class Ride {
   /** In at last: the glass goes, or the lid does. */
   private burst(a: Attack) {
     const g = this.g, z = a.side < 0 ? 0 : D;
-    if (a.kind === 'drop') { this.play('slam', MIDDLE, D / 2, 1, 1.2); this.play('screamer.attack', MIDDLE, D / 2, 0.9, 0.7); g.vfx.dust(X + MIDDLE, 2.2, Z + D / 2, 12); g.player.shake = Math.max(g.player.shake, 0.5); return; }
+    if (a.kind === 'drop') { this.play('slam', MIDDLE, D / 2, 1, 1.2); this.play('screamer.attack', MIDDLE, D / 2, 0.9, 0.7); g.vfx.dust(X + MIDDLE, 2.2, Z + D / 2, 18, 0.25); g.player.shake = Math.max(g.player.shake, 0.5); return; }
     const pane = this.parts.panes[a.side < 0 ? 0 : 1];
     if (!pane.broken) { pane.broken = true; pane.crack.visible = false; pane.teeth.visible = true; for (const u of [-0.5, 0, 0.5]) g.vfx.glass(X + MIDDLE + u, 1.5, Z + z + (z ? -0.1 : 0.1)); g.audio.crash(X + MIDDLE, Z + z); this.play('glass', MIDDLE, z, 1.6); g.player.shake = Math.max(g.player.shake, 0.55); }
     this.play('listener.alert', MIDDLE, z, 1.2, 0.8);
@@ -226,7 +226,7 @@ export class Ride {
   private buckle(a: Attack, was: number) {
     const s = a.x0 > 1 ? 1 : -1;
     for (let i = 0; i < 4; i++) { const at = 0.15 + i * 0.42; if (was < at && a.t >= at) { const x = MIDDLE + s * (0.7 + i * 1.05); this.dent(x, 1.1 + (i % 2) * 0.35, 1.05); this.play('pound', x, 1.1, 0.75, 0.9); this.play('step.drag', x, 1, 0.9, 0.7); } }
-    const m = this.parts.scratch, len = 4.1 * ease(a.t / 1.8); m.visible = a.t < 3.6; m.scale.x = Math.max(0.01, len); m.position.set(MIDDLE + s * (0.3 + len / 2), CABIN.h - 0.004, 0.98);
+    const m = this.parts.scratch, len = 4.1 * ease(a.t / 1.8); m.visible = a.t < 3.6; m.scale.x = Math.max(0.01, len); m.position.set(MIDDLE + s * (0.3 + len / 2), CABIN.h - 0.027, 0.98);
   }
   /** On hands and feet along one side of the roof. Its fingers hook over the top of the windows as it goes. */
   private prowl(dt: number) {
@@ -237,7 +237,7 @@ export class Ride {
   }
   private dent(x: number, z: number, k: number) {
     const i = this.dentN++ % this.parts.dents.length, m = this.parts.dents[i]; m.position.x = x; m.position.z = z; m.rotation.y = i * 1.3; this.dents = this.dents.filter((d) => d.i !== i); this.dents.push({ i, t: 0, k });
-    if (k < 1.2) this.g.vfx.dust(X + x, CABIN.h - 0.08, Z + z, 2);
+    if (k < 1.2) this.g.vfx.dust(X + x, CABIN.h - 0.08, Z + z, 4, 0.2);
   }
   private ring(gain: number, rate = 1, half = false) { this.bellT = 0; this.play('bell', 0.2, D / 2, gain, rate * (half ? 0.9 : 1)); }
 
@@ -257,6 +257,10 @@ export class Ride {
   /** The part that can be hit, and the arm it is on. */
   private find() { if (this.attack?.kind === 'drop') this.thing.skull(this.aim); else { this.thing.wrist(this.aim); this.thing.elbow(this.elbow); } }
   private pose(dt: number) {
+    // Above the vent it is out of sight until the lid opens, and it changes places while nobody can see it: never through the ceiling.
+    const w = this.attack, inn = w?.kind === 'drop', out = this.stage === 'fight' && (this.feint > 0 || (inn && (w.t < REACH.drop.open[0] - 0.12 || (w.beaten >= 0 && w.t > w.beaten + 0.6))));
+    const spot = this.stage === 'over' || inn || this.feint > 0 ? 'vent' : `side${this.side}`, jump = this.stage !== 'way' && spot !== this.spot; this.spot = spot;
+    this.thing.visible = this.stage === 'way' ? this.stageT >= 9.1 : this.stage === 'fight' ? !out : this.stageT < 3.4;
     const a = this.attack, T = this.stageT, s = this.side, zc = s < 0 ? 0 : D; let h: Hold = this.hold, rate = 9; this.thing.angry = this.live;
     const roof = (x: number, t: number): Hold => {
       const u = Math.sin(t * 7), v = Math.cos(t * 7), out = zc + s * 0.14, dir = 1;
@@ -266,10 +270,10 @@ export class Ride {
     else if (this.stage === 'over') {
       // Up out of the hatch, along the roof on its back, and down past the back window.
       if (T < 0.7) { h = { ...HANG(1.55 + T * 1.4, this.facing()), jaw: 1, right: [4.1, 1.8, 2.3], left: [4.9, 1.9, 1.3] }; rate = 12; }
-      else if (T < 1.8) { h = { ...roof(4 - (T - 0.7) * 3.6, T), front: [0, 1, 0.2] }; h.at = [4 - (T - 0.7) * 3.6, 2.64, 1.8]; rate = 10; }
+      else if (T < 1.8) { h = { ...roof(4 - (T - 0.7) * 3.6, T), front: [0, 1, 0.2] }; h.at = [4 - (T - 0.7) * 3.6, 2.7, 1.8]; h.right = [h.at[0] + 0.6, 2.72, 1.3]; h.left = [h.at[0] + 0.7, 2.72, 2.3]; h.footR[2] = 1.6; h.footL[2] = 2; rate = 10; }
       else if (T < 3.4) { const f = T - 1.8, y = 2.5 - 1.1 * Math.min(1, f * 1.6) - 6.5 * Math.max(0, f - 0.72) ** 2; h = { at: [-0.32 - f * 0.25 - 4 * Math.max(0, f - 0.72), y, 1.8 + 0.2 * Math.sin(T * 9)], crown: [0, -1, 0.15], front: [1, 0, 0.1], right: [-0.1 - 4 * Math.max(0, f - 0.72), y - 0.05, 1.2], left: [-0.1 - 4 * Math.max(0, f - 0.72), y + 0.1, 2.45], footR: [-0.3, y + 1.2, 1.7], footL: [-0.35, y + 1.2, 2], nod: -0.1, jaw: 1, curl: 0.2 }; rate = f < 0.1 ? 0 : 18; }
-      else { h = OFF; this.thing.visible = false; }
-    } else if (!a) { h = this.feint > 0 ? { ...HANG(3, 0), at: [MIDDLE, 3, 1.8] } : roof(this.x, this.t); rate = 7; }
+      else h = OFF;
+    } else if (!a) { h = this.feint > 0 ? HANG(3.4, 0) : roof(this.x, this.t); rate = 7; }
     else {
       const q = REACH[a.kind], t = a.t, inn = a.beaten >= 0 ? 0 : t < q.open[0] ? 0 : t < q.open[1] ? 1 : 0, cut = t >= q.strike[0] && t < q.strike[1] + 0.12 && a.beaten < 0, f = Math.min(1, (t - q.strike[0]) / 0.3), sway = Math.sin(t * 5.3);
       if (a.kind === 'drop') {
@@ -277,7 +281,7 @@ export class Ride {
           const yaw = this.facing(), fx = Math.sin(yaw), fz = Math.cos(yaw), low = 1.8; h = HANG(low, yaw);
           if (cut) { const w = Math.sin(f * Math.PI); h.right = [MIDDLE + fx * (0.5 + 0.55 * w) + fz * 0.5 * (1 - 2 * f), 1.15 + 0.2 * w, 1.8 + fz * (0.5 + 0.55 * w) - fx * 0.5 * (1 - 2 * f)]; h.left = [MIDDLE + fx * (0.45 + 0.5 * w) - fz * 0.45 * (1 - 2 * f), 1.05 + 0.2 * w, 1.8 + fz * (0.45 + 0.5 * w) + fx * 0.45 * (1 - 2 * f)]; h.curl = 0.5; }
           rate = cut ? 26 : 13;
-        } else { h = { ...HANG(a.beaten >= 0 ? 2.75 : 2.95, 0) }; rate = 11; }
+        } else { h = HANG(3.4, 0); rate = 11; }
       } else {
         // Hanging head down off the edge of the roof, one shoulder in the window.
         const bow = t < q.open[0] && a.beaten < 0, X0 = MIDDLE - 0.22;
@@ -288,7 +292,7 @@ export class Ride {
         else { h = LEAN(X0, zc, s, -0.4); h.right = [MIDDLE + 0.2, 2.2, zc + s * 0.5]; h.curl = 1; rate = 10; }
       }
     }
-    this.hold = h; this.rate = rate; this.thing.move(dt, h, dt ? rate : 0);
+    this.hold = h; this.thing.move(dt, h, dt && !jump ? rate : 0);
   }
   /** The way from the vent to the player. */
   private facing() { const p = this.g.player; return Math.atan2(p.x - X - MIDDLE, p.z - Z - D / 2); }
@@ -322,6 +326,8 @@ export class Ride {
   private outside(dt: number, still: boolean) {
     const g = this.g; const want = this.stage === 'over' && this.stageT > 9 ? 2.5 : 8.4; this.speed += (want - this.speed) * Math.min(1, dt * 0.8);
     this.gone += dt * this.speed * (still ? 0.35 : 1); slide(this.parts, this.gone, still);
+    // One of the shared lamps goes past with the street lamp that is nearest. With reduced motion it stays ahead of the bus.
+    const by = lampBy(this.parts); g.level.ceiling[0].light.position.set(still ? 13 : by.x, 3.9, by.side < 0 ? -3.1 : 6.7);
     const x = streetAt(this.parts, BLAZE.piece, BLAZE.x); if (x < -30 || x > 46 || floorAt(g.player.x, g.player.z) !== RIDE) return;
     // The car that is on fire. The flames are the game's own and are drawn anew each frame.
     this.flameT += dt; const t = this.flameT;

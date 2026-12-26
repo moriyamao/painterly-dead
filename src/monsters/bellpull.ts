@@ -14,7 +14,7 @@ type Part = THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
 type V3 = [number, number, number];
 const cube = boxGeo(1, 1, 1), DOWN = new THREE.Vector3(0, -1, 0);
 const UPPER = 0.47, FORE = 0.48, THIGH = 0.5, SHIN = 0.52;
-const YELLOW = 0xf0b91c, SHIRT = 0xc9c6b6, WET = 0x9fa096, SKIN = 0x7d8678, DARK = 0x150a0a;
+const YELLOW = 0xf0b91c, SHIRT = 0x58564c, WET = 0x31342f, SKIN = 0x2c332b, DARK = 0x0b090a;
 
 /** Where every part of it should be. Hands and feet are points to reach for. */
 export interface Hold {
@@ -42,7 +42,7 @@ export class BellPull {
   private m = new THREE.Matrix4(); private x = new THREE.Vector3(); private y = new THREE.Vector3(); private z = new THREE.Vector3(); private q = new THREE.Quaternion(); private v = new THREE.Vector3();
 
   constructor() {
-    const shirt = mat(SHIRT, 'grunge'), wet = mat(WET, 'grunge'), skin = mat(SKIN, 'grunge'), pale = mat(0x99a08e, 'grunge'), dark = mat(DARK), nail = mat(0x2c2018), trouser = mat(0x2a2d33, 'grunge'), blood = mat(0x4b1410, 'grunge');
+    const shirt = mat(SHIRT, 'grunge'), wet = mat(WET, 'grunge'), skin = mat(SKIN, 'grunge'), pale = mat(0x434a3c, 'grunge'), dark = mat(DARK), nail = mat(0x2c2018), trouser = mat(0x2a2d33, 'grunge'), blood = mat(0x4b1410, 'grunge');
     const up = this.root; this.home.position.set(OFFSET[RIDE].x, 0, OFFSET[RIDE].z); this.home.add(up);
     // Ribs like a birdcage under cloth that sticks to them.
     attach(up, shirt, 0.36, 0.4, 0.2, 0, -0.16, 0); attach(up, wet, 0.4, 0.13, 0.17, 0, -0.01, -0.01);
@@ -65,11 +65,11 @@ export class BellPull {
     for (const [x, z, h, a] of [[-0.06, 0.05, 0.34, 0.12], [0.05, 0.07, 0.28, -0.1], [0.08, -0.03, 0.4, -0.16], [-0.08, -0.05, 0.36, 0.14], [0, -0.08, 0.44, 0.02], [0.01, 0.02, 0.3, 0.05]]) attach(this.face, dark, 0.06, h, 0.05, x, 0.2 + h * 0.38, z, z * 1.4, 0, a);
     this.jaw.position.set(0, 0.03, 0.03); this.head.add(this.jaw);
     attach(this.jaw, skin, 0.115, 0.055, 0.12, 0, -0.06, 0.04); attach(this.jaw, dark, 0.085, 0.07, 0.05, 0, -0.018, 0.075);
-    for (let i = 0; i < 5; i++) { attach(this.jaw, mat(0xb8ad8a), 0.011, 0.026, 0.01, -0.034 + i * 0.017, -0.034, 0.104, 0, 0, 0, cube); attach(this.face, mat(0xb8ad8a), 0.011, 0.024, 0.01, -0.034 + i * 0.017, 0.045, 0.112, 0, 0, 0, cube); }
+    for (let i = 0; i < 5; i++) { attach(this.jaw, mat(0x6e664c), 0.011, 0.026, 0.01, -0.034 + i * 0.017, -0.034, 0.104, 0, 0, 0, cube); attach(this.face, mat(0x6e664c), 0.011, 0.024, 0.01, -0.034 + i * 0.017, 0.045, 0.112, 0, 0, 0, cube); }
     // The shirt, pulled down over all that and stuck to it: a brow, two pits, a mouth with cloth sucked into it.
     attach(this.hood, shirt, 0.235, 0.36, 0.265, 0, 0.09, 0.0); attach(this.hood, wet, 0.2, 0.2, 0.24, 0, -0.06, 0.01); attach(this.hood, shirt, 0.19, 0.04, 0.045, 0, 0.165, 0.128); attach(this.hood, wet, 0.045, 0.09, 0.05, 0, 0.09, 0.135);
-    for (const s of [-1, 1]) { attach(this.hood, mat(0x4f4d46, 'grunge'), 0.078, 0.062, 0.03, s * 0.052, 0.122, 0.121); attach(this.hood, dark, 0.04, 0.03, 0.02, s * 0.052, 0.12, 0.131); attach(this.hood, wet, 0.02, 0.26, 0.03, s * 0.09, 0.02, 0.115, 0, 0, s * 0.14); }
-    attach(this.hood, mat(0x4f4d46, 'grunge'), 0.12, 0.135, 0.03, 0, -0.01, 0.13); attach(this.hood, dark, 0.075, 0.09, 0.02, 0, -0.012, 0.142); attach(this.hood, blood, 0.1, 0.12, 0.02, 0.02, 0.06, 0.131, 0, 0, 0.2);
+    for (const s of [-1, 1]) { attach(this.hood, mat(0x191917, 'grunge'), 0.078, 0.062, 0.03, s * 0.052, 0.122, 0.121); attach(this.hood, dark, 0.04, 0.03, 0.02, s * 0.052, 0.12, 0.131); attach(this.hood, wet, 0.02, 0.26, 0.03, s * 0.09, 0.02, 0.115, 0, 0, s * 0.14); }
+    attach(this.hood, mat(0x191917, 'grunge'), 0.12, 0.135, 0.03, 0, -0.01, 0.13); attach(this.hood, dark, 0.075, 0.09, 0.02, 0, -0.012, 0.142); attach(this.hood, blood, 0.1, 0.12, 0.02, 0.02, 0.06, 0.131, 0, 0, 0.2);
     // its tails hang past the crown when it is upside down
     this.rags.position.set(0, 0.2, 0); this.hood.add(this.rags);
     for (const [x, z, h, a, c] of [[-0.07, 0.09, 0.32, 0.08, 0], [0.06, 0.1, 0.22, -0.06, 1], [0.1, -0.02, 0.4, -0.1, 0], [-0.1, -0.03, 0.3, 0.1, 1], [0.01, -0.1, 0.44, 0.02, 0], [0, 0.04, 0.26, 0.03, 1]]) attach(this.rags, c ? wet : shirt, 0.125, h, 0.045, x, h * 0.42, z, z * -0.9, 0, a);

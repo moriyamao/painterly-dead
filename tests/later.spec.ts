@@ -79,7 +79,10 @@ test('Act 4 on foot: the driver, the fuse, two people who turn, the gate and the
   await page.evaluate(() => { const g = window.__game; g.killAllZombies(); g.advance(0.2); });
   expect(await walk(page, ...D(17.65, 13.4), 1)).toBeLessThan(20);
   await page.evaluate(() => { window.__game.interact(); window.__game.advance(0.2); });
-  expect(await state(page)).toMatchObject({ storey: 5, card: 'The harbour', objective: { step: 'harbour' } });
+  // The bus is a ride now, and the harbour comes after it.
+  expect(await state(page)).toMatchObject({ storey: 7, ride: { stage: 'way', breaks: 0 }, objective: { step: 'leave' } });
+  await page.evaluate(() => { const g = window.__game; g.advance(1); for (let i = 0; i < 6; i++) { g.rideBreak(); g.advance(4); } g.advance(10); });
+  expect(await state(page)).toMatchObject({ storey: 5, ride: null, card: 'The harbour', objective: { step: 'harbour' } });
   expect(errors).toEqual([]);
 });
 
