@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mat, uniqueMat, boxGeo, stationPaint, signMaterial, skyMaterial } from './materials';
+import { mat, uniqueMat, boxGeo, stationPaint, signMaterial, skyMaterial, halls } from './materials';
 import { NavGrid, type Box } from './nav';
 import { C } from './palette';
 import { Kit } from './interiors/kit';
@@ -17,7 +17,8 @@ import { PLANS } from './condo/plan';
 import { furnishFloor2 } from './condo/floor2';
 import { furnishFloor3 } from './condo/floor3';
 import { furnishFloor4 } from './condo/floor4';
-import { CITY, CORE, DEPOT, HARBOUR, OFFSET, SEAM, TOP, floorAt, inCondo } from './floors';
+import { CITY, CORE, DEPOT, HARBOUR, OFFSET, RIDE, SEAM, TOP, floorAt, inCondo, inYard, roofed } from './floors';
+import { buildRide, type RideParts } from './ride-bus';
 import { buildDepot } from './areas/depot';
 import { buildHarbour } from './areas/harbour';
 import { buildCity } from './areas/city';
@@ -88,6 +89,8 @@ export class Level {
   /** Every light in the condo. The rig moves to the storey the player is on, so upper floors cost no extra lights. */
   rig = new THREE.Group(); fireLights = new THREE.Group();
   readonly stairWall = mat(C.plasterDark, 'grunge');
+  /** Everything that moves in the bus on the way to the harbour. */
+  ride!: RideParts;
   generator = { x: 35.6, z: 32.2 };
   genLamp!: THREE.MeshLambertMaterial;
   genBody!: THREE.Group;
@@ -100,6 +103,7 @@ export class Level {
     this.batchProps();
     for (let f = 1; f <= TOP; f++) this.buildStorey(f);
     this.buildArea(DEPOT, buildDepot); this.buildArea(HARBOUR, buildHarbour); this.buildArea(CITY, buildCity);
+    this.buildArea(RIDE, buildRide);
     // Doors, lamps and other small parts of the street and the condo are left out while the player is still in the city.
     for (const g of this.storeys[0].children) if (g !== this.gate.open && g !== this.gate.shut) for (const o of g.children) o.traverse((q) => q.layers.set(1));
     this.homes = this.rig.children.map((l) => l.position.clone());
@@ -112,13 +116,13 @@ export class Level {
   /** Draw one storey and light it. */
   show(floor: number) {
     // The street and the city are one place in two patches of the map: 28th Street ends at the park gate. Seen from either, the other is drawn beside it.
-    const pair = floor === 0 || floor === CITY;
+    const pair = floor === 0 || floor === CITY; halls.value = floor === HARBOUR ? 1 : 0;
     this.storeys.forEach((g, i) => { g.visible = i === floor || (pair && (i === 0 || i === CITY)); });
     this.storeys[0].position.x = floor === CITY ? SEAM : 0; this.storeys[CITY].position.x = floor === 0 ? OFFSET[CITY].x - SEAM : OFFSET[CITY].x;
     this.fireLights.position.x = this.storeys[0].position.x; this.dome.visible = floor === 0; this.cityDome.visible = floor === CITY;
     this.rig.position.set(OFFSET[floor].x, 0, OFFSET[floor].z);
     // The same lamps serve every place: away from the condo they hang where that place wants them, and the rest are put out of reach.
-    const lamps = this.lamps[floor], homes = this.homes;
+    const lamps = this.lamps[floor], homes = this.homes; if (this.hung) { this.hung = ''; for (const c of this.ceiling) if (c.light.intensity) c.light.intensity = c.base; }
     this.rig.children.forEach((l, i) => { if (lamps) l.position.set(0, -900, 0); else if (homes[i]) l.position.copy(homes[i]); });
     if (!lamps) return;
     lamps.warm.slice(0, this.ceiling.length).forEach(([x, y, z], i) => this.ceiling[i].light.position.set(x, y, z));
@@ -129,13 +133,35 @@ export class Level {
     const f = floorAt(x, z), lx = x - OFFSET[f].x, lz = z - OFFSET[f].z, r = Math.hypot(lx - 163, lz + 6);
     if (f === CITY && this.city.roofs.some(([a, b, c, d]) => lx > a && lx < b && lz > c && lz < d)) return 'tile';
     if (f === CITY) return lx > 147 && lx < 179 && lz > -27 && lz < 12.8 && !(r > 11.8 && r < 14.4) && !(lx > 175 && lz > 2.4) && !(lx > 159.8 && lx < 167.2 && lz > 3.4) ? 'grass' : 'stone';
-    if (f !== 0) return f === HARBOUR ? 'stone' : 'tile';
+    if (f !== 0) return f === HARBOUR && !roofed(x, z) || inYard(x, z) ? 'stone' : 'tile';
     if (inCondo(x, z)) return 'tile';
     return (x > -21 && x < -3) || (z > 41 && z < 58) || (x > -3 && x < 30 && z > -24 && z < 3.5) || (x < -21 && z > 11 && z < 32) || (x < 2 && z > 16 && z < 24) || (x > 42 && z > 19 && z < 21) || (x > 59 && x < 61) ? 'stone' : 'grass';
   }
   /** Where the condo's lamps go while the player is somewhere else, in that place's coordinates. At most 11 warm ones and 5 red ones. */
   lamps: Record<number, { warm: [number, number, number][]; red: [number, number, number][] }> = {};
   private homes: THREE.Vector3[] = [];
+  /** Where some of the depot's lamps go while the player is in one of its wings, by their number. */
+  wingLamps: Record<'yard' | 'offices', { warm: Record<number, [number, number, number]>; red: Record<number, [number, number, number]> }> | null = null;
+  private hung = '';
+  /** Lamps that moved come up from nothing. */
+  private hang(where: '' | 'yard' | 'offices') {
+    if (where === this.hung || !this.wingLamps) return; this.hung = where;
+    const at = where ? this.wingLamps[where] : null, home = this.lamps[DEPOT];
+    this.ceiling.forEach((c, i) => { const [x, y, z] = at?.warm[i] ?? home.warm[i] ?? [0, -900, 0], p = c.light.position; if (p.x === x && p.z === z) return; p.set(x, y, z); c.light.intensity *= 0.02; });
+    this.emergency.forEach((c, i) => c.light.position.set(...(at?.red[i] ?? home.red[i] ?? [0, -900, 0] as [number, number, number])));
+  }
+  /** The depot's yard and its offices, drawn only while there is a way to see them, and the roof of one bus out there that something steps on. */
+  wings: { yard: THREE.Group; offices: THREE.Group } | null = null; busRoof: THREE.Object3D | null = null;
+  /** Which wings can be seen from (x, z), standing in the depot. A scene may look anywhere, so it gets both. */
+  showWings(x: number, z: number, dt: number, all = false) {
+    const w = this.wings; if (!w) return;
+    const lx = x - OFFSET[DEPOT].x, open = (name: string) => (this.doors.find((d) => d.name === name)?.openAmt ?? 0) > 0.01;
+    const north = z < 4.1 && !(lx > 38 && z > 3.9), south = z > 33.9 || (lx > 37.9 && z > 19.9);
+    // Whoever opens the side door of the control room sees the offices lit before stepping in.
+    this.hang(all ? '' : south || (lx > 30 && z > 20 && open('depot-link')) ? 'offices' : north ? 'yard' : '');
+    for (const c of this.ceiling) if (c.light.intensity > 0 && c.light.intensity < c.base) c.light.intensity = Math.min(c.base, c.light.intensity + c.base * dt * 1.6);
+    w.yard.visible = all || north || (!south && open('depot-yard')); w.offices.visible = all || south || (!north && open('depot-link'));
+  }
 
   /** A place away from the condo, built in its own coordinates and then moved to its patch of the map, as the storeys are. */
   private buildArea(f: number, build: (L: Level) => void) {

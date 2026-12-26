@@ -9,6 +9,7 @@ import { floorAt, CITY, DEPOT, HARBOUR, OFFSET } from './floors';
 import { CITY_AT, DEPOT_AT, HARBOUR_AT } from './areas/spots';
 import { GATE } from './rescue';
 import { HOLD, SIGNAL } from './acts';
+import { CHORE_AT, CHORE_PICKUPS } from './chores';
 import { FIRE, BANDAGE, GRENADE, MEDKIT } from './moves';
 
 /** A place on an upper storey: 1 is the second floor. Coordinates are those of the plan. */
@@ -36,6 +37,11 @@ export interface Step {
 
 /** The two bosses: the caretaker of Marrow Court, and what came up in the harbour. */
 export const BIG = 'Mr. Pruitt', BIGGER = 'Something huge';
+
+/** Points at a story thing still to be fetched. */
+const fetch = (g: Game, item: Item, label: string) => { const k = CHORE_PICKUPS.find(([id]) => id === item)!; return g.pointAt(up(k[1], k[2], k[3]), label); };
+/** Out of the depot's hall and its four rooms: in the yard, or in the offices. */
+const inWing = (g: Game) => { const x = g.player.x - OFFSET[DEPOT].x, z = g.player.z; return floorAt(g.player.x, z) === DEPOT && (z < 4 || z > 34 || x > 38); };
 
 /** The story in order. New objectives are entries here; the rules they check live in Game. */
 export const STEPS: Step[] = [
@@ -92,8 +98,18 @@ export const STEPS: Step[] = [
     target: g => g.items.has('flatkey') ? g.pointAt(PLACES.battery, 'Battery') : g.pointAt(PLACES.flatkey, 'Flat 2B'), done: g => g.items.has('battery'),
   },
   {
-    id: 'radio', act: 'The building wakes up', checkpoint: true,
+    id: 'plug', act: 'The building wakes up', checkpoint: true,
     text: g => g.superStage === 2 ? 'Keys, close by. Lose <b>Mr. Pruitt</b> or hurt him, then take the battery to <b>4A</b>.' : 'Take the battery to the <b>radio room, 4A</b>, on the fourth floor.',
+    target: g => g.pointAt(PLACES.radio, 'Radio'), done: g => g.chores.did.has('plug'),
+  },
+  {
+    id: 'aerial', act: 'The building wakes up', checkpoint: true,
+    text: g => g.items.has('cable') ? 'Put the cable in at the <b>window in the big hall, 4D</b>.' : 'The radio only gets noise. Mr. Pruitt has <b>spare cable</b> next to his bed in <b>flat 4B</b>.',
+    target: g => g.items.has('cable') ? g.pointAt(up(3, ...CHORE_AT.aerial), 'Window') : fetch(g, 'cable', 'Cable'), done: g => g.chores.did.has('aerial'),
+  },
+  {
+    id: 'radio', act: 'The building wakes up', checkpoint: true,
+    text: g => g.superStage === 2 ? 'Keys, close by. Lose <b>Mr. Pruitt</b> or hurt him, then get to the radio in <b>4A</b>.' : 'Go back to <b>4A</b> and call for help on the radio.',
     target: g => g.pointAt(PLACES.radio, 'Radio'), done: g => g.radioUsed,
   },
   {
@@ -107,9 +123,24 @@ export const STEPS: Step[] = [
     target: g => g.pointAt(PLACES.refuge, 'Survivors'), done: g => g.escorting,
   },
   {
+    id: 'pills', act: 'The last bus', checkpoint: true,
+    text: () => 'Get Mr. Okafor\'s <b>heart pills</b> from <b>flat 3A</b>, across the landing.',
+    target: g => fetch(g, 'pills', 'Pills'), done: g => g.items.has('pills'),
+  },
+  {
     id: 'down', act: 'The last bus', checkpoint: true,
     text: () => 'Take them down to the <b>lobby</b>.',
     target: g => g.pointAt(PLACES.lobby, 'Lobby'), done: g => g.inLobby,
+  },
+  {
+    id: 'brace', act: 'The last bus', checkpoint: true,
+    text: g => g.chores.did.has('corridor') ? 'Now block the way from the <b>stairs</b>.' : g.chores.did.has('stairs') ? 'Now block the way from the <b>corridor</b>.' : 'Block the way in from the <b>corridor</b> and from the <b>stairs</b>.',
+    target: g => g.chores.did.has('corridor') ? g.pointAt(up(0, ...CHORE_AT.stairs), 'Stairs') : g.pointAt(up(0, ...CHORE_AT.corridor), 'Corridor'), done: g => g.chores.braced,
+  },
+  {
+    id: 'flash', act: 'The last bus', checkpoint: true,
+    text: () => 'When you\'re ready, flash your light at the <b>lobby window</b> so Nena starts the bus.',
+    target: g => g.pointAt(up(0, ...CHORE_AT.window), 'Window'), done: g => g.chores.did.has('flash'),
   },
   {
     id: 'siege', act: 'The last bus', checkpoint: true,
@@ -132,6 +163,16 @@ export const STEPS: Step[] = [
     target: g => g.pointAt(up(DEPOT, ...DEPOT_AT.driver), 'Nena'), done: g => g.said.has('driver:gate'),
   },
   {
+    id: 'diesel', act: 'The depot', checkpoint: true,
+    text: g => g.items.has('jerry') ? 'Fill the can at the <b>fuel pump</b> in the main hall.' : 'The bus is almost out of fuel. Get the <b>empty can</b> from the fuel store, on the other side of the bus yard.',
+    target: g => g.items.has('jerry') ? g.pointAt(up(DEPOT, ...CHORE_AT.pump), 'Fuel pump') : inWing(g) ? fetch(g, 'jerry', 'Empty can') : g.pointAt(up(DEPOT, ...DEPOT_AT.yard), 'Door to the yard'), done: g => g.chores.did.has('diesel'),
+  },
+  {
+    id: 'pour', act: 'The depot', checkpoint: true,
+    text: () => 'Pour the fuel into <b>Nena\'s bus</b>.',
+    target: g => g.pointAt(up(DEPOT, ...CHORE_AT.tank), 'Bus'), done: g => g.chores.did.has('pour'),
+  },
+  {
     id: 'fuse', act: 'The depot', checkpoint: true,
     text: () => 'Get a <b>fuse</b> from the workshop.',
     target: g => g.pointAt(up(DEPOT, ...DEPOT_AT.fuse), 'Fuse'), done: g => g.items.has('fuse'),
@@ -148,14 +189,19 @@ export const STEPS: Step[] = [
     target: g => g.pointAt(up(DEPOT, ...DEPOT_AT.panel), 'Gate panel'), done: g => g.acts.gateOn,
   },
   {
+    id: 'lock', act: 'The depot', checkpoint: true,
+    text: g => g.items.has('gatekey') ? 'Unlock the <b>front gate</b>.' : 'The front gate has a padlock on it. Get the <b>key</b> from the office behind lost property. The blue line on the floor leads there.',
+    target: g => g.items.has('gatekey') ? g.pointAt(up(DEPOT, ...CHORE_AT.lock), 'Front gate') : inWing(g) ? fetch(g, 'gatekey', 'Key') : g.pointAt(up(DEPOT, ...DEPOT_AT.link), 'Side door'), done: g => g.chores.did.has('lock'),
+  },
+  {
     id: 'hold', act: 'The depot', checkpoint: true,
     text: g => `Keep them off the bus while the gate opens: <b>${Math.max(0, Math.ceil(HOLD.end - g.acts.holdT))} s</b>`,
     target: () => null, done: g => g.acts.holdT >= HOLD.end,
   },
   {
     id: 'leave', act: 'The depot', checkpoint: true,
-    text: () => '<b>Get on the bus.</b>',
-    target: g => g.pointAt(up(DEPOT, ...DEPOT_AT.board), 'Bus'), done: g => g.acts.boarded,
+    text: g => g.ride.on ? g.ride.task : '<b>Get on the bus.</b>',
+    target: g => g.ride.on ? null : g.pointAt(up(DEPOT, ...DEPOT_AT.board), 'Bus'), done: g => g.acts.boarded,
   },
   {
     id: 'harbour', act: 'The harbour', checkpoint: true,
@@ -167,6 +213,16 @@ export const STEPS: Step[] = [
     text: g => g.people.some(k => k.id === 'groundskeeper' && !k.turning) ? 'Something is wrong with <b>Mr. Okafor</b>.' : 'Mr. Okafor has turned. <b>Stop him.</b>',
     target: g => { const k = g.people.find(p => p.id === 'groundskeeper') ?? g.zombies.find(z => z.was === 'groundskeeper' && z.state !== 'dead'); return k ? g.pointAt(k, 'Mr. Okafor') : null; },
     done: g => g.acts.okaforGone,
+  },
+  {
+    id: 'cartridge', act: 'The harbour', checkpoint: true,
+    text: () => 'The flare gun is empty. Look for a <b>flare</b> by the orange boat on the fish pier.',
+    target: g => fetch(g, 'cartridge', 'Orange boat'), done: g => g.items.has('cartridge'),
+  },
+  {
+    id: 'dockgate', act: 'The harbour', checkpoint: true,
+    text: g => g.items.has('dockkey') ? 'Unlock the <b>gate to the dock</b>.' : 'The gate to the dock is locked. Look for the <b>key</b> on the white forklift in the fish market.',
+    target: g => g.items.has('dockkey') ? g.pointAt(up(HARBOUR, ...CHORE_AT.dock), 'Dock gate') : fetch(g, 'dockkey', 'White forklift'), done: g => g.chores.did.has('dockgate'),
   },
   {
     id: 'beacon', act: 'The harbour', checkpoint: true,
@@ -185,8 +241,8 @@ export const STEPS: Step[] = [
   },
   {
     id: 'ferry', act: 'The harbour', checkpoint: true,
-    text: () => '<b>Get on the ferry.</b>',
-    target: g => g.pointAt(up(HARBOUR, ...HARBOUR_AT.board), 'Ferry'), done: g => g.acts.aboard,
+    text: g => !g.acts.docked ? 'The ferry is coming in. Get to the <b>end of the dock</b>.' : g.chores.did.has('rope') ? '<b>Get on the ferry.</b>' : 'Tie the ferry\'s <b>rope</b> to the post, or it will drift off.',
+    target: g => g.acts.docked && !g.chores.did.has('rope') ? g.pointAt(up(HARBOUR, ...CHORE_AT.rope), 'Rope') : g.pointAt(up(HARBOUR, ...HARBOUR_AT.board), 'Ferry'), done: g => g.acts.aboard,
   },
   { id: 'done', act: 'The harbour', text: () => 'Get in. Get in!', target: () => null, done: () => false },
 ];
@@ -195,7 +251,7 @@ export const STEPS: Step[] = [
 export const MARROW = STEPS.findIndex(k => k.id === 'fuel');
 
 /** Things carried for a lock. Never used up, so nothing can be wasted. */
-export const ITEMS = ['key', 'cutters', 'flatkey', 'battery', 'fuse', 'flare', 'card', 'handle', 'filmkey', 'sewkey'] as const;
+export const ITEMS = ['key', 'cutters', 'flatkey', 'battery', 'fuse', 'flare', 'card', 'handle', 'filmkey', 'sewkey', 'cable', 'pills', 'jerry', 'gatekey', 'cartridge', 'dockkey'] as const;
 export type Item = typeof ITEMS[number];
 export interface Lock { item: Item; place: string; tried: string; hint: string; prompt: string; opened: string; hold: number }
 /** Story locks by door name. The item is never behind its own lock. */
@@ -291,6 +347,13 @@ export const NOTES: Note[] = [
   { id: 'bell', ...up(3, 11.87, 14.6), y: 1.5, wall: '-x', title: 'About the bell', text: [
     'This bell came out of the lift when they closed it down. My wife used to ring it on the stairs when dinner was ready, and I could hear it all the way down in the boiler room.',
     'She died six years ago and I still polish it every Sunday. If I don\'t get better, please give it to somebody who will look after it.', 'Pruitt'] },
+  // The harbour: one who sold tickets, and one who gave hers back.
+  { id: 'first', ...up(HARBOUR, 3.4, 48), y: 1.06, title: 'Under the till lid', text: [
+    'To whoever is on the last boat: I gave Nan the last seat tonight, so please look after her.',
+    'If she asks where I am, tell her I still have to count the money.'] },
+  { id: 'seat', ...up(HARBOUR, 17, 78.4), y: 0.57, title: 'On the folded shirt', text: [
+    'I traded my ticket for the morning boat. You always take forever to close up, so I\'m waiting for you here.',
+    'My hand still hurts where that man bit me and I\'m really cold, so I\'m going to lie down for a bit. Wake me up when you\'re done.', 'Nan'] },
   { id: 'bench', ...up(CITY, 157, 10.4), y: 0.55, title: 'If you come back for me', text: [
     'They took the children first, then the old people. They said one more trip.', 'It\'s Wednesday now. I\'m going to try the hotel.',
     'If you find this, I have a blue jacket. Please don\'t shoot me until you\'ve checked.'] },
@@ -300,6 +363,8 @@ export const NOTES: Note[] = [
   { id: 'ward', ...up(CITY, 121, 38.2), y: 0.88, title: 'For the next shift', text: [
     'Bites on the hands and arms take about a day. Neck, an hour.', 'We stopped writing the names on the sheets. If one of them sits up, don\'t talk to it.',
     'Dr. Lim has the card that opens our gate. She went to the hotel to lie down.'] },
+  { id: 'count', ...up(DEPOT, 22.25, -35.4), y: 0.722, title: 'Drivers', text: ['Please put the empty can back on the orange mat when you\'re done with it. I had to walk the whole yard looking for it yesterday.'] },
+  { id: 'last-bus', ...up(DEPOT, 2.14, 45.05), y: 1.72, wall: '+x', title: 'Lost property', text: ['If the little girl comes back for her umbrella, hers is the yellow one. Her name is on the inside.', 'She was here with her mother on Monday, waiting for the last bus to the harbour.'] },
 ];
 
 export interface Save {

@@ -130,13 +130,39 @@ Three optional flats. No furniture was moved and nothing solid was added; coordi
 
 - **Hall** x 2..38, z 2..20: two buses, tyre stacks, benches, route map, gates at both ends. The drive lane between the gates stays clear.
 - **Workshop** x 2..11: bench with the fuse, tool wall, engine on a stand. **Canteen** x 11..22: tables, counter with fire bottles, camp beds.
-- **Lockers** x 22..30: the fire axe, first-aid couch with a bandage. **Control room** x 30..38: desk, screens, gate panel. All z 20..34, each opening only onto the hall.
+- **Lockers** x 22..30: the fire axe, first-aid couch with a bandage. **Control room** x 30..38: desk, screens, gate panel. All z 20..34, each opening only onto the hall, except the control room, whose side door leads to the offices.
+- **Bus yard** x -7.5..37, z -28..4, open to the sky, through the door beside the pump (21.6, 4): six parked coaches in marked bays, wash lane, bike cage, skips. The lanes x 18.5..24.7 and z -14.5..-10.5 stay clear. The loose sheet on the roof of the coach at (15.6, -9) dips once, when the can is carried back.
+- **Fuel store** x -7.5..37, z -39.5..-28: the diesel can on the bench on the axis of the way in (21.6, -35.2), with a note beside it; the big tank on two saddles, barrels along the back wall, pallets of tins, tool counters under the windows.
+- **Service run** x 37..43.5, z -39.5..4: shelves, hose reels, oil bench. It joins the fuel store and the yard at both ends.
+- **Staff link** x 38..43.5, z 20..34 and **staff corridor** x 2..43.5, z 34..40: coats, drinking water, time cards, lockers, the roster with a bench under it. Two painted lines on the floor lead to dispatch.
+- **Lost property** x 2..14, **payroll** x 14..26, **route office** x 26..37, all z 40..52, and the **public entry** x 37..43.5 behind them. A note on the west wall of lost property (2.14, 45.05).
+- **Ticket hall** x 14..43.5, z 52..74.5: seats in rows between four pillars, ticket counter, departure board, closed street doors. **Dispatch** x 2..14, z 52..74.5: radio desks, and the gate key on the desk at the far end (8, 68.5).
+- Between these rooms there is nothing to stand on: `DEPOT_ROOMS` in `areas/spots.ts` lists them, and the walking map is cut to that list. A new room must be added there.
+- The yard and the offices are drawn only when they can be seen (`Level.showWings`), and they borrow the lamps of rooms that cannot (`WING_LAMPS` in `areas/depot.ts`). Add no lights of their own.
+- Both ways out are shut while the bus is being defended, so the fight stays in the hall.
+
+## The bus on the way to the harbour (`ride-bus.ts`, map patch at x 129)
+
+- **Cabin** x 0..9.6, z 0..3.6, nose to +x, door on the +z side. The aisle between the seats (z 0.8..2.8) stays clear from end to end; it is all the room there is to get out of the way.
+- **Seats**, 0.9 m each: at x 1.1, 2.3 and 6.5 on both sides, and the driver's at 8.75. Taken: Mr. Okafor and Ines (driver's side, rear), Theo (driver's side, front), Joy and, if he is alive, Carlo (door side, rear). The other seats stay empty.
+- **Solid**: seats, wheel arches at x 4.05, four poles, the parts box at 3.14, the ticket machine at 7.62, the half wall behind the driver, the dashboard. The door is shut and bolted.
+- **What moves**: straps, the driver's side rail in two halves, the vent lid at 3.8..5.2 by 1.2..2.4, the bell and its cut wire, the wheel. The middle windows and the back window crack; the middle ones break.
+- **The street** is five pieces of 24 m that slide past and are used again. Nothing out there is solid. What is on the roof is `monsters/bellpull.ts`, and `ride.ts` runs it.
 
 ## The harbour (`areas/harbour*.ts`, map patch at x 200)
 
 - **Road end and container yard** z 7..36: parked cars, two rows of containers with four routes north, yard crane.
 - **Customs shed** x 4..18, z -6..6: one room, one door to the south, the flare on the bench at the back.
 - **Quay and jetty**: three low concrete blocks on the open quay, signal tower halfway along the jetty, ferry berth at the end.
+
+East and south of the yard, built from [the blueprint](../design/harbour-expansion.json). Rails 1.1, walls 3.6, every way through 2.7 high and always open. No new lights: what glows is painted.
+
+- **Fish pier** (`harbour-dock.ts`) x 44..56, z -32..-10, planks: orange dinghy on trestles at (50, -27) with the flare beside it, notice about the gate key behind it, hand winch and nets west, crab pots and gutting table east, red battery lamp on each end post.
+- **Dry dock** (`harbour-dock.ts`) x 40..59.8, z -10..36, concrete: blue workboat on keel blocks x 47..53, z -3..20, propeller off, hook on a chain at the bow. Sleepers, gas bottles, blaster, propeller cradle, dead lamp and work bench on the east rail; cable reels, oilskins and paint on the west kerb. Two ways in through the kerb, z 7..11 and 25..29.
+- **Fish market** (`harbour-halls.ts`) x 32..59.8, z 36..60, tile: ice counter with hanging scale on the north wall, white forklift at (39, 43) with the gate key on its mirror bracket, two islands with awnings (7 and 8), wash trough under the east window, hand carts, aprons, tubs.
+- **Ice room** x 32..59.8, z 60..79, concrete: compressor, fans, block of insulated boxes x 43..49, z 64..73, ice chute in the east wall, drain table under the south window, platform scale and barrow. Blue boxes lead to the ammunition at (53, 76).
+- **Ferry terminal** x 2..32, z 36..60, tile: ticket counter along the west wall (note at the third window), queue posts, bag scale and parcel cages by the yard door, luggage belts in the middle, seats and lost property east, kiosk under the fares south.
+- **Waiting room** x 2..32, z 60..79, lino: two double rows of seats on striped rugs facing the south window, long bench under the clock with a folded shirt (note), water and radiators west, lockers and drink machines east, leaflets and a children's corner north. Health at (23, 76).
 
 ## Bonifacio Global City (`areas/city.ts`, `areas/city-parts.ts`, `areas/bgc/`, map patch at x 290)
 

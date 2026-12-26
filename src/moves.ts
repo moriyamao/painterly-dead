@@ -7,7 +7,7 @@ import { ACTS, flask } from './hands';
 import { grenadeMesh } from './grenade';
 import { Bile } from './monsters/bile';
 import { rayBox } from './physics';
-import { bring, floorAt, heightAt, inCondo, inCore, warp, RISE } from './floors';
+import { bring, floorAt, heightAt, inCondo, inCore, roofed, warp, HALLS, RISE } from './floors';
 
 /** Everything the player can do besides shooting and swinging the pipe. Times are in ACTS and CHOP of src/hands.ts. */
 export const KICK = { cost: 20, damage: 12, reach: 1.6, cos: Math.cos(50 * Math.PI / 180), push: 1.2, stagger: 0.75 };
@@ -128,6 +128,7 @@ export class Moves {
   }
   throwBottle(): boolean {
     const { g } = this, p = g.player;
+    if (g.ride.on) { g.say('You can\'t throw fire in here. Everybody would burn.', 2.5); return false; }
     if (!this.ready || this.grip) return false;
     if (p.bottles <= 0) { g.say('No fire bottles.', 1.5); return false; }
     p.reloadT = 0; p.throwingGrenade = false;
@@ -137,6 +138,7 @@ export class Moves {
   }
   grenade(): boolean {
     const { g } = this, p = g.player;
+    if (g.ride.on) { if (p.soldier) g.say('You can\'t throw a grenade in here. It would kill everybody on the bus.', 2.5); return false; }
     if (!p.soldier || !this.ready || this.grip || g.bag || g.cinema.on || g.acts.card) return false;
     if (p.grenades <= 0) { g.say('No grenades.', 1.5); return false; }
     p.reloadT = 0; p.throwingGrenade = true;
@@ -217,7 +219,9 @@ export class Moves {
   }
 
   private landKick() {
-    const { g } = this, p = g.player, hit = this.fan(KICK.reach, KICK.cos);
+    const { g } = this, p = g.player;
+    if (g.ride.on) { if (g.ride.swing(KICK.reach, KICK.cos, true)) { g.audio.kickLand(); p.shake = Math.min(1.2, p.shake + 0.4); } return; }
+    const hit = this.fan(KICK.reach, KICK.cos);
     for (const { z, dx, dz } of hit) {
       g.vfx.blood(z.x - dx * 0.25, heightAt(z.x, z.z) + 0.95 * z.scale * z.lift, z.z - dz * 0.25, dx, dz, 0.2);
       g.hurtZombie(z, KICK.damage * p.damageScale, false, 'kick');
@@ -249,7 +253,9 @@ export class Moves {
 
   /** The axe comes down on the two nearest. */
   chop() {
-    const { g } = this, p = g.player, hit = this.fan(AXE.reach, 0.6).slice(0, AXE.targets);
+    const { g } = this, p = g.player;
+    if (g.ride.on) { if (g.ride.swing(AXE.reach, 0.6)) { g.audio.axeHit(); p.shake = Math.min(1.2, p.shake + 0.5); } return; }
+    const hit = this.fan(AXE.reach, 0.6).slice(0, AXE.targets);
     if (!hit.length) return;
     for (const { z, dx, dz } of hit) {
       g.vfx.blood(z.x - dx * 0.25, heightAt(z.x, z.z) + 1.4 * z.scale * z.lift, z.z - dz * 0.25, dx * 0.7, dz * 0.7, 1.6);
@@ -339,7 +345,7 @@ export class Moves {
       this.pt.x = f.x; this.pt.z = f.z;
       if (warp(this.pt, ox)) { f.x = this.pt.x; f.z = this.pt.z; f.y -= (floorAt(f.x, f.z) - floor) * RISE; }
       const ground = heightAt(f.x, f.z), roof = f.x < 140 && inCondo(f.x, f.z) && !inCore(f.x, f.z);
-      if (roof && f.y > 2.8 && f.vy > 0) hit = true;
+      if ((roof && f.y > 2.8 || roofed(f.x, f.z) && f.y > HALLS.high - 0.2) && f.vy > 0) hit = true;
       if (f.y < ground + 0.06) { f.y = ground + 0.06; hit = true; }
       if (hit || f.t > 4) {
         f.mesh.visible = false; this.flasks.splice(i, 1);

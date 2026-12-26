@@ -19,7 +19,7 @@ const walk = (page: Page, x: number, z: number, near = 0.7) => page.evaluate(([x
 }, [...C(x, z), near]);
 const to = (page: Page, step: string) => page.evaluate((step) => {
   const g = window.__game;
-  for (let i = 0; i < 40 && g.getState().objective.step !== step; i++) { g.completeObjectiveStep(); g.advance(0.1); }
+  for (let i = 0; i < 90 && g.getState().objective.step !== step; i++) { g.completeObjectiveStep(); g.advance(0.1); }
   g.advance(0.2); return g.getState();
 }, step);
 
@@ -115,7 +115,7 @@ test('no zombie, pickup or note of the city stands inside anything', async ({ pa
     const g = window.__game, left = new Map<string, any>(), here = (k: any) => `${k.type} ${(k.x - 290).toFixed(1)},${k.z.toFixed(1)}`;
     for (const k of g.getState().pickups) if (k.x > 262 && k.type !== 'card' && k.type !== 'handle') left.set(here(k), k);
     for (const step of ['drop', 'card', 'ward', 'valve', 'court']) {
-      for (let i = 0; i < 9 && g.getState().objective.step !== step; i++) { g.completeObjectiveStep(); g.advance(0.05); }
+      for (let i = 0; i < 90 && g.getState().objective.step !== step; i++) { g.completeObjectiveStep(); g.advance(0.05); }
       g.setGodMode(true); g.advance(0.2);
       for (const [name, k] of left) if (g.botWalkTo(k.x, k.z)) left.delete(name);
     }

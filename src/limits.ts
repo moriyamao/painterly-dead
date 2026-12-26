@@ -5,10 +5,10 @@ import { STEPS, type Item } from './story';
 
 /** What the story keeps shut until it gets there. A door says why when it is tried; nobody else can open it either. */
 const at = (id: string) => STEPS.findIndex((k) => k.id === id);
-const CLIMB = at('climb'), REFUGE = at('refuge'), BATTERY = at('battery'), RADIO = at('radio'), SIEGE = at('siege'), DOWN = at('down'), FUSE = at('fuse'), PANEL = at('gate');
+const CLIMB = at('climb'), REFUGE = at('refuge'), BATTERY = at('battery'), RADIO = at('plug'), SIEGE = at('siege'), DOWN = at('down'), FUSE = at('diesel'), PANEL = at('gate'), LOCK = at('lock'), HOLD = at('hold');
 
 /** From which step on a thing can be picked up. */
-const SINCE: Partial<Record<Item, number>> = { card: at('card'), handle: at('valve'), flatkey: BATTERY, battery: BATTERY, fuse: FUSE, flare: at('harbour') };
+const SINCE: Partial<Record<Item, number>> = { card: at('card'), handle: at('valve'), flatkey: BATTERY, battery: BATTERY, fuse: at('fuse'), flare: at('harbour'), cable: at('aerial'), pills: at('pills'), jerry: at('diesel'), gatekey: at('lock'), cartridge: at('cartridge'), dockkey: at('dockgate') };
 export const tooSoon = (g: Game, item: Item) => !g.waveMode && g.step < (SINCE[item] ?? 0);
 
 /** Why this door stays shut for now, or nothing. Whoever is already behind it can always get out. */
@@ -17,10 +17,14 @@ export function held(g: Game, d: Door): string {
   const s = g.step, p = g.player, name = d.name;
   if (name === 'front') {
     if (s < CLIMB || s >= SIEGE || !inCondo(p.x, p.z)) return '';
-    return s === CLIMB ? 'He went up the stairs, not outside.' : s === DOWN ? 'Not yet. We wait for Nena\'s bus in the lobby.' : 'Not yet. I\'m not done in here.';
+    return s === CLIMB ? 'He went up the stairs, not outside.' : s >= DOWN ? 'Not yet. We wait for Nena\'s bus in the lobby.' : 'Not yet. I\'m not done in here.';
   }
   if (name.startsWith('depot-')) {
-    if (floorAt(p.x, p.z) === DEPOT && p.z - OFFSET[DEPOT].z > 20) return '';
+    // Behind any of them: in the yard, in the rooms along the hall, in the offices. The side door of the control room is the one with rooms on both sides.
+    const x = p.x - OFFSET[DEPOT].x, z = p.z - OFFSET[DEPOT].z, here = floorAt(p.x, p.z) === DEPOT, office = here && (z > 34 || (z > 20 && x > 38));
+    if (name === 'depot-yard') return here && z < 4 ? '' : s < FUSE ? 'I should talk to Nena first.' : s >= HOLD ? 'Not now. The bus is about to leave.' : '';
+    if (name === 'depot-link') return office ? '' : s < LOCK ? 'The offices. I should get the front gate working first.' : s >= HOLD ? 'Not now. The bus is about to leave.' : '';
+    if (here && z > 20) return '';
     if (name === 'depot-control') return s < PANEL ? 'Not yet. I need a fuse first.' : '';
     return name !== 'depot-canteen' && s < FUSE ? 'I should talk to Nena first.' : '';
   }

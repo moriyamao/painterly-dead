@@ -5,7 +5,7 @@ import { P } from '../interiors/kit';
 import { damp, doorTrim, stain } from '../interiors/common';
 import { INK, IVORY, course, floorQuad, upper, uprights, type Shell } from '../condo/floor4-parts';
 import { DEPOT_AT } from './spots';
-import { HAZARD, ORANGE, PAPER, RUBBER, RUST, SKIRT, STEEL, STEEL_DARK, Wall, chair, clock } from './depot-parts';
+import { HAZARD, ORANGE, PAPER, RUBBER, RUST, SKIRT, STEEL, STEEL_DARK, Wall, chair, clock, sign } from './depot-parts';
 
 const Z0 = 20.1, Z1 = 33.9;
 const room = (x0: number, x1: number, door: number): Shell => ({ x0, x1, z0: Z0, z1: Z1, gaps: { S: [[door - 0.8, door + 0.8]] } });
@@ -150,9 +150,10 @@ export function furnishLockers(L: Level) {
 
 /** Control room. x 30.1..37.9. Slate and black under a low grey light; signature: three gate lamps as big as plates, seen from the door. */
 export function furnishControl(L: Level) {
-  const k = L.kit, r = room(30.1, 37.9, DEPOT_AT.doors.control), { n, s, w, e } = sides(L, r), SLATE = 0x46525e, PANEL = 0x59656e, CARPET = 0x4a3a42;
+  const k = L.kit, r = room(30.1, 37.9, DEPOT_AT.doors.control), side = DEPOT_AT.link[1], { n, s, w, e } = sides(L, r), SLATE = 0x46525e, PANEL = 0x59656e, CARPET = 0x4a3a42;
+  r.gaps!.E = [[side - 1, side + 1]];
   course(L, r, 0, 0.9, 0.022, 0x2f3840, 'planks'); course(L, r, 0, 0.12, 0.036, RUBBER); course(L, r, 0.9, 0.95, 0.03, STEEL, 'flat'); upper(L, r, 0.95, SLATE, 'fabric'); uprights(L, r, 1.2, 0.03, 0.96, 2.84, 0.016, 0x333c45); course(L, r, 2.84, 3, 0.05, RUBBER);
-  doorTrim(k, 'x', Z0, 1, 34, 1.6, STEEL);
+  doorTrim(k, 'x', Z0, 1, 34, 1.6, STEEL); doorTrim(k, 'z', 37.9, -1, side, 2, STEEL); sign(e, side, 2.52, 0.01, 1.3, 'OFFICES');
   floorQuad(L, 34, 27, 7.8, 13.8, 0x33292f, 'fabric', 0.004); for (let i = 0; i < 7; i++) for (let j = 0; j < 13; j++) floorQuad(L, 31 + i, 21 + j, 0.98, 0.98, (i + j) % 2 ? CARPET : 0x41343b, 'fabric', 0.008);
   floorQuad(L, 34, 33.1, 2.6, 1.5, HAZARD, 'grunge', 0.0105); floorQuad(L, 34, 33.1, 2.4, 1.3, 0x2f3134, 'grunge', 0.0125);
 

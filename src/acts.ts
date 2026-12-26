@@ -2,9 +2,9 @@ import type { Game } from './game';
 import type { PersonId } from './people';
 import { Person } from './people';
 import type { ZType } from './zombies';
-import { DEPOT, HARBOUR, floorAt } from './floors';
+import { DEPOT, HARBOUR, OFFSET, floorAt } from './floors';
 import { DEPOT_AT, HARBOUR_AT, type Spot } from './areas/spots';
-import { DEPOT_ZOMBIES } from './areas/depot';
+import { DEPOT_YARD_ZOMBIES, DEPOT_ZOMBIES } from './areas/depot';
 import { HARBOUR_CLIMBS, HARBOUR_WAVES, HARBOUR_ZOMBIES } from './areas/harbour';
 import type { Zombie } from './zombies';
 import { STEPS, up } from './story';
@@ -65,7 +65,7 @@ export class Acts {
       const H = HARBOUR_AT, jetty = n >= at('beacon');
       const spots: Record<string, Spot> = jetty ? { nurse: [21, -15], student: [25, -16], driver: [20.4, -28.4], cleaner: [25.6, -28.6], conductor: [23, -30] } : H.trio;
       for (const k of ['nurse', 'student', 'groundskeeper', 'driver', 'cleaner', 'conductor'] as const) {
-        if (k === 'groundskeeper' && jetty || k === 'conductor' && !benTold(this.g)) continue;
+        if (k === 'groundskeeper' && n > at('goodbye') || k === 'conductor' && !benTold(this.g)) continue;
         if (spots[k]) out.push([k, spots[k], FACE_NORTH]);
       }
     }
@@ -101,19 +101,22 @@ export class Acts {
     const fresh = !resumed && (id === 'depot' || id === 'harbour');
     if (resumed || fresh) this.setScene(id, fresh);
     this.holdT = this.pushes = this.waitT = this.turnedT = 0; this.grab = null; this.caught = false;
-    this.gateOn = n >= at('hold'); this.lit = n >= at('signal'); this.hulkDead = n >= at('ferry');
+    this.gateOn = n > at('gate'); this.lit = n >= at('signal'); this.hulkDead = n >= at('ferry');
     this.shutters = n >= at('leave') && n < at('harbour') ? 1 : 0;
     g.level.beacon!.visible = this.lit;
     if (g.boss && id !== 'hulk') g.boss = null;
-    if (resumed && this.scene === HARBOUR && n < at('goodbye')) this.follow(['nurse', 'student', 'groundskeeper']);
+    if (resumed && this.scene === HARBOUR && n < at('beacon') && id !== 'goodbye') this.follow(['nurse', 'student', 'groundskeeper']);
     switch (id) {
       case 'harbour': this.follow(['nurse', 'student', 'groundskeeper']); break;
-      case 'fuse': if (!resumed) for (const [type, x, z] of DEPOT_ZOMBIES) { const q = up(DEPOT, x, z); g.spawnZombie(type, q.x, q.z); } break;
+      case 'diesel': if (!resumed) for (const [type, x, z] of [...DEPOT_ZOMBIES, ...DEPOT_YARD_ZOMBIES]) { const q = up(DEPOT, x, z); g.spawnZombie(type, q.x, q.z); } break;
       case 'turned': this.benTurns(); break;
       case 'gate':
         g.say(resumed ? 'Put the fuse in the gate panel.' : benTold(g) ? 'Joy: "At least he told us, dear. Carlo would have been standing right next to him."' : 'Joy: "He only went to get Ben a chair. That\'s all he was doing."', 5);
         break;
-      case 'hold': this.guard(DEPOT_GUARD, DEPOT); g.audio.powerUp(); break;
+      case 'hold':
+        // The yard and the offices are shut from now on. Whoever is still out there stays there, and does not count towards the crowd in the hall.
+        for (const z of g.zombies) { const lx = z.x - OFFSET[DEPOT].x; if (floorAt(z.x, z.z) === DEPOT && (z.z < 4 || z.z > 34 || lx > 38)) z.removed = true; }
+        this.guard(DEPOT_GUARD, DEPOT); g.audio.powerUp(); break;
       case 'leave':
         for (const k of g.people) if (k.state === 'guard') k.stay();
         if (!resumed) g.say('Nena: "It\'s open! Everybody on the bus!"', 5);
@@ -156,7 +159,6 @@ export class Acts {
     if (resumed) return;
     for (const [id, x, z] of [['driver', 20.4, -28.4], ['cleaner', 25.6, -28.6], ['conductor', 23, -30]] as const) { const q = up(HARBOUR, x, z); this.person(id)?.walkTo(q.x, q.z, g); }
     this.follow(['nurse', 'student']);
-    g.say('Ines: "I can\'t... Okay. Okay. We have to go. The tower, come on."', 6);
   }
 
   /** Whenever he shows himself again, somebody has found a few more rounds. There is no end to him otherwise. */
@@ -184,7 +186,7 @@ export class Acts {
   update(dt: number) {
     const g = this.g, id = STEPS[g.step].id;
     if (at(id) < at('depot')) return;
-    this.moveParts(dt);
+    this.moveParts(dt); g.chores.tick(dt);
     if (id === 'turned') this.watchTurning(dt);
     else if (id === 'hold') this.stand(dt, HOLD.pushes, DEPOT);
     else if (id === 'signal') this.stand(dt, SIGNAL.pushes, HARBOUR);
@@ -318,8 +320,10 @@ export class Acts {
       this.surface(Math.floor(this.ferryT / 5));
     }
   }
-  /** The ferry is in and the player is at the rail. */
-  get aboard() { const g = this.g, to = up(HARBOUR, ...HARBOUR_AT.board); return this.ferryT > 9 && Math.hypot(g.player.x - to.x, g.player.z - to.z) < 1.9; }
+  /** The ferry has come in. */
+  get docked() { return this.ferryT > 9; }
+  /** It is tied up and the player is at the rail. */
+  get aboard() { const g = this.g, to = up(HARBOUR, ...HARBOUR_AT.board); return this.docked && g.chores.did.has('rope') && Math.hypot(g.player.x - to.x, g.player.z - to.z) < 1.9; }
 
   // ---- things to press E at -----------------------------------------------------------
   private use: Use = { x: 0, z: 0, prompt: '', run: () => {} };
@@ -332,7 +336,7 @@ export class Acts {
       u.x = q.x; u.z = q.z; u.prompt = prompt; u.run = run; return u;
     };
     if (id === 'gate') return set(DEPOT, DEPOT_AT.panel, 2.2, 'E   Put the fuse in', () => { this.gateOn = true; });
-    if (id === 'leave') return set(DEPOT, DEPOT_AT.board, 2.2, 'E   Get on the bus', () => { this.boarded = true; });
+    if (id === 'leave') return set(DEPOT, DEPOT_AT.board, 2.2, 'E   Get on the bus', () => { g.ride.start(); });
     if (id === 'beacon') return set(HARBOUR, HARBOUR_AT.beacon, 3.2, 'E   Fire the flare', () => {
       this.lit = true; g.level.beacon!.visible = true; g.audio.gunshot();
       const q = up(HARBOUR, ...HARBOUR_AT.beacon); g.vfx.sparkle(q.x, 4.5, q.z, 3, 0.8, 0.4);
@@ -352,7 +356,7 @@ export class Acts {
       case 'turned': drop(benTold(g) ? ['mechanic'] : ['mechanic', 'conductor']); this.turnedT = 200; break;
       case 'gate': this.gateOn = true; break;
       case 'hold': this.holdT = HOLD.end; break;
-      case 'leave': this.boarded = true; break;
+      case 'leave': g.ride.stop(); this.boarded = true; break;
       case 'harbour': g.items.add('flare'); break;
       case 'goodbye': drop(['groundskeeper']); break;
       case 'beacon': this.lit = true; g.level.beacon!.visible = true; break;

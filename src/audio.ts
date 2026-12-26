@@ -931,6 +931,8 @@ export class AudioSys {
   gush(x: number, z: number) { this.play('splash', x, z, { gain: 1.3, max: 40, clear: true }); this.play('splash', x, z, { gain: 1.5, max: 40, at: 0.7, rate: 0.8, clear: true }); }
   /** Water on fire. */
   hiss(x: number, z: number) { const g = this.spatial(x, z, 0.8, 50); if (g) this.placeholderBurst(1.4, 5200, 0.35, 'highpass', 0.6, g, 2400); }
+  /** Iron on iron, some way off. */
+  clink(x: number, z: number, at = 0) { const g = this.spatial(x, z, 0.9, 60); if (g) { this.placeholderTone(690, 640, 0.5, 0.2, 'triangle', g, at); this.placeholderTone(1730, 1690, 0.22, 0.09, 'sine', g, at); this.placeholderBurst(0.02, 2400, 0.2, 'bandpass', 2, g, undefined, at); } }
   chain(x: number, z: number) { this.play('chain', x, z, { gain: 0.6, max: 26, spare: 6 }); }
   slam(x: number, z: number) { this.play('slam', x, z, { gain: 1.2, max: 40, clear: true }); }
   /** The Super winds up a charge: his keys jump once over the roar. */
@@ -941,6 +943,9 @@ export class AudioSys {
   pound(x: number, z: number, gain = 0.95) { this.play('pound', x, z, { gain, max: 28 * Math.max(1, gain), clear: true }); }
   /** Somebody who should be dead breathes in. */
   gasp(x: number, z: number, gain = 1) { this.play('gasp', x, z, { gain, max: 14, spare: 2 }); }
+
+  /** The motor of the bus is the hum of the generator, near by and under load. */
+  motor(on: boolean) { const c = this.ctx; if (c) this.genGain.gain.setTargetAtTime(on ? 0.13 : 0.05, c.currentTime, on ? 0.4 : 1.2); }
 
   setPower(on: boolean) {
     const c = this.ctx; if (!c) return;

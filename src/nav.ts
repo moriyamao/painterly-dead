@@ -2,7 +2,11 @@ export interface Box { minX: number; maxX: number; minY: number; maxY: number; m
 export interface NavDoor { id: number; box: Box }
 export interface Pt { x: number; z: number }
 
-import { CORE, GROUNDS, OFFSET, TOP, floorAt } from './floors';
+import { CORE, DEPOT, GROUNDS, OFFSET, TOP, floorAt } from './floors';
+import { DEPOT_ROOMS } from './areas/spots';
+
+/** The depot is not one rectangle: between its wings there is nothing to stand on. */
+const ROOMS = Object.values(DEPOT_ROOMS), inside = (x: number, z: number) => ROOMS.some(([a, b, c, d]) => x >= a && x <= c && z >= b && z <= d);
 
 const N = 1060, H = 240;
 const ORIGIN = -40;            // the grid covers x in [-40, 490] and z in [-40, 80]; the upper storeys lie beyond x 90, the depot and the harbour beyond 150, the city beyond 290
@@ -25,6 +29,22 @@ export class NavGrid {
   private gen = 0;
   private heap: number[] = [];
 
+  /** Which piece of open ground each cell belongs to, doors counted as open. Worked out when first asked for after a build. */
+  private piece = new Int32Array(N * H);
+  private pieced = false;
+  private pieces() {
+    const { piece, blocked, stair } = this, todo: number[] = []; piece.fill(0); this.pieced = true;
+    for (let s = 0, n = 0; s < N * H; s++) {
+      if (blocked[s] || piece[s]) continue;
+      piece[s] = ++n; todo.push(s);
+      while (todo.length) {
+        const c = todo.pop()!, x = c % N, up = stair[c], go = (i: number) => { if (i >= 0 && i < N * H && !blocked[i] && !piece[i]) { piece[i] = n; todo.push(i); } };
+        if (x > 0) go(c - 1); if (x < N - 1) go(c + 1); go(c - N); go(c + N);
+        if (up) { const a = this.floorOf(c), b = a + up; go(c + up + ((OFFSET[b].z - OFFSET[a].z) * N + OFFSET[b].x - OFFSET[a].x) / CS); }
+      }
+    }
+  }
+
   /** Cells on a landing beside its middle line, by storey step: +1 west half (up), -1 east half (down). */
   private stair = new Int8Array(N * H);
 
@@ -33,7 +53,7 @@ export class NavGrid {
   center(i: number): Pt { return { x: ((i % N) + 0.5) * CS + ORIGIN, z: (Math.floor(i / N) + 0.5) * CS + ORIGIN }; }
 
   build(colliders: Box[], doors: NavDoor[]) {
-    this.blocked.fill(0);
+    this.blocked.fill(0); this.pieced = false;
     this.doorAt.fill(-1);
     // Visit the cells whose centre lies strictly inside a box grown by `pad`.
     const paint = (b: Box, pad: number, put: (i: number) => void) => {
@@ -45,7 +65,7 @@ export class NavGrid {
     // beyond the perimeter fence, and around the upper storeys
     for (let i = 0; i < N * H; i++) {
       const { x, z } = this.center(i), f = floorAt(x, z), o = OFFSET[f], lx = x - o.x, lz = z - o.z, q = GROUNDS[f];
-      if (q) { if (lx < q[0] || lx > q[1] || lz < q[2] || lz > q[3]) this.blocked[i] = 1; continue; }
+      if (q) { if (lx < q[0] || lx > q[1] || lz < q[2] || lz > q[3] || (f === DEPOT && !inside(lx, lz))) this.blocked[i] = 1; continue; }
       if (o.x ? lx < 2 || lx > 38 || lz < (lx > 26 ? 4 : 8) || lz > 34 : x < WORLD_MIN || x > WORLD_MAX || z < WORLD_MIN || z > WORLD_MAX) this.blocked[i] = 1;
     }
     this.stair.fill(0);
@@ -116,6 +136,8 @@ export class NavGrid {
   findPath(sx: number, sz: number, tx: number, tz: number, doorCost: (id: number) => number, out: Pt[] = [], pool: Pt[] = []): Pt[] | null {
     const start = this.nearestFree(sx, sz), goal = this.nearestFree(tx, tz);
     if (start < 0 || goal < 0) return null;
+    if (!this.pieced) this.pieces();
+    if (this.piece[start] !== this.piece[goal]) return null;   // nothing joins them, so there is no need to search every cell to find that out
     const gen = ++this.gen;
     const { g, f, came, mark, closed, blocked, doorAt, stair } = this;
     this.heap.length = 0;

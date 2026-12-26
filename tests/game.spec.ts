@@ -219,7 +219,7 @@ test('zombies route around a barricade when another way exists', async ({ page }
       return [...new Set(path.map((p: G) => nav.doorAtPos(p.x, p.z)).filter((id: number) => id >= 0))];
     };
     const g = window.__game;
-    return { near: doors(2), barricaded: doors(25), links: g.getState().doors.filter((d: G) => /link/.test(d.name)).length };
+    return { near: doors(2), barricaded: doors(25), links: g.getState().doors.filter((d: G) => /link/.test(d.name) && d.name !== 'depot-link').length };
   });
   expect(r.near).toEqual([0]);           // the straight way through the near door
   expect(r.barricaded).toEqual([1]);     // the long way once that door is boarded up
@@ -311,7 +311,7 @@ test('scripted bot delivers 3 fuel cans, the boss spawns, killing it wins', asyn
   expect(boss.hp).toBe(600);
   expect(boss.x).toBeGreaterThan(26);   // in the stairwell lobby
   expect(boss.z).toBeLessThan(18);
-  const s2 = await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 40 && g.getState().objective.step !== 'done'; i++) { g.completeObjectiveStep(); g.advance(0.1); } g.advance(3); return g.getState(); });
+  const s2 = await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 90 && g.getState().objective.step !== 'done'; i++) { g.completeObjectiveStep(); g.advance(0.1); } g.advance(3); return g.getState(); });
   expect(s2.objective.bossDead).toBe(true);
   expect(s2.phase).toBe('won');
   await expect(page.locator('#win')).toBeVisible();

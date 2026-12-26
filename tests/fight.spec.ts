@@ -36,7 +36,7 @@ test('no last blow at The Super, and nobody shoots with nothing to shoot at', as
   const errors = await boot(page);
   const r = await page.evaluate(async () => {
     const { Game } = await import('/src/game.ts' as any), inner = new Game(false, 'normal'); inner.phase = 'playing'; inner.setGodMode(true); const g = inner, out: any = {};
-    for (let i = 0; i < 40 && g.getState().objective.step !== 'siege'; i++) { g.completeObjectiveStep(); g.advance(0.1); }
+    for (let i = 0; i < 90 && g.getState().objective.step !== 'siege'; i++) { g.completeObjectiveStep(); g.advance(0.1); }
     g.zombies.length = 0; g.advance(1);
     out.idle = inner.people.map((k: any) => k.foe);
     const o = inner.people.find((k: any) => k.id === 'groundskeeper'), b = inner.spawnZombie('boss', o.x + 1.8, o.z); b.hp = 60;
@@ -88,7 +88,7 @@ test('they keep moving in the lobby, and stay in it', async ({ page }) => {
   const errors = await boot(page);
   const r = await page.evaluate(() => {
     const g = window.__game as any;
-    for (let i = 0; i < 40 && g.getState().objective.step !== 'siege'; i++) { g.completeObjectiveStep(); g.advance(0.1); }
+    for (let i = 0; i < 90 && g.getState().objective.step !== 'siege'; i++) { g.completeObjectiveStep(); g.advance(0.1); }
     g.teleportPlayer(31, 0, 11);
     const walked: any = {}, last: any = {}; let outside = 0;
     for (let t = 0; t < 40; t += 0.25) {

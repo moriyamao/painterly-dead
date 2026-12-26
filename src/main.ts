@@ -91,6 +91,8 @@ if (testMode || reviewMode) painter.adaptive = false;
   giveItem: (name: string) => game.giveItem(name),
   completeObjectiveStep: () => game.completeObjectiveStep(),
   killAllZombies: () => game.killAllZombies(),
+  /** Is the ferry's rope round its post? */
+  tied: () => game.chores.tied,
   // extras used by the scripted tests
   scene: (name: string) => game.cinema.play(name),
   /** Who is in the scene that is on, and how far each is from the bodywork of the car in it. */
@@ -104,6 +106,9 @@ if (testMode || reviewMode) painter.adaptive = false;
   /** How somebody is held just now: a person by name, a zombie by number. */
   acting: (who: string | number) => typeof who === 'number' ? game.zombies.find((z) => z.id === who)?.stance : game.people.find((k) => k.id === who)?.acting,
   skipScene: () => game.cinema.skip(),
+  /** Get on the bus and really ride it. `rideBreak` gets the better of the thing on the roof once, as one good hit would. */
+  ride: () => game.ride.start(),
+  rideBreak: () => game.ride.beat(),
   start: () => game.start(),
   /** From the helicopter, without the opening. */
   city: () => game.city.begin(),
