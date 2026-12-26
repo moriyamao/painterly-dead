@@ -128,6 +128,7 @@ export class Moves {
   }
   throwBottle(): boolean {
     const { g } = this, p = g.player;
+    if (g.ride.on) { g.say('You can\'t throw fire in here. Everybody would burn.', 2.5); return false; }
     if (!this.ready || this.grip) return false;
     if (p.bottles <= 0) { g.say('No fire bottles.', 1.5); return false; }
     p.reloadT = 0; p.throwingGrenade = false;
@@ -137,6 +138,7 @@ export class Moves {
   }
   grenade(): boolean {
     const { g } = this, p = g.player;
+    if (g.ride.on) { if (p.soldier) g.say('You can\'t throw a grenade in here. It would kill everybody on the bus.', 2.5); return false; }
     if (!p.soldier || !this.ready || this.grip || g.bag || g.cinema.on || g.acts.card) return false;
     if (p.grenades <= 0) { g.say('No grenades.', 1.5); return false; }
     p.reloadT = 0; p.throwingGrenade = true;
@@ -217,7 +219,9 @@ export class Moves {
   }
 
   private landKick() {
-    const { g } = this, p = g.player, hit = this.fan(KICK.reach, KICK.cos);
+    const { g } = this, p = g.player;
+    if (g.ride.on) { if (g.ride.swing(KICK.reach, KICK.cos, true)) { g.audio.kickLand(); p.shake = Math.min(1.2, p.shake + 0.4); } return; }
+    const hit = this.fan(KICK.reach, KICK.cos);
     for (const { z, dx, dz } of hit) {
       g.vfx.blood(z.x - dx * 0.25, heightAt(z.x, z.z) + 0.95 * z.scale * z.lift, z.z - dz * 0.25, dx, dz, 0.2);
       g.hurtZombie(z, KICK.damage * p.damageScale, false, 'kick');
@@ -249,7 +253,9 @@ export class Moves {
 
   /** The axe comes down on the two nearest. */
   chop() {
-    const { g } = this, p = g.player, hit = this.fan(AXE.reach, 0.6).slice(0, AXE.targets);
+    const { g } = this, p = g.player;
+    if (g.ride.on) { if (g.ride.swing(AXE.reach, 0.6)) { g.audio.axeHit(); p.shake = Math.min(1.2, p.shake + 0.5); } return; }
+    const hit = this.fan(AXE.reach, 0.6).slice(0, AXE.targets);
     if (!hit.length) return;
     for (const { z, dx, dz } of hit) {
       g.vfx.blood(z.x - dx * 0.25, heightAt(z.x, z.z) + 1.4 * z.scale * z.lift, z.z - dz * 0.25, dx * 0.7, dz * 0.7, 1.6);

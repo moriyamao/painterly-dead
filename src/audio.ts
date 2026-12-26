@@ -942,6 +942,9 @@ export class AudioSys {
   /** Somebody who should be dead breathes in. */
   gasp(x: number, z: number, gain = 1) { this.play('gasp', x, z, { gain, max: 14, spare: 2 }); }
 
+  /** The motor of the bus is the hum of the generator, near by and under load. */
+  motor(on: boolean) { const c = this.ctx; if (c) this.genGain.gain.setTargetAtTime(on ? 0.13 : 0.05, c.currentTime, on ? 0.4 : 1.2); }
+
   setPower(on: boolean) {
     const c = this.ctx; if (!c) return;
     this.genGain.gain.setTargetAtTime(on ? 0.05 : 0, c.currentTime, 0.8);

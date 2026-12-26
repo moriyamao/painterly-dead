@@ -336,7 +336,7 @@ export class Acts {
       u.x = q.x; u.z = q.z; u.prompt = prompt; u.run = run; return u;
     };
     if (id === 'gate') return set(DEPOT, DEPOT_AT.panel, 2.2, 'E   Put the fuse in', () => { this.gateOn = true; });
-    if (id === 'leave') return set(DEPOT, DEPOT_AT.board, 2.2, 'E   Get on the bus', () => { this.boarded = true; });
+    if (id === 'leave') return set(DEPOT, DEPOT_AT.board, 2.2, 'E   Get on the bus', () => { g.ride.start(); });
     if (id === 'beacon') return set(HARBOUR, HARBOUR_AT.beacon, 3.2, 'E   Fire the flare', () => {
       this.lit = true; g.level.beacon!.visible = true; g.audio.gunshot();
       const q = up(HARBOUR, ...HARBOUR_AT.beacon); g.vfx.sparkle(q.x, 4.5, q.z, 3, 0.8, 0.4);
@@ -356,7 +356,7 @@ export class Acts {
       case 'turned': drop(benTold(g) ? ['mechanic'] : ['mechanic', 'conductor']); this.turnedT = 200; break;
       case 'gate': this.gateOn = true; break;
       case 'hold': this.holdT = HOLD.end; break;
-      case 'leave': this.boarded = true; break;
+      case 'leave': g.ride.stop(); this.boarded = true; break;
       case 'harbour': g.items.add('flare'); break;
       case 'goodbye': drop(['groundskeeper']); break;
       case 'beacon': this.lit = true; g.level.beacon!.visible = true; break;

@@ -141,6 +141,14 @@ Three optional flats. No furniture was moved and nothing solid was added; coordi
 - The yard and the offices are drawn only when they can be seen (`Level.showWings`), and they borrow the lamps of rooms that cannot (`WING_LAMPS` in `areas/depot.ts`). Add no lights of their own.
 - Both ways out are shut while the bus is being defended, so the fight stays in the hall.
 
+## The bus on the way to the harbour (`ride-bus.ts`, map patch at x 129)
+
+- **Cabin** x 0..9.6, z 0..3.6, nose to +x, door on the +z side. The aisle between the seats (z 0.8..2.8) stays clear from end to end; it is all the room there is to get out of the way.
+- **Seats**, 0.9 m each: at x 1.1, 2.3 and 6.5 on both sides, and the driver's at 8.75. Taken: Mr. Okafor and Ines (driver's side, rear), Theo (driver's side, front), Joy and, if he is alive, Carlo (door side, rear). The other seats stay empty.
+- **Solid**: seats, wheel arches at x 4.05, four poles, the parts box at 3.14, the ticket machine at 7.62, the half wall behind the driver, the dashboard. The door is shut and bolted.
+- **What moves**: straps, the driver's side rail in two halves, the vent lid at 3.8..5.2 by 1.2..2.4, the bell and its cut wire, the wheel. The middle windows and the back window crack; the middle ones break.
+- **The street** is five pieces of 24 m that slide past and are used again. Nothing out there is solid. What is on the roof is `monsters/bellpull.ts`, and `ride.ts` runs it.
+
 ## The harbour (`areas/harbour*.ts`, map patch at x 200)
 
 - **Road end and container yard** z 7..36: parked cars, two rows of containers with four routes north, yard crane.

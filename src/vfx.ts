@@ -271,10 +271,11 @@ export class Vfx {
   }
 
   /** Dust shaken loose (boss slamming into a wall, a door crashing in). */
-  dust(x: number, y: number, z: number, n = 14) {
+  /** `k` is how big: less than 1 for a pinch of it, indoors. */
+  dust(x: number, y: number, z: number, n = 14, k = 1) {
     for (let i = 0; i < n; i++) {
       const v = rnd(0.14, 0.24);
-      this.spawn(x + rnd(-0.6, 0.6), y + rnd(-0.3, 1), z + rnd(-0.6, 0.6), rnd(-0.8, 0.8), rnd(-0.2, 0.6), rnd(-0.8, 0.8), rnd(0.8, 1.6), rnd(0.08, 0.18), v, v * 0.9, v * 0.78, FX.dust);
+      this.spawn(x + rnd(-0.6, 0.6) * k, y + rnd(-0.3, 1) * k, z + rnd(-0.6, 0.6) * k, rnd(-0.8, 0.8) * k, rnd(-0.2, 0.6) * k, rnd(-0.8, 0.8) * k, rnd(0.8, 1.6), rnd(0.08, 0.18) * k, v, v * 0.9, v * 0.78, FX.dust);
     }
   }
 
