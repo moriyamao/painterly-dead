@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Box } from '../nav';
 import type { Level } from '../level';
-import { Shade } from '../areas/build';
+import { Shade, carBody, streetLamp } from '../areas/build';
 import { Kit } from '../interiors/kit';
 import { boxGeo, mat, signMaterial } from '../materials';
 import { glowMat } from '../vfx';
@@ -22,6 +22,9 @@ const PAINT: Record<string, [number, number, number]> = {
 const HALL: [number, number, number] = [0x476055, 0x98927a, 0x686c60];
 const LINES: Record<string, number> = { N: 0x8a7a34, J: 0x3f6a7a, K: 0x7a4038, S: 0x8a7a34 };
 const NAMES: Record<string, string> = { A: 'Receiving', B: 'Admissions', C: 'Security', Q: 'Waiting room', D: 'West ward', E: 'Nurses', F: 'East ward', G: 'Linen room', H: 'Staff room', M: 'Treatment room', I: 'Ambulance bay' };
+
+/** Where the painted city stands round the building. */
+const OUT = { x0: OX - 0.2, x1: OX + 40.2, z0: OZ - 14, z1: OZ + 46 };
 
 type Gap = [from: number, to: number, y0: number, y1: number];
 
@@ -44,6 +47,8 @@ export class Hospital {
   private pool: { light: THREE.PointLight; lamp: Lamp | null }[] = []; private tubes: THREE.InstancedMesh; private leds: THREE.InstancedMesh; private leaves: THREE.InstancedMesh[] = []; private leafDirty = true;
   private views: [THREE.CanvasTexture, THREE.CanvasTexture] = [street(false), street(true)]; private outside: THREE.MeshBasicMaterial;
   sky = new THREE.HemisphereLight(0x4a5566, 0x1a1712, 0.5);
+  /** The light that comes from nowhere, indoors. In the yard and the street there is more of it. */
+  private dusk = 0.5;
   private col = new THREE.Color(); private m4 = new THREE.Matrix4(); private time = 0;
 
   constructor(scene: THREE.Scene) {
@@ -68,13 +73,12 @@ export class Hospital {
       box(x0, x1, -0.04, 0, z0, z1, floor, 'tiles'); box(x0, x1, HIGH, HIGH + 0.04, z0, z1, 0x7d7c6e, 'tiles');
       for (const [axis, c, a, b, into] of [['x', z0, x0, x1, 1], ['x', z1, x0, x1, -1], ['z', x0, z0, z1, 1], ['z', x1, z0, z1, -1]] as const) {
         // Halls run into one another: nothing to paint where there is no wall.
-        if (!WALLS.some((w) => w.axis === axis && Math.abs(w.at - c) < 0.05 && w.from < (a + b) / 2 && w.to > (a + b) / 2) && hall) { this.skin(axis, c, a, b, into, low, high, gaps, parts, box, true); continue; }
-        this.skin(axis, c, a, b, into, low, high, gaps, parts, box, false);
+        this.skin(axis, c, a, b, into, low, high, gaps, parts, box, hall);
       }
       const line = LINES[r.id]; if (line) { box(x0, x1, 0.001, 0.006, z0 + 0.62, z0 + 0.7, line, 'grunge'); }
     }
     for (const p of PIECES) furnish(L, p);
-    this.frames(k); this.posts(g); this.outside = this.view(g);
+    this.frames(k); this.posts(g); this.outside = this.view(g); this.yards(L, g);
     L.shade.finish(g); k.finish();
     scene.add(g, this.sky);
 
@@ -116,16 +120,51 @@ export class Hospital {
     const plate = new THREE.PlaneGeometry(1.5, 0.27), signs = new Map<string, THREE.Material>();
     for (const d of DOORS) {
       const n = NAMES[d.id[0]]; if (!n || d.id === 'front' || d.id === 'out') continue; let m = signs.get(n); if (!m) signs.set(n, m = signMaterial(n, 0.12));
-      const north = d.id[1] === 'N', q = new THREE.Mesh(plate, m); q.position.set(d.x, 2.6, d.z + (north ? -0.125 : 0.125)); if (north) q.rotation.y = Math.PI; g.add(q);
+      const north = d.id[1] === 'N', q = new THREE.Mesh(plate, m); q.position.set(d.x, 2.74, d.z + (north ? -0.125 : 0.125)); if (north) q.rotation.y = Math.PI; g.add(q);
     }
   }
+  /** Four painted walls round the whole block. The side ones stand close to their windows, so they are painted at half the size. */
   private view(g: THREE.Group) {
-    const m = glowMat(0xffffff, { map: this.views[0], side: THREE.DoubleSide }), all: [string, number, number, number, 'x' | 'z'][] = PANES.filter((p) => p.view !== 'internal').map((p) => [p.view, p.x, p.z, p.width, p.axis]);
-    for (const [view, x, z, w, axis] of all) {
-      const span = w + 5, geo = new THREE.PlaneGeometry(span, 4.2), uv = geo.attributes.uv, u0 = ((x * 7 + z * 3) % 10) / 10; for (let i = 0; i < 4; i++) uv.setX(i, u0 + uv.getX(i) * span / 14);
-      const q = new THREE.Mesh(geo, m), o = view === 'north' || view === 'west' ? -2.2 : 2.2; q.position.set(axis === 'x' ? x : x + o, 1.9, axis === 'x' ? z + o : z); if (axis === 'z') q.rotation.y = Math.PI / 2; g.add(q);
+    const m = glowMat(0xffffff, { map: this.views[0], side: THREE.DoubleSide }), H = 11;
+    for (const [axis, c, a, b, tile] of [['x', OUT.z0, OUT.x0, OUT.x1, 28], ['x', OUT.z1, OUT.x0, OUT.x1, 28], ['z', OUT.x0, OUT.z0, OUT.z1, 14], ['z', OUT.x1, OUT.z0, OUT.z1, 14]] as const) {
+      const geo = new THREE.PlaneGeometry(b - a, H), uv = geo.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) * (b - a) / tile, uv.getY(i) * H / (tile * 0.3125));
+      const q = new THREE.Mesh(geo, m), u = (a + b) / 2; q.position.set(axis === 'x' ? u : c, H / 2 - 0.1, axis === 'x' ? c : u); if (axis === 'z') q.rotation.y = Math.PI / 2; g.add(q);
     }
     return m;
+  }
+  /** 26th Street before the front door and the loading yard behind the back one. Nobody plays there, but two scenes look out, or back in. */
+  private yards(L: Level, g: THREE.Group) {
+    const k = L.kit, X = (x: number) => x + OX, Z = (z: number) => z + OZ, { x0, x1, z0, z1 } = OUT, mx = (x0 + x1) / 2, w = x1 - x0;
+    const strip = (za: number, zb: number, y: number, c: number, f: 'tiles' | 'grunge' = 'grunge') => k.box(mx, y - 0.1, Z((za + zb) / 2), w, 0.1, zb - za, c, f);
+    const wall = (za: number, zb: number, h: number) => this.colliders.push({ minX: x0, maxX: x1, minY: 0, maxY: h, minZ: Z(za), maxZ: Z(zb) });
+    const sign = (text: string, x: number, y: number, z: number, wide: number, north: boolean) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(wide, wide / 5.55), signMaterial(text, 0.3)); q.position.set(X(x), y, Z(z)); if (north) q.rotation.y = Math.PI; g.add(q); };
+    // The narrow ground beside the building, under the side windows.
+    for (const s of [0, 1]) k.box(s ? (X(38.1) + x1) / 2 : (x0 + X(1.9)) / 2, -0.1, Z(18), 2.2, 0.1, 36.4, 0x3c3f3e, 'grunge');
+
+    // ---- the street: pavement, kerb, two lanes, the far pavement and a low planted wall
+    strip(-3.2, -0.1, 0, 0x6a6d68, 'tiles'); strip(-3.4, -3.2, 0.01, 0x7a7b72); strip(-10.4, -3.4, -0.1, 0x2b2e31); strip(-10.6, -10.4, 0.01, 0x7a7b72); strip(-14.2, -10.6, 0, 0x5c5f58, 'tiles');
+    for (let i = 0; i < 9; i++) k.box(X(1.6 + i * 4.6), -0.1, Z(-6.9), 2.4, 0.012, 0.14, 0x9c9880, 'grunge'); for (let i = 0; i < 6; i++) k.box(X(18.1 + i * 0.76), -0.1, Z(-6.9), 0.42, 0.014, 5.6, 0x9c9880, 'grunge');
+    k.box(mx, 0, Z(-12.9), w, 1.3, 0.3, 0x5a584e, 'stone'); k.box(mx, 1.3, Z(-12.9), w, 0.08, 0.42, 0x77756a, 'grunge'); for (let i = 0; i < 20; i++) k.soft(X(0.9 + i * 2.01), 1.36, Z(-12.95), 2.06, 0.62 + (i * 7 % 4) * 0.05, 0.5, [0x3d5440, 0x465a3e, 0x384e40][i % 3], 'fabric', 0.05);
+    carBody(k, X(13.4), Z(-9.2), 0, 0xb8b2a0, 'taxi', 'shut', 3); carBody(k, X(26.6), Z(-9.2), 0, 0x3c4650, 'sedan', 'shut', 2); carBody(k, X(7.4), Z(-4.6), Math.PI, 0x5c3a34, 'sedan', 'shut', 4); carBody(k, X(31.8), Z(-4.6), Math.PI, 0x8d8f88, 'van', 'shut', 5);
+    for (const [x, z] of [[13.4, -9.2], [26.6, -9.2], [7.4, -4.6], [31.8, -4.6]]) L.shade.under(X(x), Z(z), 4.5, 1.9, 0.6, 0.3, 0, -0.07);
+    for (const x of [11, 29]) { streetLamp(k, X(x), Z(-11.4), 0, 1.4, 5.6); k.box(X(x), 5.68, Z(-10), 0.2, 0.05, 0.56, 0xffd9a0, 'glow'); }
+    for (const x of [18.2, 21.8]) { k.box(X(x), 0, Z(-2.7), 0.16, 0.95, 0.16, 0x4a4f4d, 'grunge'); k.box(X(x), 0.74, Z(-2.7), 0.175, 0.1, 0.175, 0xa8882f, 'grunge'); }
+    sign('26th Street, Bonifacio Global City', 20, 0.8, -12.735, 3.4, false); wall(-13.1, -12.7, 3);
+
+    // ---- the yard: concrete, a gate shut across it, bins along the wall, a van that got no closer
+    strip(36.1, 46.2, 0, 0x5d6063); k.box(mx, 0, Z(44.6), w, 1.25, 0.24, 0x5f5c50, 'peeling'); k.box(mx, 1.25, Z(44.6), w, 0.07, 0.34, 0x77756a, 'grunge');
+    for (let i = 0; i < 27; i++) if (Math.abs(i - 18.5) > 2) k.box(X(0.4 + i * 1.5), 1.3, Z(44.6), 0.05, 1.2, 0.05, 0x3a3f3e); for (const y of [1.7, 2.4]) k.box(mx, y, Z(44.6), w, 0.035, 0.035, 0x3a3f3e);
+    for (const x of [25.4, 30.9]) k.box(X(x), 0, Z(44.5), 0.44, 2.7, 0.44, 0x6b685a, 'stone'); k.box(X(28.15), 0.08, Z(44.42), 5.06, 2.2, 0.08, 0x46504c, 'planks'); for (const y of [0.3, 1.9]) k.box(X(28.15), y, Z(44.35), 5.06, 0.12, 0.06, 0x343b39, 'grunge');
+    for (let i = 0; i < 7; i++) k.box(X(26.5 + i * 0.5), 0, Z(37.5), 0.16, 0.012, 2.2, 0x96803a, 'grunge', { ry: 0.6 }); for (const x of [26, 30]) { k.box(X(x), 0, Z(38.9), 0.18, 0.95, 0.18, 0x8a7430, 'grunge'); k.box(X(x), 0.6, Z(38.9), 0.19, 0.14, 0.19, 0x1d1f20); }
+    carBody(k, X(19.6), Z(41.6), 0, 0x9a978a, 'van', 'shut', 1); L.shade.under(X(19.6), Z(41.6), 4.6, 2, 0.6, 0.3);
+    for (const [x, c] of [[16.9, 0x3f5a48], [18.7, 0x4a4f55], [20.5, 0x3f5a48]]) { k.box(X(x), 0.14, Z(36.75), 1.6, 0.96, 0.95, c, 'grunge'); k.box(X(x), 1.1, Z(36.72), 1.68, 0.08, 1.05, 0x23272a, 'grunge'); for (const u of [-0.65, 0.65]) k.box(X(x + u), 0, Z(36.75), 0.1, 0.14, 0.8, 0x141516); L.shade.under(X(x), Z(36.75), 1.6, 0.95, 0.3, 0.4); }
+    // The outside of the building, as high as anybody looking back can see.
+    const lamp = new THREE.Color(0xffd9a0), face = (a: number, b: number, lo: number, hi: number) => { for (const [p, q, c] of [[lo, Math.min(hi, 0.9), 0x7d8078], [Math.max(lo, 0.9), hi, 0xb9b39e]] as const) if (q > p) { const n = Math.max(1, Math.round((b - a) / 0.8)), w = (b - a) / n; for (let i = 0; i < n; i++) { const x = a + (i + 0.5) * w; k.box(X(x), p, Z(36.115), w, q - p, 0.03, this.col.set(c).lerp(lamp, 0.75 * Math.exp(-(((x - 28) / 3.2) ** 2))).getHex(), 'grunge'); } } };
+    for (const [a, b] of [[1.9, 5], [11, 26.3], [29.7, 30.5], [35.5, 38.1]]) face(a, b, 0, HIGH); for (const [a, b] of [[5, 11], [30.5, 35.5]]) { face(a, b, 0, 0.92); face(a, b, 2.18, HIGH); } face(26.3, 29.7, DOOR + 0.02, HIGH);
+    k.box(X(20), HIGH, Z(36), 36.2, 4.2, 0.2, 0xa39d8a, 'grunge'); k.box(X(20), HIGH + 0.02, Z(36.12), 36.2, 0.26, 0.1, 0x5f5c50, 'grunge'); for (let i = 0; i < 8; i++) { k.box(X(4.4 + i * 4.5), 4.5, Z(36.11), 1.9, 1.5, 0.04, i === 5 ? 0x6d6040 : 0x141b20); k.box(X(4.4 + i * 4.5), 4.4, Z(36.14), 2.1, 0.1, 0.12, 0x5f5c50, 'grunge'); k.box(X(4.4 + i * 4.5), 4.5, Z(36.14), 0.06, 1.5, 0.04, 0x3d4643); }
+    k.box(X(28), 2.98, Z(36.9), 4.6, 0.12, 1.6, 0x4c5552, 'grunge'); for (const x of [25.9, 30.1]) k.box(X(x), 2.78, Z(36.85), 0.08, 0.2, 1.4, 0x3d4643, 'grunge'); k.box(X(28), 2.92, Z(37.2), 1.2, 0.06, 0.2, 0xd8b078, 'glow');
+    sign('Loading only. Keep the door clear', 28, 2.6, 36.145, 1.9, false); sign('Ambulances, 26th Street', 28.15, 1.2, 44.3, 2.6, true); wall(44.4, 44.8, 3);
+    for (const x of [x0, x1 - 0.2]) this.colliders.push({ minX: x, maxX: x + 0.2, minY: 0, maxY: 3, minZ: z0, maxZ: z1 });
   }
   setDay(k: 0 | 1 | 2) { this.outside.map = this.views[k ? 1 : 0]; this.outside.color.setScalar(k === 1 ? 0.62 : k === 2 ? 0.45 : 0.6); }
 
@@ -139,11 +178,13 @@ export class Hospital {
     DOORS.forEach((d, n) => { const w = d.width / 2; this.doors.push({ ...d, n, open: false, openAmt: 0, barricaded: false, lock: '', room: d.id[0], speed: 2.2, box: d.axis === 'x' ? { minX: d.x - w, maxX: d.x + w, minY: 0, maxY: DOOR, minZ: d.z - 0.06, maxZ: d.z + 0.06 } : { minX: d.x - 0.06, maxX: d.x + 0.06, minY: 0, maxY: DOOR, minZ: d.z - w, maxZ: d.z + w } }); this.leds.setMatrixAt(n, this.m4.makeTranslation(d.x, DOOR + 0.13, d.z)); });
   }
   door(id: string) { return this.doors.find((d) => d.id === id)!; }
+  /** 0: a leaf to each side. 1 or -1: both to that side, one behind the other, because there is glass in the wall on the other. */
+  private way = DOORS.map((d) => { const side = (s: number) => PANES.some((p) => p.axis === d.axis && Math.abs(p.z - d.z) < 0.05 && (p.x - d.x) * s > 0 && Math.abs(p.x - d.x) - p.width / 2 < d.width); return side(-1) ? 1 : side(1) ? -1 : 0; });
   private settle() {
     const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), half = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI), one = new THREE.Quaternion();
     this.doors.forEach((d, n) => {
-      const w = d.width / 2, off = d.openAmt * (w - 0.1);
-      for (const side of [0, 1]) { p.set(side ? d.x + w + off : d.x - w - off, 0, d.z + (d.openAmt > 0.02 ? 0 : 0)); q.copy(side ? half : one); s.set(w, 1, 1); this.m4.compose(p, q, s); for (const o of this.leaves) o.setMatrixAt(n * 2 + side, this.m4); }
+      const w = d.width / 2, off = d.openAmt * (w - 0.1), way = this.way[n], far = d.openAmt * (d.width - 0.1), go = way > 0 ? [far, off] : way < 0 ? [-off, -far] : [-off, off];
+      for (const side of [0, 1]) { p.set(d.x + (side ? w : -w) + go[side], 0, d.z + (way && d.openAmt > 0.02 ? (side ? 0.024 : -0.024) : 0)); q.copy(side ? half : one); s.set(w, 1, 1); this.m4.compose(p, q, s); for (const o of this.leaves) o.setMatrixAt(n * 2 + side, this.m4); }
       this.leds.setColorAt(n, this.col.set(d.lock === '' ? 0x1c3a28 : d.lock === 'bolt' ? 0x7a5a12 : 0x8a1810).multiplyScalar(d.lock === '' ? 1 : 1.6));
     });
     for (const o of this.leaves) o.instanceMatrix.needsUpdate = true; this.leds.instanceColor!.needsUpdate = true; this.leafDirty = false;
@@ -157,11 +198,11 @@ export class Hospital {
       const hall = HALLS.has(l.room), keep = how === 'all' ? 1 : how === 'night' ? (l.room === 'E' || l.room === 'H' ? 0.8 : hall ? (i % 3 === 0 ? 0.55 : 0) : l.room === 'F' || l.room === 'B' ? 0.45 : 0) : how === 'day' ? (l.room === 'E' || l.room === 'H' || l.room === 'B' ? 0.7 : hall ? (i % 2 ? 0.5 : 0) : l.room === 'F' ? 0.55 : i % 4 === 0 ? 0.4 : 0) : l.room === 'H' ? 0.7 : i % 5 === 0 ? 0.4 : 0;
       l.on = keep; l.red = how !== 'all' && hall && keep > 0 && i % 2 === 0; l.flicker = keep > 0 && how !== 'all' && (i * 7) % 5 === 0 ? 1 : 0;
     });
-    this.sky.intensity = how === 'all' ? 0.62 : how === 'night' ? 0.24 : how === 'day' ? 0.4 : 0.26; this.sky.color.set(how === 'day' ? 0x6a7276 : how === 'all' ? 0x5b5f62 : 0x3d4a60);
+    this.dusk = how === 'all' ? 0.62 : how === 'night' ? 0.24 : how === 'day' ? 0.4 : 0.26; this.sky.color.set(how === 'day' ? 0x6a7276 : how === 'all' ? 0x5b5f62 : 0x3d4a60);
   }
 
   update(dt: number, px: number, pz: number, calm = false) {
-    this.time += dt;
+    this.time += dt; this.sky.intensity = px > OUT.x0 && px < OUT.x1 && (pz > OZ + 36.1 && pz < OUT.z1 || pz < OZ - 0.1 && pz > OUT.z0) ? Math.max(2.4, this.dusk) : this.dusk;
     for (const d of this.doors) { const to = d.open ? 1 : 0; if (d.openAmt !== to) { d.openAmt = to > d.openAmt ? Math.min(1, d.openAmt + dt * d.speed) : Math.max(0, d.openAmt - dt * d.speed); this.leafDirty = true; } }
     if (this.leafDirty) this.settle();
     this.lamps.forEach((l, i) => {
