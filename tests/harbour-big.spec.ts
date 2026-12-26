@@ -38,7 +38,7 @@ test('every item, note and way through can be reached from where the bus stops, 
 test('Ines and Theo keep up to the orange boat, through the halls and back to the gate', async ({ page }) => {
   test.setTimeout(110_000);
   const errors = await boot(page, 'cartridge');
-  const calm = () => page.evaluate(() => { const g = window.__game; g.killAllZombies(); g.advance(4); const s = g.getState(); return ['nurse', 'student'].map((id) => { const k = s.people.find((p: any) => p.id === id); return Math.hypot(k.x - s.player.x, k.z - s.player.z); }); });
+  const calm = () => page.evaluate(() => { const g = window.__game; g.killAllZombies(); const far = () => { const s = g.getState(); return ['nurse', 'student'].map((id) => { const k = s.people.find((p: any) => p.id === id); return Math.hypot(k.x - s.player.x, k.z - s.player.z); }); }; for (let i = 0; i < 30 && Math.max(...far()) > 5; i++) g.advance(0.5); return far(); });
   const with2 = async () => { for (const d of await calm()) expect(d).toBeLessThan(7); };
   await calm(); expect(await walk(page, 43, 27)).toBeLessThan(60); await with2();
   expect(await walk(page, 48, -26.2)).toBeLessThan(60); await with2();

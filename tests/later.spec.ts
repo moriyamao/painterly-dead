@@ -101,10 +101,10 @@ test('Act 5 on foot: the flare, Mr. Okafor, the jetty, the last thing and the fe
   await page.evaluate(() => { window.__game.killAllZombies(); window.__game.advance(0.3); });
   expect((await state(page)).objective.step).toBe('cartridge');
   const press = () => page.evaluate(() => { const g = window.__game; g.killAllZombies(); g.advance(0.1); g.interact(); g.advance(0.2); return g.getState().objective.step; });
-  expect(await walk(page, ...H(48, -26.2), 0.8)).toBeLessThan(60); expect((await state(page)).objective.step).toBe('dockgate');
+  expect(await walk(page, ...H(48, -26.2), 0.3)).toBeLessThan(60); expect((await state(page)).objective.step).toBe('dockgate');
   // Nobody gets onto the jetty before the gate is open.
   expect(await page.evaluate(() => window.__game.walls().boxes.some((b: any) => b.minX < 223 && b.maxX > 223 && b.minZ < -10 && b.maxZ > -10.4 && b.maxY > 2))).toBe(true);
-  expect(await walk(page, ...H(37.3, 42.65), 0.8)).toBeLessThan(60); expect((await state(page)).player.items).toContain('dockkey');
+  expect(await walk(page, ...H(37.3, 42.65), 0.3)).toBeLessThan(60); expect((await state(page)).player.items).toContain('dockkey');
   expect(await walk(page, ...H(23, -8.8), 0.8)).toBeLessThan(60); expect(await press()).toBe('beacon');
   expect(await walk(page, ...H(23, -19), 1.2)).toBeLessThan(60);
   await page.evaluate(() => { window.__game.advance(0.1); window.__game.interact(); window.__game.advance(0.2); });
