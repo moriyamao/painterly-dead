@@ -41,7 +41,9 @@ const BEATS = {
   mouth: { l: [-1.2, 0.05, -0.8, -2.05], by: 0.2, until: 2.6, nod: 0.26, lean: 0.06 },
 } satisfies Record<string, Beat>;
 /** What somebody in a cutscene is doing on top of standing or walking. */
-export type Mood = '' | 'flee' | 'held' | 'down' | 'fell' | 'bang' | 'reach' | 'pull' | 'talk';
+export type Mood = '' | 'flee' | 'held' | 'down' | 'fell' | 'bang' | 'reach' | 'pull' | 'talk'
+  /** Ines, when the player walks her about: at a run, bent low, behind the sights, folded up small, behind something on wheels, with both hands full, throwing. */
+  | 'run' | 'sneak' | 'aim' | 'hide' | 'push' | 'carry' | 'throw';
 export type PersonState = 'idle' | 'walk' | 'follow' | 'guard' | 'talk';
 
 export const PERSON_R = 0.35;
@@ -54,7 +56,7 @@ const YAW: Record<Dir, number> = { '+z': 0, '-z': Math.PI, '+x': Math.PI / 2, '-
 const LEGS: Legs = { thigh: 0.44, shin: 0.44, hip: 0.925, ankle: 0.08, toe: 0.19, heel: 0.09, travel: 0.78, duty: 0.62, lead: 0.5, lift: 0.12, late: 1.15, push: 0.6, land: -0.24, bob: 0.02, kick: 1.15 };
 const FOOT_L: Foot = { y: 0, z: 0, pitch: 0 }, FOOT_R: Foot = { y: 0, z: 0, pitch: 0 };
 
-const cube = boxGeo(1, 1, 1);
+export const cube = boxGeo(1, 1, 1);
 /** The colours below are as seen in a lit room. This keeps them from washing out in the flashlight. */
 const SHADE = 0.5, tone = new THREE.Color();
 type Part = THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
@@ -140,6 +142,12 @@ const spot: Pt = { x: 0, z: 0 };
 /** How things lie on the floor: on their back, or a long handle on its side. */
 const FLAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0.5)), FLAT_POLE = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.35, Math.PI / 2 - 0.02));
 
+/** What a tailor needs of a person. */
+export interface Bones {
+  frame(skin: number, sleeve: number, cuff: number, legs: number, shoe: number, w: number, thick: number, lower?: number, hand?: number): void;
+  upper: THREE.Group; head: THREE.Group; armL: THREE.Group; armR: THREE.Group; foreL: THREE.Group; foreR: THREE.Group; legL: THREE.Group; legR: THREE.Group; kneeR: THREE.Group; torso: THREE.Mesh; thing: THREE.Group;
+}
+
 export class Person {
   root = new THREE.Group();
   /** The body with its clothes, and apart from it whatever is in the hands. Colours are those drawn. */
@@ -168,6 +176,11 @@ export class Person {
   aim = 0;
   /** Recoil, or the slingshot let go: 1 at the shot, then back to 0. */
   private kick = 0;
+  /** The shot goes up the arms. */
+  jolt() { this.kick = 1; }
+  /** Where something held out in the left hand is, in the world. */
+  handAt(out: THREE.Vector3) { return this.foreL.localToWorld(out.set(0, -0.33, 0.12)); }
+  muzzleAt(out: THREE.Vector3) { return this.foreR.localToWorld(out.set(0, -0.54, 0.055)); }
   private arms = new THREE.Group(); private phone = new THREE.Group();
   /** Ines's pen, and her open hand in place of it. */
   private pen = new THREE.Group(); private open = new THREE.Group();
@@ -202,7 +215,10 @@ export class Person {
   private pressed = 0; private ghost = false;
   private tmp: Pt = { x: 0, z: 0 };
 
-  constructor(public readonly id: PersonId, public x: number, public z: number, public yaw = 0) {
+  /** Hands empty: no clipboard, no pen, no habits. `lit` is the small torch in the left one, `tilt` how far up it and the pistol point. */
+  free = false; lit = false; tilt = 0; private torch = new THREE.Group();
+  /** `dress` builds other people on the same bones. */
+  constructor(public readonly id: PersonId, public x: number, public z: number, public yaw = 0, dress?: (b: Bones) => void) {
     this.homeYaw = yaw;
     this.clock = id.length * 2.7;
     this.root.rotation.order = 'YXZ';
@@ -213,8 +229,10 @@ export class Person {
     this.armL.add(this.foreL); this.armR.add(this.foreR);
     this.upper.add(this.head, this.armL, this.armR);
     this.root.add(this.upper, this.legL, this.legR);
-    ({ nurse: this.buildNurse, student: this.buildStudent, groundskeeper: this.buildGroundskeeper, driver: this.buildDriver, mechanic: this.buildMechanic, conductor: this.buildConductor, cleaner: this.buildCleaner })[id].call(this);
+    if (dress) dress(this as unknown as Bones);
+    else ({ nurse: this.buildNurse, student: this.buildStudent, groundskeeper: this.buildGroundskeeper, driver: this.buildDriver, mechanic: this.buildMechanic, conductor: this.buildConductor, cleaner: this.buildCleaner })[id].call(this);
     this.buildSigns();
+    if (id === 'nurse' && !dress) { attach(this.torch, mat(0x23282b), 0.045, 0.045, 0.17, 0, -0.33, 0.06, 0, 0, 0, cube); attach(this.torch, mat(0xfff2cc, 'none', 0xfff0c0, 2.5), 0.05, 0.05, 0.02, 0, -0.33, 0.15, 0, 0, 0, cube); this.torch.visible = false; this.foreL.add(this.torch); }
     const held = new Set<THREE.Object3D>(); this.thing.traverse((o) => held.add(o));
     this.root.traverse((o) => { if (o instanceof THREE.Mesh) { const mine = !held.has(o); (mine ? this.parts : this.things).push(o as Part); (mine ? this.tones : this.thingTones).push((o as Part).material.color.clone().multiplyScalar(SHADE)); } });
     this.drawnX = x; this.drawnZ = z;
@@ -649,6 +667,7 @@ export class Person {
     this.x = x; this.z = z; this.yaw = yaw; this.mood = mood;
     if (this.turning) { this.change(dt, g); return; }
     if (speed > 0.01) this.phase += dt * (2.5 + speed * 2.2);
+    this.kick = Math.max(0, this.kick - dt * 4);
     this.lie = Math.max(0, Math.min(1, this.lie + dt * (mood === 'down' || mood === 'fell' ? 2.6 : -4)));
     this.animate(dt, g, false, mood === 'talk');
     this.root.rotation.x = (mood === 'fell' ? 1.5 : -1.5) * smooth(this.lie);
@@ -663,6 +682,13 @@ export class Person {
       case 'down': q[LEAN] = 0.04; q[NOD] = 0.2; q[TURN] = 0.4; q[ROLL] = 0; this.arm(false, -0.25 + shake * (1 - this.lie), 0.8, 0, -0.5); this.arm(true, -0.1, 0.55, 0, -0.9); break;
       case 'fell': q[LEAN] = 0; q[NOD] = -0.25; q[TURN] = 0.5; q[ROLL] = 0; this.arm(false, -2.5 + shake, 0.35, 0, -0.5); this.arm(true, -2.2 - shake, 0.4, 0, -0.9); break;
       case 'bang': { const f = Math.sin(t * 21) * 0.35; q[LEAN] = 0.12; q[NOD] = -0.05; this.arm(false, -1.7 + f, 0.1, 0, -0.75 + f); this.arm(true, -1.7 - f, 0.1, 0, -0.75 - f); break; }
+      case 'run': q[LEAN] += 0.12; q[TURN] = 0; q[NOD] = -0.12; this.arm(false, this.lit ? -0.75 - 0.35 * wave : -0.35 - 0.95 * wave, 0.12, -0.25, -1.35); this.arm(true, -0.35 + 0.95 * wave, 0.14, -0.1, -1.4); break;
+      case 'sneak': q[DROP] = -0.3 + 0.015 * Math.sin(this.phase * 2); q[LEAN] = 0.5; q[NOD] = -0.42; q[TURN] = 0; this.arm(true, -0.55 + 0.22 * wave, 0.24, -0.15, -1.1); if (!this.lit) this.arm(false, -0.55 - 0.22 * wave, 0.24, -0.15, -1.1); else this.arm(false, -1.0 - 0.6 * this.tilt, 0.08, -0.25, -0.95); break;
+      case 'aim': { const up = this.tilt, back = this.kick; q[LEAN] = 0.05; q[TWIST] = -0.12 + 0.05 * wave; q[TURN] = 0.12; q[TILT] = -0.09; q[NOD] = -up; q[DROP] = -0.03; this.arm(true, -1.5 - up - 0.35 * back, 0, 0.3, -0.06 - 0.25 * back); this.arm(false, -1.34 - up - 0.2 * back, 0, -0.45, -0.32); break; }
+      case 'hide': q[DROP] = -0.4; q[LEAN] = 0.72; q[NOD] = -0.3; q[TURN] = 0.35 * Math.sin(t * 0.7); this.arm(false, -1.5, 0.1, -0.7, -1.9); this.arm(true, -1.2, 0.1, -0.75, -2.1); break;
+      case 'push': q[LEAN] = 0.24; q[NOD] = -0.14; this.arm(false, -0.98, 0.06, 0, -0.42); this.arm(true, -0.98, 0.06, 0, -0.42); break;
+      case 'carry': this.arm(false, -0.42, 0.06, -0.12, -1.2); this.arm(true, -0.42, 0.06, -0.12, -1.2); break;
+      case 'throw': q[TWIST] = -0.35; q[LEAN] = -0.05; this.arm(true, -2.5, 0.25, 0, -1.0); this.arm(false, -1.1, 0.1, 0, -0.3); break;
       case 'reach': q[LEAN] = 0.14; this.arm(false, -1.05, 0.05, -0.15, -0.3); break;
       case 'pull': q[DROP] = -0.14 - 0.06 * Math.sin(t * 5); q[LEAN] = 0.3; this.arm(false, -1.9 + 0.35 * Math.sin(t * 5), 0.05, -0.3, -0.5); this.arm(true, -1.6 - 0.35 * Math.sin(t * 5), 0.05, -0.3, -0.5);
     }
@@ -840,7 +866,7 @@ export class Person {
     q[LEAN] = 0.02 + 0.09 * k + breath * 0.008; q[TWIST] = 0.13 * wave; q[ROLL] = 0.025 * shift * (1 - k); q[DROP] = 0; q[SWAY] = 0.028 * shift * (1 - k);
     q[TILT] = -0.02 * shift; q[TURN] = 0; q[NOD] = 0.02;
     this.arm(false, 0.04 - 0.4 * wave, 0.1, 0, -0.25 - 0.45 * k); this.arm(true, 0.04 + 0.4 * wave, 0.1, 0, -0.25 - 0.45 * k);
-    this.habit(t, seen, k, wave);
+    if (!this.free) this.habit(t, seen, k, wave); else if (this.lit) this.arm(false, -0.5 - 0.6 * this.tilt - 0.05 * wave, 0.04, -0.3, -1.05 - 0.35 * this.tilt);
 
     // Eyes on the player, or a slow look round every few seconds.
     const glance = Math.floor(t / 3.3), look = Math.sin(glance * 12.9898 + this.id.length) * 43758.5453, side = look - Math.floor(look);
@@ -1165,10 +1191,10 @@ export class Person {
     // The clipboard and the radio go away while the hands are needed.
     const armed = this.aim > 0.45 && !this.staff;
     this.arms.visible = armed; this.phone.visible = this.cue === 'photo';
-    this.open.visible = !armed && (this.cue === 'halt' || this.cue === 'offer'); this.pen.visible = !this.open.visible;
+    this.open.visible = !armed && (this.cue === 'halt' || this.cue === 'offer'); this.pen.visible = !this.open.visible && !this.free; this.torch.visible = this.lit && !armed;
     // Offered, the hand tips over at the wrist so that the palm lies open to whoever is looking.
     const tip = this.cue === 'offer' ? 0.95 : 0; this.open.rotation.x = tip; this.open.position.set(0, 0.27 * (Math.cos(tip) - 1), 0.27 * Math.sin(tip));
-    if (!this.staff) this.thing.visible = !armed && !(this.seat && (this.low || this.fright > 0.25)) && this.seat !== 'wheel';
+    if (!this.staff) this.thing.visible = !armed && !this.free && !(this.seat && (this.low || this.fright > 0.25)) && this.seat !== 'wheel';
     if (this.id === 'cleaner') {
       // The head of the mop slides about in front of her; on the move it is carried at her side.
       const c = this.carry, push = p[TWIST] / -0.16 * (1 - c);
