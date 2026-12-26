@@ -352,6 +352,12 @@ const recipes: Record<string, ((seed: number) => Render)[]> = {
     { at, dur: 0.008, gain: g * 0.6, noise: [4600, 3800] as [number, number], q: 1.5 },
     ...[[1720, 1, 0.075], [2610, 0.75, 0.06], [3380, 0.55, 0.05], [4890, 0.3, 0.035]].map(([f, a, d]) => ({ at, dur: d, gain: g * a * 0.5, tone: [f * k, f * k * 0.998] as [number, number] })),
   ]), { level: 0.2, tail: 0.01 }),
+  /** An old lift bell on a stand: the clapper, then a long brass hum. */
+  bell: hits(1, () => [
+    { dur: 0.012, gain: 0.8, noise: [5200, 3600], q: 1.2 },
+    ...[[312, 0.55, 2.4], [622, 1, 2], [746, 0.6, 1.5], [935, 0.45, 1.1], [1248, 0.6, 0.9], [1866, 0.3, 0.5], [2590, 0.22, 0.28]].flatMap(([f, a, d]) => [
+      { dur: d, gain: a * 0.5, tone: [f, f] as [number, number] }, { dur: d * 0.9, gain: a * 0.25, tone: [f * 1.004, f * 1.004] as [number, number] }]),
+  ], { room: 0.12, tail: 0.3 }),
   /** Wet, heavy and with water in the boots. */
   'step.hulk': hits(3, r => [{ dur: 0.36, gain: 0.9, tone: [r(70, 80), 28] }, { dur: 0.2, gain: 1.1, noise: [r(300, 360), 110] }, { at: 0.05, dur: 0.24, gain: 0.7, noise: [r(1300, 1700), 420], q: 2.4, grit: 0.9 }, { at: 0.16, dur: 0.14, gain: 0.4, noise: [900, 1500], q: 3, grit: 1 }], { room: 0.14, tail: 0.18 }),
   /** Iron links running over one another. */

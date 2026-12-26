@@ -154,7 +154,7 @@ export class Flats {
   private ring(d: Door) {
     const g = this.g, b = up(3, 7.6, 12.5);
     if (Math.hypot(d.x - g.player.x, d.z - g.player.z) > 14) return;
-    for (let i = 0; i < 7; i++) g.audio.play('keys', b.x, b.z, { gain: 3 - i * 0.3, max: 60, rate: 0.32, at: i * 0.42, clear: i === 0 });
+    for (let i = 0; i < 7; i++) g.audio.play('bell', b.x, b.z, { gain: 2 - i * 0.2, max: 60, at: i * 0.42, clear: i === 0 });
     g.player.shake = Math.max(g.player.shake, 0.2);
     g.emitNoise(b.x, b.z, 22, true); g.say('The bell. Everything on this floor heard that.', 4);
   }
