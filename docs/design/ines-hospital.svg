@@ -1,0 +1,322 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="1820" viewBox="0 0 1240 1820" font-family="Segoe UI,Arial,sans-serif"><rect width="1240" height="1820" fill="#0d2329"/>
+<text x="60" y="37" text-anchor="start" font-size="16" font-weight="600" fill="#87dfce" >PAINTERLY DEAD     /     INES     +     THE NIGHT DESK</text>
+<text x="60" y="83" text-anchor="start" font-size="36" font-weight="600" fill="#ffeac0" >Sampaguita Bend</text>
+<text x="1180" y="41" text-anchor="end" font-size="16" font-weight="600" fill="#87dfce" >ADULT WING     /     GROUND FLOOR</text>
+<text x="1180" y="80" text-anchor="end" font-size="16" font-weight="600" fill="#e2e8da" >N ↑      +x east      +z south      /      1 m = 20 px</text>
+<rect x="60" y="240" width="320" height="360" fill="#183a40" stroke="none"><title>Receiving</title></rect>
+<rect x="460" y="240" width="320" height="360" fill="#183a40" stroke="none"><title>Admissions</title></rect>
+<rect x="860" y="240" width="320" height="360" fill="#183a40" stroke="none"><title>Security</title></rect>
+<rect x="60" y="700" width="320" height="360" fill="#183a40" stroke="none"><title>West ward</title></rect>
+<rect x="460" y="700" width="320" height="360" fill="#225857" stroke="none"><title>Nurses’ station</title></rect>
+<rect x="860" y="700" width="320" height="360" fill="#183a40" stroke="none"><title>East ward</title></rect>
+<rect x="60" y="1160" width="320" height="360" fill="#183a40" stroke="none"><title>Linen room</title></rect>
+<rect x="460" y="1160" width="320" height="360" fill="#183a40" stroke="none"><title>Staff room</title></rect>
+<rect x="860" y="1160" width="320" height="360" fill="#183a40" stroke="none"><title>Ambulance bay</title></rect>
+<rect x="60" y="140" width="1120" height="100" fill="#30454a" stroke="none"><title>Front hall</title></rect>
+<rect x="60" y="600" width="1120" height="100" fill="#30454a" stroke="none"><title>Visitors’ hall</title></rect>
+<rect x="60" y="1060" width="1120" height="100" fill="#30454a" stroke="none"><title>Bed transfer hall</title></rect>
+<rect x="60" y="1520" width="1120" height="100" fill="#30454a" stroke="none"><title>Loading hall</title></rect>
+<rect x="380" y="240" width="80" height="360" fill="#30454a" stroke="none"><title>Cross passage</title></rect>
+<rect x="780" y="240" width="80" height="360" fill="#30454a" stroke="none"><title>Cross passage</title></rect>
+<rect x="380" y="700" width="80" height="360" fill="#30454a" stroke="none"><title>Cross passage</title></rect>
+<rect x="780" y="700" width="80" height="360" fill="#30454a" stroke="none"><title>Cross passage</title></rect>
+<rect x="380" y="1160" width="80" height="360" fill="#30454a" stroke="none"><title>Cross passage</title></rect>
+<rect x="780" y="1160" width="80" height="360" fill="#30454a" stroke="none"><title>Cross passage</title></rect>
+<path d="M120 140L120 1620" stroke="#ffffff1a" stroke-width="1"/>
+<text x="120" y="121" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >5</text>
+<path d="M220 140L220 1620" stroke="#ffffff1a" stroke-width="1"/>
+<text x="220" y="121" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >10</text>
+<path d="M320 140L320 1620" stroke="#ffffff1a" stroke-width="1"/>
+<text x="320" y="121" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >15</text>
+<path d="M420 140L420 1620" stroke="#ffffff1a" stroke-width="1"/>
+<text x="420" y="121" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >20</text>
+<path d="M520 140L520 1620" stroke="#ffffff1a" stroke-width="1"/>
+<text x="520" y="121" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >25</text>
+<path d="M620 140L620 1620" stroke="#ffffff1a" stroke-width="1"/>
+<text x="620" y="121" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >30</text>
+<path d="M720 140L720 1620" stroke="#ffffff1a" stroke-width="1"/>
+<text x="720" y="121" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >35</text>
+<path d="M820 140L820 1620" stroke="#ffffff1a" stroke-width="1"/>
+<text x="820" y="121" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >40</text>
+<path d="M920 140L920 1620" stroke="#ffffff1a" stroke-width="1"/>
+<text x="920" y="121" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >45</text>
+<path d="M1020 140L1020 1620" stroke="#ffffff1a" stroke-width="1"/>
+<text x="1020" y="121" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >50</text>
+<path d="M1120 140L1120 1620" stroke="#ffffff1a" stroke-width="1"/>
+<text x="1120" y="121" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >55</text>
+<path d="M60 200L1180 200" stroke="#ffffff1a" stroke-width="1"/>
+<text x="32" y="205" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >-20</text>
+<path d="M60 300L1180 300" stroke="#ffffff1a" stroke-width="1"/>
+<text x="32" y="305" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >-15</text>
+<path d="M60 400L1180 400" stroke="#ffffff1a" stroke-width="1"/>
+<text x="32" y="405" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >-10</text>
+<path d="M60 500L1180 500" stroke="#ffffff1a" stroke-width="1"/>
+<text x="32" y="505" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >-5</text>
+<path d="M60 600L1180 600" stroke="#ffffff1a" stroke-width="1"/>
+<text x="32" y="605" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >0</text>
+<path d="M60 700L1180 700" stroke="#ffffff1a" stroke-width="1"/>
+<text x="32" y="705" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >5</text>
+<path d="M60 800L1180 800" stroke="#ffffff1a" stroke-width="1"/>
+<text x="32" y="805" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >10</text>
+<path d="M60 900L1180 900" stroke="#ffffff1a" stroke-width="1"/>
+<text x="32" y="905" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >15</text>
+<path d="M60 1000L1180 1000" stroke="#ffffff1a" stroke-width="1"/>
+<text x="32" y="1005" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >20</text>
+<path d="M60 1100L1180 1100" stroke="#ffffff1a" stroke-width="1"/>
+<text x="32" y="1105" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >25</text>
+<path d="M60 1200L1180 1200" stroke="#ffffff1a" stroke-width="1"/>
+<text x="32" y="1205" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >30</text>
+<path d="M60 1300L1180 1300" stroke="#ffffff1a" stroke-width="1"/>
+<text x="32" y="1305" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >35</text>
+<path d="M60 1400L1180 1400" stroke="#ffffff1a" stroke-width="1"/>
+<text x="32" y="1405" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >40</text>
+<path d="M60 1500L1180 1500" stroke="#ffffff1a" stroke-width="1"/>
+<text x="32" y="1505" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >45</text>
+<path d="M60 1600L1180 1600" stroke="#ffffff1a" stroke-width="1"/>
+<text x="32" y="1605" text-anchor="middle" font-size="12" font-weight="600" fill="#f7efd9" >50</text>
+<path d="M60 140L592 140" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M648 140L1180 140" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M60 1620L984 1620" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M1056 1620L1180 1620" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M60 140L60 1620" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M1180 140L1180 1620" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M60 240L192 240" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M248 240L380 240" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M60 600L192 600" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M248 600L380 600" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M380 240L380 600" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M460 240L592 240" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M648 240L780 240" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M460 600L592 600" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M648 600L780 600" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M460 240L460 600" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M780 240L780 600" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M860 240L992 240" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M1048 240L1180 240" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M860 600L992 600" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M1048 600L1180 600" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M860 240L860 600" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M60 700L192 700" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M248 700L380 700" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M60 1060L192 1060" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M248 1060L380 1060" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M380 700L380 1060" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M460 700L592 700" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M648 700L780 700" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M460 1060L592 1060" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M648 1060L780 1060" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M460 700L460 1060" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M780 700L780 1060" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M860 700L992 700" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M1048 700L1180 700" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M860 1060L992 1060" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M1048 1060L1180 1060" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M860 700L860 1060" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M60 1160L192 1160" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M248 1160L380 1160" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M60 1520L192 1520" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M248 1520L380 1520" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M380 1160L380 1520" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M460 1160L592 1160" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M648 1160L780 1160" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M460 1520L592 1520" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M648 1520L780 1520" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M460 1160L460 1520" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M780 1160L780 1520" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M860 1160L992 1160" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M1048 1160L1180 1160" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M860 1520L992 1520" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M1048 1520L1180 1520" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M860 1160L860 1520" stroke="#e1ddc8" stroke-width="4"/>
+<path d="M90 240L150 240" stroke="#73d4f4" stroke-width="6"/>
+<path d="M90 600L150 600" stroke="#73d4f4" stroke-width="6"/>
+<path d="M60 380L60 460" stroke="#73d4f4" stroke-width="6"/>
+<path d="M490 240L550 240" stroke="#73d4f4" stroke-width="6"/>
+<path d="M490 600L550 600" stroke="#73d4f4" stroke-width="6"/>
+<path d="M890 240L950 240" stroke="#73d4f4" stroke-width="6"/>
+<path d="M890 600L950 600" stroke="#73d4f4" stroke-width="6"/>
+<path d="M1180 380L1180 460" stroke="#73d4f4" stroke-width="6"/>
+<path d="M90 700L150 700" stroke="#73d4f4" stroke-width="6"/>
+<path d="M90 1060L150 1060" stroke="#73d4f4" stroke-width="6"/>
+<path d="M60 840L60 920" stroke="#73d4f4" stroke-width="6"/>
+<path d="M490 700L550 700" stroke="#73d4f4" stroke-width="6"/>
+<path d="M490 1060L550 1060" stroke="#73d4f4" stroke-width="6"/>
+<path d="M890 700L950 700" stroke="#73d4f4" stroke-width="6"/>
+<path d="M890 1060L950 1060" stroke="#73d4f4" stroke-width="6"/>
+<path d="M1180 840L1180 920" stroke="#73d4f4" stroke-width="6"/>
+<path d="M90 1160L150 1160" stroke="#73d4f4" stroke-width="6"/>
+<path d="M90 1520L150 1520" stroke="#73d4f4" stroke-width="6"/>
+<path d="M60 1300L60 1380" stroke="#73d4f4" stroke-width="6"/>
+<path d="M490 1160L550 1160" stroke="#73d4f4" stroke-width="6"/>
+<path d="M490 1520L550 1520" stroke="#73d4f4" stroke-width="6"/>
+<path d="M890 1160L950 1160" stroke="#73d4f4" stroke-width="6"/>
+<path d="M890 1520L950 1520" stroke="#73d4f4" stroke-width="6"/>
+<path d="M1180 1300L1180 1380" stroke="#73d4f4" stroke-width="6"/>
+<path d="M592 140L648 140" stroke="#eabb66" stroke-width="3"/>
+<path d="M984 1620L1056 1620" stroke="#eabb66" stroke-width="3"/>
+<path d="M192 240L248 240" stroke="#eabb66" stroke-width="3"/>
+<path d="M192 600L248 600" stroke="#eabb66" stroke-width="3"/>
+<path d="M592 240L648 240" stroke="#eabb66" stroke-width="3"/>
+<path d="M592 600L648 600" stroke="#eabb66" stroke-width="3"/>
+<path d="M992 240L1048 240" stroke="#eabb66" stroke-width="3"/>
+<path d="M992 600L1048 600" stroke="#eabb66" stroke-width="3"/>
+<path d="M192 700L248 700" stroke="#eabb66" stroke-width="3"/>
+<path d="M192 1060L248 1060" stroke="#eabb66" stroke-width="3"/>
+<path d="M592 700L648 700" stroke="#eabb66" stroke-width="3"/>
+<path d="M592 1060L648 1060" stroke="#eabb66" stroke-width="3"/>
+<path d="M992 700L1048 700" stroke="#eabb66" stroke-width="3"/>
+<path d="M992 1060L1048 1060" stroke="#eabb66" stroke-width="3"/>
+<path d="M192 1160L248 1160" stroke="#eabb66" stroke-width="3"/>
+<path d="M192 1520L248 1520" stroke="#eabb66" stroke-width="3"/>
+<path d="M592 1160L648 1160" stroke="#eabb66" stroke-width="3"/>
+<path d="M592 1520L648 1520" stroke="#eabb66" stroke-width="3"/>
+<path d="M992 1160L1048 1160" stroke="#eabb66" stroke-width="3"/>
+<path d="M992 1520L1048 1520" stroke="#eabb66" stroke-width="3"/>
+<rect x="62" y="260" width="18" height="80" fill="#95896b" stroke="#10272c"><title>wash sink with wall phone</title></rect>
+<rect x="360" y="260" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>folded privacy screens</title></rect>
+<rect x="62" y="500" width="18" height="80" fill="#95896b" stroke="#10272c"><title>yellow waste bins</title></rect>
+<rect x="360" y="500" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>exam bench</title></rect>
+<rect x="121" y="413" width="38.00000000000001" height="13.999999999999986" fill="#95896b" stroke="#10272c"><title>gurney used as trolley</title></rect>
+<rect x="270" y="410" width="60" height="20" fill="#95896b" stroke="#10272c"><title>instrument trolley</title></rect>
+<rect x="462" y="260" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>visitor chairs</title></rect>
+<rect x="760" y="260" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>switchboard and headset</title></rect>
+<rect x="462" y="500" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>paper ticket rack</title></rect>
+<rect x="760" y="500" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>admissions files</title></rect>
+<rect x="500" y="408" width="80" height="23.999999999999986" fill="#95896b" stroke="#10272c"><title>sign-in desk</title></rect>
+<rect x="670" y="410" width="60" height="20" fill="#95896b" stroke="#10272c"><title>queue seats</title></rect>
+<rect x="862" y="260" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>lost umbrellas</title></rect>
+<rect x="1160" y="260" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>steel lockers</title></rect>
+<rect x="862" y="500" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>key hooks</title></rect>
+<rect x="1160" y="500" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>security desk</title></rect>
+<rect x="900" y="408" width="80" height="23.999999999999986" fill="#95896b" stroke="#10272c"><title>camera monitor table</title></rect>
+<rect x="1070" y="410" width="60" height="20" fill="#95896b" stroke="#10272c"><title>radio chargers</title></rect>
+<rect x="62" y="720" width="18" height="80" fill="#95896b" stroke="#10272c"><title>west bedside drawers</title></rect>
+<rect x="360" y="720" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>wall oxygen outlets</title></rect>
+<rect x="62" y="960" width="18" height="80" fill="#95896b" stroke="#10272c"><title>reading chairs</title></rect>
+<rect x="360" y="960" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>washbasin</title></rect>
+<rect x="132" y="860" width="16.000000000000014" height="40" fill="#95896b" stroke="#10272c"><title>cot</title></rect>
+<rect x="292" y="860" width="16.000000000000014" height="40" fill="#95896b" stroke="#10272c"><title>visitor cot</title></rect>
+<rect x="462" y="720" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>paper charts</title></rect>
+<rect x="760" y="720" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>call board</title></rect>
+<rect x="462" y="960" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>linen trolley</title></rect>
+<rect x="760" y="960" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>medicine cupboard</title></rect>
+<rect x="500" y="868" width="80" height="23.999999999999986" fill="#95896b" stroke="#10272c"><title>staff counter</title></rect>
+<rect x="670" y="870" width="60" height="20" fill="#95896b" stroke="#10272c"><title>chart trolley</title></rect>
+<rect x="862" y="720" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>coat hooks</title></rect>
+<rect x="1160" y="720" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>washbasin</title></rect>
+<rect x="862" y="960" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>visitor bench with tray</title></rect>
+<rect x="1160" y="960" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>folded blankets</title></rect>
+<rect x="932" y="860" width="15.999999999999943" height="40" fill="#95896b" stroke="#10272c"><title>cot</title></rect>
+<rect x="1092" y="860" width="15.999999999999943" height="40" fill="#95896b" stroke="#10272c"><title>visitor cot</title></rect>
+<rect x="62" y="1180" width="18" height="80" fill="#95896b" stroke="#10272c"><title>deep laundry sink</title></rect>
+<rect x="360" y="1180" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>linen cupboard</title></rect>
+<rect x="62" y="1420" width="18" height="80" fill="#95896b" stroke="#10272c"><title>rolling hampers</title></rect>
+<rect x="360" y="1420" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>clean sheet stacks</title></rect>
+<rect x="100" y="1328" width="80" height="24.000000000000057" fill="#95896b" stroke="#10272c"><title>sheet folding bench</title></rect>
+<rect x="270" y="1330" width="60" height="20" fill="#95896b" stroke="#10272c"><title>clean linen cart</title></rect>
+<rect x="462" y="1180" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>tea sink</title></rect>
+<rect x="760" y="1180" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>staff coat pegs</title></rect>
+<rect x="462" y="1420" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>fridge</title></rect>
+<rect x="760" y="1420" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>staff lockers</title></rect>
+<rect x="500" y="1328" width="80" height="24.000000000000057" fill="#95896b" stroke="#10272c"><title>breakfast table</title></rect>
+<rect x="670" y="1330" width="60" height="20" fill="#95896b" stroke="#10272c"><title>bench</title></rect>
+<rect x="862" y="1180" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>transport blankets</title></rect>
+<rect x="1160" y="1180" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>folding ramps</title></rect>
+<rect x="862" y="1420" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>wheelchair rack</title></rect>
+<rect x="1160" y="1420" width="17.99999999999997" height="80" fill="#95896b" stroke="#10272c"><title>battery chargers</title></rect>
+<rect x="921" y="1333" width="38.000000000000114" height="14.000000000000057" fill="#95896b" stroke="#10272c"><title>gurney</title></rect>
+<rect x="1070" y="1330" width="60" height="20" fill="#95896b" stroke="#10272c"><title>spare wheelchairs</title></rect>
+<circle cx="140" cy="420" r="6" stroke="#fff7b5" fill="#fff7b5"/>
+<circle cx="300" cy="420" r="6" stroke="#fff7b5" fill="none"/>
+<circle cx="540" cy="420" r="6" stroke="#fff7b5" fill="#fff7b5"/>
+<circle cx="700" cy="420" r="6" stroke="#fff7b5" fill="none"/>
+<circle cx="940" cy="420" r="6" stroke="#fff7b5" fill="none"/>
+<circle cx="1100" cy="420" r="6" stroke="#fff7b5" fill="none"/>
+<circle cx="140" cy="880" r="6" stroke="#fff7b5" fill="#fff7b5"/>
+<circle cx="300" cy="880" r="6" stroke="#fff7b5" fill="none"/>
+<circle cx="540" cy="880" r="6" stroke="#fff7b5" fill="#fff7b5"/>
+<circle cx="700" cy="880" r="6" stroke="#fff7b5" fill="none"/>
+<circle cx="940" cy="880" r="6" stroke="#fff7b5" fill="#fff7b5"/>
+<circle cx="1100" cy="880" r="6" stroke="#fff7b5" fill="none"/>
+<circle cx="140" cy="1340" r="6" stroke="#fff7b5" fill="none"/>
+<circle cx="300" cy="1340" r="6" stroke="#fff7b5" fill="none"/>
+<circle cx="540" cy="1340" r="6" stroke="#fff7b5" fill="none"/>
+<circle cx="700" cy="1340" r="6" stroke="#fff7b5" fill="none"/>
+<circle cx="940" cy="1340" r="6" stroke="#fff7b5" fill="#fff7b5"/>
+<circle cx="1100" cy="1340" r="6" stroke="#fff7b5" fill="none"/>
+<text x="220" y="350" text-anchor="middle" font-size="18" font-weight="600" fill="#f7efd9" stroke="#11282d" stroke-width="4" paint-order="stroke">A   /   Receiving</text>
+<text x="620" y="350" text-anchor="middle" font-size="18" font-weight="600" fill="#f7efd9" stroke="#11282d" stroke-width="4" paint-order="stroke">B   /   Admissions</text>
+<text x="1020" y="350" text-anchor="middle" font-size="18" font-weight="600" fill="#f7efd9" stroke="#11282d" stroke-width="4" paint-order="stroke">C   /   Security</text>
+<text x="220" y="810" text-anchor="middle" font-size="18" font-weight="600" fill="#f7efd9" stroke="#11282d" stroke-width="4" paint-order="stroke">D   /   West ward</text>
+<text x="620" y="810" text-anchor="middle" font-size="18" font-weight="600" fill="#f7efd9" stroke="#11282d" stroke-width="4" paint-order="stroke">E   /   Nurses’ station</text>
+<text x="1020" y="810" text-anchor="middle" font-size="18" font-weight="600" fill="#f7efd9" stroke="#11282d" stroke-width="4" paint-order="stroke">F   /   East ward</text>
+<text x="220" y="1270" text-anchor="middle" font-size="18" font-weight="600" fill="#f7efd9" stroke="#11282d" stroke-width="4" paint-order="stroke">G   /   Linen room</text>
+<text x="620" y="1270" text-anchor="middle" font-size="18" font-weight="600" fill="#f7efd9" stroke="#11282d" stroke-width="4" paint-order="stroke">H   /   Staff room</text>
+<text x="1020" y="1270" text-anchor="middle" font-size="18" font-weight="600" fill="#f7efd9" stroke="#11282d" stroke-width="4" paint-order="stroke">I   /   Ambulance bay</text>
+<text x="220" y="194" text-anchor="middle" font-size="14" font-weight="600" fill="#c8d9d6" >Front hall</text>
+<text x="220" y="654" text-anchor="middle" font-size="14" font-weight="600" fill="#c8d9d6" >Visitors’ hall</text>
+<text x="220" y="1114" text-anchor="middle" font-size="14" font-weight="600" fill="#c8d9d6" >Bed transfer hall</text>
+<text x="220" y="1574" text-anchor="middle" font-size="14" font-weight="600" fill="#c8d9d6" >Loading hall</text>
+<text x="620" y="178" text-anchor="middle" font-size="14" font-weight="600" fill="#f7efd9" >Street entrance</text>
+<text x="1020" y="1594" text-anchor="middle" font-size="14" font-weight="600" fill="#f7efd9" >Leave for home ↓</text>
+<circle cx="74" cy="300" r="6" fill="#ffcc6b" stroke="#11282d" stroke-width="2"/>
+<text x="84" y="305" text-anchor="start" font-size="14" font-weight="600" fill="#ffcc6b" stroke="#11282d" stroke-width="4" paint-order="stroke">Glass</text>
+<circle cx="762" cy="1000" r="6" fill="#ffcc6b" stroke="#11282d" stroke-width="2"/>
+<text x="752" y="1005" text-anchor="end" font-size="14" font-weight="600" fill="#ffcc6b" stroke="#11282d" stroke-width="4" paint-order="stroke">dose1</text>
+<circle cx="74" cy="1220" r="6" fill="#ffcc6b" stroke="#11282d" stroke-width="2"/>
+<text x="84" y="1225" text-anchor="start" font-size="14" font-weight="600" fill="#ffcc6b" stroke="#11282d" stroke-width="4" paint-order="stroke">Glass</text>
+<circle cx="874" cy="1220" r="6" fill="#ffcc6b" stroke="#11282d" stroke-width="2"/>
+<text x="884" y="1225" text-anchor="start" font-size="14" font-weight="600" fill="#ffcc6b" stroke="#11282d" stroke-width="4" paint-order="stroke">dose2</text>
+<circle cx="1162" cy="540" r="6" fill="#ffcc6b" stroke="#11282d" stroke-width="2"/>
+<text x="1152" y="545" text-anchor="end" font-size="14" font-weight="600" fill="#ffcc6b" stroke="#11282d" stroke-width="4" paint-order="stroke">pistol</text>
+<circle cx="474" cy="1220" r="6" fill="#ffcc6b" stroke="#11282d" stroke-width="2"/>
+<text x="484" y="1225" text-anchor="start" font-size="14" font-weight="600" fill="#ffcc6b" stroke="#11282d" stroke-width="4" paint-order="stroke">Glass</text>
+<circle cx="540" cy="880" r="6" fill="#ffcc6b" stroke="#11282d" stroke-width="2"/>
+<text x="530" y="901" text-anchor="end" font-size="14" font-weight="600" fill="#ffcc6b" stroke="#11282d" stroke-width="4" paint-order="stroke">list</text>
+<circle cx="876" cy="1000" r="6" fill="#ffcc6b" stroke="#11282d" stroke-width="2"/>
+<text x="886" y="1005" text-anchor="start" font-size="14" font-weight="600" fill="#ffcc6b" stroke="#11282d" stroke-width="4" paint-order="stroke">tray</text>
+<circle cx="762" cy="760" r="6" fill="#d5b5ff" stroke="#11282d" stroke-width="2"/>
+<text x="752" y="765" text-anchor="end" font-size="14" font-weight="600" fill="#d5b5ff" stroke="#11282d" stroke-width="4" paint-order="stroke">N1</text>
+<circle cx="762" cy="300" r="6" fill="#d5b5ff" stroke="#11282d" stroke-width="2"/>
+<text x="752" y="287" text-anchor="end" font-size="14" font-weight="600" fill="#d5b5ff" stroke="#11282d" stroke-width="4" paint-order="stroke">N2</text>
+<circle cx="480" cy="1460" r="6" fill="#d5b5ff" stroke="#11282d" stroke-width="2"/>
+<text x="490" y="1465" text-anchor="start" font-size="14" font-weight="600" fill="#d5b5ff" stroke="#11282d" stroke-width="4" paint-order="stroke">N3</text>
+<circle cx="1100" cy="420" r="6" fill="#d5b5ff" stroke="#11282d" stroke-width="2"/>
+<text x="1110" y="409" text-anchor="start" font-size="14" font-weight="600" fill="#d5b5ff" stroke="#11282d" stroke-width="4" paint-order="stroke">N4</text>
+<circle cx="1169" cy="300" r="6" fill="#75eaca" stroke="#11282d" stroke-width="2"/>
+<text x="1159" y="305" text-anchor="end" font-size="14" font-weight="600" fill="#75eaca" stroke="#11282d" stroke-width="4" paint-order="stroke">Hide</text>
+<circle cx="369" cy="1220" r="6" fill="#75eaca" stroke="#11282d" stroke-width="2"/>
+<text x="359" y="1225" text-anchor="end" font-size="14" font-weight="600" fill="#75eaca" stroke="#11282d" stroke-width="4" paint-order="stroke">Hide</text>
+<circle cx="769" cy="1460" r="6" fill="#75eaca" stroke="#11282d" stroke-width="2"/>
+<text x="759" y="1465" text-anchor="end" font-size="14" font-weight="600" fill="#75eaca" stroke="#11282d" stroke-width="4" paint-order="stroke">Hide</text>
+<circle cx="620" cy="880" r="6" fill="#f4f1de" stroke="#11282d" stroke-width="2"/>
+<text x="630" y="885" text-anchor="start" font-size="14" font-weight="600" fill="#f4f1de" stroke="#11282d" stroke-width="4" paint-order="stroke">Ines</text>
+<circle cx="660" cy="370" r="6" fill="#f4f1de" stroke="#11282d" stroke-width="2"/>
+<text x="670" y="375" text-anchor="start" font-size="14" font-weight="600" fill="#f4f1de" stroke="#11282d" stroke-width="4" paint-order="stroke">Ruel</text>
+<circle cx="580" cy="370" r="6" fill="#f4f1de" stroke="#11282d" stroke-width="2"/>
+<text x="570" y="375" text-anchor="end" font-size="14" font-weight="600" fill="#f4f1de" stroke="#11282d" stroke-width="4" paint-order="stroke">Cora</text>
+<circle cx="740" cy="300" r="6" fill="#f4f1de" stroke="#11282d" stroke-width="2"/>
+<text x="730" y="320" text-anchor="end" font-size="14" font-weight="600" fill="#f4f1de" stroke="#11282d" stroke-width="4" paint-order="stroke">Dely</text>
+<circle cx="200" cy="420" r="6" fill="#f4f1de" stroke="#11282d" stroke-width="2"/>
+<text x="190" y="425" text-anchor="end" font-size="14" font-weight="600" fill="#f4f1de" stroke="#11282d" stroke-width="4" paint-order="stroke">Lito</text>
+<circle cx="980" cy="880" r="6" fill="#f4f1de" stroke="#11282d" stroke-width="2"/>
+<text x="990" y="902" text-anchor="start" font-size="14" font-weight="600" fill="#f4f1de" stroke="#11282d" stroke-width="4" paint-order="stroke">Tess</text>
+<circle cx="620" cy="320" r="6" fill="#ff8572" stroke="#11282d" stroke-width="2"/>
+<text x="630" y="325" text-anchor="start" font-size="14" font-weight="600" fill="#ff8572" stroke="#11282d" stroke-width="4" paint-order="stroke">Screen</text>
+<circle cx="300" cy="1380" r="6" fill="#ff8572" stroke="#11282d" stroke-width="2"/>
+<text x="310" y="1385" text-anchor="start" font-size="14" font-weight="600" fill="#ff8572" stroke="#11282d" stroke-width="4" paint-order="stroke">Prone</text>
+<circle cx="820" cy="960" r="6" fill="#ff8572" stroke="#11282d" stroke-width="2"/>
+<text x="810" y="965" text-anchor="end" font-size="14" font-weight="600" fill="#ff8572" stroke="#11282d" stroke-width="4" paint-order="stroke">Blind</text>
+<circle cx="620" cy="280" r="6" fill="#ff8572" stroke="#11282d" stroke-width="2"/>
+<text x="630" y="285" text-anchor="start" font-size="14" font-weight="600" fill="#ff8572" stroke="#11282d" stroke-width="4" paint-order="stroke">13:05</text>
+<text x="60" y="1670" text-anchor="start" font-size="16" font-weight="600" fill="#f4f1de" >White   /   first positions</text>
+<text x="330" y="1670" text-anchor="start" font-size="16" font-weight="600" fill="#ff8572" >Coral   /   staggered threats</text>
+<text x="612" y="1670" text-anchor="start" font-size="16" font-weight="600" fill="#75eaca" >Mint   /   hide</text>
+<text x="780" y="1670" text-anchor="start" font-size="16" font-weight="600" fill="#d5b5ff" >Lilac   /   notes</text>
+<text x="1180" y="1670" text-anchor="end" font-size="16" font-weight="600" fill="#ffcc6b" >Gold   /   items and doors</text>
+<text x="60" y="1712" text-anchor="start" font-size="16" font-weight="600" fill="#c8d9d6" >Blue marks fixed glass. Ochre shapes show solid fittings. Filled lamp dots can cast light. Hollow dots use painted light.</text>
+<text x="60" y="1754" text-anchor="start" font-size="16" font-weight="600" fill="#c8d9d6" >Each room has two exits. The four cross halls join through the two long passages. Room letters match the chapter script.</text>
+<path d="M60 1780L160 1780" stroke="#e1ddc8" stroke-width="4"/>
+<text x="174" y="1785" text-anchor="start" font-size="14" font-weight="600" fill="#c8d9d6" >5 m</text>
+<text x="1180" y="1785" text-anchor="end" font-size="14" font-weight="600" fill="#87dfce" >01    /    01</text>
+</svg>
