@@ -66,7 +66,7 @@ test('climb, key, battery, ambush, radio and the last fight can be walked throug
   await reach(90 + 26, 25);
   expect((await step()).player.items).toContain('flatkey');
   await reach(90 + 33.5, 20.9);
-  await page.evaluate(() => { const g = window.__game; g.lookAt(90 + 33.5, 22); g.advance(0.05); g.interact(); g.advance(0.5); });
+  await page.evaluate(() => { const g = window.__game; g.advance(0.4); g.lookAt(90 + 33.5, 22); g.advance(0.05); g.interact(); g.advance(0.5); });
   expect((await step()).doors.find((d: any) => d.name === '2C').locked).toBe(false);
   await reach(90 + 34, 28.3);
   let s = await step();

@@ -16,6 +16,7 @@ import { Acts, type Use } from './acts';
 import { DEPOT_PICKUPS, DEPOT_Y, DEPOT_ZOMBIES } from './areas/depot';
 import { HARBOUR_FLARE_Y, HARBOUR_PICKUPS, HARBOUR_ZOMBIES } from './areas/harbour';
 import { CITY_AT, DEPOT_AT, HARBOUR_AT } from './areas/spots';
+import { Flats, FLAT_PICKUPS } from './flats';
 import { STEPS, LOCKS, NOTES, ITEMS, PLACES, NENA_AT, SIEGE, POSTS, GUARD, MARROW, up, type Save, type Item, type Note } from './story';
 import { PeopleBatch, spawnPeople, Person, type PersonId } from './people';
 import { Conversation, nameOf } from './talk';
@@ -163,6 +164,7 @@ export class Game {
     this.player.camera.traverse((o) => { o.receiveShadow = true; });
     s.add(this.level.group, this.player.camera);
     this.vfx = new Vfx(s, this.player.camera, this.level.fires);
+    this.flats = new Flats(this, s);
     if (!waveMode) for (const [x, z] of SPAWNS.fuel) this.addPickup('fuel', x, z);
     for (const [x, z] of SPAWNS.health) this.addPickup('health', x, z);
     for (const [x, z] of SPAWNS.ammo) this.addPickup('ammo', x, z);
@@ -184,6 +186,7 @@ export class Game {
     }
     this.addPickup('battery', PLACES.battery.x, PLACES.battery.z, 0.4);
     const put = (place: number, list: readonly (readonly [string, number, number, number])[]) => { for (const [type, x, z, y] of list) { const q = up(place, x, z); this.addPickup(type as PickType, q.x, q.z, y); } };
+    for (const f of [1, 2, 3]) put(f, FLAT_PICKUPS[f]);
     put(DEPOT, [...DEPOT_PICKUPS, ['fuse', ...DEPOT_AT.fuse, DEPOT_Y.fuse + 0.15], ['axe', ...DEPOT_AT.axe, 1.3], ['bottle', ...DEPOT_AT.bottles, DEPOT_Y.bottles + 0.2], ['bandage', ...DEPOT_AT.bandages, DEPOT_Y.bandages + 0.12]]);
     put(CITY, [...CITY_PICKUPS.map(([type, x, z, y]) => [type, x, z, y] as const), ['card', ...CITY_AT.card, 1.05], ['handle', ...CITY_AT.valve, 1]]);
     put(HARBOUR, [...HARBOUR_PICKUPS, ['flare', ...HARBOUR_AT.flare, HARBOUR_FLARE_Y + 0.12]]);
@@ -295,7 +298,7 @@ export class Game {
     else if (type === 'fuse') { add(0.1, 0.3, 0.1, 0xe2dac2, 0, 0, 0, 0.45); for (const s of [-0.17, 0.17]) add(0.12, 0.06, 0.12, 0xc79a3c, 0, s, 0, 0.8); }
     else if (type === 'flare') { add(0.3, 0.08, 0.07, 0xd9561e, 0.04, 0.05, 0, 0.7); add(0.08, 0.17, 0.06, 0x30343a, -0.08, -0.06, 0).rotation.z = -0.25; add(0.06, 0.1, 0.09, 0xd9cfb4, 0.18, 0.05, 0, 0.5); }
     else if (type === 'battery') { add(0.34, 0.24, 0.2, 0x2f4a5a, 0, 0, 0, 0.45); add(0.35, 0.05, 0.21, 0xd9b84a, 0, 0.05, 0, 0.6); for (const s of [-0.1, 0.1]) add(0.05, 0.07, 0.05, 0x9aa4a6, s, 0.15, 0, 0.5); }
-    else if (type === 'key' || type === 'flatkey') { add(0.05, 0.2, 0.03, 0xd9b84a, 0, -0.04, 0, 0.35); add(0.14, 0.12, 0.03, 0xd9b84a, 0, 0.11, 0, 0.35); add(0.06, 0.03, 0.03, 0xd9b84a, 0.05, -0.12, 0, 0.35); add(0.06, 0.03, 0.03, 0xd9b84a, 0.05, -0.06, 0, 0.35); add(0.12, 0.14, 0.04, type === 'key' ? 0xc0261c : 0x3f8f8a, 0, 0.23, 0, 0.3); }
+    else if (type === 'key' || type === 'flatkey' || type === 'filmkey' || type === 'sewkey') { add(0.05, 0.2, 0.03, 0xd9b84a, 0, -0.04, 0, 0.35); add(0.14, 0.12, 0.03, 0xd9b84a, 0, 0.11, 0, 0.35); add(0.06, 0.03, 0.03, 0xd9b84a, 0.05, -0.12, 0, 0.35); add(0.06, 0.03, 0.03, 0xd9b84a, 0.05, -0.06, 0, 0.35); add(0.12, 0.14, 0.04, ({ key: 0xc0261c, flatkey: 0x3f8f8a, filmkey: 0xd9cfb4, sewkey: 0x8a4a78 })[type], 0, 0.23, 0, 0.3); }
     else if (type === 'cutters') { for (const s of [-1, 1]) { add(0.05, 0.5, 0.05, 0xc0261c, s * 0.08, -0.1, 0, 0.6).rotation.z = s * 0.2; add(0.07, 0.2, 0.04, 0x9aa4a6, s * 0.04, 0.27, 0, 0.5).rotation.z = -s * 0.2; } add(0.16, 0.1, 0.06, 0x7f8a8c, 0, 0.16, 0, 0.4); }
     else if (type === 'shotgun') {
       const s = new THREE.Group(), lay = (w: number, h: number, d: number, c: number, px: number, py: number, em: number, turn = 0) => { const o = add(w, h, d, c, px, py, 0, em); o.rotation.z = turn; s.add(o); };
@@ -758,7 +761,8 @@ export class Game {
       if (!this.items.has(lock.item)) { d.tried = true; this.audio.pound(d.x, d.z); this.say(lock.tried, 5); }
       else if (lock.hold) this.say('Hold E to cut the chain.');
       else this.unlock(d);
-    } else if (d.name === 'stairs') this.say('The stairs are blocked with furniture. No way through.', 4);
+    } else if (this.flats.owns(d)) this.flats.tap(d);
+    else if (d.name === 'stairs') this.say('The stairs are blocked with furniture. No way through.', 4);
     else if (d.locked) this.say(d.isExit ? 'Locked. It won\'t open without power.' : 'Locked.');
     else if (d.barricaded) this.say('Barricaded. Hold E to pull the boards off.');
     else this.setDoor(d, !d.open);
@@ -996,6 +1000,8 @@ export class Game {
   // ---- the three survivors in Act 3 ------------------------------------------------
   /** Acts 4 and 5. */
   acts = new Acts(this);
+  /** The side stories upstairs. */
+  flats: Flats;
   /** The way in: the city between the helicopter and Marrow Court. */
   city = new City(this);
   /** What the dark does while nothing else is going on. */
@@ -1127,13 +1133,14 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
   /** Kept back so that a place is quiet at first, and since when. Once `waking`, each appears as soon as the player would not see it happen. */
   private asleep: { type: ZType; x: number; z: number }[] = []; private asleepAt = 0; private waking = false;
   private sleep(list: { type: ZType; x: number; z: number }[]) { this.asleep = list; this.asleepAt = this.time; this.waking = false; }
-  private sleepFloors() { this.sleep(PLANS.filter((f) => f.level - 1 <= QUIET_STOREYS).flatMap((f) => f.zombies.map((z) => ({ type: z.type, ...up(f.level - 1, z.x, z.z) })))); }
+  private sleepFloors() { this.sleep(PLANS.filter((f) => f.level - 1 <= QUIET_STOREYS).flatMap((f) => f.zombies.map((z) => ({ type: z.type, ...up(f.level - 1, z.x, z.z) }))).filter((z) => !this.flats.isUp(z))); }
   sleepHarbour() { this.sleep(HARBOUR_ZOMBIES.map(([type, x, z]) => ({ type, ...up(HARBOUR, x, z) }))); }
   /** Nobody else is coming: whoever has not appeared by now stays away. */
   callOff() { this.sleep([]); }
   /** The errand has started, the flare is found, or it has been quiet for long enough. */
   private stir() {
     if (!this.asleep.length) return;
+    this.asleep = this.asleep.filter((z) => !this.flats.early(z) || !this.spawnZombie(z.type, z.x, z.z));
     const p = this.player, id = STEPS[this.step].id, first = ['boss', 'climb', 'refuge'].includes(id);
     this.waking ||= first ? this.batteryAsked || this.items.has('flatkey') || this.items.has('battery') || this.time - this.asleepAt > QUIET.climb
       : id !== 'harbour' || this.items.has('flare') || this.time - this.asleepAt > QUIET.harbour;
@@ -1226,15 +1233,16 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     for (const d of this.level.doors) {
       const was = s.doors.find((k) => k.name === d.name);
       if (!was) continue;
-      if (LOCKS[d.name]) { d.locked = was.locked; d.tried = was.tried; }
+      d.tried = was.tried; if (LOCKS[d.name]) d.locked = was.locked;
       d.barricaded = was.barricaded && !d.isExit; d.open = was.open && !d.barricaded; d.openAmt = d.open ? 1 : 0;
       this.level.setDoorVisual(d);
     }
+    this.flats.resume();
     for (const z of this.zombies) this.scene.remove(z.group);
     this.zombies.length = 0;
     for (const k of s.zombies) {
       let at: Pt = k;
-      if (Math.hypot(k.x - p.x, k.z - p.z) < SAFE_DIST || this.level.nav.isBlocked(k.x, k.z)) {
+      if (!this.flats.keeps(k) && (Math.hypot(k.x - p.x, k.z - p.z) < SAFE_DIST || this.level.nav.isBlocked(k.x, k.z))) {
         const f = floorAt(k.x, k.z), spots = f >= DEPOT ? (f === DEPOT ? DEPOT_ZOMBIES : f === HARBOUR ? HARBOUR_ZOMBIES : Object.values(CITY_ZOMBIES).flat()).map(([, x, z]) => { const u = up(f, x, z); return [u.x, u.z]; }) : f ? PLANS[f - 1].zombies.map((q) => { const u = up(f, q.x, q.z); return [u.x, u.z]; }) : [...SPAWNS.walkers, ...SPAWNS.runners];
         const far = spots.sort((a, b) => Math.hypot(b[0] - p.x, b[1] - p.z) - Math.hypot(a[0] - p.x, a[1] - p.z))[this.zombies.length % 3];
         at = this.level.nav.randomNear(far[0], far[1], 3, this.rnd) ?? { x: far[0], z: far[1] };
@@ -1287,6 +1295,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
       const d = t.door, lock = LOCKS[d.name];
       if (d.barricaded) this.prompt = 'Hold E   Remove barricade';
       else if (!d.open && this.holds(d)) this.prompt = 'E   Try the door';
+      else if (this.flats.owns(d)) this.prompt = this.flats.prompt(d);
       else if (d.locked && lock) this.prompt = this.items.has(lock.item) ? `${lock.hold ? 'Hold E' : 'E'}   ${lock.prompt}` : d.tried ? 'Locked' : 'E   Try the door';
       else if (d.locked) this.prompt = d.name === 'stairs' ? 'E   Look at the barricade' : d.isExit ? 'Locked. No power' : 'Locked';
       else this.prompt = `E   ${d.open ? 'Close' : 'Open'} door` + (p.boards > 0 && !d.isExit ? '      Hold E   Barricade' : '');
@@ -1296,7 +1305,8 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     if (t.kind !== 'door' || this.eUsed) return;
     const d = t.door, lock = LOCKS[d.name];
     if (!d.open && !d.barricaded && this.holds(d)) return;
-    if (d.locked && lock?.hold && this.items.has(lock.item)) {
+    if (this.flats.owns(d)) { this.holdFrac = this.flats.unhook(d, this.eT); if (this.holdFrac >= 1) this.eUsed = true; }
+    else if (d.locked && lock?.hold && this.items.has(lock.item)) {
       this.holdFrac = this.eT / lock.hold;
       if (this.eT >= lock.hold) { this.eUsed = true; this.unlock(d); }
     } else if (d.barricaded) {
@@ -1473,7 +1483,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
 
     const zs = this.zombies;
     for (let i = 0; i < zs.length; i++) {
-      zs[i].update(dt, this);
+      if (!this.flats.holds(zs[i], dt)) zs[i].update(dt, this);
       if (p.dead) return;
     }
     separate(this);
@@ -1488,6 +1498,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     if (!this.waveMode && this.step < MARROW) this.city.update(dt);
     if (!this.waveMode) this.updateEscape(dt);
     this.stir();
+    if (!this.waveMode) this.flats.update(dt);
     this.advanceStory();
     this.updateDoors(dt);
     this.updatePickups();
@@ -1605,7 +1616,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
       case 'health': p.health = Math.min(p.maxHealth, p.health + 40); return true;
       case 'board': p.boards++; return true;
       case 'fuel': p.fuel++; return true;
-      case 'key': case 'cutters': case 'flatkey': case 'battery': case 'fuse': case 'flare': case 'card': case 'handle': this.items.add(name); return true;
+      case 'key': case 'cutters': case 'flatkey': case 'battery': case 'fuse': case 'flare': case 'card': case 'handle': case 'filmkey': case 'sewkey': this.items.add(name); return true;
       case 'pipe': case 'pistol': p.weapon = name; return true;
       case 'soldier': p.equip(); return true;
       case 'shells': p.shells += 4; return true;

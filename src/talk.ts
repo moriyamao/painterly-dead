@@ -91,6 +91,7 @@ export const TALKS: Record<PersonId, Script> = {
       { text: 'Can you look at this?', to: 'treat', when: (g) => hurt(g, g.player.maxHealth) && !g.said.has(treatedNow(g)) },
       { text: 'I\'m here to get you all out.', to: 'out', when: (g) => g.player.soldier && !g.radioUsed },
       { text: 'I found your note, in the laundry.', to: 'laundry', when: (g) => g.read.has('laundry') },
+      { text: 'I was in 3E, with the sewing machine.', to: 'petrie', when: (g) => g.read.has('coat') },
       { text: 'Do you know Dom, from the kiosk?', to: 'dom', when: (g) => g.read.has('shopbook') },
     ],
     topics: [
@@ -114,6 +115,7 @@ export const TALKS: Record<PersonId, Script> = {
           g.items.has('key') ? 'You took it? That\'s fine, he won\'t mind. If he\'s still... yeah.' : 'It should still be on the table down there.',
         ],
       },
+      petrie: { say: ['Mrs. Petrie? She made all our bandages. We knocked on Wednesday and we could hear her sewing, so we thought she was okay.', 'She can\'t hear anybody knock. I knew that. I should\'ve got her key and gone in.'] },
       dom: { say: ['Yeah, he does his washing here. He never stops talking, it\'s always football or his bad knee.', 'He went back to the gas station when the lights died on Monday, and I haven\'t seen him since.'] },
       plan: {
         say: (g) => [
