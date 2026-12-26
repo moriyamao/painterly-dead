@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1089 620" width="1089" height="620" font-family="Segoe UI,Arial,sans-serif">
+<rect width="100%" height="100%" fill="#10242d"/>
+<text x="64" y="38" fill="#85d4c4" font-size="14" font-weight="600" text-anchor="start" >PAINTERLY DEAD     /     04 → 05     •     NIGHT SERVICE</text>
+<text x="64" y="76" fill="#f5e7c6" font-size="30" font-weight="600" text-anchor="start" >The Bell Pull</text>
+<text x="1025" y="74" fill="#caf1e4" font-size="14" font-weight="600" text-anchor="end" >NOSE →    /    +z ↓</text>
+<rect x="64" y="130" width="320" height="360" fill="#204950" stroke="#42616b">
+<title>Rear</title>
+</rect>
+<rect x="384" y="130" width="280" height="360" fill="#204950" stroke="#42616b">
+<title>Roof vent</title>
+</rect>
+<rect x="664" y="130" width="360" height="360" fill="#204950" stroke="#42616b">
+<title>Cab</title>
+</rect>
+<path d="M64 130 L64 490" stroke="#ffffff20" stroke-width="1"/>
+<text x="64" y="112" fill="#eff2e7" font-size="11" font-weight="600" text-anchor="middle" >0</text>
+<path d="M164 130 L164 490" stroke="#ffffff20" stroke-width="1"/>
+<text x="164" y="112" fill="#eff2e7" font-size="11" font-weight="600" text-anchor="middle" >1</text>
+<path d="M264 130 L264 490" stroke="#ffffff20" stroke-width="1"/>
+<text x="264" y="112" fill="#eff2e7" font-size="11" font-weight="600" text-anchor="middle" >2</text>
+<path d="M364 130 L364 490" stroke="#ffffff20" stroke-width="1"/>
+<text x="364" y="112" fill="#eff2e7" font-size="11" font-weight="600" text-anchor="middle" >3</text>
+<path d="M464 130 L464 490" stroke="#ffffff20" stroke-width="1"/>
+<text x="464" y="112" fill="#eff2e7" font-size="11" font-weight="600" text-anchor="middle" >4</text>
+<path d="M564 130 L564 490" stroke="#ffffff20" stroke-width="1"/>
+<text x="564" y="112" fill="#eff2e7" font-size="11" font-weight="600" text-anchor="middle" >5</text>
+<path d="M664 130 L664 490" stroke="#ffffff20" stroke-width="1"/>
+<text x="664" y="112" fill="#eff2e7" font-size="11" font-weight="600" text-anchor="middle" >6</text>
+<path d="M764 130 L764 490" stroke="#ffffff20" stroke-width="1"/>
+<text x="764" y="112" fill="#eff2e7" font-size="11" font-weight="600" text-anchor="middle" >7</text>
+<path d="M864 130 L864 490" stroke="#ffffff20" stroke-width="1"/>
+<text x="864" y="112" fill="#eff2e7" font-size="11" font-weight="600" text-anchor="middle" >8</text>
+<path d="M964 130 L964 490" stroke="#ffffff20" stroke-width="1"/>
+<text x="964" y="112" fill="#eff2e7" font-size="11" font-weight="600" text-anchor="middle" >9</text>
+<path d="M64 130 L1024 130" stroke="#ffffff20" stroke-width="1"/>
+<text x="35" y="134" fill="#eff2e7" font-size="11" font-weight="600" text-anchor="middle" >0</text>
+<path d="M64 230 L1024 230" stroke="#ffffff20" stroke-width="1"/>
+<text x="35" y="234" fill="#eff2e7" font-size="11" font-weight="600" text-anchor="middle" >1</text>
+<path d="M64 330 L1024 330" stroke="#ffffff20" stroke-width="1"/>
+<text x="35" y="334" fill="#eff2e7" font-size="11" font-weight="600" text-anchor="middle" >2</text>
+<path d="M64 430 L1024 430" stroke="#ffffff20" stroke-width="1"/>
+<text x="35" y="434" fill="#eff2e7" font-size="11" font-weight="600" text-anchor="middle" >3</text>
+<rect x="74" y="210" width="940" height="200" fill="#356656" stroke="none">
+<title>2 m aisle</title>
+</rect>
+<rect x="444" y="250" width="140" height="120" fill="#793e33" stroke="#ff987d">
+<title>Hatch</title>
+</rect>
+<rect x="129" y="140" width="90" height="70" fill="#9a9276" stroke="#132b31">
+<title>seat</title>
+</rect>
+<text x="174" y="179" fill="#101e25" font-size="14" font-weight="600" text-anchor="middle" >Okafor</text>
+<rect x="249" y="140" width="90" height="70" fill="#9a9276" stroke="#132b31">
+<title>seat</title>
+</rect>
+<text x="294" y="179" fill="#101e25" font-size="14" font-weight="600" text-anchor="middle" >Ines</text>
+<rect x="669" y="140" width="90" height="70" fill="#9a9276" stroke="#132b31">
+<title>seat</title>
+</rect>
+<text x="714" y="179" fill="#101e25" font-size="14" font-weight="600" text-anchor="middle" >Theo</text>
+<rect x="899" y="140" width="90" height="70" fill="#9a9276" stroke="#132b31">
+<title>driver seat and wheel</title>
+</rect>
+<text x="944" y="179" fill="#101e25" font-size="14" font-weight="600" text-anchor="middle" >Nena →</text>
+<rect x="129" y="410" width="90" height="70" fill="#9a9276" stroke="#132b31">
+<title>seat</title>
+</rect>
+<text x="174" y="449" fill="#101e25" font-size="14" font-weight="600" text-anchor="middle" >Joy</text>
+<rect x="249" y="410" width="90" height="70" fill="#9a9276" stroke="#132b31">
+<title>seat</title>
+</rect>
+<text x="294" y="449" fill="#101e25" font-size="14" font-weight="600" text-anchor="middle" >Carlo*</text>
+<rect x="669" y="410" width="90" height="70" fill="#9a9276" stroke="#132b31">
+<title>seat</title>
+</rect>
+<text x="714" y="449" fill="#101e25" font-size="14" font-weight="600" text-anchor="middle" >Empty</text>
+<path d="M64 130 L1024 130" stroke="#d4dfcb" stroke-width="10"/>
+<path d="M64 490 L814 490" stroke="#d4dfcb" stroke-width="10"/>
+<path d="M974 490 L1024 490" stroke="#d4dfcb" stroke-width="10"/>
+<path d="M64 130 L64 490" stroke="#d4dfcb" stroke-width="10"/>
+<path d="M1024 130 L1024 490" stroke="#d4dfcb" stroke-width="10"/>
+<path d="M814 490 L974 490" stroke="#ffc967" stroke-width="8"/>
+<path d="M129 130 L339 130" stroke="#64cee0" stroke-width="8"/>
+<path d="M409 130 L619 130" stroke="#64cee0" stroke-width="8"/>
+<path d="M644 130 L794 130" stroke="#64cee0" stroke-width="8"/>
+<path d="M129 490 L339 490" stroke="#64cee0" stroke-width="8"/>
+<path d="M409 490 L619 490" stroke="#64cee0" stroke-width="8"/>
+<path d="M644 490 L794 490" stroke="#64cee0" stroke-width="8"/>
+<path d="M64 180 L64 440" stroke="#64cee0" stroke-width="8"/>
+<path d="M1024 160 L1024 460" stroke="#64cee0" stroke-width="8"/>
+<text x="224" y="314" fill="#fff4d5" font-size="20" font-weight="600" text-anchor="middle" stroke="#10242d" stroke-width="4" paint-order="stroke">Rear</text>
+<text x="524" y="314" fill="#fff4d5" font-size="20" font-weight="600" text-anchor="middle" stroke="#10242d" stroke-width="4" paint-order="stroke">Roof vent</text>
+<text x="844" y="314" fill="#fff4d5" font-size="20" font-weight="600" text-anchor="middle" stroke="#10242d" stroke-width="4" paint-order="stroke">Cab</text>
+<circle cx="119" cy="310" r="9" fill="#ff7359" stroke="#0d212b">
+<title>bellPull</title>
+</circle>
+<circle cx="514" cy="141" r="9" fill="#c9adff" stroke="#0d212b">
+<title>The label under the frayed cord reads “Pull once to ask the driver to stop.”</title>
+</circle>
+<text x="804" y="315" fill="#eff2e7" font-size="17" font-weight="600" text-anchor="middle" >◀ Soldier</text>
+<text x="514" y="350" fill="#eff2e7" font-size="12" font-weight="600" text-anchor="middle" >HATCH</text>
+<text x="119" y="342" fill="#eff2e7" font-size="13" font-weight="600" text-anchor="middle" >Roof</text>
+<text x="64" y="537" fill="#f5e7c6" font-size="14" font-weight="600" text-anchor="start" >* Only if Ben told the others     /     Green • 2 m clear aisle     /     Red • roof entry and vent</text>
+<text x="64" y="566" fill="#9fd3ca" font-size="14" font-weight="600" text-anchor="start" >Rear and front rake divide at x 4.5.   Hook x 3.2–5.8.   Drop x 3–6.   Grid 1 m.</text></svg>
