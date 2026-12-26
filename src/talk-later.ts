@@ -31,7 +31,9 @@ export const NEWCOMERS: Record<'driver' | 'mechanic' | 'conductor' | 'cleaner', 
     nodes: {
       gate: { say: (g) => from(g, 'harbour')
         ? ['There\'s one ferry still running and my cousin works on it, but he won\'t come in unless he sees a signal. It goes to the island, where it\'s safe.', 'So we need a flare gun. There\'s one in the customs shed, that\'s the building where they check the cargo. Go straight up past the big containers.']
-        : ['We came in the back because the front gate won\'t open. The fuse is gone, so there\'s no power to it.', 'There should be a spare one in the workshop, that\'s the last door, by the gate we came in. I\'d go myself, but I heard something moving in there.'] },
+        : from(g, 'fuse')
+        ? ['We came in the back because the front gate won\'t open. The fuse is gone, so there\'s no power to it.', 'There should be a spare one in the workshop, that\'s the last door, by the gate we came in. I\'d go myself, but I heard something moving in there.']
+        : ['We need to get to the harbour, but the bus is almost out of fuel. There\'s an old pump against the wall over there, and an empty can in the locker room.', 'Can you fill it up and pour it in for me? After that we have to get the front gate open, because its fuse is gone.'] },
       who: { say: (g) => from(g, 'gate') && benTold(g) ? ['Ben fixed the buses. Nine years, and he never once let me pay for a coffee.', 'Carlo\'s taking it really hard. Keep an eye on him for me, will you?']
         : from(g, 'gate') ? ['Ben fixed the buses and Carlo sold the tickets.', 'I drank Carlo\'s terrible coffee for six years. Can you ask me something else?']
         : ['This is where we keep the buses. Ben fixes them, Carlo sells the tickets and Joy cleans the place. They\'ve been hiding here since Monday.', benTold(g) ? 'Ben told us about the bite. I\'ve known him for nine years and I didn\'t know what to say to him.' : 'Ben\'s acting weird, though. He says he\'s just tired.'] },
@@ -126,7 +128,7 @@ export const LATER: Partial<Record<PersonId, Script>> = {
       { id: 'told', when: (g) => step(g) === 'gate' && benTold(g), say: 'Ben asked me how long he had, and I told him the truth. I think he already knew. Thank you for making him talk to us.' },
       { id: 'ben', when: (g) => step(g) === 'gate' && !benTold(g) && !said(g, 'mechanic:quiet'), say: 'I should have made Ben show me his arm. And then Carlo turned so fast, I didn\'t even have my gloves on yet.' },
       { id: 'okafor', when: (g) => from(g, 'leave') && !from(g, 'goodbye'), say: 'Mr. Okafor got bitten. I cleaned it and wrapped it, but I don\'t know what else to do. Nobody knows how to stop this.' },
-      { id: 'gone', when: (g) => from(g, 'beacon'), say: 'Don\'t say anything nice to me. If I stop walking I won\'t start again.' },
+      { id: 'gone', when: (g) => from(g, 'cartridge'), say: 'Don\'t say anything nice to me. If I stop walking I won\'t start again.' },
     ],
     hello: ['Are you okay?', 'Hold still, let me look at you. Okay, you\'re good.', 'Stay where I can see you.'],
     startled: 'Warn me before you fire that thing!',
@@ -151,7 +153,7 @@ export const LATER: Partial<Record<PersonId, Script>> = {
     remarks: [
       { id: 'dog', when: (g) => step(g) === 'gate' && benTold(g), say: 'I asked Carlo about his dog and he showed me like forty pictures of him. I think it helped a bit.' },
       { id: 'ben', when: (g) => step(g) === 'gate' && !benTold(g), say: 'Carlo was showing me pictures of his dog like ten minutes ago. The dog\'s called Biscuit.' },
-      { id: 'gone', when: (g) => from(g, 'beacon'), say: 'Mr. Okafor was going to teach me how to fish. He said that like an hour ago.' },
+      { id: 'gone', when: (g) => from(g, 'cartridge'), say: 'Mr. Okafor was going to teach me how to fish. He said that like an hour ago.' },
     ],
     hello: ['Hey!', 'I\'m almost out of rocks for my slingshot. I\'m kidding, there\'s rocks everywhere.', 'Are you good? Please say yes.'],
     startled: 'Ow, my ears! Okay, I\'m good.',

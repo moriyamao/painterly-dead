@@ -65,7 +65,7 @@ export class Acts {
       const H = HARBOUR_AT, jetty = n >= at('beacon');
       const spots: Record<string, Spot> = jetty ? { nurse: [21, -15], student: [25, -16], driver: [20.4, -28.4], cleaner: [25.6, -28.6], conductor: [23, -30] } : H.trio;
       for (const k of ['nurse', 'student', 'groundskeeper', 'driver', 'cleaner', 'conductor'] as const) {
-        if (k === 'groundskeeper' && jetty || k === 'conductor' && !benTold(this.g)) continue;
+        if (k === 'groundskeeper' && n > at('goodbye') || k === 'conductor' && !benTold(this.g)) continue;
         if (spots[k]) out.push([k, spots[k], FACE_NORTH]);
       }
     }
@@ -101,14 +101,14 @@ export class Acts {
     const fresh = !resumed && (id === 'depot' || id === 'harbour');
     if (resumed || fresh) this.setScene(id, fresh);
     this.holdT = this.pushes = this.waitT = this.turnedT = 0; this.grab = null; this.caught = false;
-    this.gateOn = n >= at('hold'); this.lit = n >= at('signal'); this.hulkDead = n >= at('ferry');
+    this.gateOn = n > at('gate'); this.lit = n >= at('signal'); this.hulkDead = n >= at('ferry');
     this.shutters = n >= at('leave') && n < at('harbour') ? 1 : 0;
     g.level.beacon!.visible = this.lit;
     if (g.boss && id !== 'hulk') g.boss = null;
-    if (resumed && this.scene === HARBOUR && n < at('goodbye')) this.follow(['nurse', 'student', 'groundskeeper']);
+    if (resumed && this.scene === HARBOUR && n < at('beacon') && id !== 'goodbye') this.follow(['nurse', 'student', 'groundskeeper']);
     switch (id) {
       case 'harbour': this.follow(['nurse', 'student', 'groundskeeper']); break;
-      case 'fuse': if (!resumed) for (const [type, x, z] of DEPOT_ZOMBIES) { const q = up(DEPOT, x, z); g.spawnZombie(type, q.x, q.z); } break;
+      case 'diesel': if (!resumed) for (const [type, x, z] of DEPOT_ZOMBIES) { const q = up(DEPOT, x, z); g.spawnZombie(type, q.x, q.z); } break;
       case 'turned': this.benTurns(); break;
       case 'gate':
         g.say(resumed ? 'Put the fuse in the gate panel.' : benTold(g) ? 'Joy: "At least he told us, dear. Carlo would have been standing right next to him."' : 'Joy: "He only went to get Ben a chair. That\'s all he was doing."', 5);
@@ -156,7 +156,6 @@ export class Acts {
     if (resumed) return;
     for (const [id, x, z] of [['driver', 20.4, -28.4], ['cleaner', 25.6, -28.6], ['conductor', 23, -30]] as const) { const q = up(HARBOUR, x, z); this.person(id)?.walkTo(q.x, q.z, g); }
     this.follow(['nurse', 'student']);
-    g.say('Ines: "I can\'t... Okay. Okay. We have to go. The tower, come on."', 6);
   }
 
   /** Whenever he shows himself again, somebody has found a few more rounds. There is no end to him otherwise. */
@@ -318,8 +317,10 @@ export class Acts {
       this.surface(Math.floor(this.ferryT / 5));
     }
   }
-  /** The ferry is in and the player is at the rail. */
-  get aboard() { const g = this.g, to = up(HARBOUR, ...HARBOUR_AT.board); return this.ferryT > 9 && Math.hypot(g.player.x - to.x, g.player.z - to.z) < 1.9; }
+  /** The ferry has come in. */
+  get docked() { return this.ferryT > 9; }
+  /** It is tied up and the player is at the rail. */
+  get aboard() { const g = this.g, to = up(HARBOUR, ...HARBOUR_AT.board); return this.docked && g.chores.did.has('rope') && Math.hypot(g.player.x - to.x, g.player.z - to.z) < 1.9; }
 
   // ---- things to press E at -----------------------------------------------------------
   private use: Use = { x: 0, z: 0, prompt: '', run: () => {} };
