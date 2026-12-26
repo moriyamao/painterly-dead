@@ -11,7 +11,7 @@ export const OFFSET: readonly Pt[] = [{ x: 0, z: 0 }, { x: 90, z: 0 }, { x: 90, 
 /** Places away from Marrow Court. Each is a patch of its own, like a storey, but no stairs lead there. */
 export const DEPOT = 4, HARBOUR = 5, CITY = 6;
 /** Ground that can be walked on in those places, in their own coordinates: x0, x1, z0, z1. */
-export const GROUNDS: Record<number, [number, number, number, number]> = { [DEPOT]: [-7.6, 43.6, -39.6, 74.6], [HARBOUR]: [0, 44, -36, 36], [CITY]: [-2, 190, -41, 81] };
+export const GROUNDS: Record<number, [number, number, number, number]> = { [DEPOT]: [-7.6, 43.6, -39.6, 74.6], [HARBOUR]: [0, 60, -36, 79], [CITY]: [-2, 190, -41, 81] };
 /** Inside the bus on the way to the harbour. A small patch between the upper storeys and the depot, where nothing else is. */
 export const RIDE = 7;
 GROUNDS[RIDE] = [0.1, 9.5, 0.8, 2.8];
@@ -22,6 +22,10 @@ export const SEAM = 211;
 export const outdoors = (floor: number) => floor === 0 || floor === HARBOUR || floor === CITY;
 /** The bus yard behind the depot has no roof, though the rest of the depot has. World coordinates. */
 export const inYard = (x: number, z: number) => x > OFFSET[DEPOT].x - 7.4 && x < OFFSET[DEPOT].x + 36.9 && z > -27.9 && z < 3.9;
+/** The market, the ice room, the terminal and the waiting room of the harbour stand under one roof: x0, x1, z0, z1 between the outer walls, in the harbour's own coordinates. */
+export const HALLS = { x0: 2, x1: 59.8, z0: 36, z1: 79, high: 3.6 };
+/** Is this world point under it? No rain falls there and no moon gets in, though the rest of the harbour is open. */
+export const roofed = (x: number, z: number) => x > 200 + HALLS.x0 && x < 200 + HALLS.x1 && z > HALLS.z0 && z < HALLS.z1;
 /** Stair core, inner faces: the west lane climbs to the landing, the east lane comes up from below. */
 export const CORE = { x0: 34.3, x1: 37.8, z0: 4.1, z1: 11.2, mid: 36, landing: 5.9, foot: 10.4 };
 

@@ -157,9 +157,9 @@ test('the hulk hits hard, and each blow can be avoided', async ({ page }) => {
 test('the hulk gets about the harbour and never stands in a wall', async ({ page }) => {
   await boot(page);
   const r = await page.evaluate(() => {
-    const w = window as any, g = w.own; w.clear(); g.chores.complete('dockgate');   // the way onto the jetty is open by the time he comes
+    const w = window as any, g = w.own; w.clear(); g.chores.block(g.chores.dock, false);   // the gate to the jetty is open by the time he comes
     const z = g.spawnZombie('hulk', 222, 0); let inside = 0; const ends: number[] = [];
-    for (const [x, zz] of [[223, -28], [237.5, 24], [211, 1.5], [222, 31]]) {
+    for (const [x, zz] of [[223, -28], [237.5, 24], [211, 1.5], [222, 31], [250, -20], [256, 30], [241, 50], [222, 50], [217, 72]]) {
       g.teleportPlayer(x, 0, zz); z.state = 'chase';
       let d = 99; for (let i = 0; i < 60 * 45 && d > 4; i++) { g.advance(1 / 60); if (g.level.colliders.some((b: any) => b.minY <= 1.5 && b.maxY >= 0.3 && z.x > b.minX - 0.05 && z.x < b.maxX + 0.05 && z.z > b.minZ - 0.05 && z.z < b.maxZ + 0.05)) inside++; d = Math.hypot(z.x - g.player.x, z.z - g.player.z); }
       ends.push(d);

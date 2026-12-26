@@ -31,7 +31,7 @@ import { bagItems, NAMES } from './bag';
 import { Cinema } from './cutscene';
 import { City } from './rescue';
 import { CITY_PICKUPS, CITY_ZOMBIES } from './areas/city';
-import { bring, heightAt, floorAt, inCondo, inYard, outdoors, CITY, DEPOT, HARBOUR, OFFSET, CORE } from './floors';
+import { bring, heightAt, floorAt, inCondo, inYard, outdoors, roofed, CITY, DEPOT, HARBOUR, OFFSET, CORE } from './floors';
 
 /** The way up to 3B and the harbour are empty at first, for at most this many seconds. Storeys 1 and 2 are the way up. */
 const QUIET_STOREYS = 2, QUIET = { climb: 150, harbour: 90 };
@@ -1541,7 +1541,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     if (!this.waveMode && this.step < MARROW) this.city.update(dt);
     if (!this.waveMode) this.updateEscape(dt);
     this.stir();
-    if (!this.waveMode) this.flats.update(dt);
+    if (!this.waveMode) { this.flats.update(dt); this.chores.update(dt); }
     this.advanceStory();
     this.updateDoors(dt);
     this.updatePickups();
@@ -1552,7 +1552,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     if (this.killT > 0) this.killT -= dt;
     let chasing = 0;
     for (const z of zs) if (z.state === 'chase') chasing++;
-    this.audio.setPlace(this.boss ? 'deep' : floorAt(p.x, p.z) === DEPOT && !inYard(p.x, p.z) ? 'depot' : inCondo(p.x, p.z) ? 'condo' : this.vfx.rainOn ? 'street' : 'city');
+    this.audio.setPlace(this.boss ? 'deep' : floorAt(p.x, p.z) === DEPOT && !inYard(p.x, p.z) ? 'depot' : inCondo(p.x, p.z) ? 'condo' : roofed(p.x, p.z) ? 'depot' : this.vfx.rainOn ? 'street' : 'city');
     this.audio.setListener(p.x, p.z, p.viewYaw);
     this.audio.update(dt, p.health, !p.dead, p.stamina, chasing);
     if (!p.dead && this.winT >= 0) { this.winT -= dt; if (this.winT < 0) this.setPhase('won'); }

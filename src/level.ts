@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mat, uniqueMat, boxGeo, stationPaint, signMaterial, skyMaterial } from './materials';
+import { mat, uniqueMat, boxGeo, stationPaint, signMaterial, skyMaterial, halls } from './materials';
 import { NavGrid, type Box } from './nav';
 import { C } from './palette';
 import { Kit } from './interiors/kit';
@@ -17,7 +17,7 @@ import { PLANS } from './condo/plan';
 import { furnishFloor2 } from './condo/floor2';
 import { furnishFloor3 } from './condo/floor3';
 import { furnishFloor4 } from './condo/floor4';
-import { CITY, CORE, DEPOT, HARBOUR, OFFSET, RIDE, SEAM, TOP, floorAt, inCondo, inYard } from './floors';
+import { CITY, CORE, DEPOT, HARBOUR, OFFSET, RIDE, SEAM, TOP, floorAt, inCondo, inYard, roofed } from './floors';
 import { buildRide, type RideParts } from './ride-bus';
 import { buildDepot } from './areas/depot';
 import { buildHarbour } from './areas/harbour';
@@ -116,7 +116,7 @@ export class Level {
   /** Draw one storey and light it. */
   show(floor: number) {
     // The street and the city are one place in two patches of the map: 28th Street ends at the park gate. Seen from either, the other is drawn beside it.
-    const pair = floor === 0 || floor === CITY;
+    const pair = floor === 0 || floor === CITY; halls.value = floor === HARBOUR ? 1 : 0;
     this.storeys.forEach((g, i) => { g.visible = i === floor || (pair && (i === 0 || i === CITY)); });
     this.storeys[0].position.x = floor === CITY ? SEAM : 0; this.storeys[CITY].position.x = floor === 0 ? OFFSET[CITY].x - SEAM : OFFSET[CITY].x;
     this.fireLights.position.x = this.storeys[0].position.x; this.dome.visible = floor === 0; this.cityDome.visible = floor === CITY;
@@ -133,7 +133,7 @@ export class Level {
     const f = floorAt(x, z), lx = x - OFFSET[f].x, lz = z - OFFSET[f].z, r = Math.hypot(lx - 163, lz + 6);
     if (f === CITY && this.city.roofs.some(([a, b, c, d]) => lx > a && lx < b && lz > c && lz < d)) return 'tile';
     if (f === CITY) return lx > 147 && lx < 179 && lz > -27 && lz < 12.8 && !(r > 11.8 && r < 14.4) && !(lx > 175 && lz > 2.4) && !(lx > 159.8 && lx < 167.2 && lz > 3.4) ? 'grass' : 'stone';
-    if (f !== 0) return f === HARBOUR || inYard(x, z) ? 'stone' : 'tile';
+    if (f !== 0) return f === HARBOUR && !roofed(x, z) || inYard(x, z) ? 'stone' : 'tile';
     if (inCondo(x, z)) return 'tile';
     return (x > -21 && x < -3) || (z > 41 && z < 58) || (x > -3 && x < 30 && z > -24 && z < 3.5) || (x < -21 && z > 11 && z < 32) || (x < 2 && z > 16 && z < 24) || (x > 42 && z > 19 && z < 21) || (x > 59 && x < 61) ? 'stone' : 'grass';
   }

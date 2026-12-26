@@ -1,10 +1,13 @@
 import * as THREE from 'three';
+import { HALLS } from './floors';
 import { quality } from './quality';
 
 // Static-camera captures and paused games use simulation time.
 export const waterTime = { value: 0 };
 /** 1 draws the red outline round enemies. Scenes leave it out: nobody should know yet who is one of them. */
 export const enemyMark = { value: 1 };
+/** 1 while the harbour is drawn: the moon does not shine through the roof of its halls. */
+export const halls = { value: 0 };
 const weather = { value: 0.65 };
 /** Colour of the mist near the ground, and how high it stands and how far off it is thickest, in metres. The city has smoke lit from below. */
 const MIST = [new THREE.Vector3(0.048, 0.077, 0.125), new THREE.Vector2(12, 65)] as const, SMOKE = [new THREE.Vector3(0.17, 0.082, 0.04), new THREE.Vector2(58, 190)] as const;
@@ -51,7 +54,7 @@ export function markFigure(m: THREE.MeshLambertMaterial) {
 function patch<T extends THREE.Material>(m: T): T {
   m.onBeforeCompile = (s) => {
     s.uniforms.uTime = waterTime;
-    s.uniforms.uMark = enemyMark;
+    s.uniforms.uMark = enemyMark; s.uniforms.uHalls = halls;
     s.uniforms.uMist = weather; s.uniforms.uVeil = veilColor; s.uniforms.uVeilSize = veilSize; s.uniforms.uAir = air;
     s.uniforms.uDetail = { get value() { return quality.shadow / 1024; } };
     s.vertexShader = 'varying vec3 vWorld;\n' + s.vertexShader.replace('#include <project_vertex>', `
@@ -67,8 +70,10 @@ function patch<T extends THREE.Material>(m: T): T {
       #endif
     `);
     s.fragmentShader =
-      'varying vec3 vWorld; uniform float uTime, uMist, uDetail, uMark; uniform vec3 uVeil; uniform vec2 uVeilSize, uAir;\nlayout(location = 1) out highp vec4 gND;\n' +
-      s.fragmentShader.replace('#include <opaque_fragment>', `
+      'varying vec3 vWorld; uniform float uTime, uMist, uDetail, uMark, uHalls; uniform vec3 uVeil; uniform vec2 uVeilSize, uAir;\nlayout(location = 1) out highp vec4 gND;\n' +
+      s.fragmentShader.replace('#include <lights_pars_begin>', THREE.ShaderChunk.lights_pars_begin.replace('light.color = directionalLight.color;', `
+        light.color = directionalLight.color;
+        if (uHalls > 0.5 && vWorld.y < ${HALLS.high.toFixed(2)} && vWorld.x > ${(200 + HALLS.x0).toFixed(2)} && vWorld.x < ${(200 + HALLS.x1).toFixed(2)} && vWorld.z > ${HALLS.z0.toFixed(2)} && vWorld.z < ${HALLS.z1.toFixed(2)}) light.color = vec3(0.);`)).replace('#include <opaque_fragment>', `
         // Diffuse window fill and floor bounce, with soft furniture footprints.
         if (vWorld.x > 11. && vWorld.x < 20. && vWorld.z > 22. && vWorld.z < 34. && vWorld.y < 3.) {
           float fill = 1.-smoothstep(.4,5.,length((vWorld.xz-vec2(15.5,34.))*vec2(1.25,.8)));

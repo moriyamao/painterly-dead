@@ -1,5 +1,5 @@
 import type { Game } from './game';
-import { floorAt, inCondo } from './floors';
+import { floorAt, inCondo, roofed } from './floors';
 import { mulberry32 } from './materials';
 import { HORROR } from './zombies';
 import { STEPS } from './story';
@@ -67,7 +67,7 @@ export class Dread {
   private away(name: string, gain: number, d: number) { const q = this.behind(d + this.rnd() * 8, (this.rnd() - 0.5) * 2.6); this.g.audio.play(name, q.x, q.z, { gain, max: 60 }); return true; }
   /** Somebody, somewhere, who is not doing well. */
   private far() {
-    const p = this.g.player, out = !inCondo(p.x, p.z), names = ['rec.scream', 'rec.gate', 'rec.growl', 'rec.moan', ...(out ? ['rec.crows', 'rec.crows'] : [])].filter((n) => this.g.audio.has(n));
+    const p = this.g.player, out = !inCondo(p.x, p.z) && !roofed(p.x, p.z), names = ['rec.scream', 'rec.gate', 'rec.growl', 'rec.moan', ...(out ? ['rec.crows', 'rec.crows'] : [])].filter((n) => this.g.audio.has(n));
     const q = this.behind(13 + this.rnd() * 9, (this.rnd() - 0.5) * 2.6), name = names.length ? names[Math.floor(this.rnd() * names.length)] : this.rnd() < 0.5 ? 'person.turn' : 'screamer.idle';
     this.g.audio.play(name, q.x, q.z, { gain: 1.5, max: 44, rate: name === 'rec.scream' ? 0.9 : 1 }); return true;
   }

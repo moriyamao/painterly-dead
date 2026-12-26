@@ -155,6 +155,15 @@ Three optional flats. No furniture was moved and nothing solid was added; coordi
 - **Customs shed** x 4..18, z -6..6: one room, one door to the south, the flare on the bench at the back.
 - **Quay and jetty**: three low concrete blocks on the open quay, signal tower halfway along the jetty, ferry berth at the end.
 
+East and south of the yard, built from [the blueprint](../design/harbour-expansion.json). Rails 1.1, walls 3.6, every way through 2.7 high and always open. No new lights: what glows is painted.
+
+- **Fish pier** (`harbour-dock.ts`) x 44..56, z -32..-10, planks: orange dinghy on trestles at (50, -27) with the flare beside it, notice about the gate key behind it, hand winch and nets west, crab pots and gutting table east, red battery lamp on each end post.
+- **Dry dock** (`harbour-dock.ts`) x 40..59.8, z -10..36, concrete: blue workboat on keel blocks x 47..53, z -3..20, propeller off, hook on a chain at the bow. Sleepers, gas bottles, blaster, propeller cradle, dead lamp and work bench on the east rail; cable reels, oilskins and paint on the west kerb. Two ways in through the kerb, z 7..11 and 25..29.
+- **Fish market** (`harbour-halls.ts`) x 32..59.8, z 36..60, tile: ice counter with hanging scale on the north wall, white forklift at (39, 43) with the gate key on its mirror bracket, two islands with awnings (7 and 8), wash trough under the east window, hand carts, aprons, tubs.
+- **Ice room** x 32..59.8, z 60..79, concrete: compressor, fans, block of insulated boxes x 43..49, z 64..73, ice chute in the east wall, drain table under the south window, platform scale and barrow. Blue boxes lead to the ammunition at (53, 76).
+- **Ferry terminal** x 2..32, z 36..60, tile: ticket counter along the west wall (note at the third window), queue posts, bag scale and parcel cages by the yard door, luggage belts in the middle, seats and lost property east, kiosk under the fares south.
+- **Waiting room** x 2..32, z 60..79, lino: two double rows of seats on striped rugs facing the south window, long bench under the clock with a folded shirt (note), water and radiators west, lockers and drink machines east, leaflets and a children's corner north. Health at (23, 76).
+
 ## Bonifacio Global City (`areas/city.ts`, `areas/city-parts.ts`, `areas/bgc/`, map patch at x 290)
 
 About 40 % of the real district, with the big buildings kept: blocks between 5th, 7th, 9th and 11th Avenue and 26th, 28th and 30th Street. The kerbs, lane lines and buildings all follow that grid. Each district has one purpose, its own files, and one clear way through; every lane, gate, spawn and pickup is kept free.
