@@ -11,18 +11,20 @@ export const OFFSET: readonly Pt[] = [{ x: 0, z: 0 }, { x: 90, z: 0 }, { x: 90, 
 /** Places away from Marrow Court. Each is a patch of its own, like a storey, but no stairs lead there. */
 export const DEPOT = 4, HARBOUR = 5, CITY = 6;
 /** Ground that can be walked on in those places, in their own coordinates: x0, x1, z0, z1. */
-export const GROUNDS: Record<number, [number, number, number, number]> = { [DEPOT]: [2, 38, 4, 34], [HARBOUR]: [0, 44, -36, 36], [CITY]: [-2, 190, -41, 81] };
+export const GROUNDS: Record<number, [number, number, number, number]> = { [DEPOT]: [-7.6, 43.6, -39.6, 74.6], [HARBOUR]: [0, 44, -36, 36], [CITY]: [-2, 190, -41, 81] };
 /** From a point on the street to the same point as the city has it: add to x. The city's x 0 is the street's x 79. */
 export const SEAM = 211;
 /** Under the open sky: moonlight, rain and wet steps. */
 export const outdoors = (floor: number) => floor === 0 || floor === HARBOUR || floor === CITY;
+/** The bus yard behind the depot has no roof, though the rest of the depot has. World coordinates. */
+export const inYard = (x: number, z: number) => x > OFFSET[DEPOT].x - 7.4 && x < OFFSET[DEPOT].x + 36.9 && z > -27.9 && z < 3.9;
 /** Stair core, inner faces: the west lane climbs to the landing, the east lane comes up from below. */
 export const CORE = { x0: 34.3, x1: 37.8, z0: 4.1, z1: 11.2, mid: 36, landing: 5.9, foot: 10.4 };
 
 export function floorAt(x: number, z: number): number { return x < 80 ? 0 : x > 262 ? CITY : x > 195 ? HARBOUR : x > 140 ? DEPOT : z > 40 ? 2 : z < 0 ? 3 : 1; }
 /** Is this world point inside the condo's outline, on any storey? */
 export function inCondo(x: number, z: number): boolean {
-  if (x > 140) return x < 195;   // the depot has a roof too
+  if (x > 140) return x < 195 && !inYard(x, z);   // the depot has a roof too, except over its yard
   const o = OFFSET[floorAt(x, z)], lx = x - o.x, lz = z - o.z;
   return lx > 2 && lx < 38 && lz < 34 && lz > (lx > 26 ? 4 : 8);
 }

@@ -16,7 +16,7 @@ const TOP = 3, HALL = 2, LOBBY = 0;
 /** Where things lie: storey, x, z, height. */
 export const CHORE_PICKUPS: [Item, number, number, number, number][] = [
   ['cable', TOP, 37.15, 31.58, 0.92], ['pills', HALL, 19.5, 24, 0.86],
-  ['jerry', DEPOT, 26, 29.4, 0.74], ['gatekey', DEPOT, 31.9, 20.42, 0.98],
+  ['jerry', DEPOT, 21.6, -35.2, 0.98], ['gatekey', DEPOT, 8, 68.5, 1.06],
   ['cartridge', HARBOUR, 35.3, 4.4, 0.3], ['dockkey', HARBOUR, 22.6, 12.55, 0.95],
 ];
 /** Where a job is done. */
@@ -29,6 +29,7 @@ const at = (id: string) => STEPS.findIndex((k) => k.id === id);
 const SENT: Record<string, [ZType, number, number, number][]> = {
   aerial: [['walker', TOP, 28, 20], ['runner', TOP, 9, 20]],
   pour: [['walker', DEPOT, 33, 18], ['walker', DEPOT, 6, 18], ['runner', DEPOT, 35, 6]],
+  lock: [['walker', DEPOT, 18, 61], ['walker', DEPOT, 32, 69], ['listener', DEPOT, 5, 60]],
   cartridge: [['walker', HARBOUR, 31.6, 17.8], ['walker', HARBOUR, 36.8, 12], ['drowned', HARBOUR, 33, -8.6]],
   dockgate: [['walker', HARBOUR, 9, 17.8], ['runner', HARBOUR, 14, 27.2], ['dog', HARBOUR, 9, 9.2]],
 };
@@ -40,10 +41,10 @@ const SAID: Record<string, string> = {
   brace: 'Ines: "They can get to us from the corridor and from the stairs. Help us block both of them before we call the bus."',
   flash: 'Theo: "Nena said to flash a light at the window when we\'re ready. Everything else is going to see it too, though."',
   siege: 'The bus flashes its lights twice, out past the park. Then glass breaks at the far end of the corridor.',
-  diesel: 'Nena: "The can\'s in the locker room. The pump works by hand, but it\'s really loud, so be quick."',
+  diesel: 'Nena: "The can\'s in the fuel store, on the other side of the bus yard. The pump works by hand, but it\'s really loud, so be quick."',
   pour: 'Nena: "That\'s plenty. The tank\'s on the side of the bus facing the pump."',
   fuse: 'Nena: "She\'s full! Now we just need that fuse for the gate. Try the workshop."',
-  lock: 'The gate has power now, but there\'s a padlock at the bottom of it. The keys are on a table by the control room door.',
+  lock: 'Nena: "It has power! Now there\'s just the padlock. The key is in the office where they send the buses out. Take the side door in the control room and follow the blue line on the floor."',
   cartridge: 'Ines: "I can\'t... Okay. Okay, we have to go." Theo: "The flare gun\'s empty. Fishermen keep flares, so let\'s look by that upturned boat."',
   dockgate: 'Theo: "That fits. But the gate to the dock is locked. Maybe whoever drove the forklift had a key?"',
   beacon: 'Nena: "It\'s open! Everybody onto the dock, and somebody get to that tower!"',
@@ -108,6 +109,19 @@ export class Chores {
     if (id === 'final') for (const k of ['corridor', 'stairs'] as const) { const [x, z] = CHORE_AT[k]; this.g.vfx.dust(x, 0.5, z, 16); this.g.audio.crash(x, z); }
     if (SAID[id]) this.g.say(SAID[id], 7);
     if (SENT[id]) this.g.rouse(SENT[id].map(([type, storey, x, z]) => { const q = up(storey, x, z); return [type, q.x, q.z] as const; }));
+  }
+
+  /** The first time the can is carried back across the yard, something puts its weight on the roof of the empty bus on the right. Nothing is there. */
+  private roofT = -1;
+  tick(dt: number) {
+    const g = this.g, sheet = g.level.busRoof; if (!sheet || this.roofT > 1) return;
+    if (this.roofT < 0) {
+      if (this.id !== 'diesel' || !g.items.has('jerry')) return;
+      const q = up(DEPOT, 21.6, -14.6), p = g.player; if (p.z < q.z || p.z > q.z + 9 || Math.abs(p.x - q.x) > 5) return;
+      this.roofT = 0; g.audio.crash(up(DEPOT, 15.6, 0).x, -9); g.vfx.dust(up(DEPOT, 15.6, 0).x, 2.7, -9, 14);
+    }
+    this.roofT += dt; const t = Math.min(1, this.roofT), ring = Math.exp(-t * 7) * Math.cos(t * 34);
+    sheet.position.y = 2.53 - 0.05 * Math.min(1, t * 9) + 0.09 * ring * Math.min(1, t * 20); sheet.rotation.set(0.05 * Math.min(1, t * 9), 0, -0.045 * Math.min(1, t * 9) + 0.03 * ring);
   }
 
   private finish(id: string) { this.did.add(id); this.show(); }

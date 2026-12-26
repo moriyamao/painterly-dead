@@ -2,7 +2,11 @@ export interface Box { minX: number; maxX: number; minY: number; maxY: number; m
 export interface NavDoor { id: number; box: Box }
 export interface Pt { x: number; z: number }
 
-import { CORE, GROUNDS, OFFSET, TOP, floorAt } from './floors';
+import { CORE, DEPOT, GROUNDS, OFFSET, TOP, floorAt } from './floors';
+import { DEPOT_ROOMS } from './areas/spots';
+
+/** The depot is not one rectangle: between its wings there is nothing to stand on. */
+const ROOMS = Object.values(DEPOT_ROOMS), inside = (x: number, z: number) => ROOMS.some(([a, b, c, d]) => x >= a && x <= c && z >= b && z <= d);
 
 const N = 1060, H = 240;
 const ORIGIN = -40;            // the grid covers x in [-40, 490] and z in [-40, 80]; the upper storeys lie beyond x 90, the depot and the harbour beyond 150, the city beyond 290
@@ -45,7 +49,7 @@ export class NavGrid {
     // beyond the perimeter fence, and around the upper storeys
     for (let i = 0; i < N * H; i++) {
       const { x, z } = this.center(i), f = floorAt(x, z), o = OFFSET[f], lx = x - o.x, lz = z - o.z, q = GROUNDS[f];
-      if (q) { if (lx < q[0] || lx > q[1] || lz < q[2] || lz > q[3]) this.blocked[i] = 1; continue; }
+      if (q) { if (lx < q[0] || lx > q[1] || lz < q[2] || lz > q[3] || (f === DEPOT && !inside(lx, lz))) this.blocked[i] = 1; continue; }
       if (o.x ? lx < 2 || lx > 38 || lz < (lx > 26 ? 4 : 8) || lz > 34 : x < WORLD_MIN || x > WORLD_MAX || z < WORLD_MIN || z > WORLD_MAX) this.blocked[i] = 1;
     }
     this.stair.fill(0);

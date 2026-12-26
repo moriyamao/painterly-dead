@@ -13,8 +13,18 @@ export const DEPOT_AT = {
   west: { x: 2, z0: 8, z1: 14 }, east: { x: 38, z0: 8, z1: 14 }, breach: [4, 11] as Spot,
   /** Doors in the wall z 20, 1.6 wide. Rooms: x 2..11, 11..22, 22..30 and 30..38, all z 20..34. */
   doors: { workshop: 6.5, canteen: 16.5, lockers: 26, control: 34 },
+  /** The way out to the bus yard, beside the pump, and the side door of the control room, to the offices. */
+  yard: [21.6, 4] as Spot, link: [38, 22] as Spot,
 };
 
+/**
+ * Everything one can stand on in the depot, as [x0, z0, x1, z1]: the hall with its rooms, then north of it the yard, the fuel store and the
+ * service run, and round the south the staff link, the corridor, lost property, payroll, the route office, the public entry, the ticket hall and dispatch.
+ */
+export const DEPOT_ROOMS = {
+  hall: [2, 4, 38, 34], yard: [-7.5, -28, 37, 4], fuel: [-7.5, -39.5, 37, -28], run: [37, -39.5, 43.5, 4],
+  link: [38, 20, 43.5, 34], corridor: [2, 34, 43.5, 40], lost: [2, 40, 14, 52], pay: [14, 40, 26, 52], route: [26, 40, 37, 52], entry: [37, 40, 43.5, 52], tickets: [14, 52, 43.5, 74.5], dispatch: [2, 52, 14, 74.5],
+} as const;
 /** The harbour: container yard z -10..36, a customs shed in it, and a jetty over the water to the north. */
 export const HARBOUR_AT = {
   bus: { x0: 18.9, x1: 25.1, z0: 32.9, z1: 35.1 }, arrive: [22, 31] as Spot,

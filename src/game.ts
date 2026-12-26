@@ -30,7 +30,7 @@ import { bagItems, NAMES } from './bag';
 import { Cinema } from './cutscene';
 import { City } from './rescue';
 import { CITY_PICKUPS, CITY_ZOMBIES } from './areas/city';
-import { bring, heightAt, floorAt, inCondo, outdoors, CITY, DEPOT, HARBOUR, OFFSET, CORE } from './floors';
+import { bring, heightAt, floorAt, inCondo, inYard, outdoors, CITY, DEPOT, HARBOUR, OFFSET, CORE } from './floors';
 
 /** The way up to 3B and the harbour are empty at first, for at most this many seconds. Storeys 1 and 2 are the way up. */
 const QUIET_STOREYS = 2, QUIET = { climb: 150, harbour: 90 };
@@ -229,6 +229,8 @@ export class Game {
   /** The street and the city: one place under one sky. `indoors` is how far the player is into the condo, 0 to 1. */
   private get open() { return this.storey === 0 || this.storey === CITY; }
   private indoors = 1;
+  /** How far the player is out in the depot's yard, 0 to 1. */
+  private air = 0;
   /** The big title at the start of an act, over the game. */
   banner: { act: string; name: string; when: string; t: number } | null = null;
   /** Film light: scenes have no torch, so they are lit a little brighter than the game. 1 is the game's own. */
@@ -258,6 +260,12 @@ export class Game {
   private weather(dt: number) {
     const eye = this.cinema.on ? this.cinema.at : this.player, at = STEPS[this.step]?.id;
     this.vfx.rainOn = outdoors(this.storey) && this.storey !== CITY && (this.waveMode || this.storey === HARBOUR || this.step > MARROW) && at !== 'boss';
+    if (this.storey === DEPOT) {
+      this.level.showWings(eye.x, eye.z, dt, this.cinema.on || at === 'hold' || at === 'leave');
+      // The yard has no roof. The moon would shine into the hall as well, so out there the air itself is lighter.
+      const out = inYard(eye.x, eye.z); this.vfx.rainOn = this.level.wings!.yard.visible;
+      this.air += ((out ? 1 : 0) - this.air) * Math.min(1, dt * 3); if (!this.cinema.on) this.ambient.intensity = this.dim * (1 + this.air);
+    }
     this.scene.userData.glow = this.open ? 0.95 - 0.5 * this.indoors : 0.45;
     if (!this.open) return;
     const want = this.storey === 0 && inCondo(eye.x, eye.z) ? 1 : this.city.sheltered(eye.x, eye.z) ? 0.7 : 0; this.indoors += (want - this.indoors) * Math.min(1, dt * 2.2);
@@ -1237,7 +1245,8 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     // A run from before the soldier goes on as one, with what they flew in with.
     if (q.soldier) { p.soldier = true; p.rifleMag = q.soldier.mag; p.rifleReserve = q.soldier.reserve; p.grenades = q.soldier.grenades; p.medkits = q.soldier.medkits; }
     else if (this.campaign) { const had = { weapon: p.weapon, bandages: p.bandages }; p.equip(); p.bandages = Math.max(2, had.bandages); if (had.weapon !== 'pipe') p.weapon = had.weapon; }
-    for (const k of this.pickups) if (s.taken.includes(pickKey(k))) { k.taken = true; k.mesh.visible = false; }
+    // What is in the bag has been picked up, wherever it lay when that run was saved.
+    for (const k of this.pickups) if (s.taken.includes(pickKey(k)) || s.items.includes(k.type as Item)) { k.taken = true; k.mesh.visible = false; }
     this.items = new Set(s.items); this.read = new Set(s.read); this.said = new Set(s.said);
     for (const d of this.level.doors) {
       const was = s.doors.find((k) => k.name === d.name);
@@ -1518,7 +1527,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     if (this.killT > 0) this.killT -= dt;
     let chasing = 0;
     for (const z of zs) if (z.state === 'chase') chasing++;
-    this.audio.setPlace(this.boss ? 'deep' : floorAt(p.x, p.z) === DEPOT ? 'depot' : inCondo(p.x, p.z) ? 'condo' : this.vfx.rainOn ? 'street' : 'city');
+    this.audio.setPlace(this.boss ? 'deep' : floorAt(p.x, p.z) === DEPOT && !inYard(p.x, p.z) ? 'depot' : inCondo(p.x, p.z) ? 'condo' : this.vfx.rainOn ? 'street' : 'city');
     this.audio.setListener(p.x, p.z, p.viewYaw);
     this.audio.update(dt, p.health, !p.dead, p.stamina, chasing);
     if (!p.dead && this.winT >= 0) { this.winT -= dt; if (this.winT < 0) this.setPhase('won'); }

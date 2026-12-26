@@ -40,6 +40,8 @@ export const BIG = 'Mr. Pruitt', BIGGER = 'Something huge';
 
 /** Points at a story thing still to be fetched. */
 const fetch = (g: Game, item: Item, label: string) => { const k = CHORE_PICKUPS.find(([id]) => id === item)!; return g.pointAt(up(k[1], k[2], k[3]), label); };
+/** Out of the depot's hall and its four rooms: in the yard, or in the offices. */
+const inWing = (g: Game) => { const x = g.player.x - OFFSET[DEPOT].x, z = g.player.z; return floorAt(g.player.x, z) === DEPOT && (z < 4 || z > 34 || x > 38); };
 
 /** The story in order. New objectives are entries here; the rules they check live in Game. */
 export const STEPS: Step[] = [
@@ -162,8 +164,8 @@ export const STEPS: Step[] = [
   },
   {
     id: 'diesel', act: 'The depot', checkpoint: true,
-    text: g => g.items.has('jerry') ? 'Fill the can at the <b>fuel pump</b> in the main hall.' : 'The bus is almost out of fuel. Get the <b>empty can</b> from the locker room.',
-    target: g => g.items.has('jerry') ? g.pointAt(up(DEPOT, ...CHORE_AT.pump), 'Fuel pump') : fetch(g, 'jerry', 'Empty can'), done: g => g.chores.did.has('diesel'),
+    text: g => g.items.has('jerry') ? 'Fill the can at the <b>fuel pump</b> in the main hall.' : 'The bus is almost out of fuel. Get the <b>empty can</b> from the fuel store, on the other side of the bus yard.',
+    target: g => g.items.has('jerry') ? g.pointAt(up(DEPOT, ...CHORE_AT.pump), 'Fuel pump') : inWing(g) ? fetch(g, 'jerry', 'Empty can') : g.pointAt(up(DEPOT, ...DEPOT_AT.yard), 'Door to the yard'), done: g => g.chores.did.has('diesel'),
   },
   {
     id: 'pour', act: 'The depot', checkpoint: true,
@@ -188,8 +190,8 @@ export const STEPS: Step[] = [
   },
   {
     id: 'lock', act: 'The depot', checkpoint: true,
-    text: g => g.items.has('gatekey') ? 'Unlock the <b>front gate</b>.' : 'The front gate has a padlock on it. Get the <b>key</b> from the table by the control room door.',
-    target: g => g.items.has('gatekey') ? g.pointAt(up(DEPOT, ...CHORE_AT.lock), 'Front gate') : fetch(g, 'gatekey', 'Key'), done: g => g.chores.did.has('lock'),
+    text: g => g.items.has('gatekey') ? 'Unlock the <b>front gate</b>.' : 'The front gate has a padlock on it. Get the <b>key</b> from the office behind lost property. The blue line on the floor leads there.',
+    target: g => g.items.has('gatekey') ? g.pointAt(up(DEPOT, ...CHORE_AT.lock), 'Front gate') : inWing(g) ? fetch(g, 'gatekey', 'Key') : g.pointAt(up(DEPOT, ...DEPOT_AT.link), 'Side door'), done: g => g.chores.did.has('lock'),
   },
   {
     id: 'hold', act: 'The depot', checkpoint: true,
@@ -354,6 +356,8 @@ export const NOTES: Note[] = [
   { id: 'ward', ...up(CITY, 121, 38.2), y: 0.88, title: 'For the next shift', text: [
     'Bites on the hands and arms take about a day. Neck, an hour.', 'We stopped writing the names on the sheets. If one of them sits up, don\'t talk to it.',
     'Dr. Lim has the card that opens our gate. She went to the hotel to lie down.'] },
+  { id: 'count', ...up(DEPOT, 22.25, -35.4), y: 0.722, title: 'Drivers', text: ['Please put the empty can back on the orange mat when you\'re done with it. I had to walk the whole yard looking for it yesterday.'] },
+  { id: 'last-bus', ...up(DEPOT, 2.14, 45.05), y: 1.72, wall: '+x', title: 'Lost property', text: ['If the little girl comes back for her umbrella, hers is the yellow one. Her name is on the inside.', 'She was here with her mother on Monday, waiting for the last bus to the harbour.'] },
 ];
 
 export interface Save {

@@ -90,10 +90,10 @@ export function floorText(L: Level, x: number, z: number, h: number, word: strin
   } });
 }
 
-export interface Shell { x0: number; x1: number; z0: number; z1: number; gaps?: { N?: [number, number][]; S?: [number, number][] } }
+export interface Shell { x0: number; x1: number; z0: number; z1: number; gaps?: { N?: [number, number][]; S?: [number, number][]; W?: [number, number][]; E?: [number, number][] } }
 /** Every wall of a room as [axis, inner face, direction into the room, from, to, door gaps]. S is z0, N is z1. */
 export function walls(r: Shell) {
-  return [['x', r.z0, 1, r.x0, r.x1, r.gaps?.S ?? []], ['x', r.z1, -1, r.x0, r.x1, r.gaps?.N ?? []], ['z', r.x0, 1, r.z0, r.z1, []], ['z', r.x1, -1, r.z0, r.z1, []]] as ['x' | 'z', number, 1 | -1, number, number, [number, number][]][];
+  return [['x', r.z0, 1, r.x0, r.x1, r.gaps?.S ?? []], ['x', r.z1, -1, r.x0, r.x1, r.gaps?.N ?? []], ['z', r.x0, 1, r.z0, r.z1, r.gaps?.W ?? []], ['z', r.x1, -1, r.z0, r.z1, r.gaps?.E ?? []]] as ['x' | 'z', number, 1 | -1, number, number, [number, number][]][];
 }
 /** One horizontal course round a room. Above door height it closes over the doors. */
 export function course(L: Level, r: Shell, y0: number, y1: number, thick: number, c: number, f: Finish = 'grunge') {
