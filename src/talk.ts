@@ -62,7 +62,7 @@ export const TALKS: Record<PersonId, Script> = {
     name: 'Ines',
     meet: (g) => [
       ...(g.player.soldier ? [HALT, PILLOWCASE]
-        : ['Whoa, whoa. Hands up. Let me see them.', 'Okay. You\'re okay. Sorry, we\'ve had a rough couple of days.']),
+        : ['Whoa, whoa, hands up! Let me see them.', 'Okay, you\'re okay. Sorry, we\'ve had a rough couple of days.']),
       'I\'m Ines, I\'m a nurse. That\'s Theo by the radio and Mr. Okafor with the spade.',
       ...(hurt(g, 60) ? [BLEEDING] : []),
       ...(g.kills >= 15 && !g.player.soldier ? ['Was that you shooting down there? We thought it was the army or something.'] : []),
@@ -71,10 +71,10 @@ export const TALKS: Record<PersonId, Script> = {
       { id: 'dead', when: (g) => g.bossDead, say: 'It\'s gone quiet. Did you really kill him?' },
       { id: 'fled', when: (g) => superState(g) === 'fled', say: 'Mr. Pruitt just ran past our door. He was bleeding everywhere. Was that you?' },
       { id: 'cutters', when: (g) => shedCut(g), say: 'Heads up, Mr. Okafor knows you cut his chain. He\'s not really mad. Just say sorry.' },
-      { id: 'many', met: true, when: (g) => g.kills >= 25, say: 'Is any of that blood yours? Arms up. Turn around. Okay, good. Go wash your face.' },
+      { id: 'many', met: true, when: (g) => g.kills >= 25, say: 'Is any of that blood yours? Turn around, let me see. Okay, good. Go wash your face.' },
     ],
     hello: ['Let me look at you. Okay, you\'re fine.', 'You\'re back. Anything new?', 'Close the door, close the door.'],
-    startled: 'Was that you? Don\'t shoot near my door. Ever.',
+    startled: 'Was that you? Please don\'t ever shoot near my door again.',
     asides: [
       { text: 'Can you look at this?', to: 'treat', when: (g) => hurt(g, g.player.maxHealth) && !g.said.has(treatedNow(g)) },
       { text: 'I\'m here to get you all out.', to: 'out', when: (g) => g.player.soldier && !g.radioUsed },
@@ -90,38 +90,38 @@ export const TALKS: Record<PersonId, Script> = {
     nodes: {
       treat: {
         say: (g) => [
-          hurt(g, 35) ? 'Oh my god, sit down. How are you even walking?' : 'Arm out. Look at the wall, this\'ll sting.',
-          'Done. Keep it dry. If it gets hot and red, come straight back.',
+          hurt(g, 35) ? 'Oh my god, sit down. How are you even walking?' : 'Give me your arm and look at the wall, this is going to sting.',
+          'Okay, all done. Keep it dry, and if it gets hot and red, come straight back to me.',
         ],
         run: (g) => { g.said.add(treatedNow(g)); g.treat(); },
       },
-      out: { say: ['Okay. Okay, good. So where\'s the helicopter?', 'It can\'t land again. Of course it can\'t.', 'Fine, then we find another way. Theo got through to somebody this morning, then the battery died.'] },
+      out: { say: ['Oh, thank god. So where\'s the helicopter?', 'It can\'t land again? Of course it can\'t.', 'Fine, then we find another way. Theo got through to somebody this morning, then the battery died.'] },
       laundry: {
         say: (g) => [
           'Oh, the key thing? Yeah, Dom leaves it in his shirt every single week.',
           g.items.has('key') ? 'You took it? That\'s fine, he won\'t mind. If he\'s still... yeah.' : 'It should still be on the table down there.',
         ],
       },
-      dom: { say: ['Yeah, he does his washing here. He talks through the whole thing. Football, his knee, football.', 'He went out to check the pumps when the lights died. That was Monday.'] },
+      dom: { say: ['Yeah, he does his washing here. He never stops talking, it\'s always football or his bad knee.', 'He went back to the gas station when the lights died on Monday, and I haven\'t seen him since.'] },
       plan: {
         say: (g) => [
           ...(g.powerOn ? [] : ['Can you get the power back first? We can\'t see anything out there.']),
           ...(g.batteryAsked || radio(g) !== 'none' ? byRadio({
-            used: ['We go to the transit office. Let me grab the medical stuff.'],
+            used: ['We go and find Nena\'s bus. Just let me grab the medical stuff.'],
             battery: ['Is that the battery? Go show Theo, he\'ll lose his mind.'],
-            key: ['You\'ve got the key, so it\'s just 2C now. The battery\'s next to the fish tank.'],
-            none: ['We need a battery from 2C. The people in 2B had the spare key. They had kids, so... just be ready for that.'],
+            key: ['You\'ve got the key, so now you just need to get into flat 2C. The battery\'s next to the fish tank.'],
+            none: ['We need a battery from flat 2C, downstairs. The family in 2B had the spare key. They had kids, so... just be ready for that.'],
           })(g) : ['Talk to Theo. He got through to somebody this morning, then the battery died.']),
-          g.said.has('groundskeeper:plan') ? 'And grab that shotgun if you haven\'t.' : 'Ask Mr. Okafor about the gun, too. He knows where it is.',
+          g.said.has('groundskeeper:plan') ? 'And grab that shotgun from across the hall if you haven\'t yet.' : 'Ask Mr. Okafor about the gun, too. He knows where it is.',
         ],
       },
       super: {
         say: (g) => [
           ...bySuper({
             dead: ['He fixed my sink in March. He left his number on my fridge in case it dripped again.', 'It\'s still there.'],
-            fled: ['That\'s Mr. Pruitt, the caretaker. He lives on the fourth floor. On Monday night we heard him walking around up there for hours.', 'You hurt him, though. I didn\'t think anything could.'],
-            loose: ['That\'s Mr. Pruitt, the caretaker. He got bitten on the first night and he just... kept getting bigger.', 'On Monday night he went round and tried all the doors. If you hear keys, hide.'],
-            shut: ['That\'s Mr. Pruitt. The caretaker. He got bitten on the first night and he just... kept getting bigger.', 'He locked himself in the stairwell on Monday night. If you hear keys, that\'s him. Just run.'],
+            fled: ['That\'s Mr. Pruitt, he looks after the building. He lives on the fourth floor, and on Monday night we heard him walking around up there for hours.', 'You hurt him, though. I didn\'t think anything could.'],
+            loose: ['That\'s Mr. Pruitt, he looks after the building. He got bitten on the first night and he just... kept getting bigger.', 'On Monday night he went round and tried all the doors. If you hear keys, hide.'],
+            shut: ['That\'s Mr. Pruitt, he looks after the building. He got bitten on the first night and he just... kept getting bigger.', 'He locked himself in the stairwell on Monday night. If you hear keys, that\'s him, so just run.'],
           })(g),
           ...(g.read.has('super') ? ['You saw the note downstairs? So he could still write a few days ago. That\'s horrible.'] : []),
         ],
@@ -134,20 +134,20 @@ export const TALKS: Record<PersonId, Script> = {
     name: 'Theo',
     meet: (g) => [
       'Don\'t shoot! I\'m not one of them, I\'m Theo.',
-      'I live in room 5, on the ground floor. Well. Lived.',
+      'I live in room 5, on the ground floor. Well, I used to.',
       ...(g.read.has('student') ? ['Wait, you were in my room? You read my note? Okay, that\'s embarrassing.'] : []),
       ...(hurt(g, 40) ? ['Dude, you\'re bleeding a lot. Go talk to Ines, she\'s a nurse.'] : []),
     ],
     remarks: [
       { id: 'dead', when: (g) => g.bossDead, say: 'You killed him? I heard the whole thing through the floor. I had my hands over my ears.' },
       { id: 'radio', when: (g) => radio(g) === 'used', say: 'I heard you two talking on my radio! She said four, so she\'s counting you too.' },
-      { id: 'battery', when: (g) => radio(g) === 'battery', say: 'You got the battery? Yes! The aquarium one? Oh man, yes!' },
+      { id: 'battery', when: (g) => radio(g) === 'battery', say: 'You got the battery from the fish tank? Oh man, yes!' },
       { id: 'key', when: (g) => radio(g) === 'key', say: 'Is that the key for 2C? So you went in 2B. Was it bad?' },
-      { id: 'fled', when: (g) => superState(g) === 'fled', say: 'Mr. Pruitt ran up the stairs. He ran away. From you! What did you do to him?' },
+      { id: 'fled', when: (g) => superState(g) === 'fled', say: 'Mr. Pruitt ran up the stairs! He was running away from you! What did you do to him?' },
       { id: 'power', met: true, when: (g) => g.powerOn, say: 'The fridge is humming again! That\'s the best sound I\'ve ever heard. Was that you?' },
       { id: 'hurt', met: true, when: (g) => hurt(g, 35), say: 'Uh, Ines? Ines! They need help over here!' },
     ],
-    hello: [(g) => g.radioUsed ? 'I\'m leaving the radio on in case she calls back.' : 'Hang on, there\'s this lady on the radio. She comes on every few minutes and I don\'t want to miss her.', (g) => g.bossDead ? 'Oh, it\'s you. You scared me.' : 'Shh. Wait. No, nothing. I thought I heard keys.', 'Oh, it\'s you. You scared me.'],
+    hello: [(g) => g.radioUsed ? 'I\'m leaving the radio on in case she calls back.' : 'Hang on, there\'s this lady on the radio. She comes on every few minutes and I don\'t want to miss her.', (g) => g.bossDead ? 'Oh, it\'s you. You scared me.' : 'Shh, wait. No, it\'s nothing, I thought I heard keys.', 'Oh, it\'s you. You scared me.'],
     startled: 'Was that you?! My ears are ringing.',
     asides: [
       { text: 'I cut the shed open with your bolt cutters.', to: 'chain', when: (g) => shedCut(g) },
@@ -166,7 +166,7 @@ export const TALKS: Record<PersonId, Script> = {
       quiet: { say: ['Yeah. I can hear the rain on the window again. I actually slept for an hour.', 'Thanks, by the way. Seriously.'] },
       plan: {
         say: byRadio({
-          used: ['We get to the transit office. It\'s past the park, at the end of the path.', 'I hope she waits for us.'],
+          used: ['We go to Nena\'s bus. She\'s at the transit office, that\'s past the park, at the end of the path.', 'I really hope she waits for us.'],
           battery: ['Take it up to 4A and hook it up to the big radio. I already left it on the right channel, so you just have to talk.', 'I went up there at six this morning with my shoes off so nobody would hear me. The whole way up I could hear keys, and it was just mine in my pocket.'],
           key: ['So mine can only listen. There\'s a proper one in 4A, upstairs, but it\'s got no power.', 'The guy in 2C has a battery for his fish tank. You\'ve got his key already, so go get it.'],
           none: [
@@ -179,11 +179,11 @@ export const TALKS: Record<PersonId, Script> = {
       },
       super: { say: bySuper({
         dead: ['I saw him once, through the peephole. He had to bend down to look in.', 'I\'m so glad he\'s dead.'],
-        fled: ['Not this time, I just heard the keys. You can tell which floor he\'s on from the echo.', 'He stopped right above us. Then nothing.'],
+        fled: ['Not this time, I just heard his keys. You can tell which floor he\'s on from the echo.', 'He stopped right above us, and then it went quiet.'],
         loose: ['Once, through the peephole. Monday night. He had to bend down to look in.', 'He stood there for like an hour. I didn\'t breathe.'],
         shut: ['Mr. Pruitt? Once, through the peephole. Monday night. He had to bend down to look in.', 'He stood there for like an hour. I didn\'t breathe.'],
       }) },
-      self: { say: ['I\'m in college. Sound engineering, second year.', 'I had an exam on Tuesday. I didn\'t study, so, you know. Bright side.'] },
+      self: { say: ['I\'m in college. I\'m studying sound engineering, so I\'m kind of good with radios.', 'I had an exam on Tuesday and I didn\'t study for it at all. So I guess there\'s a bright side.'] },
     },
   },
 
@@ -191,18 +191,18 @@ export const TALKS: Record<PersonId, Script> = {
     name: 'Mr. Okafor',
     meet: (g) => shedCut(g) ? [
       'So it was you who cut my chain, eh?',
-      'I\'m joking. Mostly. I\'m Okafor, I look after the gardens here.',
+      'I\'m joking, mostly. I\'m Okafor, I look after the gardens here.',
     ] : [
       'Good evening. I\'m Okafor, I look after the gardens here.',
       'If you go out to the park, the shed is locked. That was me. I didn\'t want anybody going out there.',
     ],
     remarks: [
-      { id: 'dead', when: (g) => g.bossDead, say: 'So Pruitt is gone. We played cards on Sundays. He cheated, and he was bad at it. I let him.' },
-      { id: 'fled', when: (g) => superState(g) === 'fled', say: 'I heard him run up the stairs. You hurt him. Good. He can be hurt.' },
+      { id: 'dead', when: (g) => g.bossDead, say: 'So Pruitt is gone. We used to play cards on Sundays. He cheated, and he was so bad at it that I just let him.' },
+      { id: 'fled', when: (g) => superState(g) === 'fled', say: 'I heard him run up the stairs. So you can hurt him, that\'s good to know.' },
       { id: 'chain', met: true, when: (g) => shedCut(g), say: 'You cut my chain, didn\'t you? It\'s alright, it\'s alright. You needed the fuel.' },
       { id: 'many', when: (g) => g.kills >= 20, say: 'I was watching you from the window. You don\'t look back at them after.' },
     ],
-    hello: ['Ah, you\'re back. Good.', 'Sit for a minute. Your legs will thank you.', 'All quiet here. I\'m keeping watch.'],
+    hello: ['Ah, good, you\'re back.', 'Sit down for a minute, your legs will thank you.', 'It\'s all quiet here, I\'m keeping watch.'],
     startled: 'Was that you shooting? Warn an old man next time.',
     asides: [
       { text: 'Sorry about the chain.', to: 'chain', when: (g) => shedCut(g) },
@@ -217,15 +217,15 @@ export const TALKS: Record<PersonId, Script> = {
     bye: 'I\'ll be back.',
     nodes: {
       chain: { say: ['It\'s only a chain. I can buy another one.', 'Did you find the fuel? Then it was worth it.'] },
-      park: { say: ['I thought it was Mr. Pruitt. Same rattle.', 'I shouted at it, can you believe that? Then it turned around and looked at me, and I ran.'] },
+      park: { say: ['I thought it was Mr. Pruitt, because his keys make that same sound.', 'I shouted at it, can you believe that? Then it turned around and looked at me, and I ran.'] },
       theo: { say: ['He told you that? He takes the long way round the kitchen so he doesn\'t have to pass me.', 'Tell him I don\'t care about the cutters. He\'s a good boy.'] },
       plan: {
-        say: ['There\'s a shotgun in 3C, just across the hall. It\'s by the broken cabinet.', 'I should have taken it, but I\'ve never fired one. I\'m better with this spade.', 'Here, take these as well. Six bullets, they\'re for a pistol like yours.'],
+        say: ['There\'s a shotgun in flat 3C, just across the hall. It\'s by the broken cabinet.', 'I should have taken it, but I\'ve never fired one. I\'m better with this spade.', 'Here, take these as well. Six bullets, they\'re for a pistol like yours.'],
         run: (g) => g.giveRounds(6),
       },
       super: { say: bySuper({
-        dead: ['You already did.'],
-        fled: ['Do what you did last time. He ran, no?', 'When he puts his head down he\'s going to charge. Move to the side. He can\'t turn.'],
+        dead: ['You already did, my friend.'],
+        fled: ['Just do what you did last time. He ran away from you, no?', 'When he puts his head down he\'s going to charge. Move to the side. He can\'t turn.'],
         loose: ['When he puts his head down he\'s going to charge. Move to the side. He can\'t turn.', 'After that he needs a moment to breathe. That\'s when you shoot.'],
         shut: ['When he puts his head down he\'s going to charge. Move to the side. He can\'t turn.', 'And don\'t hide behind a door. He goes straight through them.'],
       }) },

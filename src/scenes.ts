@@ -137,8 +137,8 @@ export const SCENES: Record<string, Shot[]> = {
       fly: (t) => [234 - t * 7.9, 78 - t * 0.9 + Math.sin(t * 0.9) * 0.7, 106 - t * 0.4, Math.PI, 0.66 - t * 0.042, -0.3 + Math.sin(t * 0.4) * 0.06, 0.05 + 0.03 * Math.sin(t * 0.8)],
       start: (s) => { for (const n of ['north', 'main', 'west', 'south']) s.g.city.set(n, false); },
       tick: (s) => {
-        if (s.cue(1)) s.g.say('Pilot: "That\'s BGC down there. What\'s left of it."', 3.4);
-        if (s.cue(4.5)) s.g.say('Base: "Sergeant, somebody at Marrow Court was still on the radio this morning. Get them out."', 5);
+        if (s.cue(1)) s.g.say('Pilot: "That\'s BGC down there, or what\'s left of the city."', 3.4);
+        if (s.cue(4.5)) s.g.say('Base: "Sergeant, somebody in an apartment building called Marrow Court got through to us on the radio this morning. Get them out."', 5);
       },
     },
     { // One goes down right in front of them.
@@ -159,7 +159,7 @@ export const SCENES: Record<string, Shot[]> = {
         if (t > 9 && t < 18.5) for (let i = 0; i < 2; i++) { const a = Math.random() * 6.3, r = 4 + Math.random() * 4, q = s.at(163 + Math.cos(a) * r, -6 + Math.sin(a) * r); s.g.vfx.dust(q.x, 0.3, q.z, 1); }
         if (s.cue(0.8)) s.g.say('Pilot: "I can put you down in the park. That\'s as close as I can get."', 3.8);
         if (s.cue(3.6)) { s.sound('boom', 163, 45, 1.6); s.sound('glass', 163, 45, 1); s.shake(0.7); }
-        if (s.cue(8.2)) s.g.say('Pilot: "I see a few of them on 28th. Stay off the main road if you can."', 3.8);
+        if (s.cue(8.2)) s.g.say('Pilot: "I see a few of them on 28th Street. Stay off the main road if you can."', 3.8);
         if (s.cue(15.2)) { s.shake(0.5); s.g.audio.thud(); }
         if (s.cue(15.5)) s.g.say('Pilot: "Go! Go!"', 1.8);
         if (s.cue(16.5)) s.g.audio.step(true, 'grass'); for (const c of [17.3, 17.8, 18.3, 18.7]) if (s.cue(c)) s.g.audio.step(false, 'grass');

@@ -63,7 +63,7 @@ test('skipping her lines never leaves a hand up, and without a uniform she says 
   expect((await film(page, 0.5)).at(-1)!.hand).toBeLessThan(0.05);
   expect(await greet(page)).not.toContain('army');         // said once
   await boot(page, false);
-  expect(await greet(page)).toBe('Whoa, whoa. Hands up. Let me see them.');
+  expect(await greet(page)).toBe('Whoa, whoa, hands up! Let me see them.');
   expect((await film(page, 0.2)).at(-1)!.cue).toBeNull();
   expect(errors).toEqual([]);
 });

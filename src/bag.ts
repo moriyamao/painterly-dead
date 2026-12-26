@@ -4,7 +4,7 @@ import { STEPS } from './story';
 import { MEDKIT } from './moves';
 
 /** What story things are called, at the side of the screen and in the inventory. */
-export const NAMES: Record<Item, string> = { key: 'Kiosk key', cutters: 'Bolt cutters', flatkey: 'Flat 2C key', battery: 'Pump battery', fuse: 'Gate fuse', flare: 'Flare gun', card: 'Gate card', handle: 'Hydrant key' };
+export const NAMES: Record<Item, string> = { key: 'Kiosk key', cutters: 'Bolt cutters', flatkey: 'Flat 2C key', battery: 'Fish tank battery', fuse: 'Gate fuse', flare: 'Flare gun', card: 'Clinic gate card', handle: 'Hydrant key' };
 
 /** One slot of the inventory. `key` is the control that uses it, `on` marks what is in the hands. */
 export interface Slot { name: string; count?: string; text: string; icon: string; key?: string; on?: boolean; /** Three of these make a medkit: choosing the slot does it. */ mix?: boolean }
@@ -23,7 +23,7 @@ const ICON = {
 };
 const ABOUT: Record<Item, string> = {
   key: 'Red tag. Opens the gas station kiosk.', cutters: 'For the chain on the park shed.', flatkey: 'Blue tag. Opens flat 2C.',
-  battery: 'Still charged. For the radio in 4A.', fuse: 'Fits the panel in the control room.', flare: 'One shot. Fire it from the jetty tower.',
+  battery: 'Still charged. For the radio in 4A.', fuse: 'For the gate panel in the control room.', flare: 'One shot. Fire it from the tower on the dock.',
   card: 'Opens the clinic gate, once there is power.', handle: 'Turns on a street hydrant.',
 };
 

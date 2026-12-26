@@ -17,7 +17,7 @@ export function held(g: Game, d: Door): string {
   const s = g.step, p = g.player, name = d.name;
   if (name === 'front') {
     if (s < CLIMB || s >= SIEGE || !inCondo(p.x, p.z)) return '';
-    return s === CLIMB ? 'He went up the stairs, not outside.' : s === DOWN ? 'Not yet. We wait for her in the lobby.' : 'Not yet. I\'m not done in here.';
+    return s === CLIMB ? 'He went up the stairs, not outside.' : s === DOWN ? 'Not yet. We wait for Nena\'s bus in the lobby.' : 'Not yet. I\'m not done in here.';
   }
   if (name.startsWith('depot-')) {
     if (floorAt(p.x, p.z) === DEPOT && p.z - OFFSET[DEPOT].z > 20) return '';

@@ -114,7 +114,7 @@ test('what people say follows the run, and gifts are given once', async ({ page 
   expect((await state(page)).said).toContain('student:plan');
   await leave(page);
   await page.evaluate(() => window.__game.giveItem('battery'));
-  expect(await first('student')).toContain('aquarium');
+  expect(await first('student')).toContain('fish tank');
   expect(await reply(page, 'plan with the radio')).toBe(false);
   await leave(page);
 

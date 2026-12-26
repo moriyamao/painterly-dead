@@ -38,7 +38,7 @@ test('bosses have a name on the marker and no health bar anywhere', async ({ pag
       g.advance(1); (window as any).__perf.draw(); return { step: g.getState().objective.step, bar: !!document.querySelector('#boss, #bossFill'), hud: document.getElementById('hud')!.textContent };
     }, step);
     expect(r.step).toBe(step); expect(r.bar).toBe(false);
-    if (step === 'hulk') expect(r.hud).toContain('The Undertow');
+    if (step === 'hulk') expect(r.hud).toContain('Something huge');
   }
   expect(errors).toEqual([]);
 });

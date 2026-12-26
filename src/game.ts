@@ -751,7 +751,7 @@ export class Game {
       else if (lock.hold) this.say('Hold E to cut the chain.');
       else this.unlock(d);
     } else if (d.name === 'stairs') this.say('The stairs are blocked with furniture. No way through.', 4);
-    else if (d.locked) this.say(d.isExit ? 'Locked. The mag-lock needs power.' : 'Locked.');
+    else if (d.locked) this.say(d.isExit ? 'Locked. It won\'t open without power.' : 'Locked.');
     else if (d.barricaded) this.say('Barricaded. Hold E to pull the boards off.');
     else this.setDoor(d, !d.open);
   }
