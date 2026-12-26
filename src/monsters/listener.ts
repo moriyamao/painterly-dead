@@ -81,9 +81,13 @@ export const LISTENER: Kind = {
   },
 
   pose(z, _wave, k, dt) {
-    const t = z.stateT, leap = z.state === 'leap' ? Math.sin(Math.PI * unit(t / LISTEN.leap)) : 0, tell = z.state === 'crouch' ? smooth(unit(t / 0.4)) : 0, run = unit((z.span - 0.9) / 0.6) * k, beat = Math.sin(z.walkPhase);
+    const t = z.stateT, leap = z.state === 'leap' ? Math.sin(Math.PI * unit(t / LISTEN.leap)) : 0, tell = z.state === 'crouch' ? 0.4 * smooth(unit(t / 0.08)) + 0.35 * smooth(unit((t - 0.17) / 0.08)) + 0.25 * smooth(unit((t - 0.34) / 0.08)) : 0, coil = z.state === 'crouch' ? smooth(unit((t - LISTEN.tell + 0.14) / 0.12)) : 0, rear = tell * (1 - 0.6 * coil), run = unit((z.span - 0.9) / 0.6) * k, beat = Math.sin(z.walkPhase);
     const breath = Math.sin(z.clock * 2.6 + z.id) * 0.012, click = Math.max(0, Math.sin(z.clock * 5.3 + z.id * 2)) ** 12;
-    if (z.state === 'crouch') { const shake = Math.sin(t * 55) * 0.02 * tell; z.body(13, -0.2 * tell + shake, 0, -0.2 * tell, -0.2 * tell, 0, -0.35 * tell); z.to(JAW, 0.9 * tell, 12); z.to(HEAD_YAW, 0, 14); }
+    if (z.state === 'crouch') {
+      // Up on its haunches in three jerks, hands spread, the head snapping round to where the sound was. Then it folds down to spring.
+      const shake = Math.sin(t * 55) * 0.02 * tell;
+      z.body(24, -0.85 * rear + shake, 0, -0.1 * tell - 0.12 * coil, -0.14 * tell - 0.12 * coil, 0, 0.05 * tell - 0.3 * coil); z.to(JAW, 0.95 * tell, 20); z.to(HEAD_YAW, t < 0.17 ? 0.6 : t < 0.34 ? -0.45 : 0, 26);
+    }
     else if (z.state === 'leap') { z.body(24, -0.35 + 0.7 * unit(t / LISTEN.leap), 0, 0.02, 0.1, 0, -0.1); z.to(JAW, 1, 30); z.to(HEAD_YAW, 0, 20); }
     else if (z.state === 'recover') { z.body(10, 0.24, 0, -0.14, 0.02, 0, -0.1); z.to(JAW, 0.3, 9); }
     else if (z.state === 'stagger') { z.body(17, -0.25, 0.3 * z.hurtSide, -0.1, -0.1, 0, 0.3); z.to(JAW, 0.7, 18); }
@@ -94,6 +98,6 @@ export const LISTENER: Kind = {
       z.to(HEAD_YAW, hot ? 0 : 0.75 * Math.sin(z.clock * 0.9 + z.id), 6); z.to(JAW, hot ? 0.45 : 0.05 + 0.4 * click, hot ? 9 : 40);
     }
     z.headRoll = z.state === 'listen' || z.state === 'wander' ? 0.45 * Math.sin(z.clock * 0.63 + z.id * 3) : 0;
-    z.trunk(LEGS.height, z.flinch, dt); walk(z, LEGS, leap, 0.6 * tell);
+    z.trunk(LEGS.height, z.flinch, dt); walk(z, LEGS, leap, 0.6 * tell, rear);
   },
 };

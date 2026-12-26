@@ -117,6 +117,15 @@ Seven closed shop fronts on sealed blocks, with no way in: laundry (-30, 32), di
 Base courses, condo window frames, entrance and canopy, pump islands, kiosk trim, pond bank, hedges, barriers and a bus shelter. Ground traces (park turn, return trail, drain, departure marks, high-water silt) are faint on purpose.
 The plan they follow is in [docs/design](../design/world-layout.md). Arcade, transit office, depot and garage moved a few metres to line up with the building, paths and parking bays behind them.
 
+## The side stories upstairs (`flats.ts`)
+
+Three optional flats. No furniture was moved and nothing solid was added; coordinates are those of the plan, `docs/design/condo-floors.json`.
+
+- **2E, home cinema.** Locked. The key and a note lie on the kneading bench in 2D (7.55, 12.2 and 8.8, 12.24). Walter stands at (17.7, 12.65), facing the screen. The film is a flat picture 1 cm in front of the screen, and the room's own ceiling light stands in for its glow. Note on the rewind table (18.4, 8.55), shells by the film chest, bottles by the rewind table.
+- **3E, sewing circle.** Locked. The key and a note lie on the ration desk in 3D (14.45, 12.45 and 13.7, 12.45). Mrs. Petrie sits on the sewing stool (19.4, 12.3) and gets up to (20.15, 12.3), so keep that spot clear. Note on the cutting table (23.2, 13.9), bandages by the bandage chest, health by the basket.
+- **4C, salvage store.** Closed, with a string from the door to the lift bell. Notes flush on the west wall of 4D (z 9.6) and the east wall of 4C (z 14.6), between the fuse cabinet and the hand truck. Rifle rounds and a grenade by the hand truck, shells and pistol ammo by the fuse cabinet.
+- A small card is fixed to the corridor side of each of the three doors.
+
 ## The depot (`areas/depot*.ts`, map patch at x 150)
 
 - **Hall** x 2..38, z 2..20: two buses, tyre stacks, benches, route map, gates at both ends. The drive lane between the gates stays clear.

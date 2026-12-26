@@ -40,8 +40,8 @@ function place(l: Limb, pitch: number) {
   l.foot.quaternion.copy(Q.copy(l.hip.quaternion).multiply(l.knee.quaternion).invert()).multiply(R.setFromAxisAngle(UP, pitch));
 }
 
-/** Four feet: planted ones stay where they are while the body passes over them. `air` is 1 in the middle of a leap. */
-export function walk(z: Zombie, g: Gait, air = 0, crouch = 0) {
+/** Four feet: planted ones stay where they are while the body passes over them. `air` is 1 in the middle of a leap, `rear` 1 with the hands off the floor and spread. */
+export function walk(z: Zombie, g: Gait, air = 0, crouch = 0, rear = 0) {
   const k = z.stride, u0 = z.walkPhase / (Math.PI * 2), span = Math.max(0.05, z.span), run = unit((span - 0.9) / 0.6);
   z.limbs.forEach((l, i) => {
     joint(z, l);
@@ -54,7 +54,8 @@ export function walk(z: Zombie, g: Gait, air = 0, crouch = 0) {
     const forward = l.front ? 1 : -1;
     F.set(l.rest[0] * (1 + 0.25 * crouch), l.ankle + up * k, l.rest[1] + fz * k - l.back + forward * 0.08 * crouch);
     if (air > 0) { F.y += (0.16 + (l.front ? 0.06 : 0)) * air; F.z += forward * 0.3 * air; F.x *= 1 - 0.3 * air; pitch = pitch * (1 - air) + 0.9 * air; }
-    place(l, pitch * Math.max(k, air));
+    if (rear > 0 && l.front) { F.y += 0.62 * rear; F.z += 0.12 * rear; F.x *= 1 + 0.55 * rear; }
+    place(l, l.front && rear > 0 ? 0.8 * rear : pitch * Math.max(k, air));
   });
 }
 

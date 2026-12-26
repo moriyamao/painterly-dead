@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { boxGeo, mat } from './materials';
 import type { Actor, Shot, Stage } from './cutscene';
-import { Person } from './people';
+import { aboard, benTold, forGrace, joyBitten } from './fates';
+import { Person, type PersonId } from './people';
 import { CITY, DEPOT, HARBOUR } from './floors';
 import { CITY_AT, HARBOUR_AT } from './areas/spots';
 import { BIG, BIGGER } from './story';
@@ -12,6 +13,8 @@ const swing = (s: Stage, open: number) => { const d = front(s); d.openAmt = open
 /** The street door as the run left it. */
 const doorBack = (s: Stage) => { const d = front(s); d.openAmt = d.open ? 1 : 0; s.g.level.setDoorVisual(d); };
 const gateShut = (s: Stage) => { s.g.level.gates!.west.position.y = 0; };
+/** On the deck of the ferry: x, and how far behind the end of the jetty. */
+const SEATS: Partial<Record<PersonId, [number, number]>> = { nurse: [21.7, 5.2], student: [22.6, 4.6], driver: [23.7, 4.8], cleaner: [24.5, 5.4], conductor: [23.15, 6] };
 const ferryAt = (s: Stage, z: number) => { const f = s.g.level.ferry!; f.visible = true; f.position.z = z; };
 
 let hurt: Actor, sick: Actor, last: Actor, extra: Actor[] = [];
@@ -268,7 +271,7 @@ export const SCENES: Record<string, Shot[]> = {
       secs: 7, place: DEPOT, night: 0, light: 5.5, from: [22.6, 1.65, 15.4], to: [21.7, 1.6, 15.3], look: [17, 1.25, 14.4], fov: 52, fadeOut: 0.8,
       title: { act: 'Act 4', name: 'The depot', when: 'Later that night' }, titleAt: 3.2,
       start: (s) => { const a = s.person('nurse', 16.8, 14.6, E), b = s.person('student', 17.4, 15.9, E), c = s.person('groundskeeper', 15.8, 15.5, E), d = s.person('cleaner', 20.2, 14.2, W); s.person('driver', 16.2, 13.6, E); for (const k of [a, b, c]) k.face = Math.atan2(d.x - k.x, d.z - k.z); d.face = W; },
-      tick: (s) => { if (s.cue(0.5)) { s.g.say('Joy: "You\'re safe in here, dears. For now. Sit down, get your breath back."', 4.6); s.people[3].speak(); s.actors[3].mood = 'talk'; } },
+      tick: (s) => { if (s.cue(0.5)) { s.g.say('Joy: "You\'re safe in here, dears. Sit down, get your breath back. Carlo, would you find Ben a chair?"', 4.8); } },
     },
   ],
 
@@ -291,7 +294,7 @@ export const SCENES: Record<string, Shot[]> = {
     {
       secs: 5.6, place: HARBOUR, night: 0.25, from: [21.6, 1.7, 25.4], to: [21.8, 1.7, 26.4], look: [22.4, 1.3, 31.4], fov: 54, fadeOut: 0.8,
       title: { act: 'Act 5', name: 'The harbour', when: 'Almost morning' }, titleAt: 1.4,
-      start: (s) => { for (const [id, x, z] of [['nurse', 19.8, 30.4], ['student', 23.8, 30.5], ['driver', 25.4, 31.2], ['cleaner', 22.4, 31.9]] as const) s.person(id, x, z, S); const o = s.person('groundskeeper', 20.9, 31.8, S); (o.who as Person).bitten = true; (o.who as Person).ill = 0.6; },
+      start: (s) => { for (const [id, x, z] of [['nurse', 19.8, 30.4], ['student', 23.8, 30.5], ['driver', 25.4, 31.2], ['cleaner', 22.4, 31.9], ...(benTold(s.g) ? [['conductor', 26.4, 30.6] as const] : [])] as const) s.person(id, x, z, S); const o = s.person('groundskeeper', 20.9, 31.8, S); (o.who as Person).bitten = true; (o.who as Person).ill = 0.6; },
       tick: (s) => { if (s.cue(2.4)) s.g.say('Ines: "Mr. Okafor? You\'re shaking."', 2.6); },
     },
   ],
@@ -314,19 +317,25 @@ export const SCENES: Record<string, Shot[]> = {
   done: [
     { // Away from the jetty, with everybody who is left.
       secs: 8, place: HARBOUR, night: 1, fadeIn: 1, from: [25.8, 1.7, -30], to: [25.4, 1.9, -30.6], look: [23, 1.4, -40], lookTo: [23, 1.6, -58], fov: 56,
-      start: (s) => { ferryAt(s, HARBOUR_AT.jetty.z0); extra = ([['nurse', 21.7, -39.2], ['student', 22.6, -38.6], ['driver', 23.7, -38.8], ['cleaner', 24.5, -39.4]] as const).map(([id, x, z]) => s.person(id, x, z, N)); for (const [x, z] of [[21, -25], [24.4, -24], [20.4, -28.4], [22.8, -21]] as const) s.go(s.zombie('walker', x, z, S), 1.2, [x, -33.2]); },
+      start: (s) => { ferryAt(s, HARBOUR_AT.jetty.z0); extra = aboard(s.g).map((id) => s.person(id, SEATS[id]![0], HARBOUR_AT.jetty.z0 - SEATS[id]![1], N)); for (const [x, z] of [[21, -25], [24.4, -24], [20.4, -28.4], [22.8, -21]] as const) s.go(s.zombie('walker', x, z, S), 1.2, [x, -33.2]); },
       tick: (s, t) => {
         const z = HARBOUR_AT.jetty.z0 - 0.42 * t * t * Math.min(1, t / 3), o = s.at(0, 0); ferryAt(s, z);
-        extra.forEach((a, i) => { const q = s.at([21.7, 22.6, 23.7, 24.5][i], z - [5.2, 4.6, 4.8, 5.4][i]); a.who.x = q.x; a.who.z = q.z; void o; });
+        extra.forEach((a) => { const [x, back] = SEATS[(a.who as Person).id]!, q = s.at(x, z - back); a.who.x = q.x; a.who.z = q.z; void o; });
         if (s.cue(0.4)) s.g.audio.powerUp();
-        if (s.cue(1.2)) s.g.say('Nena: "Is that everybody?"', 2.2);
-        if (s.cue(4)) s.g.say('Ines: "That\'s everybody."', 2.8);
+        const grace = forGrace(s.g), late = grace ? 2.4 : 0;
+        if (grace && s.cue(0.35)) s.g.say(grace, 3);
+        if (s.cue(1.2 + late)) s.g.say('Nena: "Is that everybody?"', 1.9);
+        if (s.cue(3.6 + late)) s.g.say(joyBitten(s.g) ? 'Ines: "Everybody who could come."' : 'Ines: "That\'s everybody."', 2);
       },
     },
     { // One last look at the city.
       secs: 7, place: HARBOUR, night: 1, from: [27, 3, -43], to: [28, 4.2, -51], look: [22, 1.5, -10], fov: 58, fadeOut: 2,
       title: { name: 'Painterly Dead', when: 'You got out' }, titleAt: 2,
-      start: (s) => { ferryAt(s, -66); for (const [x, z] of [[21, -31], [24, -32], [22.4, -29], [25.6, -27], [20, -26]] as const) s.zombie('walker', x, z, S).act = 'idle'; },
+      start: (s) => { ferryAt(s, -66); for (const [x, z] of [[21, -31], [24, -32], [22.4, -29], [25.6, -27], [20, -26]] as const) if (!joyBitten(s.g) || z > -30) s.zombie('walker', x, z, S).act = 'idle';
+        // She has come to the end of the jetty to see them off.
+        if (!joyBitten(s.g)) return;
+        (s.person('cleaner', 23, -33.2, N).who as Person).bitten = true; const c = s.g.cinema.shot!; s.g.cinema.shot = { ...c, from: [23.9, 1.7, -36.6], to: [24.8, 2.6, -44], look: [23, 1.35, -33], light: 3.2 }; },
+      tick: (s) => { if (joyBitten(s.g) && s.cue(0.5)) s.g.say('Nena: "We\'ll find your boys, Joy! I promise!"', 3); },
     },
   ],
 };

@@ -73,9 +73,9 @@ export const DROWNED: Kind = {
     const t = z.stateT, breath = Math.sin(z.clock * 1.5 + z.id) * 0.02;
     z.to(ROLL, -0.1, 7);
     if (z.state === 'swing') {
-      if (t < SWEEP.windup - 0.17) { z.body(8, -0.02, -0.85, -0.05, -0.04, 0.08, 0.05); z.arms(8, -0.5, -1.0, -0.7, -0.35, 0.3, 1.35); z.to(ROLL, -0.2, 8); }
-      else { z.body(20, 0.24, 0.95, -0.12, -0.1, 0.12, -0.1); z.arms(20, 0.3, -1.45, -0.4, -0.1, 0.45, -0.25); z.to(ROLL, 0.1, 16); }
-    } else if (z.state === 'recover') { const late = t > 0.35; z.body(late ? 5 : 18, 0.3 + breath, late ? 0.3 : 1.05, -0.1, -0.1, 0.1, 0); z.arms(late ? 5 : 18, 0, late ? -0.4 : -1.2, -0.35, -0.1, 0.25, late ? 0.1 : -0.3); }
+      if (t < SWEEP.windup - 0.14) { z.body(8, -0.06, 0.45, -0.05, -0.08, 0.1, 0.1); z.arms(8, -0.4, -1.3, -0.7, -0.6, 0.2, 1.05); z.to(ROLL, -0.24, 8); }   // the big arm hauled round behind
+      else { z.body(22, 0.24, -0.8, -0.12, -0.1, 0.12, -0.1); z.arms(23, 0.3, -1.15, -0.4, -0.1, 0.45, 0.1); z.to(ROLL, 0.12, 16); }
+    } else if (z.state === 'recover') { const late = t > 0.35; z.body(late ? 5 : 18, 0.3 + breath, late ? -0.3 : -1, -0.1, -0.1, 0.1, 0); z.arms(late ? 5 : 18, 0, late ? -0.4 : -1, -0.35, -0.1, 0.25, late ? 0.1 : -0.1); }
     else if (z.state === 'climb') {
       const u = unit(t / CLIMB.time);
       if (u < 0.5) { z.body(16, 0.22, 0.1 * Math.sin(t * 9), 0, 0, 0.02, -0.5); z.arms(18, -2.5 + 0.5 * Math.sin(t * 9), -2.7 - 0.4 * Math.sin(t * 9), -0.5, -0.3, 0.1, 0.05); }

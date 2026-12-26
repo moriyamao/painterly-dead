@@ -6,12 +6,16 @@ import { DEPOT, HARBOUR, floorAt } from './floors';
 import { DEPOT_AT, HARBOUR_AT, type Spot } from './areas/spots';
 import { DEPOT_ZOMBIES } from './areas/depot';
 import { HARBOUR_CLIMBS, HARBOUR_WAVES, HARBOUR_ZOMBIES } from './areas/harbour';
+import type { Zombie } from './zombies';
 import { STEPS, up } from './story';
+import { benTold, joyBitten } from './fates';
 
 /** Seconds: when each push of the depot gate comes, when Mr. Okafor is bitten, and when the gate is up. */
 export const HOLD = { pushes: [2, 16, 30, 44], bite: 50, end: 64 };
 /** The same for the flare on the jetty. After `end` the last thing comes. */
 export const SIGNAL = { pushes: [4, 20, 36, 52], end: 74 };
+/** During that one of them gets hold of Joy: when, and how long she can keep its teeth off her. */
+export const CATCH = { at: 42, time: 14 };
 /** How long before Mr. Okafor turns if nobody goes to him. */
 const GOODBYE = 40;
 
@@ -21,6 +25,8 @@ const BUSY = new Set(['siege', 'final', 'run', 'turned', 'hold', 'signal', 'hulk
 type Zone = [number, number, number, number];
 const DEPOT_GUARD: Record<string, Zone> = { nurse: [13, 22, 13.4, 18], student: [18, 28, 13.4, 18], groundskeeper: [6, 13, 8.5, 17] };
 const JETTY_GUARD: Record<string, Zone> = { nurse: [19.2, 26.8, -20, -14], student: [19.2, 26.8, -27, -20] };
+/** Where Carlo waits when Ben has told him to keep away. */
+const APART: Spot = [21.4, 16.4];
 const FACE_NORTH = Math.PI, FACE_SOUTH = 0;
 
 /** Something to press E at that belongs to the story: the gate panel, the beacon, the bus. */
@@ -53,12 +59,13 @@ export class Acts {
       for (const k of ['nurse', 'student', 'groundskeeper'] as const) out.push([k, D.trio[k], FACE_SOUTH]);
       out.push(['driver', D.driver, FACE_SOUTH]);
       if (n < at('turned')) out.push(['mechanic', D.mechanic, FACE_SOUTH], ['conductor', D.conductor, FACE_NORTH]);
+      else if (benTold(this.g)) out.push(['conductor', APART, -Math.PI / 2]);
       out.push(['cleaner', n < at('leave') ? D.cleaner : [18.4, 13.6], FACE_NORTH]);
     } else {
       const H = HARBOUR_AT, jetty = n >= at('beacon');
-      const spots: Record<string, Spot> = jetty ? { nurse: [21, -15], student: [25, -16], driver: [20.4, -28.4], cleaner: [25.6, -28.6] } : H.trio;
-      for (const k of ['nurse', 'student', 'groundskeeper', 'driver', 'cleaner'] as const) {
-        if (k === 'groundskeeper' && jetty) continue;
+      const spots: Record<string, Spot> = jetty ? { nurse: [21, -15], student: [25, -16], driver: [20.4, -28.4], cleaner: [25.6, -28.6], conductor: [23, -30] } : H.trio;
+      for (const k of ['nurse', 'student', 'groundskeeper', 'driver', 'cleaner', 'conductor'] as const) {
+        if (k === 'groundskeeper' && jetty || k === 'conductor' && !benTold(this.g)) continue;
         if (spots[k]) out.push([k, spots[k], FACE_NORTH]);
       }
     }
@@ -72,6 +79,7 @@ export class Acts {
     g.people = this.cast(id).map(([who, [x, z], yaw]) => { const p = up(place, x, z); return new Person(who, p.x, p.z, yaw); });
     const okafor = this.person('groundskeeper'); if (okafor && at(id) >= at('leave')) okafor.bitten = true;
     const ben = this.person('mechanic'); if (ben) ben.bitten = true;
+    const joy = this.person('cleaner'); if (joy && joyBitten(g)) joy.bitten = true;
     if (!fresh) return;
     g.messageT = 0;
     g.clearZombies();
@@ -92,7 +100,7 @@ export class Acts {
     if (n < at('depot')) return;
     const fresh = !resumed && (id === 'depot' || id === 'harbour');
     if (resumed || fresh) this.setScene(id, fresh);
-    this.holdT = this.pushes = this.waitT = this.turnedT = 0;
+    this.holdT = this.pushes = this.waitT = this.turnedT = 0; this.grab = null; this.caught = false;
     this.gateOn = n >= at('hold'); this.lit = n >= at('signal'); this.hulkDead = n >= at('ferry');
     this.shutters = n >= at('leave') && n < at('harbour') ? 1 : 0;
     g.level.beacon!.visible = this.lit;
@@ -103,7 +111,7 @@ export class Acts {
       case 'fuse': if (!resumed) for (const [type, x, z] of DEPOT_ZOMBIES) { const q = up(DEPOT, x, z); g.spawnZombie(type, q.x, q.z); } break;
       case 'turned': this.benTurns(); break;
       case 'gate':
-        g.say(resumed ? 'Put the fuse in the gate panel.' : 'Joy: "I told him to show somebody that arm. I told him!"', 5);
+        g.say(resumed ? 'Put the fuse in the gate panel.' : benTold(g) ? 'Joy: "At least he told us, dear. Carlo would have been standing right next to him."' : 'Joy: "He only went to get Ben a chair. That\'s all he was doing."', 5);
         break;
       case 'hold': this.guard(DEPOT_GUARD, DEPOT); g.audio.powerUp(); break;
       case 'leave':
@@ -119,7 +127,7 @@ export class Acts {
       case 'beacon': this.toJetty(resumed); break;
       case 'signal': this.guard(JETTY_GUARD, HARBOUR); break;
       case 'hulk': this.hulkComes(); break;
-      case 'ferry': this.ferryT = resumed ? 9 : 0; if (!resumed) g.say('Nena: "That\'s him! That\'s my cousin! Go, go!"', 5); break;
+      case 'ferry': this.ferryT = resumed ? 4.4 : 0; if (!resumed) g.say('Nena: "That\'s him! That\'s my cousin! Go, go!"', 5); break;
     }
   }
 
@@ -138,23 +146,22 @@ export class Acts {
     // A run continued here does the whole thing again, so whoever had turned already is taken away first.
     for (const z of g.zombies) if (z.was) z.removed = true;
     g.people = g.people.filter((k) => k.id !== 'mechanic' && k.id !== 'conductor');
-    for (const [id, x, z] of [['mechanic', 13.4, 16.8], ['conductor', 14.9, 17.7]] as const) { const q = up(DEPOT, x, z); g.people.push(new Person(id, q.x, q.z, FACE_SOUTH)); }
+    for (const [id, x, z] of [['mechanic', 13.4, 16.8], ['conductor', ...(benTold(g) ? APART : [14.9, 17.7] as Spot)]] as const) { const q = up(DEPOT, x, z); g.people.push(new Person(id, q.x, q.z, id === 'conductor' && benTold(g) ? -Math.PI / 2 : FACE_SOUTH)); }
     this.person('mechanic')!.bitten = true;
-    g.say('Carlo: "Ben? Ben, you\'re all grey. Sit down, man. Somebody help him!"', 5);
+    g.say(benTold(g) ? 'Ben: "Carlo, stay over there, okay? I think it\'s starting. I\'m sorry, everybody."' : 'Carlo: "Ben, I got you a chair. Ben? Hey, you\'re all grey. Somebody help him!"', 5);
   }
 
   private toJetty(resumed: boolean) {
     const g = this.g;
     if (resumed) return;
-    for (const [id, x, z] of [['driver', 20.4, -28.4], ['cleaner', 25.6, -28.6]] as const) { const q = up(HARBOUR, x, z); this.person(id)?.walkTo(q.x, q.z, g); }
+    for (const [id, x, z] of [['driver', 20.4, -28.4], ['cleaner', 25.6, -28.6], ['conductor', 23, -30]] as const) { const q = up(HARBOUR, x, z); this.person(id)?.walkTo(q.x, q.z, g); }
     this.follow(['nurse', 'student']);
     g.say('Ines: "I can\'t... Okay. Okay. We have to go. The tower, come on."', 6);
   }
 
   /** Whenever he shows himself again, somebody has found a few more rounds. There is no end to him otherwise. */
   private hulkBack() {
-    const g = this.g, p = g.player; g.giveRounds(12);
-    if (p.hasShotgun) { p.shells += 6; g.got('Shotgun shells +6'); }
+    this.g.giveRounds(12); this.g.giveShells(6);
   }
   private hulkComes() {
     const g = this.g, q = up(HARBOUR, ...HARBOUR_AT.hulk);
@@ -208,10 +215,11 @@ export class Acts {
     const g = this.g, before = this.turnedT; this.turnedT += dt;
     const near = (id: PersonId) => { const k = this.person(id); return k ? Math.hypot(k.x - g.player.x, k.z - g.player.z) : Infinity; };
     const ben = this.person('mechanic'), carlo = this.person('conductor');
-    // He holds on until somebody is there to see it, but not for ever.
-    if (ben && !ben.turning && (near('mechanic') < 14 && !g.sightBlocked(g.player.x, g.player.z, ben.x, ben.z) || this.turnedT > 25)) { g.turnPerson(ben); this.turnedT = 100; }
+    // He holds on until the first line has been said and somebody is there to see it, but not for ever.
+    if (ben && !ben.turning && this.turnedT > 4.2 && (near('mechanic') < 14 && !g.sightBlocked(g.player.x, g.player.z, ben.x, ben.z) || this.turnedT > 25)) { g.turnPerson(ben); this.turnedT = 100; }
     if (this.turnedT >= 100) {
-      if (before < 102 && this.turnedT >= 102) g.say('Ines: "Get away from him! Carlo, get back!"', 4);
+      if (before < 102 && this.turnedT >= 102) g.say(benTold(g) ? 'Carlo: "I\'m sorry, Ben. I\'m so sorry, man."' : 'Ines: "Get away from him! Carlo, let go of him!"', 4);
+      if (benTold(g)) return;
       if (carlo && !carlo.bitten && this.turnedT >= 104.5) { carlo.bitten = true; g.say('Carlo: "He bit me! He bit me!"', 4); }
       if (carlo && !carlo.turning && this.turnedT >= 107) g.turnPerson(carlo);
     }
@@ -219,7 +227,7 @@ export class Acts {
   /** Both of them have turned and been dealt with. */
   get bothDown() {
     const g = this.g;
-    return this.turnedT > 107 && !this.person('mechanic') && !this.person('conductor') && !g.zombies.some((z) => z.was && z.state !== 'dead');
+    return this.turnedT > 107 && !this.person('mechanic') && (benTold(g) || !this.person('conductor')) && !g.zombies.some((z) => z.was && z.state !== 'dead');
   }
 
   /** Hold a place against three pushes. */
@@ -248,7 +256,7 @@ export class Acts {
         g.spawnZombie(type, p.x, p.z).investigate(g.player.x, g.player.z);
       });
       // The jetty is long: somebody passes ammunition along twice.
-      if (!depot && n % 2) { g.giveRounds(12); if (g.player.hasShotgun) { g.player.shells += 4; g.got('Shotgun shells +4'); } }
+      if (!depot && n % 2) { g.giveRounds(12); g.giveShells(4); }
       if (depot && n === 0) { const q = up(DEPOT, 2.4, 11); g.audio.crash(q.x, q.z); g.vfx.dust(q.x, 1, q.z, 20); g.player.shake = Math.max(g.player.shake, 0.6); }
       const lines = depot
         ? ['Nena: "They broke the other gate! Keep them off my bus!"', 'Theo: "Dogs! Watch your legs!"', 'Theo: "There\'s a screaming one! Shoot that one first!"', 'Theo: "More! And a big one!"']
@@ -260,7 +268,31 @@ export class Acts {
       const o = this.person('groundskeeper'); if (o) { o.bitten = true; o.speak(); }
       g.say('Mr. Okafor: "Ah!" Ines: "Show me. Show me your arm. Now."', 5);
     }
+    if (place === HARBOUR) this.holdJoy(dt);
     if (Math.floor(this.holdT / 2) !== Math.floor(before / 2)) this.hunt();
+  }
+  /** The one that has got hold of Joy, how long it has had her, and whether that has been settled. */
+  grab: { z: Zombie; t: number } | null = null; private caught = false;
+  /** Out of the water right behind her. The others cannot shoot without hitting her, so it is up to the player. */
+  private holdJoy(dt: number) {
+    const g = this.g, joy = this.person('cleaner'); if (!joy) return;
+    if (!this.grab) {
+      if (this.caught || this.holdT < CATCH.at) return;
+      const q = up(HARBOUR, 27.1, -28.6), z = g.spawnZombie('drowned', q.x, q.z).climb(-Math.PI / 2);
+      this.caught = true; this.grab = { z, t: 0 }; joy.stay(); joy.put(q.x - 1.3, q.z); joy.yaw = -Math.PI / 2; return;
+    }
+    const { z } = this.grab;
+    if (z.state === 'dead' || z.removed) { this.grab = null; joy.mood = ''; g.say('Joy: "Thank you, dear. Oh, look at me, I\'m shaking."', 4); return; }
+    if (z.state === 'climb') return;
+    if (!z.prey) {
+      z.prey = joy; z.x = joy.x + 0.62; z.z = joy.z; joy.mood = 'held'; g.audio.speak(z, 'attack'); g.audio.play('person.choke', joy.x, joy.z, { gain: 1.4, max: 40, rate: 1.3 });
+      g.say('Joy: "It\'s got me! Get it off me!" Theo: "I can\'t shoot it, I\'ll hit Joy! Help her!"', 5);
+    }
+    if ((this.grab.t += dt) < CATCH.time) return;
+    // Too late. It lets go of her and wants the next one.
+    this.grab = null; z.prey = null; z.state = 'chase'; z.investigate(g.player.x, g.player.z);
+    joy.mood = ''; joy.bitten = true; g.said.add('cleaner:bitten'); g.vfx.blood(joy.x, 1.3, joy.z, -1, 0, 0);
+    g.say('Joy: "It bit me. Oh, no. No, no, no, it bit me."', 5);
   }
   /** They know where the noise is. */
   private hunt() { const g = this.g; for (const z of g.zombies) if (z.state === 'wander' && floorAt(z.x, z.z) === this.scene) z.investigate(g.player.x, g.player.z); }
@@ -276,7 +308,8 @@ export class Acts {
   private boarding(dt: number) {
     const g = this.g, before = this.ferryT, to = up(HARBOUR, ...HARBOUR_AT.board); this.ferryT += dt;
     if (!before) g.audio.powerUp();
-    if (before < 7 && this.ferryT >= 7) for (const k of g.people) { k.hurry = 4.2; k.walkTo(to.x, to.z, g); }
+    if (before < 7 && this.ferryT >= 7) for (const k of g.people) { if (k.id === 'cleaner' && joyBitten(g)) continue; k.hurry = 4.2; k.walkTo(to.x, to.z, g); }
+    if (joyBitten(g) && before < 4.5 && this.ferryT >= 4.5) g.say('Joy: "I\'m not getting on that boat, not with this bite. Just find my two boys for me, please."', 6);
     if (this.ferryT > 9) g.people = g.people.filter((k) => Math.hypot(k.x - to.x, k.z - to.z) > 1.3);
     g.setNight(0.25 + 0.75 * Math.min(1, this.ferryT / 20));
     if (Math.floor(this.ferryT / 5) !== Math.floor(before / 5) && this.living() < 12) {
@@ -316,7 +349,7 @@ export class Acts {
     switch (id) {
       case 'depot': g.said.add('driver:gate'); break;
       case 'fuse': g.items.add('fuse'); break;
-      case 'turned': drop(['mechanic', 'conductor']); this.turnedT = 200; break;
+      case 'turned': drop(benTold(g) ? ['mechanic'] : ['mechanic', 'conductor']); this.turnedT = 200; break;
       case 'gate': this.gateOn = true; break;
       case 'hold': this.holdT = HOLD.end; break;
       case 'leave': this.boarded = true; break;

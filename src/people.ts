@@ -1,15 +1,45 @@
 import * as THREE from 'three';
 import { mat, uniqueMat, boxGeo, markFigure, mulberry32 } from './materials';
 import { attach, stepFoot, lerpAngle, smooth, unit, taper, type Foot, type Legs } from './zombies';
-import { bring, floorAt, heightAt, inCore, warp, OFFSET } from './floors';
+import { bring, floorAt, heightAt, inCore, warp, DEPOT, OFFSET } from './floors';
 import { PLANS, type Dir } from './condo/plan';
 import type { Game } from './game';
 import type { Pt } from './nav';
 
 /** Something played with one particular line of talk instead of the usual hand. */
-export type Cue = 'halt' | 'window' | 'offer';
+export type Cue = 'halt' | 'window' | 'offer' | keyof typeof BEATS;
 export type PersonId = 'nurse' | 'student' | 'groundskeeper' | 'driver' | 'mechanic' | 'conductor' | 'cleaner';
 export const PERSON_IDS: readonly PersonId[] = ['nurse', 'student', 'groundskeeper', 'driver', 'mechanic', 'conductor', 'cleaner'];
+type Limb = [pitch: number, out: number, inward: number, elbow: number];
+/** One movement that goes with a line: where the hands go, how the rest leans, and until when. `by` is how long it takes to get there. */
+interface Beat { r?: Limb; l?: Limb; by?: number; until: number; lean?: number; nod?: number; turn?: number; tilt?: number; twist?: number; drop?: number; /** Rubbing, pumping or steering. */ busy?: number; /** Something to point at. */ at?: Pt }
+/** Mr. Okafor and Joy keep the right hand on a handle, so theirs is always the left. */
+const BEATS = {
+  // Theo
+  surrender: { r: [-0.35, 0.95, 0, -2.25], l: [-0.35, 0.95, 0, -2.25], by: 0.2, until: 2.2, lean: -0.1, drop: -0.07 },
+  listen: { r: [-1.25, 0.5, -0.05, -2.3], until: 2.6, nod: 0.16, tilt: -0.24, turn: 0.15 },
+  yes: { r: [-0.85, 0.3, -0.15, -2.05], by: 0.2, until: 2, lean: -0.05, nod: -0.1, busy: 0.3 },
+  stoop: { r: [-1.0, 0.3, -0.35, -1.9], until: 2.4, lean: 0.34, nod: -0.32, drop: -0.1, tilt: 0.12 },
+  // Mr. Okafor
+  ring: { l: [-1.25, 0.5, -0.05, -2.3], until: 3.6, nod: 0.24, tilt: 0.2, turn: -0.2 },
+  heart: { l: [-0.5, 0.04, -1.0, -1.8], until: 3.2, nod: 0.24, lean: 0.03 },
+  numb: { l: [-0.8, 0.08, -0.55, -1.3], until: 3, nod: 0.36, turn: 0.2, lean: 0.05 },
+  give: { l: [-0.78, -0.1, -0.42, -1.6], until: 2.4, nod: 0.08, lean: 0.13 },
+  // Nena
+  steer: { r: [-0.95, 0.12, -0.32, -1.3], l: [-0.95, 0.12, -0.32, -1.3], until: 2.4, lean: 0.06, busy: 0.22 },
+  point: { r: [-1.4, 0.1, 0, -0.12], until: 2.4, at: { x: 6.5 + OFFSET[DEPOT].x, z: 20 + OFFSET[DEPOT].z } },
+  shrug: { r: [-0.45, 0.5, -0.05, -1.9], l: [-0.45, 0.5, -0.05, -1.9], until: 1.8, tilt: 0.14, lean: -0.03 },
+  // Ben
+  hide: { r: [-0.45, 0.04, -0.98, -1.35], by: 0.2, until: 2.6, twist: 0.42, turn: -0.42, nod: 0.05 },
+  show: { l: [-1.0, 0.02, -0.3, -0.75], r: [-0.78, 0.04, -0.85, -0.95], by: 0.6, until: 4, nod: 0.3, lean: 0.05 },
+  sweat: { r: [-1.9, 0.35, -0.6, -1.75], until: 2, nod: 0.12, busy: 0.12 },
+  // Carlo
+  photo: { r: [-0.78, -0.12, -0.45, -1.6], until: 3.2, lean: 0.12, tilt: 0.1 },
+  chest: { r: [-0.5, 0.05, -0.95, -1.8], by: 0.15, until: 1.8, lean: -0.12, nod: -0.05 },
+  hair: { r: [-1.75, 0.55, -0.1, -2.2], until: 2.2, nod: 0.24, turn: 0.25, busy: 0.12 },
+  // Joy
+  mouth: { l: [-1.2, 0.05, -0.8, -2.05], by: 0.2, until: 2.6, nod: 0.26, lean: 0.06 },
+} satisfies Record<string, Beat>;
 /** What somebody in a cutscene is doing on top of standing or walking. */
 export type Mood = '' | 'flee' | 'held' | 'down' | 'fell' | 'bang' | 'reach' | 'pull' | 'talk';
 export type PersonState = 'idle' | 'walk' | 'follow' | 'guard' | 'talk';
@@ -138,7 +168,7 @@ export class Person {
   aim = 0;
   /** Recoil, or the slingshot let go: 1 at the shot, then back to 0. */
   private kick = 0;
-  private arms = new THREE.Group();
+  private arms = new THREE.Group(); private phone = new THREE.Group();
   /** Ines's pen, and her open hand in place of it. */
   private pen = new THREE.Group(); private open = new THREE.Group();
   /** Greetings used so far this run. */
@@ -411,6 +441,9 @@ export class Person {
     attach(up, brass, 0.02, 0.03, 0.04, -0.28, 0.01, 0.03, 0, 0, 0, cube); attach(up, mat(0xeee6cb), 0.05, 0.09, 0.09, -0.19, 0.11, 0.03, 0, 0, -0.15, cube);
     attach(this.head, hair, 0.24, 0.13, 0.25, 0, 0.225, -0.02); attach(this.head, hair, 0.23, 0.17, 0.09, 0, 0.13, -0.095);
     attach(this.head, hair, 0.2, 0.14, 0.12, 0.01, 0.295, 0.065, -0.45, 0, -0.08); attach(this.head, hair, 0.13, 0.1, 0.1, -0.04, 0.33, 0.02, -0.3, 0, 0.2);
+    // The phone with the pictures of the dog, only in the hand while he shows them.
+    attach(this.phone, black, 0.085, 0.15, 0.016, 0, 0, 0, 0, 0, 0, cube); attach(this.phone, mat(0x9fc4cf, 'none', 0x7fb0c0), 0.07, 0.125, 0.006, 0, 0, 0.01, 0, 0, 0, cube); attach(this.phone, mat(0x9a6a3a), 0.04, 0.05, 0.006, 0, -0.01, 0.014, 0, 0, 0, cube);
+    this.phone.position.set(0, -0.36, 0.05); this.phone.rotation.set(2.35, 0, 0); this.phone.visible = false; this.foreR.add(this.phone);
   }
 
   /** Joy: a sage apron over a pale blue shirt, yellow rubber gloves to the elbow, a bun on top of her head, and a mop. */
@@ -527,8 +560,16 @@ export class Person {
     }
     if (!line) this.said.push({ from: 0, secs: 0.8, opens: 2 }, { from: 0.95, secs: 0.9, opens: 3 });
   }
+  /** Something called out while the world goes on, `after` seconds from now: the mouth and a hand go with it. */
+  call(line: string, after = 0, cue?: Cue) {
+    if (this.turning || this.state === 'talk') return;
+    const fright = this.frightT; this.speak(line, cue); this.frightT = fright;
+    const last = this.said.at(-1); this.talkT = -after; this.voiceT = after + Math.max(1.6, last ? last.from + last.secs + 0.2 : 0);
+  }
+  /** How long the voice still goes on. */
+  private voiceT = 0;
   /** For the tests: the beat being played, how high the right hand is over the hips, and the mouth. */
-  get acting() { const p = this.pose, up = -0.29 * Math.cos(p[ARM_R]) - 0.31 * Math.cos(p[ARM_R] + p[ELBOW_R]); return { cue: this.cue ?? null, hand: 0.5 + up, open: this.open.visible, turn: p[TURN], lean: p[LEAN], mouth: this.mouth.scale.y }; }
+  get acting() { const p = this.pose, up = -0.29 * Math.cos(p[ARM_R]) - 0.31 * Math.cos(p[ARM_R] + p[ELBOW_R]); const left = -0.29 * Math.cos(p[ARM_L]) - 0.31 * Math.cos(p[ARM_L] + p[ELBOW_L]); return { cue: this.cue ?? null, hand: 0.5 + up, left: 0.5 + left, open: this.open.visible, turn: p[TURN], lean: p[LEAN], mouth: this.mouth.scale.y }; }
   /** The phrases of the line being said, in seconds since it began. */
   private said: { from: number; secs: number; opens: number }[] = [];
   private cue?: Cue; private loose = 0;
@@ -561,7 +602,7 @@ export class Person {
   }
 
   // ---- in a cutscene ---------------------------------------------------------------
-  private mood: Mood = ''; private lie = 0;
+  mood: Mood = ''; private lie = 0;
   /** A stranger: the same bones, other colours, nothing in the hands. */
   disguise(hue: number) {
     this.things = [];
@@ -753,7 +794,8 @@ export class Person {
   }
 
   private animate(dt: number, g: Game, seen: boolean, talking: boolean) {
-    this.clock += dt; this.talkT += dt;
+    this.clock += dt; this.talkT += dt; this.voiceT = Math.max(0, this.voiceT - dt);
+    talking ||= this.voiceT > 0;
     this.fright = Math.max(0, this.fright - dt / 1.3);
     const t = this.clock, q = this.goal, p = g.player;
     const moved = Math.hypot(this.x - this.drawnX, this.z - this.drawnZ), moving = moved > 0.002 && moved < 1;
@@ -1035,15 +1077,22 @@ export class Person {
       const w = over(0.2, 0.5) * (1 - over(1.25, 1.6)), breath = over(0, 0.2) * (1 - over(0.3, 0.7));
       const off = REFUGE_WINDOWS.map((o) => this.off(o)).reduce((a, b) => Math.abs(b) < Math.abs(a) ? b : a);
       q[LEAN] -= 0.04 * breath; q[TURN] += Math.max(-0.85, Math.min(0.85, off)) * w; q[TWIST] += Math.max(-0.12, Math.min(0.12, off)) * w; q[NOD] -= 0.08 * w;
+    } else if (this.cue !== 'offer') {
+      const b: Beat = BEATS[this.cue!], w = over(0, b.by ?? 0.35) * (1 - over(b.until, b.until + 0.5)), rub = (b.busy ?? 0) * Math.sin(u * 7) * w;
+      if (b.r) this.blend(q, w, ...b.r); if (b.l) this.blend(q, w, ...b.l, 1);
+      q[LEAN] += (b.lean ?? 0) * w; q[NOD] += (b.nod ?? 0) * w; q[TILT] += (b.tilt ?? 0) * w; q[TWIST] += (b.twist ?? 0) * w; q[TURN] += (b.turn ?? 0) * w; q[DROP] += (b.drop ?? 0) * w;
+      if (this.cue === 'steer') { q[TWIST] += rub; q[ROLL] += rub * 0.5; q[ARM_L] -= rub; q[ARM_R] += rub; } else if (b.r) q[ELBOW_R] += rub;
+      if (b.at) { const off = Math.max(-1.1, Math.min(1.1, this.off(b.at))) * w; q[TWIST] += off * 0.8; q[TURN] += (off * 0.2 - q[TURN]) * w * (u < 1.3 ? 1 : 1 - over(1.3, 1.7)); }
     } else {
       // Leaning in with a hand out, palm up, eyes on the arm that bleeds.
       const up = over(0, 0.24) * (1 - over(1.5, 1.9)), look = over(0.05, 0.25) * (1 - over(1.1, 1.4));
       this.blend(q, up, -0.78, -0.14, -0.42, -1.62); q[LEAN] += 0.105 * up; q[NOD] += 0.3 * look - 0.1 * up; q[TURN] += 0.12 * look; q[TILT] += 0.08 * up;
     }
   }
-  /** Bring the free right arm part of the way from what it was doing. */
-  private blend(q: Float32Array, w: number, pitch: number, out: number, inward: number, elbow: number) {
-    q[ARM_R] += (pitch - q[ARM_R]) * w; q[OUT_R] += (out - q[OUT_R]) * w; q[IN_R] += (inward - q[IN_R]) * w; q[ELBOW_R] += (elbow - q[ELBOW_R]) * w;
+  /** Bring an arm part of the way from what it was doing: the right one, or the left. */
+  private blend(q: Float32Array, w: number, pitch: number, out: number, inward: number, elbow: number, side = 0) {
+    const a = side ? ARM_L : ARM_R;
+    q[a] += (pitch - q[a]) * w; q[a + 1] += (out - q[a + 1]) * w; q[a + 2] += (inward - q[a + 2]) * w; q[a + 3] += (elbow - q[a + 3]) * w;
   }
 
   /** A hand comes up with each new line and settles again. */
@@ -1081,7 +1130,7 @@ export class Person {
     if (this.turning && (this.dropT >= 0 || !this.staff)) return;
     // The clipboard and the radio go away while the hands are needed.
     const armed = this.aim > 0.45 && !this.staff;
-    this.arms.visible = armed;
+    this.arms.visible = armed; this.phone.visible = this.cue === 'photo';
     this.open.visible = !armed && (this.cue === 'halt' || this.cue === 'offer'); this.pen.visible = !this.open.visible;
     // Offered, the hand tips over at the wrist so that the palm lies open to whoever is looking.
     const tip = this.cue === 'offer' ? 0.95 : 0; this.open.rotation.x = tip; this.open.position.set(0, 0.27 * (Math.cos(tip) - 1), 0.27 * Math.sin(tip));

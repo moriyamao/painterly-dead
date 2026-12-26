@@ -173,6 +173,7 @@
   #bindings button { font-family:inherit; }
   #options form { position:sticky; bottom:-2vh; background:var(--ink); padding:0.6vh; }
   #credits { max-width:32rem; }
+  #modeNote { font-size:2cqh; min-height:2.6cqh; margin:.6cqh 0 0; opacity:.85; }
   #title label { font-size:2.2cqh; margin:0 1cqw; }
 </style>
 </head>
@@ -223,7 +224,8 @@
     <p id="storyText" class="rough">The city of BGC is burning. You are the soldier they sent in to find whoever is still alive in an apartment building called Marrow Court. The helicopter can only drop you far away, so you walk the rest.</p>
     <div>
       <label>Run <select id="mode"><option value="story">Story</option><option value="waves">10 waves</option></select></label>
-      <label>Difficulty <select id="difficulty"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></label>
+      <label>Difficulty <select id="difficulty"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option><option value="nightmare">Nightmare</option></select></label>
+      <p id="modeNote"></p>
     </div>
     <div><button id="continueBtn" class="hidden">Continue</button><button id="startBtn">Play</button><button id="titleSettings">Settings</button><button id="showCredits">Credits</button></div>
     <div id="titleBest"></div>
