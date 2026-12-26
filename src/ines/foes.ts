@@ -127,7 +127,7 @@ export class Screen {
       case 'chase':
         if (sees) { this.lost = 0; this.spot = { x: m.x, z: m.z }; } else this.lost += dt;
         if ((this.think -= dt) <= 0) { this.think = 0.3; const q = roomAt(this.spot.x, this.spot.z); if (q && this.banned.has(q.id)) { this.send(this.spot.x, this.spot.z, 4); break; } if (this.lost < 1.2) this.spot = { x: m.x, z: m.z }; if (!f.go(this.spot.x, this.spot.z)) { this.mode = 'look'; this.t = 0; } }
-        speed = HUNT.rush; if (f.step(dt, speed) && !sees) this.lost += dt * 2; if (sees && d < HUNT.reach) { this.mode = 'raise'; this.t = 0; this.hitDone = false; w.audio.gasp(this.x, this.zz, 1.3); w.audio.speak(this.z, 'attack'); w.caption('It lifts its arms. Get back!', this.x, this.zz); }
+        speed = HUNT.rush; if (f.step(dt, speed) && !sees) this.lost += dt * 2; if (sees && d < HUNT.reach) { this.mode = 'raise'; this.t = 0; this.hitDone = false; w.audio.gasp(this.x, this.zz, 1.3); w.audio.speak(this.z, 'attack'); w.caption('It lifts its arms to hit her', this.x, this.zz); }
         else if (this.lost > (this.relentless ? 8 : 5)) { this.mode = 'look'; this.t = 0; } break;
       case 'raise': f.face(m.x, m.z, dt * (this.t < HUNT.windup - 0.3 ? 5 : 0)); if (this.t >= HUNT.windup && !this.hitDone) { this.hitDone = true; w.audio.slam(this.x, this.zz); if (d < HUNT.land && !m.hidden && w.sees(this.x, this.zz)) w.hurt(HUNT.damage, this.x, this.zz); } if (this.t > HUNT.windup + 0.35) { this.mode = 'jam'; this.t = 0; } break;
       case 'jam': if (this.t > HUNT.jam) { this.mode = 'chase'; this.lost = this.saw > 4 ? 4 : 0; this.think = 0; } break;

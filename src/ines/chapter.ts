@@ -47,7 +47,7 @@ export class Chapter implements Ward {
   bag: (Stack | null)[] = Array(8).fill(null); box: (Stack | null)[] = Array(12).fill(null); slots = 6; loaded = 0; flags = new Set<string>(); took = new Set<string>(); fallen = new Set<string>(); seen = new Set<string>();
   first: CastId | '' = ''; second: CastId | '' = ''; story: Story; time = 0;
   // ---- the camera ---------------------------------------------------------------------
-  cam = { yaw: 0, pitch: -0.08, back: 1.7, side: 0.48, high: 1.5, kick: 0 }; shot: { from: number[]; to: number[]; look: number[]; end?: number[]; secs: number; t: number; fov?: number } | null = null; faceTo: Pt | null = null;
+  cam = { yaw: 0, pitch: -0.08, back: 1.75, side: 0.6, high: 1.5, kick: 0 }; shot: { from: number[]; to: number[]; look: number[]; end?: number[]; secs: number; t: number; fov?: number } | null = null; faceTo: Pt | null = null;
   private keys: Record<string, boolean> = {}; private aim = 0; private aiming = false; private fire = false; private cool = 0; private reloadT = 0; private quick = 0; private quickYaw = 0; private mood: Person['mood'] = ''; private moodT = 0; private stamina = 100; private walked = 0; private spare: Pt = { x: 0, z: 0 };
   private torch = new THREE.SpotLight(0xffefd0, 0, 26, 0.52, 0.62, 1.45); private batch: PeopleBatch; private dead: ZombieBatch; private eye: Pt = { x: 0, z: 0 };
   hide: Hide | null = null; private hides: Hide[] = []; private holdT = 0; private near: Spot | null = null; private holdKey = false; private grab: { by: Dead; t: number } | null = null; private flash = 0; private heard = { t: 0, text: '' }; private tipT = 0; private bottles: { m: THREE.Group; v: THREE.Vector3; t: number }[] = [];
@@ -71,7 +71,7 @@ export class Chapter implements Ward {
   begin(save: Save | null) {
     if (!this.test) this.audio.init(); this.mix();
     if (save) { this.me.hp = save.hp; this.bag = save.bag.map((s) => s && { ...s }); this.box = save.box.map((s) => s && { ...s }); this.slots = save.slots; this.loaded = save.loaded; this.took = new Set(save.took); this.flags = new Set(save.flags); this.fallen = new Set(save.dead); this.seen = new Set(save.seen); this.first = save.first; this.second = save.second; this.time = save.time; }
-    this.story.locks(save?.locks); this.story.start(save?.at ?? 'tray', !save, save); this.lock();
+    this.story.locks(save?.locks); this.story.start(save?.at ?? 'tray', !save, save); if (!loadInes()) this.store(save?.at ?? 'tray'); this.lock();
   }
   store(at: StepId, here = false) {
     const locks: Save['locks'] = {}; for (const d of this.hosp.doors) locks[d.id] = d.lock;
@@ -256,7 +256,7 @@ export class Chapter implements Ward {
       const s = this.shot; s.t += dt; const u = ease(s.t / s.secs), mix = (a: number[], b: number[]) => a.map((v, i) => v + (b[i] - v) * u); const p = mix(s.from, s.to), l = s.end ? mix(s.look, s.end) : s.look; cam.position.set(p[0], p[1], p[2]); cam.lookAt(l[0], l[1], l[2]); this.fov(s.fov ?? 46, 1);
       if (!settings.reducedMotion) { const t = performance.now() / 1000; cam.rotation.x += Math.sin(t * 0.9) * 0.004; cam.rotation.y += Math.sin(t * 0.7) * 0.005; } this.body.root.visible = true; return;
     }
-    const a = this.aim, k = Math.min(1, dt * 8), high = this.hide ? 1.35 : m.dead ? 0.6 : m.crouch ? 1.08 : 1.5; c.high += (high - c.high) * k; const side = this.hide ? 0 : 0.46 + 0.02 * a, back = this.hide ? 0.02 : 1.65 - 0.6 * a;
+    const a = this.aim, k = Math.min(1, dt * 8), high = this.hide ? 1.35 : m.dead ? 0.6 : m.crouch ? 1.08 : 1.5; c.high += (high - c.high) * k; const side = this.hide ? 0 : 0.6 - 0.08 * a, back = this.hide ? 0.02 : 1.75 - 0.65 * a;
     this.dir(F); const rx = -Math.cos(c.yaw), rz = Math.sin(c.yaw), y = c.high; let px = m.x, pz = m.z; if (this.hide) { px += Math.sin(this.hide.yaw) * 0.28; pz += Math.cos(this.hide.yaw) * 0.28; }
     const s = Math.max(0, this.wall(px, y, pz, rx, 0, rz, side + 0.16) - 0.16), want = Math.min(side, s); c.side += (want - c.side) * (want < c.side ? 1 : k); const ox = px + rx * c.side, oz = pz + rz * c.side;
     const free = Math.max(0.05, this.wall(ox, y, oz, -F.x, -F.y, -F.z, back + 0.2) - 0.2), go = Math.min(back, free); c.back += (go - c.back) * (go < c.back ? 1 : Math.min(1, dt * 5));
