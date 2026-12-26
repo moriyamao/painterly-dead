@@ -32,7 +32,7 @@ export const NEWCOMERS: Record<'driver' | 'mechanic' | 'conductor' | 'cleaner', 
         : ['We came in the back because the front gate won\'t open. The fuse is gone, so there\'s no power to it.', 'There should be spare ones in the workshop. That\'s the last door, by the gate we came in. I\'d go, but I heard something in there.'] },
       who: { say: (g) => from(g, 'gate') ? ['Ben fixed the buses and Carlo sold the tickets.', 'I drank Carlo\'s terrible coffee for six years. Can you ask me something else?']
         : ['This is my depot. Ben fixes the buses, Carlo does tickets, and Joy cleans. They\'ve been hiding here since Monday.', 'Ben\'s acting weird, though. He says he\'s just tired.'] },
-      self: { say: ['I\'ve been on the number 9 for eleven years. I used to hate the traffic, and now I\'d kill for some.', 'I was on my route when it all started, so I stopped at the transit office and stayed on the radio. You\'re the first people who actually made it to me.'] },
+      self: { say: ['I\'ve been driving a bus for eleven years. I used to hate the traffic, and now I\'d kill for some.', 'I was on my route when it all started, so I stopped at the transit office and stayed on the radio. You\'re the first people who actually made it to me.'] },
     },
   },
   mechanic: {
@@ -53,7 +53,7 @@ export const NEWCOMERS: Record<'driver' | 'mechanic' | 'conductor' | 'cleaner', 
       arm: { say: ['This? Cut it on a fan belt. It\'s nothing.', 'Don\'t tell Joy, she\'ll make a big deal out of it.'] },
       fuse: { say: ['Workshop, at the back. On the bench by the wall.', 'Careful in there. I locked a couple of them in. That\'s how I, uh... never mind.'] },
       sick: { say: ['I\'m fine. I just need to sit down for a minute.'] },
-      work: { say: ['Nine years. I\'ve had my hands in every bus in here.', 'The 9 is the best one. Don\'t tell Nena I said that.'] },
+      work: { say: ['Nine years. I\'ve had my hands in every bus in here.', 'Nena\'s is the best one, but don\'t tell her I said that.'] },
     },
   },
   conductor: {

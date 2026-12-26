@@ -1153,7 +1153,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     this.superStage = 4;
     this.callSuper(PLACES.hall.x, PLACES.hall.z, 0.6, 0.25).investigate(this.player.x, this.player.z);
     this.advanceStory();
-    this.say(this.knowsNames ? 'Radio: "Oh thank god. Okay, Ines, Theo, Mr. Okafor and you, that\'s four. I\'m Nena, I drive the number 9. Get to the transit office and I\'ll take you all."' : 'Radio: "Oh thank god. Four of you? Yeah, I\'ve got room. I\'m Nena, I drive the number 9. Get to the transit office and I\'ll take you all."', 8);
+    this.say(this.knowsNames ? 'Radio: "Oh thank god. Okay, Ines, Theo, Mr. Okafor and you, that\'s four. I\'m Nena, I\'m a bus driver and I\'ve still got my bus. Get to the transit office and I\'ll take you all."' : 'Radio: "Oh thank god. Four of you? Yeah, I\'ve got room. I\'m Nena, I\'m a bus driver and I\'ve still got my bus. Get to the transit office and I\'ll take you all."', 8);
   }
 
   // ---- story steps and checkpoints ------------------------------------------------
