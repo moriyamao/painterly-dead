@@ -17,7 +17,8 @@ import { PLANS } from './condo/plan';
 import { furnishFloor2 } from './condo/floor2';
 import { furnishFloor3 } from './condo/floor3';
 import { furnishFloor4 } from './condo/floor4';
-import { CITY, CORE, DEPOT, HARBOUR, OFFSET, SEAM, TOP, floorAt, inCondo } from './floors';
+import { CITY, CORE, DEPOT, HARBOUR, OFFSET, RIDE, SEAM, TOP, floorAt, inCondo } from './floors';
+import { buildRide, type RideParts } from './ride-bus';
 import { buildDepot } from './areas/depot';
 import { buildHarbour } from './areas/harbour';
 import { buildCity } from './areas/city';
@@ -88,6 +89,8 @@ export class Level {
   /** Every light in the condo. The rig moves to the storey the player is on, so upper floors cost no extra lights. */
   rig = new THREE.Group(); fireLights = new THREE.Group();
   readonly stairWall = mat(C.plasterDark, 'grunge');
+  /** Everything that moves in the bus on the way to the harbour. */
+  ride!: RideParts;
   generator = { x: 35.6, z: 32.2 };
   genLamp!: THREE.MeshLambertMaterial;
   genBody!: THREE.Group;
@@ -100,6 +103,7 @@ export class Level {
     this.batchProps();
     for (let f = 1; f <= TOP; f++) this.buildStorey(f);
     this.buildArea(DEPOT, buildDepot); this.buildArea(HARBOUR, buildHarbour); this.buildArea(CITY, buildCity);
+    this.buildArea(RIDE, buildRide);
     // Doors, lamps and other small parts of the street and the condo are left out while the player is still in the city.
     for (const g of this.storeys[0].children) if (g !== this.gate.open && g !== this.gate.shut) for (const o of g.children) o.traverse((q) => q.layers.set(1));
     this.homes = this.rig.children.map((l) => l.position.clone());

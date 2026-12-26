@@ -11,6 +11,7 @@ import { separate, WaveDirector } from './director';
 import { quality } from './quality';
 import { PLANS } from './condo/plan';
 import { Dread } from './dread';
+import { Ride } from './ride';
 import { newRun, RARE, upgrades, type difficulty } from './progression';
 import { Acts, type Use } from './acts';
 import { DEPOT_PICKUPS, DEPOT_Y, DEPOT_ZOMBIES } from './areas/depot';
@@ -47,7 +48,7 @@ const ARMS: Record<string, { see: number; reach: number; every: number; damage: 
 /** Chance that a dead one leaves ammunition. */
 const DROPS: Record<string, number> = { walker: 0.12, runner: 0.16, brute: 0.5, screamer: 0.2, listener: 0.3, bilge: 0.35, drowned: 0.25, dog: 0.06 };
 /** Where a bullet or pellet stopped. `z` is null for a wall or for nothing at all. */
-interface Shot { z: Zombie | null; t: number; head: boolean; /** The open arm of the last one. */ core?: boolean; x: number; y: number; z3: number }
+interface Shot { z: Zombie | null; /** It met what is on the bus. */ ride: boolean; t: number; head: boolean; /** The open arm of the last one. */ core?: boolean; x: number; y: number; z3: number }
 type Target = { kind: 'use'; use: Use } | { kind: 'door'; door: Door } | { kind: 'gen' } | { kind: 'radio' } | { kind: 'note'; note: Note } | { kind: 'person'; person: Person } | { kind: 'sneak'; z: Zombie } | null;
 
 /** What light there is without any lamp. */
@@ -137,7 +138,7 @@ export class Game {
   private noteTarget = { kind: 'note' as const, note: NOTES[0] };
   private personTarget: Target = null; private torch = 1;
   private doorTarget = { kind: 'door' as const, door: this.level.doors[0] };
-  private shot: Shot = { z: null, t: 0, head: false, x: 0, y: 0, z3: 0 };
+  private shot: Shot = { z: null, ride: false, t: 0, head: false, x: 0, y: 0, z3: 0 };
   private walls: Box[] = []; private gates: Door[] = []; private targets: Zombie[] = [];
   private zbox: Box = { minX: 0, maxX: 0, minY: 0, maxY: 0, minZ: 0, maxZ: 0 };
 
@@ -214,7 +215,7 @@ export class Game {
   syncBodies() {
     const c = this.cinema;
     if (c.on) { this.batch.sync(c.stage.zombies, c.at, c.stage.people); this.crowd.sync(c.stage.people, c.at); return; }
-    this.batch.sync(this.zombies, this.player, this.people); this.crowd.sync(this.people, this.player, this.litter);
+    this.batch.sync(this.zombies, this.player, this.people, this.ride.thing); this.crowd.sync(this.people, this.player, this.litter);
   }
   /** What a cutscene still needs of the world: fire, rain, dust and lamps. */
   sceneTick(dt: number, clock: number, at: Pt) { this.vfx.update(dt, at.x, at.z, false); this.updateLights(dt, clock); this.audio.update(dt, 100, false); }
@@ -572,6 +573,7 @@ export class Game {
     d.y += (this.rnd() * 2 - 1) * spread;
     d.normalize();
     const hit = this.trace(d, this.level.colliders, this.level.doors, this.zombies, 60), best = hit.z;
+    if (hit.ride) { this.hits++; this.ride.hit(hit.x, hit.y, hit.z3, d.x, d.z); return; }
     if (!best) return;
     this.vfx.blood(hit.x, hit.y, hit.z3, d.x, d.z, hit.head ? 1.5 : 0.9);
     this.hits++; if (hit.head) this.headshots++;
@@ -623,6 +625,7 @@ export class Game {
       const u = Math.cos(a) * r, v = Math.sin(a) * r;
       d.set(f.x + cy * u + sy * sp * v, f.y + cp * v, f.z - sy * u + cy * sp * v).normalize();
       const hit = this.trace(d, walls, gates, crowd, far, true), z = hit.z;
+      if (hit.ride) { this.hits++; this.ride.hit(hit.x, hit.y, hit.z3, d.x, d.z); continue; }
       const k = Math.min(1, (SHOTGUN.far - hit.t) / (SHOTGUN.far - SHOTGUN.near));
       if (!z || k <= 0) continue;
       this.vfx.blood(hit.x, hit.y, hit.z3, d.x, d.z, hit.head ? 0.5 : 0.35);
@@ -669,20 +672,24 @@ export class Game {
       const t = skull ? th : rayBox(ox, oy, oz, d.x, d.y, d.z, zb);
       if (t < bt) { bt = t; best = z; onHead = skull; core = false; feet = y; }
     }
+    const thing = this.ride.on ? this.ride.ray(d) : Infinity, met = !best && thing < tWall;
+    if (met) bt = thing;
     // tracer starts at the barrel (offset right/down from the eye) and ends where the round stops
-    const end = best ? bt : tWall;
+    const end = best || met ? bt : tWall;
     const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
     const hx = p.x + d.x * end, hy = p.eyeY + d.y * end, hz = p.z + d.z * end;
     if (end > 2.2) this.vfx.tracer(p.x + rx * 0.12 + d.x * 1.6, p.eyeY - 0.08 + d.y * 1.6, p.z + rz * 0.12 + d.z * 1.6, hx, hy, hz);
-    if (!best && tWall < far) this.vfx.impact(hx - d.x * 0.05, hy - d.y * 0.05, hz - d.z * 0.05, -d.x, -d.y, -d.z);
+    if (this.ride.on && !met) this.ride.through(d, end);
+    if (!best && !met && tWall < far) this.vfx.impact(hx - d.x * 0.05, hy - d.y * 0.05, hz - d.z * 0.05, -d.x, -d.y, -d.z);
     const s = this.shot;
-    s.z = best; s.t = end; s.x = hx; s.y = hy; s.z3 = hz;
+    s.z = best; s.ride = met; s.t = end; s.x = hx; s.y = hy; s.z3 = hz;
     s.core = core; s.head = !!best && (onHead || (!best.low && p.eyeY + d.y * bt - feet > 1.5 * best.scale));
     return s;
   }
 
   private meleeHit() {
     const p = this.player, arm = p.weapon === 'knife' ? weapons.knife : weapons.pipe;
+    if (this.ride.on) { if (this.ride.swing(arm.reach, 0.55)) { p.shake = Math.min(1.2, p.shake + 0.3); if (arm === weapons.pipe) this.audio.thud(); } return; }
     const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
     let best: Zombie | null = null, bd = 1e9;
     for (const z of this.zombies) {
@@ -711,6 +718,7 @@ export class Game {
   }
   private facing(): Target {
     const p = this.player, g = this.level.generator;
+    if (this.ride.on) { const use = this.ride.near(); return use && { kind: 'use', use }; }
     if (Math.hypot(g.x - p.x, g.z - p.z) < 2.6) return this.generatorTarget;
     const use = this.waveMode ? null : this.step < MARROW ? this.city.near() : this.chores.near() ?? this.acts.near(); if (use) return { kind: 'use', use };
     if (!this.waveMode && Math.hypot(PLACES.radio.x - p.x, PLACES.radio.z - p.z) < 2) return this.radioTarget;
@@ -1007,6 +1015,8 @@ export class Game {
   // ---- the three survivors in Act 3 ------------------------------------------------
   /** Acts 4 and 5. */
   acts = new Acts(this);
+  /** The way from the depot to the harbour, and what gets on. */
+  ride = new Ride(this);
   /** The jobs between the big moments. */
   chores: Chores;
   /** The side stories upstairs. */
@@ -1199,7 +1209,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
   /** Without `store` it is good for this run only, and an older save on this computer stays. */
   saveCheckpoint(store = true) {
     const p = this.player;
-    if (this.waveMode || p.dead) return;
+    if (this.waveMode || p.dead || this.ride.on) return;   // a run broken off on the bus goes on from the depot
     if (this.progress.saves === 'rarely' && this.checkpoint && !(this.entering && RARE.has(STEPS[this.step].id))) return;
     this.checkpoint = {
       v: 3, mode: this.mode, step: STEPS[this.step].id,
@@ -1423,6 +1433,20 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     }
   }
 
+  /** On the bus nothing else goes on: no depot, no harbour, nothing to pick up, no story and no save. */
+  private rideOn(dt: number) {
+    const p = this.player;
+    this.ride.update(dt);
+    if (p.dead) return;
+    for (const k of this.people) k.update(dt, this);
+    this.vfx.update(dt, p.x, p.z, p.muzzleT > 0, p.weapon === 'shotgun' || p.weapon === 'm16' ? p.barrelTip : null);
+    this.updateLights(dt);
+    this.messageT = Math.max(0, this.messageT - dt); this.hitT = Math.max(0, this.hitT - dt); this.killT = Math.max(0, this.killT - dt);
+    this.audio.setPlace('bus'); this.audio.setListener(p.x, p.z, p.viewYaw);
+    this.audio.update(dt, p.health, true, p.stamina, 0);
+    if (!this.ride.on) this.advanceStory();
+  }
+
   update(dt: number) {
     if (this.phase !== 'playing') return;
     if (this.cinema.on) { this.cinema.update(dt); return; }
@@ -1487,8 +1511,9 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     this.interaction(dt);
     // Nobody likes a torch in the face, and it washes them out.
     this.torch += ((this.prompt.startsWith('E   Talk') ? 0.3 : 1) - this.torch) * Math.min(1, dt * 6);
-    this.dread.update(dt);
+    if (!this.ride.on) this.dread.update(dt);
     p.flashlight.intensity *= this.torch * this.dread.light;
+    if (this.ride.on) { this.rideOn(dt); return; }
 
     const zs = this.zombies;
     for (let i = 0; i < zs.length; i++) {
@@ -1611,6 +1636,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
       generator: { ...this.level.generator },
       storey: this.storey, kills: this.kills, note: this.note?.id ?? null, read: [...this.read],
       people: this.people.map((k) => ({ id: k.id, x: k.x, z: k.z, state: k.state, turning: k.turning, bitten: k.bitten })),
+      ride: this.ride.state,
       card: this.acts.card?.name ?? null, scene: this.cinema.on ? this.cinema.name : null, bag: this.bag, feed: this.feed.map((f) => f.text),
       said: [...this.said],
       talk: this.talk && { who: this.talk.who, node: this.talk.node, line: this.talk.lines[this.talk.line], replies: this.talk.asking ? this.talk.replies.map((r) => r.text) : [] },

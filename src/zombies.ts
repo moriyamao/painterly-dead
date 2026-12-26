@@ -213,10 +213,11 @@ export class ZombieBatch {
     }
   }
 
-  /** `turning` are people: those far enough gone are drawn here, among the dead. */
-  sync(zombies: Zombie[], eye: Pt, turning: Person[] = []) {
+  /** `turning` are people: those far enough gone are drawn here, among the dead. `extra` is the thing on the bus, which is already in its place. */
+  sync(zombies: Zombie[], eye: Pt, turning: Person[] = [], extra: { parts: Zombie['parts']; tones: THREE.Color[]; visible: boolean; angry: boolean } | null = null) {
     for (const mesh of this.meshes) mesh.count = 0;
     for (const p of turning) if (p.undead && p.settle(eye)) this.draw(p.parts, p.tones, false);
+    if (extra?.visible) this.draw(extra.parts, extra.tones, extra.angry);
     for (const z of zombies) {
       const far = floorAt(z.x, z.z) !== floorAt(eye.x, eye.z), by = bring(eye, z), over = far ? across(eye, z) : 0;
       if (far && !by.y && !(over && Math.abs(z.x + over - eye.x) < 75)) continue;   // another storey, out of sight

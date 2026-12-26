@@ -593,6 +593,7 @@ export class Person {
   /** Stop a step that would walk into this person. It never pushes back, and gives way when leaned on. */
   bar(fromX: number, fromZ: number, to: Pt) {
     const was = Math.hypot(fromX - this.x, fromZ - this.z), dx = to.x - this.x, dz = to.z - this.z, d = Math.hypot(dx, dz), room = PERSON_R * 2;
+    if (this.seat) return;   // the seat itself is in the way
     if (d >= room) { if (d > room + 0.1) this.ghost = false; return; }
     if (this.ghost || d >= was) return;
     const keep = Math.min(room, was);
@@ -603,6 +604,36 @@ export class Person {
 
   // ---- in a cutscene ---------------------------------------------------------------
   mood: Mood = ''; private lie = 0;
+  // ---- in a seat of the bus ----------------------------------------------------------
+  /** Sitting down, or sitting at the wheel. The ride sets this, and then nobody walks or turns on the spot. */
+  seat: '' | 'seat' | 'wheel' = '';
+  /** Head down between the knees, hands over it. */
+  low = false;
+  /** Something overhead that is being listened to. */
+  heed: Pt | null = null;
+  /** Holding the arm of whoever sits on this one's right. */
+  tends = false;
+  private sit(q: Float32Array, seen: boolean) {
+    const t = this.clock, wheel = this.seat === 'wheel', down = this.low || this.fright > 0.25;
+    // The hips are at the height of the cushion, and the bus rocks everybody the same way.
+    q[DROP] = 0.55 / this.root.scale.y - LEGS.hip; q[SWAY] = 0; q[TWIST] = 0; q[ROLL] = 0.018 * Math.sin(t * 1.3 + this.x) - (this.bitten ? 0.05 : 0); q[LEAN] = this.bitten ? 0.1 : 0.03 + 0.008 * Math.sin(t * 1.7);
+    if (this.staff) this.arm(true, -0.62, 0.1, -0.1, -0.75);
+    if (this.id === 'groundskeeper' && !this.bitten) this.arm(false, -0.55, 0.05, -0.5, -0.9);
+    if (this.id === 'cleaner') this.arm(false, -0.72, 0.02, -0.55, -0.95);
+    if (wheel) { const turn = 0.09 * Math.sin(t * 0.9) + 0.05 * Math.sin(t * 2.3); this.arm(true, -0.95 + turn, 0.12, -0.2, -0.75); this.arm(false, -0.95 - turn, 0.12, -0.2, -0.75); q[LEAN] = 0.1; if (!seen) { q[NOD] = -0.05; q[TURN] = t % 9 < 0.9 ? -0.5 : 0; } }
+    else if (!seen && !this.heed) q[NOD] = Math.max(q[NOD], 0.12);
+    if (this.tends) { this.arm(true, -0.75, 0.75, 0.15, -0.55 + 0.12 * Math.sin(t * 4)); this.arm(false, -0.8, 0.05, -1.05, -0.9); q[TURN] = -0.95; q[NOD] = 0.38; q[ROLL] = -0.12; q[LEAN] = 0.16; }
+    if (this.heed) {
+      let off = Math.atan2(this.heed.x - this.x, this.heed.z - this.z) - this.yaw; off -= Math.round(off / (Math.PI * 2)) * Math.PI * 2;
+      q[TURN] = Math.max(-1, Math.min(1, off)) * (wheel ? 0.4 : 1); q[NOD] = wheel ? -0.12 : -0.52;
+    }
+    if (!down) return;
+    if (wheel) { q[LEAN] = 0.36; q[NOD] = 0.12; q[TURN] = 0; return; }
+    const shake = 0.03 * Math.sin(t * 27 + this.x * 5);
+    q[LEAN] = 0.82 + shake * 0.4; q[NOD] = 0.42; q[TURN] = 0; q[ROLL] = shake;
+    if (this.staff) { this.arm(true, -1.5, 0.12, -0.2, -0.7); this.arm(false, -2.5 + shake, 0.2, -0.35, -1.75); }
+    else { this.arm(false, -2.45 + shake, 0.22, -0.3, -1.85); this.arm(true, -2.45 - shake, 0.22, -0.3, -1.85); }
+  }
   /** A stranger: the same bones, other colours, nothing in the hands. */
   disguise(hue: number) {
     this.things = [];
@@ -762,7 +793,8 @@ export class Person {
     const d = Math.hypot(p.x - this.x, p.z - this.z), standing = this.state === 'idle' || (this.state === 'guard' && !this.path) || (this.state === 'follow' && this.waiting);
     const seen = d < NOTICE && !g.sightBlocked(this.x, this.z, p.x, p.z);
     this.aim = Math.max(0, Math.min(1, this.aim + dt * (this.foe ? 4 : -2))); this.kick = Math.max(0, this.kick - dt * 4);
-    if (standing && this.foe) this.face(dt * 2, Math.atan2(this.foe.x - this.x, this.foe.z - this.z));
+    if (this.seat) this.pivot = 0;
+    else if (standing && this.foe) this.face(dt * 2, Math.atan2(this.foe.x - this.x, this.foe.z - this.z));
     else if (standing) this.face(dt, seen ? Math.atan2(p.x - this.x, p.z - this.z) : this.state !== 'follow' ? this.homeYaw : this.yaw);
     else this.pivot = 0;
     this.animate(dt, g, seen, false);
@@ -826,7 +858,8 @@ export class Person {
     this.loose = Math.max(0, this.loose - dt);
     if (this.foe && !talking) this.fight(q, k);
     if (this.mood) this.perform(q, k, wave);
-    if (this.fright > 0.25) {
+    if (this.seat) this.sit(q, seen);
+    else if (this.fright > 0.25) {
       // Down behind both forearms, before there is time to think about it.
       q[DROP] = -0.2; q[LEAN] = 0.42; q[NOD] = 0.35; q[TURN] = 0;
       this.arm(false, -1.5, 0.12, -0.5, -2.2); this.arm(true, -1.5, 0.12, -0.5, -2.2);
@@ -1112,6 +1145,7 @@ export class Person {
       // Standing, the feet are a little apart; turning on the spot lifts them in turn.
       const rest = f === FOOT_L ? 0.035 : -0.035, pick = this.pivot * (1 - k) * Math.max(0, Math.sin(this.phase) * (f === FOOT_L ? 1 : -1)) * 0.06;
       f.y = L.ankle + (f.y - L.ankle) * k + pick; f.z = rest + (f.z - rest) * k; f.pitch *= k;
+      if (this.seat) { f.z = 0.31 - rest * 0.6; if (this.seat === 'wheel' && f === FOOT_R) { f.z = 0.4; f.pitch = -0.35; f.y += 0.05; } }
     }
     if (this.turning) this.kneelFeet();
     const long = (L.thigh + L.shin) * 0.997, bob = -Math.cos(this.phase * 2 - 1.2) * L.bob * k;
@@ -1134,11 +1168,11 @@ export class Person {
     this.open.visible = !armed && (this.cue === 'halt' || this.cue === 'offer'); this.pen.visible = !this.open.visible;
     // Offered, the hand tips over at the wrist so that the palm lies open to whoever is looking.
     const tip = this.cue === 'offer' ? 0.95 : 0; this.open.rotation.x = tip; this.open.position.set(0, 0.27 * (Math.cos(tip) - 1), 0.27 * Math.sin(tip));
-    if (!this.staff) this.thing.visible = !armed;
+    if (!this.staff) this.thing.visible = !armed && !(this.seat && (this.low || this.fright > 0.25)) && this.seat !== 'wheel';
     if (this.id === 'cleaner') {
       // The head of the mop slides about in front of her; on the move it is carried at her side.
       const c = this.carry, push = p[TWIST] / -0.16 * (1 - c);
-      this.thing.position.set(-0.12 - 0.22 * c + 0.13 * push, 0.16 * c + bob * c, 0.5 - 0.16 * c); this.thing.rotation.set(-0.16 + 0.04 * c, 0, 0.09 * push);
+      this.thing.position.set(-0.12 - 0.22 * c + 0.13 * push, 0.16 * c + bob * c, 0.5 - 0.16 * c); if (this.seat) this.thing.position.set(-0.2, 0, 0.46); this.thing.rotation.set(-0.16 + 0.04 * c, 0, 0.09 * push);
     }
     if (this.id === 'groundskeeper') {
       const c = this.carry;

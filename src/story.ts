@@ -198,8 +198,8 @@ export const STEPS: Step[] = [
   },
   {
     id: 'leave', act: 'The depot', checkpoint: true,
-    text: () => '<b>Get on the bus.</b>',
-    target: g => g.pointAt(up(DEPOT, ...DEPOT_AT.board), 'Bus'), done: g => g.acts.boarded,
+    text: g => g.ride.on ? g.ride.task : '<b>Get on the bus.</b>',
+    target: g => g.ride.on ? null : g.pointAt(up(DEPOT, ...DEPOT_AT.board), 'Bus'), done: g => g.acts.boarded,
   },
   {
     id: 'harbour', act: 'The harbour', checkpoint: true,
