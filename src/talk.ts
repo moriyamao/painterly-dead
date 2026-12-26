@@ -95,7 +95,7 @@ export const TALKS: Record<PersonId, Script> = {
         ],
         run: (g) => { g.said.add(treatedNow(g)); g.treat(); },
       },
-      out: { say: ['Okay. Okay, good. So where\'s the helicopter?', 'It can\'t land again. Of course it can\'t.', 'Fine. Then we find another way. Theo thinks he can get somebody on the radio.'] },
+      out: { say: ['Okay. Okay, good. So where\'s the helicopter?', 'It can\'t land again. Of course it can\'t.', 'Fine. Then we find another way. Theo got through to somebody this morning, then the battery died.'] },
       laundry: {
         say: (g) => [
           'Oh, the key thing? Yeah, Dom leaves it in his shirt every single week.',
@@ -111,7 +111,7 @@ export const TALKS: Record<PersonId, Script> = {
             battery: ['Is that the battery? Go show Theo, he\'ll lose his mind.'],
             key: ['You\'ve got the key, so it\'s just 2C now. The battery\'s next to the fish tank.'],
             none: ['We need a battery from 2C. The people in 2B had the spare key. They had kids, so... just be ready for that.'],
-          })(g) : ['Talk to Theo. He thinks he can call somebody on the radio.']),
+          })(g) : ['Talk to Theo. He got through to somebody this morning, then the battery died.']),
           g.said.has('groundskeeper:plan') ? 'And grab that shotgun if you haven\'t.' : 'Ask Mr. Okafor about the gun, too. He knows where it is.',
         ],
       },
