@@ -11,7 +11,7 @@ import { separate, WaveDirector } from './director';
 import { quality } from './quality';
 import { PLANS } from './condo/plan';
 import { Dread } from './dread';
-import { newRun, upgrades, type difficulty } from './progression';
+import { newRun, RARE, upgrades, type difficulty } from './progression';
 import { Acts, type Use } from './acts';
 import { DEPOT_PICKUPS, DEPOT_Y, DEPOT_ZOMBIES } from './areas/depot';
 import { HARBOUR_FLARE_Y, HARBOUR_PICKUPS, HARBOUR_ZOMBIES } from './areas/harbour';
@@ -265,7 +265,15 @@ export class Game {
   toggleBag() { if (this.bag) this.bag = false; else if (this.phase === 'playing' && !this.cinema.on && !this.talk && !this.note && !this.acts.card) { this.bag = true; this.wantFire = false; this.player.keys = {}; } }
   bagItems() { return bagItems(this); }
   resume() { if (this.phase === 'paused') this.setPhase('playing'); }
-  say(text: string, t = 3) { this.message = text; this.messageT = t; }
+  say(text: string, t = 3) {
+    this.message = text; this.messageT = t;
+    // Whoever is saying it is seen to say it, one after the other.
+    let after = 0;
+    for (const [, name, line] of text.matchAll(/([A-Z][A-Za-z. ]*): "([^"]*)"/g)) {
+      (this.cinema?.on ? this.cinema.stage.people : this.people)?.find((k) => nameOf(k.id) === name)?.call(line, after);
+      after += 0.6 + line.length * 0.045;
+    }
+  }
   /** A short line at the side: the name of a thing, never what it is for. */
   got(text: string) { this.feed.push({ id: ++this.feedId, text, t: 3.2 }); if (this.feed.length > 5) this.feed.shift(); }
 
@@ -783,7 +791,9 @@ export class Game {
     this.audio.pickup();
     this.got(`Health +${Math.round(p.health - was)}`);
   }
-  giveRounds(n: number) { this.player.reserve += n; if (this.player.soldier) { this.player.rifleReserve += 15; this.got('Rifle ammo +15'); } this.audio.pickup(); this.got(`Pistol ammo +${n}`); }
+  giveRounds(n: number) { const r = this.ration(15); n = this.ration(n); this.player.reserve += n; if (this.player.soldier) { this.player.rifleReserve += r; this.got(`Rifle ammo +${r}`); } this.audio.pickup(); this.got(`Pistol ammo +${n}`); }
+  /** Shells passed along by somebody, for a gun the player has. */
+  giveShells(n: number) { if (!this.player.hasShotgun) return; n = this.ration(n); this.player.shells += n; this.got(`Shotgun shells +${n}`); }
 
   /** Open a story lock. Cutting the chain is loud, and the park answers. */
   private unlock(d: Door) {
@@ -934,7 +944,7 @@ export class Game {
       if (seek) {
         let near: Zombie | null = null, best = arm.see;
         if (floorAt(k.x, k.z) === storey && k.state !== 'talk') for (const z of this.zombies) {
-          if (z.state === 'dead' || z.removed || z.state === 'flee' || z.still) continue;
+          if (z.state === 'dead' || z.removed || z.state === 'flee' || z.still || z.prey) continue;   // not with somebody in its arms
           const d = Math.hypot(z.x - k.x, z.z - k.z) - z.radius;
           if (d < best && (z.alerted || d < 2.5) && !this.sightBlocked(k.x, k.z, z.x, z.z)) { best = d; near = z; }
         }
@@ -996,7 +1006,7 @@ export class Game {
     const p = this.player; this.healT -= dt;
     for (const k of this.people) {
       if (k.id === 'nurse' && !k.turning && this.healT <= 0 && p.health < 45 && Math.hypot(k.x - p.x, k.z - p.z) < 7 && !this.sightBlocked(k.x, k.z, p.x, p.z)) {
-        this.healT = 28; k.speak(); p.health = Math.min(p.maxHealth, p.health + 30); this.audio.pickup();
+        this.healT = 28; p.health = Math.min(p.maxHealth, p.health + 30); this.audio.pickup();
         this.say('Ines: "Hold on, I got you."   +30', 3);
       }
     }
@@ -1025,9 +1035,8 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
         this.spawnZombie(type, at.x, at.z).investigate(p.x, p.z);
       }));
       this.audio.crash(5, 20);
-      if (n === 2) { this.giveRounds(12); if (p.hasShotgun) { p.shells += 4; this.got('Shotgun shells +4'); } }
+      if (n === 2) { this.giveRounds(12); this.giveShells(4); }
       if (this.people.length) this.say(['Theo: "They\'re coming from the corridor! And the stairs!"', 'Theo: "Dogs! They\'ve got dogs now?!"', 'Mr. Okafor: "Here, take these. I found them behind the desk."', 'Ines: "Get the one that screams! Quick!"', 'Theo: "That\'s all of them, right? Please tell me that\'s all of them!"'][n], 4);
-      for (const k of this.people) if (k.id === 'student') k.speak();
     }
     // They know where the noise is.
     if (Math.floor(this.siegeT / 2) !== Math.floor(before / 2) && this.pushes) for (const z of this.zombies) if (z.state === 'wander' && floorAt(z.x, z.z) < 2) z.investigate(p.x, p.z);
@@ -1064,7 +1073,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     this.people = this.people.filter((k) => Math.hypot(k.x - PLACES.bus.x, k.z - PLACES.bus.z) > 1.1);
     if (this.people.length === 1 && this.people[0].id === 'driver') this.people.length = 0;
     if (!this.called && Math.hypot(p.x - PLACES.bus.x, p.z - PLACES.bus.z) < 20) {
-      this.called = true; this.people.find((k) => k.id === 'driver')?.speak();
+      this.called = true;
       this.say('Nena: "Over here! Come on, come on!"', 4);
     }
     const before = this.runT; this.runT += dt; this.level.busLights!.visible = true;
@@ -1162,15 +1171,20 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
       const id = STEPS[++this.step].id;
       if (this.step <= MARROW) this.city.enter(id);
       this.acts.enter(id);
-      if (STEPS[this.step].checkpoint) this.saveCheckpoint();
+      if (STEPS[this.step].checkpoint) { this.entering = true; this.saveCheckpoint(); this.entering = false; }
       this.cinema.play(id);
     }
   }
 
+  /** A step has just begun. */
+  private entering = false;
+  /** So many rounds as this difficulty makes of `n`. */
+  ration(n: number) { return Math.max(1, Math.round(n * this.progress.ammo)); }
   /** Without `store` it is good for this run only, and an older save on this computer stays. */
   saveCheckpoint(store = true) {
     const p = this.player;
     if (this.waveMode || p.dead) return;
+    if (this.progress.saves === 'rarely' && this.checkpoint && !(this.entering && RARE.has(STEPS[this.step].id))) return;
     this.checkpoint = {
       v: 3, mode: this.mode, step: STEPS[this.step].id,
       time: this.time, kills: this.kills, shots: this.shots, hits: this.hits, headshots: this.headshots,
@@ -1335,12 +1349,12 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
       k.mesh.position.y = k.y + Math.sin(this.time * 2 + k.phase) * 0.06;
       if (Math.hypot(k.x - p.x, k.z - p.z) > 1.15 || tooSoon(this, k.type as Item)) continue;
       if (k.type === 'health') { if (p.health >= p.maxHealth) continue; p.health = Math.min(p.maxHealth, p.health + 40); this.got('Health kit'); }
-      else if (k.type === 'ammo') { const n = k.drop ?? 6; p.reserve += n; this.got(`Pistol ammo +${n}`); }
-      else if (k.type === 'shells') { const n = k.drop ?? 4; p.shells += n; this.got(`Shotgun shells +${n}`); }
+      else if (k.type === 'ammo') { const n = this.ration(k.drop ?? 6); p.reserve += n; this.got(`Pistol ammo +${n}`); }
+      else if (k.type === 'shells') { const n = this.ration(k.drop ?? 4); p.shells += n; this.got(`Shotgun shells +${n}`); }
       else if (k.type === 'shotgun') this.takeShotgun();
       else if (k.type === 'bottle') { if (p.bottles >= FIRE.max) continue; p.bottles++; this.got('Fire bottle'); }
       else if (k.type === 'bandage') { if (p.bandages >= p.maxBandages) continue; p.bandages++; this.got('Bandage'); }
-      else if (k.type === 'rounds') { const n = k.drop ?? 15; p.rifleReserve += n; this.got(`Rifle ammo +${n}`); }
+      else if (k.type === 'rounds') { const n = this.ration(k.drop ?? 15); p.rifleReserve += n; this.got(`Rifle ammo +${n}`); }
       else if (k.type === 'grenade') { if (p.grenades >= GRENADE.max) continue; p.grenades++; this.got('Grenade'); }
       else if (k.type === 'axe') this.takeAxe();
       else if (k.type === 'board') { p.boards++; this.got('Board'); }
@@ -1566,7 +1580,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
       fires: this.moves.fires.map((f) => ({ x: f.x, z: f.z, t: f.t })), flying: this.moves.flasks.length,
       zombies: this.zombies.map((z) => ({ id: z.id, type: z.type, state: z.state, hp: z.hp, x: z.x, z: z.z, pink: z.pink, was: z.was, burning: z.burnT > 0, phase: z.phase })),
       grab: this.moves.grip && { by: this.moves.grip.z.id, push: this.moves.grip.push }, puddles: this.moves.bile.pools.length,
-      objective: { fuelDelivered: this.fuelDelivered, fuelNeeded: FUEL_NEEDED, powerOn: this.powerOn, bossSpawned: this.bossSpawned, bossDead: this.bossDead, superStage: this.superStage, siege: this.siegeT, step: STEPS[this.step].id },
+      objective: { fuelDelivered: this.fuelDelivered, fuelNeeded: FUEL_NEEDED, powerOn: this.powerOn, bossSpawned: this.bossSpawned, bossDead: this.bossDead, superStage: this.superStage, siege: this.siegeT, step: STEPS[this.step].id, held: this.acts.grab?.z.prey ? 'cleaner' : null },
       doors: this.level.doors.map((d) => ({ id: d.id, name: d.name, x: d.x, z: d.z, open: d.open, locked: d.locked, tried: d.tried, barricaded: d.barricaded, breakTimer: d.breakTimer })),
       pickups: this.pickups.filter((k) => !k.taken).map((k) => ({ type: k.type, x: k.x, z: k.z })),
       generator: { ...this.level.generator },

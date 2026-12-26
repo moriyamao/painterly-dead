@@ -793,8 +793,11 @@ export class Zombie {
     this.knees = Math.max(0, Math.min(1, this.knees + dt * (mood === 'feed' ? 2.6 : -4))); if (this.knees > 0) this.kneel();
   }
 
+  /** Has hold of one of the others, and thinks of nothing else. */
+  prey: { x: number; z: number } | null = null;
   update(dt: number, g: Game) {
     if (this.slideT < 0.24) this.slide(dt, g);
+    if (this.prey && this.state !== 'dead' && this.state !== 'climb') { this.flinch = Math.max(0, this.flinch - dt * 4); this.stage(dt, g, this.x, this.z, Math.atan2(this.prey.x - this.x, this.prey.z - this.z), 'bite'); return; }
     if (this.held && this.state !== 'dead') {
       const k = this.held; this.held = 0;
       this.group.rotation.x = 0;

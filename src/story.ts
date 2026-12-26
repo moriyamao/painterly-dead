@@ -1,6 +1,7 @@
 import type { Game } from './game';
 import { WORN, type ZType } from './zombies';
 import { difficulty } from './progression';
+import { benTold } from './fates';
 import { SHOTGUN, weapons, type WeaponId } from './player';
 import type { Person, PersonId } from './people';
 import { knownFlag, nameOf } from './talk';
@@ -137,8 +138,8 @@ export const STEPS: Step[] = [
   },
   {
     id: 'turned', act: 'The depot', checkpoint: true,
-    text: g => g.zombies.some(z => z.was && z.state !== 'dead') ? '<b>Stop them.</b>' : 'Carlo is shouting for help.',
-    target: g => { const k = g.people.find(p => p.id === 'mechanic') ?? g.zombies.find(z => z.was && z.state !== 'dead') ?? g.people.find(p => p.id === 'conductor'); return k ? g.pointAt(k, nameOf('was' in k && k.was ? k.was : (k as Person).id)) : null; },
+    text: g => g.zombies.some(z => z.was && z.state !== 'dead') ? benTold(g) ? '<b>Stop Ben.</b>' : '<b>Stop them.</b>' : benTold(g) ? 'Ben is turning.' : 'Carlo is shouting for help.',
+    target: g => { const k = g.people.find(p => p.id === 'mechanic') ?? g.zombies.find(z => z.was && z.state !== 'dead') ?? (benTold(g) ? undefined : g.people.find(p => p.id === 'conductor')); return k ? g.pointAt(k, nameOf('was' in k && k.was ? k.was : (k as Person).id)) : null; },
     done: g => g.acts.bothDown,
   },
   {
@@ -174,8 +175,8 @@ export const STEPS: Step[] = [
   },
   {
     id: 'signal', act: 'The harbour', checkpoint: true,
-    text: g => `Hold the dock until the ferry comes: <b>${Math.max(0, Math.ceil(SIGNAL.end - g.acts.holdT))} s</b>`,
-    target: () => null, done: g => g.acts.holdT >= SIGNAL.end,
+    text: g => g.acts.grab?.z.prey ? '<b>Get it off Joy!</b>' : `Hold the dock until the ferry comes: <b>${Math.max(0, Math.ceil(SIGNAL.end - g.acts.holdT))} s</b>`,
+    target: g => g.acts.grab?.z.prey ? g.pointAt(g.acts.grab.z, 'Joy') : null, done: g => g.acts.holdT >= SIGNAL.end,
   },
   {
     id: 'hulk', act: 'The harbour', checkpoint: true,

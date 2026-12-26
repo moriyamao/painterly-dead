@@ -2,6 +2,7 @@ import type { Game, Phase } from './game';
 import type { Painter } from './painter';
 import { settings, binding } from './settings';
 import { loadSave, BIG, BIGGER, STEPS, NOTES } from './story';
+import { ending } from './fates';
 import { AXE } from './moves';
 import { weapons } from './player';
 
@@ -105,7 +106,7 @@ export class UI {
       e.deathStats.innerHTML = cell(st.clock, 'Survived') + cell(st.kills, 'Put to rest') + (g.waveMode ? cell(waves, 'Waves survived') : cell(`${st.fuel}/3`, 'Fuel poured')) + cell(st.accuracy + '%', 'Accuracy');
     }
     if (p === 'won') {
-      $('winText').textContent = g.waveMode ? 'The tenth wave has fallen. Marrow Court stands.' : 'You made it onto the ferry. Five of you. It\'s getting light.';
+      $('winText').replaceChildren(...(g.waveMode ? ['The tenth wave has fallen. Marrow Court stands.'] : ending(g)).flatMap((l, i) => i ? [document.createElement('br'), l] : [l]));
       e.winStats.innerHTML = cell(st.clock, 'Time') + cell(st.kills, 'Put to rest') + cell(st.accuracy + '%', 'Accuracy') + (g.waveMode ? cell(waves, 'Waves survived') : cell(st.health, 'Health left') + cell(st.notes, 'Notes read'));
       if (g.waveMode) return;
       const r = loadRecord();

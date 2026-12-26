@@ -98,7 +98,7 @@ if (testMode || reviewMode) painter.adaptive = false;
     const car = game.scene.getObjectByName('cut-car');
     return game.cinema.stage.actors.map((a) => {
       const q = car?.worldToLocal(new THREE.Vector3(a.x, 0, a.z));
-      return { type: 'type' in a.who ? a.who.type : 'person', act: a.act, rise: a.rise, car: q ? Math.hypot(Math.max(0, Math.abs(q.x) - 2.1), Math.max(0, Math.abs(q.z) - 0.9)) : null };
+      return { id: 'type' in a.who ? undefined : a.who.id, type: 'type' in a.who ? a.who.type : 'person', act: a.act, rise: a.rise, car: q ? Math.hypot(Math.max(0, Math.abs(q.x) - 2.1), Math.max(0, Math.abs(q.z) - 0.9)) : null };
     });
   },
   /** How somebody is held just now: a person by name, a zombie by number. */

@@ -18,7 +18,7 @@ export const DEPOT_AT = {
 /** The harbour: container yard z -10..36, a customs shed in it, and a jetty over the water to the north. */
 export const HARBOUR_AT = {
   bus: { x0: 18.9, x1: 25.1, z0: 32.9, z1: 35.1 }, arrive: [22, 31] as Spot,
-  trio: { nurse: [19.8, 30.4], student: [24.2, 30.6], groundskeeper: [20.6, 32], driver: [25, 31.6], cleaner: [23.2, 32] } as Record<string, Spot>,
+  trio: { nurse: [19.8, 30.4], student: [24.2, 30.6], groundskeeper: [20.6, 32], driver: [25, 31.6], cleaner: [23.2, 32], conductor: [27, 30.6] } as Record<string, Spot>,
   /** Customs shed x 4..18, z -6..6, one room. Its only door is in the south wall. */
   shed: { x0: 4, x1: 18, z0: -6, z1: 6, door: 11 }, flare: [6.2, -5] as Spot,
   /** The jetty is a deck x 18..28, z -34..-10. Water everywhere else north of z -10 and east of x 40. */

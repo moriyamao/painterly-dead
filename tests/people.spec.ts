@@ -153,7 +153,7 @@ test('every line can be reached in the script, is short, and leads somewhere', a
     const states = [{}, { powerOn: true, superStage: 1, kills: 40 }, { powerOn: true, superStage: 4 }, { bossDead: true, radioUsed: true, powerOn: true }];
     for (const [who, t] of Object.entries<any>(TALKS)) {
       const lines = new Set<string>([...t.hello.flatMap((l: any) => typeof l === 'string' ? l : [false, true].map((late) => l({ radioUsed: late, bossDead: late }))), t.bye, ...t.remarks.map((r: any) => r.say)]), used = new Set<string>();
-      for (const r of [...t.asides, ...t.topics]) { lines.add(r.text); for (const to of [r.to]) if (to) { used.add(to); if (!t.nodes[to]) out.push(`${who}: no node ${to}`); } if (!knownFlag(`${who}:${r.to}`)) out.push(`${who}: flag ${r.to}`); }
+      for (const r of [...t.asides, ...t.topics, ...Object.values<any>(t.nodes).flatMap((n) => n.replies ?? [])]) { lines.add(r.text); for (const to of [r.to]) if (to) { used.add(to); if (!t.nodes[to]) out.push(`${who}: no node ${to}`); } if (!knownFlag(`${who}:${r.to}`)) out.push(`${who}: flag ${r.to}`); }
       for (const n of Object.keys(t.nodes)) if (!used.has(n)) out.push(`${who}: nothing leads to ${n}`);
       for (const s of states) for (const item of ['', 'flatkey', 'battery']) {
         Object.assign(g, { powerOn: false, superStage: 0, bossDead: false, radioUsed: false }, s); g.items = new Set(item ? [item] : []);

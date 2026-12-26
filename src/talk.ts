@@ -38,11 +38,23 @@ export interface Script {
   /** Said instead of a greeting when somebody has just fired close by. */
   startled: string;
   nodes: Record<string, Node>;
+  /** Flags set by what happens to them and not by anything said. */
+  facts?: string[];
 }
 
 /** Lines with a beat of their own, by the words, since what comes before them differs from run to run. */
 const HALT = 'Whoa, whoa, hands up! Hands... oh my god, you\'re army. You\'re actually army.', PILLOWCASE = 'We were waving a pillowcase out the window when we heard the helicopter. Did they see us?', BLEEDING = 'Wait, you\'re bleeding. Come here, I\'ll take a look.';
 const CUES: Record<string, Cue> = { [HALT]: 'halt', [PILLOWCASE]: 'window', [BLEEDING]: 'offer' };
+/** The same for everybody else, by how the line begins. */
+export const OPENINGS: Partial<Record<PersonId, [string, Cue][]>> = {
+  student: [['Don\'t shoot! I\'m not one', 'surrender'], ['Hang on, there\'s this lady', 'listen'], ['Shh, wait.', 'listen'], ['You got the battery', 'yes'], ['Mr. Pruitt? Once, through', 'stoop'], ['Once, through the peephole', 'stoop'], ['Yeah! Somebody\'s reading', 'listen'], ['Hi, I\'m Theo.', 'yes']],
+  groundskeeper: [['Here, take these', 'give'], ['I try to call every night', 'ring'], ['She always picks up', 'ring'], ['It\'s the bite.', 'numb'], ['My wife\'s name is Grace', 'heart'], ['My wife, Grace.', 'heart'], ['Thank you, my friend.', 'heart'], ['It hurts a little.', 'numb']],
+  driver: [['Hey, you made it!', 'steer'], ['There should be a spare', 'point'], ['He didn\'t even pay', 'shrug'], ['I\'ve been driving', 'steer'], ['This is as far as the bus', 'shrug']],
+  mechanic: [['Oh, this?', 'hide'], ['It was this morning', 'show'], ['Is it hot in here', 'sweat'], ['I\'m fine. I just need', 'sweat'], ['Thanks. I just need', 'hide']],
+  conductor: [['Want to see a picture', 'photo'], ['Whoa! You nearly', 'chest'], ['I don\'t know. He\'s sweating', 'hair'], ['Ben told me.', 'hair'], ['Thanks. He made me', 'chest'], ['Yeah, take these', 'give']],
+  cleaner: [['Hello, dear, I\'m Joy', 'give'], ['Oh! You gave me', 'mouth'], ['No, I\'m not.', 'mouth'], ['I tucked Carlo', 'mouth'], ['Not really, dear.', 'mouth']],
+};
+export const cueFor = (who: PersonId, line: string): Cue | undefined => CUES[line] ?? OPENINGS[who]?.find(([a]) => line.startsWith(a))?.[1];
 
 const hurt = (g: Game, below: number) => g.player.health < below;
 const shedCut = (g: Game) => g.level.doors.some((d) => d.name === 'shed' && !d.locked) && !g.waveMode;
@@ -237,7 +249,7 @@ export const TALKS: Record<PersonId, Script> = {
 /** After the bus the three have other things on their minds. */
 const scriptOf = (who: PersonId, g: Game) => (g.step >= STEPS.findIndex((k) => k.id === 'depot') && LATER[who]) || TALKS[who];
 
-/** The flag set by something with a memory: a topic, an aside or a remark. */
+/** The flag set by something with a memory: a topic, an aside, an answer or a remark. */
 const flagOf = (who: PersonId, key: string) => `${who}:${key}`;
 const seenRemark = (id: string) => `saw-${id}`;
 /** Is this a flag the game could have stored? Saves with anything else are refused. */
@@ -246,7 +258,7 @@ export function knownFlag(f: unknown): f is string {
   const [who, key, step, more] = f.split(':');
   if (!Object.hasOwn(TALKS, who) || more !== undefined) return false;
   if (step !== undefined) return who === 'nurse' && key === 'treated' && STEPS.some((k) => k.id === step);
-  return key === 'met' || [TALKS[who as PersonId], LATER[who as PersonId]].some((t) => t && ([...t.asides, ...t.topics].some((r) => r.to === key) || t.remarks.some((r) => seenRemark(r.id) === key)));
+  return key === 'met' || [TALKS[who as PersonId], LATER[who as PersonId]].some((t) => t && ([...t.asides, ...t.topics, ...Object.values(t.nodes).flatMap((n) => n.replies ?? [])].some((r) => r.to === key) || t.facts?.includes(key) || t.remarks.some((r) => seenRemark(r.id) === key)));
 }
 export const nameOf = (id: PersonId) => TALKS[id].name;
 
@@ -288,13 +300,13 @@ export class Conversation {
     this.say();
   }
 
-  private say() { const l = this.lines[this.line]; this.person.speak(l, CUES[l]); }
+  private say() { const l = this.lines[this.line]; this.person.speak(l, cueFor(this.who, l)); }
 
   /** One aside at most, then the topics, then a way out. Whatever has been asked is gone, and with nothing left to ask the talk just ends. */
   private menu(): Reply[] {
     const t = this.script, seen = (r: Reply) => this.g.said.has(flagOf(this.who, r.to!));
     const aside = t.asides.filter((r) => (r.to === 'treat' || !seen(r)) && r.when!(this.g)).slice(0, 1);
-    const open = [...aside, ...t.topics.filter((r) => !seen(r)).slice(0, 3 - aside.length)];
+    const open = [...aside, ...t.topics.filter((r) => !seen(r) && (!r.when || r.when(this.g))).slice(0, 3 - aside.length)];
     return open.length ? [...open, { text: t.bye }] : [];
   }
 

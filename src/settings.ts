@@ -13,7 +13,7 @@ const defaults = {
   sens: 100, vol: 70, music: 75, sfx: 100, ambient: 80, density: 100, scale: 100, feedback: 1,
   boil: true, mute: false, invertY: false, bob: true, fov: true, highContrast: false,
   reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches, reducedShake: false,
-  waveMode: false, difficulty: 'normal' as 'easy' | 'normal' | 'hard', keys: codes.slice(),
+  waveMode: false, difficulty: 'normal' as 'easy' | 'normal' | 'hard' | 'nightmare', keys: codes.slice(),
 };
 const ranges = {
   sens: [20, 250], vol: [0, 100], music: [0, 100], sfx: [0, 100], ambient: [0, 100],
@@ -37,7 +37,7 @@ function load(): typeof defaults {
     for (const [key, [min, max]] of Object.entries(ranges)) {
       if (!Number.isFinite(s[key]) || s[key] < min || s[key] > max) return defaults;
     }
-    if (!['easy','normal','hard'].includes(s.difficulty) || !Array.isArray(s.keys) || s.keys.length !== codes.length ||
+    if (!['easy','normal','hard','nightmare'].includes(s.difficulty) || !Array.isArray(s.keys) || s.keys.length !== codes.length ||
         new Set(s.keys).size !== codes.length || !s.keys.every((k: unknown) => typeof k === 'string' && validCode.test(k))) return defaults;
     return s;
   } catch { return defaults; }
@@ -80,11 +80,12 @@ export function bindSettings(game: () => Game, painter: Painter, setPreset: (p: 
     $('storyText').textContent = settings.waveMode
       ? 'Survive ten waves at Marrow Court. Spend credits at the supply point and choose an upgrade every third wave.'
       : story;
+    $('modeNote').textContent = settings.difficulty !== 'nightmare' ? '' : `You find half as much ammo and they hit much harder.${settings.waveMode ? '' : ' The game only saves a few times in each act.'}`;
   };
   mode.value = settings.waveMode ? 'waves' : 'story';
   difficulty.value = settings.difficulty;
   mode.onchange = () => { settings.waveMode = mode.value === 'waves'; showMode(); save(); };
-  difficulty.onchange = () => { settings.difficulty = difficulty.value as typeof settings.difficulty; save(); };
+  difficulty.onchange = () => { settings.difficulty = difficulty.value as typeof settings.difficulty; showMode(); save(); };
   showMode();
 
   const labels = {
