@@ -105,13 +105,16 @@ export class Hands {
   private wrap = new THREE.Group(); private fore = new THREE.Group(); private winder = arm(); private roll!: THREE.Mesh; private strip!: THREE.Mesh; private bands: THREE.Mesh[] = []; private cut!: THREE.Mesh;
   private grab = new THREE.Group(); private gl = arm(0.95); private gr = arm(0.5);
   private haft = new THREE.Group(); private tool = fireAxe(); private low = arm(); private high = arm();
+  /** One glove that goes out to somebody: to take what they hold, to give, or to have the arm looked at. */
+  private offer = new THREE.Group(); private glove = arm(0.6);
   private clock = 0;
   private inverse = new THREE.Matrix4();
 
   constructor() {
     this.buildLeg(); this.buildToss(); this.buildWrap(); this.buildAxe();
     this.grab.add(this.gl, this.gr);
-    this.root.add(this.leg, this.toss, this.wrap, this.grab);
+    this.offer.add(this.glove);
+    this.root.add(this.leg, this.toss, this.wrap, this.grab, this.offer);
     for (const g of this.root.children) g.visible = false;
   }
 
@@ -182,6 +185,15 @@ export class Hands {
     }
     if (armed) this.poseAxe(chop, bobX, bobY);
   }
+
+  /** Send the glove to a point in the world, `w` of the way from out of sight. `left` is the other hand. */
+  extend(to: THREE.Vector3 | null, w = 0, left = false) {
+    const on = this.offer.visible = !!to && w > 0.01; if (!on) return; this.root.updateWorldMatrix(true, false);
+    const s = left ? -1 : 1; at.copy(to!).applyMatrix4(this.inverse.copy(this.root.matrixWorld).invert()); const far = at.length(); if (far > 0.74) at.multiplyScalar(0.74 / far);
+    const x = s * 0.36 + (at.x - s * 0.36) * w, y = -0.72 + (at.y + 0.72) * w, z = -0.3 + (at.z + 0.3) * w; reach(this.glove, x, y, z, s * 0.4, -0.66, 0.02);
+  }
+  /** Where the glove is, in the world. */
+  gloveAt(out: THREE.Vector3) { this.root.updateWorldMatrix(true, true); return this.glove.localToWorld(out.set(0, 0.02, -0.05)); }
 
   /** Lower a weapon group that has just been posed. */
   dip(g: THREE.Object3D) { g.position.y -= this.stow * 0.42; g.rotation.x -= this.stow * 0.5; }
