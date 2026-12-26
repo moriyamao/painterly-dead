@@ -21,6 +21,8 @@ export interface Node {
   next?: string;
   /** Runs once, when the node is reached. */
   run?: (g: Game) => void;
+  /** The same, but only when this line comes up. */
+  at?: [line: number, run: (g: Game) => void];
 }
 /** Something noticed when the talk opens, said once. */
 interface Remark { id: string; when: (g: Game) => boolean; say: string; /** The introduction already covers it. */ met?: true }
@@ -106,7 +108,7 @@ export const TALKS: Record<PersonId, Script> = {
           hurt(g, 35) ? 'Oh my god, sit down. How are you even walking?' : 'Give me your arm and look at the wall, this is going to sting.',
           'Okay, all done. Keep it dry, and if it gets hot and red, come straight back to me.',
         ],
-        run: (g) => { g.said.add(treatedNow(g)); g.treat(); },
+        run: (g) => { g.said.add(treatedNow(g)); g.tended(() => g.treat()); },
       },
       out: { say: ['Oh, thank god. So where\'s the helicopter?', 'It can\'t land again? Of course it can\'t.', 'Fine, then we find another way. Theo got through to somebody this morning, then the battery died.'] },
       laundry: {
@@ -235,7 +237,7 @@ export const TALKS: Record<PersonId, Script> = {
       theo: { say: ['He told you that? He takes the long way round the kitchen so he doesn\'t have to pass me.', 'Tell him I don\'t care about the cutters. He\'s a good boy.'] },
       plan: {
         say: ['There\'s a shotgun in flat 3C, just across the hall. It\'s by the broken cabinet.', 'I should have taken it, but I\'ve never fired one. I\'m better with this spade.', 'Here, take these as well. Six bullets, they\'re for a pistol like yours.'],
-        run: (g) => g.giveRounds(6),
+        at: [2, (g) => g.handed('rounds', () => g.giveRounds(6))],
       },
       super: { say: bySuper({
         dead: ['You already did, my friend.'],
@@ -297,12 +299,14 @@ export class Conversation {
     this.node = id;
     this.lines = typeof n.say === 'function' ? n.say(this.g) : n.say;
     this.line = 0; this.picked = 0; this.next = n.next;
-    n.run?.(this.g);
+    n.run?.(this.g); this.now = n.at ?? null;
     this.replies = n.next ? [] : (n.replies ?? this.menu()).filter((r) => !r.when || r.when(this.g)).slice(0, 4);
     this.say();
   }
 
-  private say() { const l = this.lines[this.line]; this.person.speak(l, cueFor(this.who, l)); }
+  /** What happens with one particular line, once. */
+  private now: [line: number, run: (g: Game) => void] | null = null;
+  private say() { const l = this.lines[this.line]; if (this.now && this.line >= Math.min(this.now[0], this.lines.length - 1)) { const run = this.now[1]; this.now = null; run(this.g); } this.person.speak(l, cueFor(this.who, l)); }
 
   /** One aside at most, then the topics, then a way out. Whatever has been asked is gone, and with nothing left to ask the talk just ends. */
   private menu(): Reply[] {

@@ -160,14 +160,15 @@ export class UI {
       $('noteClose').textContent = document.body.classList.contains('touch') ? 'Use to put it down' : `${binding('KeyE')} or click to put it down`;
     });
     const talk = g.phase === 'playing' ? g.talk : null;
-    this.set('talk', talk ? `${talk.who}|${talk.node}|${talk.line}|${talk.asking}` : '', (v) => {
+    /* The answers wait until both have their hands free again. */ const asks = !!talk?.asking && !g.handsBusy;
+    this.set('talk', talk ? `${talk.who}|${talk.node}|${talk.line}|${asks}` : '', (v) => {
       $('talk').classList.toggle('hidden', !v);
       e.hud.classList.toggle('talking', !!v);
       if (!talk) return;
       this.last.reply = -1;
       $('talkName').textContent = talk.name;
       $('talkLine').textContent = talk.lines[talk.line];
-      $('talkReplies').replaceChildren(...(talk.asking ? talk.replies : []).map((r, i) => {
+      $('talkReplies').replaceChildren(...(asks ? talk.replies : []).map((r, i) => {
         const b = document.createElement('button'), n = document.createElement('i');
         b.value = String(i); b.tabIndex = -1; n.textContent = String(i + 1);
         b.append(n, r.text);
@@ -176,7 +177,7 @@ export class UI {
       }));
       $('talkMore').textContent = talk.asking ? '' : document.body.classList.contains('touch') ? 'Tap to go on' : `${binding('KeyE')} or click to go on`;
     });
-    if (talk?.asking) this.set('reply', talk.picked, (v) => { [...$('talkReplies').children].forEach((b, i) => b.classList.toggle('picked', i === v)); });
+    if (asks && talk) this.set('reply', talk.picked, (v) => { [...$('talkReplies').children].forEach((b, i) => b.classList.toggle('picked', i === v)); });
     const hold = Math.round(Math.min(1, g.holdFrac) * 50) * 2;
     this.set('hold', hold, (v) => { e.hold.classList.toggle('hidden', v <= 0); e.holdFill.style.width = v + '%'; });
     this.set('msg', g.messageT > 0 && !g.talk ? g.message : '', (v) => { if (/^(Base|Pilot):/.test(v)) g.audio.radio(); this.subtitle(v); });

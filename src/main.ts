@@ -89,6 +89,7 @@ if (testMode || reviewMode) painter.adaptive = false;
   },
   setGodMode: (on: boolean) => game.setGodMode(on),
   giveItem: (name: string) => game.giveItem(name),
+  tend: (a: string, b: string) => game.tendTo(game.people.find((k) => k.id === a), game.people.find((k) => k.id === b)),
   completeObjectiveStep: () => game.completeObjectiveStep(),
   killAllZombies: () => game.killAllZombies(),
   /** Is the ferry's rope round its post? */

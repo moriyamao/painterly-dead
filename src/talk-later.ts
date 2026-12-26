@@ -91,7 +91,7 @@ export const NEWCOMERS: Record<'driver' | 'mechanic' | 'conductor' | 'cleaner', 
     bye: 'See you in a bit.',
     nodes: {
       ben: { say: ['I don\'t know. He\'s sweating a lot and he won\'t let anyone look at his arm.', 'I\'ll keep an eye on him.'] },
-      gift: { say: ['Yeah, take these. Ben kept them in his toolbox in case one of those things got in here.', 'He\'d want you to have them.'], run: (g) => { g.giveRounds(12); g.giveItem('bottle'); g.got('Fire bottle'); } },
+      gift: { say: ['Yeah, take these. Ben kept them in his toolbox in case one of those things got in here.', 'He\'d want you to have them.'], run: (g) => g.handed('rounds', () => g.giveRounds(12), ['bottle', () => { g.giveItem('bottle'); g.got('Fire bottle'); }]) },
       loot: { say: ['There\'s an axe in the locker room, on the wall. And there are some bottles on the counter here. They burn really well.'] },
       self: { say: ['I wasn\'t even supposed to work on Monday. I was just covering a shift for somebody.', 'Want to see a picture of my dog? His name\'s Biscuit. He\'s with my mom, she texted me on Monday that he\'s fine.'] },
     },
@@ -144,7 +144,7 @@ export const LATER: Partial<Record<PersonId, Script>> = {
     ],
     bye: 'Let\'s keep moving.',
     nodes: {
-      treat: { say: ['Come here. Yeah, that needs a bandage.', 'There. Better?'], run: (g) => { g.said.add(treated(g)); g.treat(); } },
+      treat: { say: ['Come here. Yeah, that needs a bandage.', 'There. Better?'], run: (g) => { g.said.add(treated(g)); g.tended(() => g.treat()); } },
       place: { say: (g) => from(g, 'harbour') ? ['I don\'t like it, they could come at us from anywhere. Stay close to me, okay?']
         : from(g, 'gate') ? ['I keep looking over at that door. That\'s where Ben was standing.'] : benTold(g) ? ['At least we\'re out of the rain. I cleaned Ben\'s arm and wrapped it, but there\'s nothing else I can do for him.'] : ['At least we\'re out of the rain. But Ben\'s not well. I asked to see his arm and he just walked off.'] },
       bite: { say: ['I\'ve seen four people get bitten. One of them turned within an hour, and the slowest took about a day.', 'None of them got better.'] },

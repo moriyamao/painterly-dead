@@ -198,7 +198,7 @@ export class Person {
     let bow = 0; const s = this.root.scale.x, y0 = heightAt(this.x, this.z);
     for (const h of [this.wantR, this.wantL]) {
       if (h.w <= 0) continue; const far = Math.hypot(h.at.x - this.x, h.at.z - this.z) / s, up = (h.at.y - y0) / s; let k = 0;
-      while (k < 0.72 && Math.hypot(far - 0.5 * Math.sin(k) - 0.04, up - hip - 0.5 * Math.cos(k)) > 0.57) k += 0.03;
+      while (k < 0.5 && Math.hypot(far - 0.5 * Math.sin(k) - 0.04, up - hip - 0.5 * Math.cos(k)) > 0.57) k += 0.03;
       bow = Math.max(bow, k * h.w);
     }
     return bow;
@@ -840,8 +840,11 @@ export class Person {
   private claim(t: number) { this.waiting = false; this.sidestep = true; this.aimX = spot.x; this.aimZ = spot.z; this.thinkT = t; }
   private rest() { this.waiting = true; this.sidestep = false; this.path = null; this.stuck = 0; this.thinkT = 0; }
 
+  /** Somebody this one is busy with: they stand face to face, and everything else waits. */
+  withWhom: Person | null = null;
   update(dt: number, g: Game) {
     if (this.turning) { this.change(dt, g); return; }
+    if (this.withWhom) { const o = this.withWhom; this.frightT += dt; this.aim = Math.max(0, this.aim - dt * 3); this.face(dt * 1.6, Math.atan2(o.x - this.x, o.z - this.z)); this.animate(dt, g, false, false); return; }
     this.pressed = Math.max(0, this.pressed - dt); this.frightT += dt; this.swing += dt;
     const p = g.player;
     if (this.state === 'talk') this.state = this.before;
@@ -1235,10 +1238,10 @@ export class Person {
     // The clipboard and the radio go away while the hands are needed.
     const armed = this.aim > 0.45 && !this.staff;
     this.arms.visible = armed; this.phone.visible = this.cue === 'photo';
-    this.open.visible = !armed && (this.cue === 'halt' || this.cue === 'offer'); this.pen.visible = !this.open.visible && !this.free; this.torch.visible = this.lit && !armed;
+    this.open.visible = !armed && (this.cue === 'halt' || this.cue === 'offer'); this.pen.visible = !this.open.visible && !this.free && busy < 0.05; this.torch.visible = this.lit && !armed;
     // Offered, the hand tips over at the wrist so that the palm lies open to whoever is looking.
     const tip = this.cue === 'offer' ? 0.95 : 0; this.open.rotation.x = tip; this.open.position.set(0, 0.27 * (Math.cos(tip) - 1), 0.27 * Math.sin(tip));
-    if (!this.staff) this.thing.visible = !armed && !this.free && !(this.seat && (this.low || this.fright > 0.25)) && this.seat !== 'wheel';
+    if (!this.staff) this.thing.visible = !armed && !this.free && busy < 0.05 && !(this.seat && (this.low || this.fright > 0.25)) && this.seat !== 'wheel';
     if (this.id === 'cleaner') {
       // The head of the mop slides about in front of her; on the move it is carried at her side.
       const c = this.carry, push = p[TWIST] / -0.16 * (1 - c);

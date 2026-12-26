@@ -26,7 +26,7 @@ export function body(p: Person, right = p.rightFree): Party {
 }
 export function eyes(at: { x: number; z: number; eyeY: number }, hands: Hands, left = false): Party {
   return {
-    get x() { return at.x; }, get z() { return at.z; }, get high() { return at.eyeY - 0.3; },
+    get x() { return at.x; }, get z() { return at.z; }, get high() { return at.eyeY - 0.19; },
     reach(to, w) { hands.extend(to, w, left); }, palm: (out) => hands.gloveAt(out), letGo: () => hands.extend(null),
   };
 }
