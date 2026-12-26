@@ -194,7 +194,7 @@ export const STEPS: Step[] = [
 export const MARROW = STEPS.findIndex(k => k.id === 'fuel');
 
 /** Things carried for a lock. Never used up, so nothing can be wasted. */
-export const ITEMS = ['key', 'cutters', 'flatkey', 'battery', 'fuse', 'flare', 'card', 'handle'] as const;
+export const ITEMS = ['key', 'cutters', 'flatkey', 'battery', 'fuse', 'flare', 'card', 'handle', 'filmkey', 'sewkey'] as const;
 export type Item = typeof ITEMS[number];
 export interface Lock { item: Item; place: string; tried: string; hint: string; prompt: string; opened: string; hold: number }
 /** Story locks by door name. The item is never behind its own lock. */
@@ -216,6 +216,17 @@ export const LOCKS: Record<string, Lock> = {
     tried: 'Locked. A card by the bell: SPARE KEY WITH THE FAMILY IN 2B.',
     hint: 'Flat 2C is locked. The family in <b>2B</b> has the spare key.',
     opened: 'Warm, stale water. Nothing hums in here any more.',
+  },
+  // The side stories, see flats.ts.
+  '2E': {
+    item: 'filmkey', place: 'Flat 2D', prompt: 'Unlock flat 2E', hold: 0,
+    tried: 'Locked, but there\'s a film projector running in there. A card says: FILM FOR THE CHILDREN, MONDAY AT SIX. SPARE KEY WITH BEN IN 2D.',
+    hint: 'Flat 2E is locked. Ben in <b>2D</b> has the spare key.', opened: 'The projector is still running.',
+  },
+  '3E': {
+    item: 'sewkey', place: 'Flat 3D', prompt: 'Unlock flat 3E', hold: 0,
+    tried: 'Locked, but somebody is using a sewing machine in there. A card says: I CAN\'T HEAR YOU KNOCK. MY KEY IS NEXT DOOR IN 3D.',
+    hint: 'Flat 3E is locked. The key is in <b>3D</b>.', opened: 'The sewing machine doesn\'t stop.',
   },
 };
 
@@ -256,6 +267,29 @@ export const NOTES: Note[] = [
   { id: 'ledger', ...up(3, 20.55, 25.9), y: 0.85, title: 'Keys', text: [
     '1 to 6, returned. 2A, returned. 2B, returned. 2D, returned.', '3B, not returned. 3B not returned. 3B 3B 3B',
     'why is there furniture on my stairs'] },
+  // The side stories, see flats.ts.
+  { id: 'baker', ...up(1, 8.8, 12.24), y: 0.9, title: 'Walter,', text: [
+    'I have your spare key here on the bench. Send one of the children round for it if you lock yourself out again.',
+    'I can hear them laughing through the wall. I\'m making rolls for all of them, so come and get them when the film is over.', 'Ben, 2D'] },
+  { id: 'film', ...up(1, 18.4, 8.55), y: 0.8, title: 'For whoever has my spare key', text: [
+    'The lights went out on Monday before the film was over. The other parents came and got their children, but Josie\'s mother was at work until Tuesday, so Josie slept in the front seat under my coat.',
+    'When I opened the door for her mother, a man in the corridor bit me. I\'ve locked myself in so I don\'t hurt anybody.',
+    'I left the projector switched on. If the power comes back, I\'d like to see how it ends. Take the shotgun shells by the chest, I sold the gun years ago.', 'Walter'] },
+  { id: 'water', ...up(2, 13.7, 12.45), y: 0.78, title: 'Water list, Wednesday', text: [
+    'One jug for each flat. We have enough for two more days if nobody washes.',
+    'Mrs. Petrie in 3E can\'t hear the door, so take her key from this desk and let yourself in. Leave the jug by her sewing machine.',
+    'Please walk slowly in there and don\'t go right up to her. She feels it through the floor when somebody runs, and it scares her half to death.'] },
+  { id: 'coat', ...up(2, 23.2, 13.9), y: 0.88, title: 'Josie\'s coat', text: [
+    'Josie\'s mother brought her up on Tuesday. The poor child has nothing warm to wear, so I\'m making her a red coat.',
+    'They left on Wednesday morning to look for the army. I said I\'d have it finished when they came back, and there\'s only one sleeve left to do.',
+    'A man bit my arm on the stairs when I saw them off. I\'m hot and I can\'t see the needle properly, but I can still work the pedal.'] },
+  { id: 'string', ...up(3, 12.13, 9.6), y: 1.5, wall: '+x', title: 'To everybody in the building', text: [
+    'I put some things in my store, 4C, in case you need them. One of them is a pack that a soldier left on our front step tonight. I haven\'t touched what\'s in it.',
+    'I got bitten, and I keep trying people\'s doors without meaning to. I tied the old lift bell to the store door so it wakes me up if I go in there.',
+    'Before you open it, reach in and lift the string off the hook. That bell is very loud, and the sick ones go to any noise.', 'Pruitt, Monday night'] },
+  { id: 'bell', ...up(3, 11.87, 14.6), y: 1.5, wall: '-x', title: 'About the bell', text: [
+    'This bell came out of the lift when they closed it down. My wife used to ring it on the stairs when dinner was ready, and I could hear it all the way down in the boiler room.',
+    'She died six years ago and I still polish it every Sunday. If I don\'t get better, please give it to somebody who will look after it.', 'Pruitt'] },
   { id: 'bench', ...up(CITY, 157, 10.4), y: 0.55, title: 'If you come back for me', text: [
     'They took the children first, then the old people. They said one more trip.', 'It\'s Wednesday now. I\'m going to try the hotel.',
     'If you find this, I have a blue jacket. Please don\'t shoot me until you\'ve checked.'] },
