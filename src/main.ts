@@ -229,6 +229,23 @@ function begin() {
   game.cinema.play('opening');
 }
 $('startBtn').addEventListener('click', startRun);
+// ---- Ines's night at the hospital: a small game of its own that borrows the painter while it runs.
+let guest: import('./ines/chapter').Chapter | null = null, opening = false;
+async function openInes(fresh: boolean, at?: string) {
+  if (opening) return; opening = true;
+  try {
+    const m = await import('./ines/chapter'); closeInes(); if (fresh) try { localStorage.removeItem('pd.ines'); } catch { /* storage refused */ }
+    for (const id of ['title', 'hud', 'lockHint']) $(id).classList.add('hidden'); accumulator = 0;
+    guest = new m.Chapter(canvas, $('frame'), painter, leaveInes, testMode); if (testMode) (window as any).__ines = guest;
+    guest.begin(at ? m.sample(at) : m.loadInes());
+  } catch (e) { console.error(e); leaveInes(); } finally { opening = false; }
+}
+function closeInes() { if (!guest) return; guest.dispose(); releaseScene(guest.scene); guest = null; }
+function leaveInes() { closeInes(); ui.showPhase(game.phase, game); showInes(); }
+/** Going on is only offered when there is something to go on with. */
+function showInes() { let kept = false; try { kept = !!localStorage.getItem('pd.ines'); } catch { /* storage refused */ } $('inesOn').classList.toggle('hidden', !kept); }
+$('inesBtn').onclick = () => void openInes(true); $('inesOn').onclick = () => void openInes(false); showInes();
+if (params.has('ines')) void openInes(!params.get('ines'), params.get('ines') || undefined);
 $('resumeBtn').addEventListener('click', () => { game.resume(); lock(); });
 $('talk').addEventListener('click', (e) => {
   const reply = (e.target as HTMLElement).closest('button');
@@ -484,10 +501,15 @@ function frame(now: number) {
     fps = (fpsN * 1000) / (now - fpsT);
     fpsN = 0; fpsT = now;
     perf.fps = fps; stats();
-    if (!benchRunning && !document.hidden && (game.phase === 'playing' || game.phase === 'title')) painter.adapt(fps);
+    if (!benchRunning && !document.hidden && (guest || game.phase === 'playing' || game.phase === 'title')) painter.adapt(fps);
     syncPerf();
   }
   if (lost) return;
+  if (guest) {
+    if (testMode) return;
+    accumulator += dt; while (accumulator >= 1 / 60) { guest.update(1 / 60); accumulator -= 1 / 60; if (!guest) return; }
+    if (guest.leaving) void openInes(false); else guest.draw(now); return;
+  }
   const player = game.player;
   player.invertY = settings.invertY;
   player.bobEnabled = settings.bob && !settings.reducedMotion;

@@ -933,6 +933,10 @@ export class AudioSys {
   hiss(x: number, z: number) { const g = this.spatial(x, z, 0.8, 50); if (g) this.placeholderBurst(1.4, 5200, 0.35, 'highpass', 0.6, g, 2400); }
   /** Iron on iron, some way off. */
   clink(x: number, z: number, at = 0) { const g = this.spatial(x, z, 0.9, 60); if (g) { this.placeholderTone(690, 640, 0.5, 0.2, 'triangle', g, at); this.placeholderTone(1730, 1690, 0.22, 0.09, 'sine', g, at); this.placeholderBurst(0.02, 2400, 0.2, 'bandpass', 2, g, undefined, at); } }
+  /** A dry little wheel, once round. `k` 0..1 is how hard it is being pushed. */
+  squeak(x: number, z: number, k: number) { const g = this.spatial(x, z, 0.5 + 0.5 * k, 34); if (!g) return; const f = 1180 + 260 * k + Math.random() * 90; this.placeholderTone(f, f * 1.32, 0.13, 0.2, 'sawtooth', g); this.placeholderTone(f * 1.5, f * 1.12, 0.17, 0.12, 'triangle', g, 0.12); this.placeholderBurst(0.2, 340, 0.3, 'lowpass', 1, g, 160); }
+  /** A desk telephone, two rings. */
+  ring(x: number, z: number, max = 45) { const g = this.spatial(x, z, 0.8, max); if (!g) return; for (const at of [0, 0.45]) for (let i = 0; i < 9; i++) { this.placeholderTone(1330, 1310, 0.035, 0.2, 'square', g, at + i * 0.04); this.placeholderTone(1660, 1640, 0.03, 0.12, 'triangle', g, at + 0.02 + i * 0.04); } }
   chain(x: number, z: number) { this.play('chain', x, z, { gain: 0.6, max: 26, spare: 6 }); }
   slam(x: number, z: number) { this.play('slam', x, z, { gain: 1.2, max: 40, clear: true }); }
   /** The Super winds up a charge: his keys jump once over the roar. */
