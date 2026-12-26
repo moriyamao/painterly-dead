@@ -64,7 +64,7 @@ export type Hunt = 'off' | 'patrol' | 'go' | 'chase' | 'look' | 'raise' | 'jam' 
 /** Somebody bent double over a wheeled hospital screen, tangled in it since Sunday. It cannot be killed. */
 export class Screen {
   mode: Hunt = 'off'; feet: Mover; z: Zombie; frame = new THREE.Group(); banned = new Set<string>(); relentless = false;
-  private t = 0; private seen = 0; private lost = 0; private rolled = 0; private fold = 1; private lift = 0; private lurch = 0; private think = 0; private spot: Pt = { x: 0, z: 0 }; private legs = 0; private hitDone = false; private far = 0; private saw = 99; hold = 0;
+  private t = 0; private seen = 0; private lost = 0; private rolled = 0; private fold = 1; private lift = 0; private lurch = 0; private think = 0; private spot: Pt = { x: 0, z: 0 }; private legs = 0; private hitDone = false; private far = 0; private saw = 99; hold = 0; private hunted = 0; private calm = 0;
   private wheels: THREE.Object3D[] = [];
   constructor(private w: Ward, scene: THREE.Scene) {
     this.feet = new Mover(w, 0, 0, 0, 0.36, 1.6, (d) => d.lock === '' && !this.barred(d), (d) => this.barred(d)); this.z = Zombie.wearing('driver', 0, 0, rnd, stranger('gown')); this.draw(); scene.add(this.frame); this.frame.visible = false;
@@ -83,13 +83,13 @@ export class Screen {
   get x() { return this.feet.x; } get zz() { return this.feet.z; }
   get about() { return this.mode !== 'off'; }
   get after() { return this.mode === 'chase' || this.mode === 'raise' || this.mode === 'pull'; }
-  put(x: number, z: number, mode: Hunt = 'patrol', yaw = 0) { this.feet.put(x, z, yaw); this.mode = mode; this.t = this.seen = this.lost = 0; this.path(); }
+  put(x: number, z: number, mode: Hunt = 'patrol', yaw = 0) { this.feet.put(x, z, yaw); this.mode = mode; this.t = this.seen = this.lost = this.hunted = this.calm = 0; this.path(); }
   off() { this.mode = 'off'; }
   private path() { this.think = 0; }
 
   /** A noise at a place. A shut door between halves it. */
   hear(x: number, z: number, r: number) {
-    if (this.mode === 'off' || this.mode === 'still' || this.mode === 'jam' || this.mode === 'raise' || this.mode === 'pull' || (this.mode === 'chase' && this.saw < 1)) return;
+    if (this.mode === 'off' || this.mode === 'still' || (this.calm > 0 && !this.relentless) || this.mode === 'jam' || this.mode === 'raise' || this.mode === 'pull' || (this.mode === 'chase' && this.saw < 1)) return;
     const a = roomAt(x, z)?.id, b = roomAt(this.x, this.zz)?.id, shut = a !== b && [a, b].some((q) => q && !HALLS.has(q) && !this.w.hosp.doors.some((d) => d.room === q && d.open)); if (apart(this.feet, x, z) > (shut ? r / 2 : r)) return;
     this.send(x, z);
   }
@@ -104,6 +104,9 @@ export class Screen {
   /** She went behind something. Did it see her go? */
   hid() { if (this.saw < 1.3 && apart(this.feet, this.w.me.x, this.w.me.z) < 9) { this.mode = 'pull'; this.t = 0; this.feet.go(this.w.me.x, this.w.me.z); } else if (this.mode === 'chase') { this.mode = 'look'; this.t = 0; } }
 
+  /** It has had enough of this place: a long way off, and deaf to her until it is gone. */
+  private leave() { this.mode = 'patrol'; this.far = 3; this.calm = 12; this.hunted = this.seen = 0; this.feet.stop(); }
+
   private look(dt: number) {
     const m = this.w.me, d = apart(this.feet, m.x, m.z); this.saw += dt; if (m.dead || m.hidden) { this.seen = 0; return false; }
     let off = Math.atan2(m.x - this.x, m.z - this.zz) - this.feet.yaw; off -= Math.round(off / (Math.PI * 2)) * Math.PI * 2;
@@ -114,6 +117,8 @@ export class Screen {
   update(dt: number) {
     if (this.mode === 'off') { this.frame.visible = false; return; }
     const w = this.w, m = w.me, f = this.feet, sees = this.look(dt), d = apart(f, m.x, m.z); this.t += dt; let speed = 0;
+    // The longer it has been after her, the sooner it loses her once she is out of its sight, and then it leaves her alone for a while.
+    this.calm -= dt; if (this.calm > 0 && d > 2.4) this.seen = 0; this.hunted = this.after || this.mode === 'jam' ? this.hunted + dt : (this.mode === 'go' || this.mode === 'look') && d < 9 ? this.hunted + dt * 0.6 : Math.max(0, this.hunted - dt * 0.5);
     const calm = this.mode === 'patrol' || this.mode === 'go' || this.mode === 'look';
     if (calm && this.seen >= HUNT.notice) { this.mode = 'chase'; this.lost = 0; this.saw = 0; this.think = 0; this.lurch = 1; this.far = 3; w.audio.speak(this.z, 'alert'); w.caption('It has seen you', this.x, this.zz); }
     switch (this.mode) {
@@ -123,12 +128,12 @@ export class Screen {
         else { const all = STOPS.filter((s) => apart(f, s.x, s.z) > 3); const want = roomAt(m.x, m.z)?.id === 'H' ? 15 : this.relentless ? 3 : this.far > 0 ? 17 : 9; this.far--; const near = all.sort((a, b) => Math.abs(apart(m, a.x, a.z) - want) - Math.abs(apart(m, b.x, b.z) - want)); const s = near[Math.floor(rnd() * Math.min(near.length, this.legs++ % 2 || this.relentless || want > 9 ? 3 : near.length))]; if (!f.go(s.x, s.z)) f.stop(); }
         break;
       case 'go': if (this.t < 0) break; speed = HUNT.rush; if (f.step(dt, speed)) { this.mode = 'look'; this.t = this.hold ? HUNT.search - this.hold : 0; this.hold = 0; } break;
-      case 'look': f.yaw += Math.sin(this.t * 1.1) * dt * 0.9; if (this.t > HUNT.search) { this.mode = 'patrol'; f.stop(); } else if (this.t > 1.6 && this.t - dt <= 1.6 && this.t < HUNT.search - 2) { const a = rnd() * 6.3, p = w.grid.free(this.x + Math.sin(a) * 2, this.zz + Math.cos(a) * 2); f.go(p.x, p.z); } else if (f.path) f.step(dt, speed = 0.8); break;
+      case 'look': f.yaw += Math.sin(this.t * 1.1) * dt * 0.9; if (this.t > HUNT.search) { if (this.hunted > 25 && !this.relentless) this.leave(); else { this.mode = 'patrol'; f.stop(); } } else if (this.t > 1.6 && this.t - dt <= 1.6 && this.t < HUNT.search - 2) { const a = rnd() * 6.3, p = w.grid.free(this.x + Math.sin(a) * 2, this.zz + Math.cos(a) * 2); f.go(p.x, p.z); } else if (f.path) f.step(dt, speed = 0.8); break;
       case 'chase':
         if (sees) { this.lost = 0; this.spot = { x: m.x, z: m.z }; } else this.lost += dt;
-        if ((this.think -= dt) <= 0) { this.think = 0.3; const q = roomAt(this.spot.x, this.spot.z); if (q && this.banned.has(q.id)) { this.send(this.spot.x, this.spot.z, 4); break; } if (this.lost < 1.2) this.spot = { x: m.x, z: m.z }; if (!f.go(this.spot.x, this.spot.z)) { this.mode = 'look'; this.t = 0; } }
+        if ((this.think -= dt) <= 0) { this.think = 0.3; const q = roomAt(this.spot.x, this.spot.z); if (q && this.banned.has(q.id)) { if (this.hunted > 25 && !this.relentless) this.leave(); else this.send(this.spot.x, this.spot.z, 4); break; } if (this.lost < 1.2) this.spot = { x: m.x, z: m.z }; if (!f.go(this.spot.x, this.spot.z)) { this.mode = 'look'; this.t = 0; } }
         speed = HUNT.rush; if (f.step(dt, speed) && !sees) this.lost += dt * 2; if (sees && d < HUNT.reach) { this.mode = 'raise'; this.t = 0; this.hitDone = false; w.audio.gasp(this.x, this.zz, 1.3); w.audio.speak(this.z, 'attack'); w.caption('It lifts its arms to hit her', this.x, this.zz); }
-        else if (this.lost > (this.relentless ? 8 : 5)) { this.mode = 'look'; this.t = 0; } break;
+        else if (this.lost > (this.relentless ? 8 : this.hunted > 25 ? 1 : 5)) { if (this.hunted > 25 && !this.relentless) this.leave(); else { this.mode = 'look'; this.t = 0; } } break;
       case 'raise': f.face(m.x, m.z, dt * (this.t < HUNT.windup - 0.3 ? 5 : 0)); if (this.t >= HUNT.windup && !this.hitDone) { this.hitDone = true; w.audio.slam(this.x, this.zz); if (d < HUNT.land && !m.hidden && w.sees(this.x, this.zz)) w.hurt(HUNT.damage, this.x, this.zz); } if (this.t > HUNT.windup + 0.35) { this.mode = 'jam'; this.t = 0; } break;
       case 'jam': if (this.t > HUNT.jam) { this.mode = 'chase'; this.lost = this.saw > 4 ? 4 : 0; this.think = 0; } break;
       case 'pull': if (!m.hidden) { this.mode = 'chase'; this.saw = 0; break; } if (d > 1.7 && f.path && !f.step(dt, speed = HUNT.rush)) { this.t = 0; break; } f.face(m.x, m.z, dt * 6); if (this.t > 0.5 && this.t - dt <= 0.5) w.audio.pound(this.x, this.zz); if (this.t > 2) { w.dragged(HUNT.damage); this.mode = 'jam'; this.t = 0; } break;
