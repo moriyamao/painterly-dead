@@ -10,7 +10,7 @@ import { BLAZE, CABIN, SEATS, VENT, lampBy, slide, streetAt } from './ride-bus';
 /**
  * The way from the depot to the harbour. Everybody sits in Nena's bus, and something that held on to it as it
  * left is on the roof. It reaches in through a window, or comes down through the vent, and each time there is a
- * moment to hit it. Six good hits and it lets go. The numbers are those of docs/design/bus-ride.json.
+ * moment to hit it. Beaten back six times, it lets go. The numbers are those of docs/design/bus-ride.json.
  * The story stays at the step before, so whoever dies here is back at the depot, about to get on.
  */
 export type Reach = 'hook' | 'rake' | 'drop';
@@ -23,6 +23,8 @@ export const REACH: Record<Reach, Rule> = {
 };
 /** What comes after how many good hits. */
 const ORDER: readonly Reach[] = ['hook', 'hook', 'rake', 'rake', 'drop', 'drop'];
+/** How much each of those takes before it lets go, and what a hit with each thing is worth. What it has taken stays taken when it comes again. */
+const TOUGH = [1, 1, 2, 2, 3, 3], WORTH: Record<string, number> = { pistol: 1, m16: 1, knife: 1, pipe: 2, axe: 3, shotgun: 3, boot: 2 };
 /** Between two of them it is somewhere overhead for this long. */
 const AWAY = 2.6, FIRST = 14.6, FEINT = 1.5, MIDDLE = 4.5;
 /** Nobody starts the ride worse off than somebody who has just come back to a checkpoint. */
@@ -38,7 +40,7 @@ export class Ride {
   /** Seconds since the door shut, how often it has been beaten back, and how often it has got somebody. */
   t = 0; breaks = 0; got = 0;
   private stage: 'way' | 'fight' | 'over' = 'way'; private stageT = 0;
-  private attack: Attack | null = null; private away = 0; private feint = 0; private feinted = false; private misses = 0;
+  private attack: Attack | null = null; private away = 0; private feint = 0; private feinted = false; private misses = 0; private taken = 0; private hitAt = -1;
   private x = 0; private side: -1 | 1 = -1; private stepT = 0; private stepN = 0; private groanT = 4;
   private gone = 0; private speed = 8; private dents: { i: number; t: number; k: number }[] = []; private dentN = 0;
   private bellT = -1; private loopT = -1; private railDrop = { rear: 0, front: 0 }; private railLost: 'rear' | 'front' | '' = ''; private lidUp = 0; private lidLoose = 0;
@@ -75,7 +77,7 @@ export class Ride {
   }
   private reset() {
     const q = this.parts;
-    Object.assign(this, { t: 0, breaks: 0, got: 0, stage: 'way', stageT: 0, attack: null, away: 0, feint: 0, feinted: false, misses: 0, x: 0.55, side: -1, stepT: 0, stepN: 0, groanT: 4, gone: 0, speed: 8, dents: [], bellT: -1, loopT: -1, railDrop: { rear: 0, front: 0 }, railLost: '', lidUp: 0, lidLoose: 0, live: false, hold: OFF, spot: 'side-1' });
+    Object.assign(this, { t: 0, breaks: 0, got: 0, stage: 'way', stageT: 0, attack: null, away: 0, feint: 0, feinted: false, misses: 0, taken: 0, hitAt: -1, x: 0.55, side: -1, stepT: 0, stepN: 0, groanT: 4, gone: 0, speed: 8, dents: [], bellT: -1, loopT: -1, railDrop: { rear: 0, front: 0 }, railLost: '', lidUp: 0, lidLoose: 0, live: false, hold: OFF, spot: 'side-1' });
     this.thing.reset(); this.thing.move(0, OFF, 0);
     for (const k of q.panes) { k.broken = k.crack.visible = k.teeth.visible = false; } for (const k of q.cuffs) k.visible = false; for (const k of q.dents) k.visible = false; for (const k of q.trims) k.visible = false;
     q.scratch.visible = q.loop.visible = false; q.lid.rotation.set(0, 0, 0); q.handle.rotation.y = 0;
@@ -93,18 +95,23 @@ export class Ride {
     return t;
   }
   /** A blow with something held in the hand, or a boot. True if it found it. */
-  swing(reach: number, cos: number): boolean {
+  swing(reach: number, cos: number, boot = false): boolean {
     if (!this.live) return false;
     const p = this.g.player, dx = X + this.aim.x - p.x, dz = Z + this.aim.z - p.z, d = Math.hypot(dx, dz);
     if (d > reach + REACH[this.attack!.kind].r || (d > 0.6 && (-Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz) / d < cos)) return false;
-    this.hit(X + this.aim.x, this.aim.y, Z + this.aim.z, dx / (d || 1), dz / (d || 1));
+    this.hit(X + this.aim.x, this.aim.y, Z + this.aim.z, dx / (d || 1), dz / (d || 1), boot ? WORTH.boot : undefined);
     return true;
   }
-  /** It has been hit. One is enough to make it let go, and more change nothing. */
-  hit(x: number, y: number, z: number, dx: number, dz: number) {
+  /** It has been hit. The first two times one is enough to make it let go; later it holds on harder. */
+  hit(x: number, y: number, z: number, dx: number, dz: number, worth = WORTH[this.g.player.weapon] ?? 1) {
     const g = this.g, a = this.attack; g.vfx.blood(x, y, z, dx, dz, 1.3); g.hitT = 0.18; g.hitHead = a?.kind === 'drop';
-    if (!a || !this.live) return;
-    this.live = false; a.beaten = a.t; this.breaks++; g.messageT = 0; this.thing.pain = 1; this.thing.stain(Math.min(1, this.breaks * 0.22));
+    if (!a || !this.live || this.hitAt === this.t) return;   // all the shot of one shell is one hit
+    this.hitAt = this.t; this.taken += worth;
+    if (this.taken < TOUGH[this.breaks]) {
+      // Not enough yet, but it shows: it jerks, its sleeve gets redder, and more of it ends up on the floor.
+      this.thing.pain = 1; this.thing.stain(Math.min(1, (this.breaks + 0.5) * 0.22)); g.vfx.blood(x, y, z, -dx, -dz, 0.9); g.player.shake = Math.max(g.player.shake, 0.2);
+      this.play('head', x - X, z - Z, 0.8, 1.1); this.play('listener.hurt', x - X, z - Z, 1.1, 0.95, 0.02); return; }
+    this.taken = 0; this.live = false; a.beaten = a.t; this.breaks++; g.messageT = 0; this.thing.pain = 1; this.thing.stain(Math.min(1, this.breaks * 0.22));
     this.play('head', x - X, z - Z, 1); this.play('listener.hurt', x - X, z - Z, 1.5, 0.78, 0.03); this.play('tear', x - X, z - Z, 0.9, 1, 0.08); this.play('claw', x - X, z - Z, 0.6, 1.2, 0.2);
     g.player.shake = Math.max(g.player.shake, 0.35); g.vfx.blood(x, y, z, -dx, 0, 0.8);
     if (a.kind === 'hook') this.parts.cuffs[a.side < 0 ? 0 : 1].visible = true;
@@ -124,7 +131,7 @@ export class Ride {
     if (this.stage === 'way') this.fight();
     if (!this.attack || this.attack.beaten >= 0) this.begin();
     const a = this.attack!; a.t = Math.max(a.t, REACH[a.kind].open[0]); this.live = true; this.pose(0); this.find();
-    this.hit(X + this.aim.x, this.aim.y, Z + this.aim.z, 0, a.side);
+    this.hitAt = -1; this.hit(X + this.aim.x, this.aim.y, Z + this.aim.z, 0, a.side, 9);
     return this.breaks;
   }
   /** A bullet that went out through a window. The glass that is still in it does not like that. */
@@ -260,7 +267,7 @@ export class Ride {
     // Above the vent it is out of sight until the lid opens, and it changes places while nobody can see it: never through the ceiling.
     const w = this.attack, inn = w?.kind === 'drop', out = this.stage === 'fight' && (this.feint > 0 || (inn && (w.t < REACH.drop.open[0] - 0.12 || (w.beaten >= 0 && w.t > w.beaten + 0.6))));
     const spot = this.stage === 'over' || inn || this.feint > 0 ? 'vent' : `side${this.side}`, jump = this.stage !== 'way' && spot !== this.spot; this.spot = spot;
-    this.thing.visible = this.stage === 'way' ? this.stageT >= 9.1 : this.stage === 'fight' ? !out : this.stageT < 3.4;
+    this.thing.visible = this.stage === 'way' ? this.stageT >= 9.1 : this.stage === 'fight' ? !out : this.stageT < 0.8 || (this.stageT > 1.8 && this.stageT < 3.4);
     const a = this.attack, T = this.stageT, s = this.side, zc = s < 0 ? 0 : D; let h: Hold = this.hold, rate = 9; this.thing.angry = this.live;
     const roof = (x: number, t: number): Hold => {
       const u = Math.sin(t * 7), v = Math.cos(t * 7), out = zc + s * 0.14, dir = 1;
@@ -302,7 +309,7 @@ export class Ride {
     const q = this.parts, a = this.attack, t = this.t, rock = still ? 0 : 0.07 * Math.sin(t * 2.1) + 0.04 * Math.sin(t * 3.7);
     for (const g of q.straps) g.rotation.x = rock * 1.6; q.wire.rotation.set(rock * 2 + (this.bellT >= 0 ? Math.max(0, 1 - this.bellT) * 0.6 * Math.sin(t * 17) : 0), 0, rock); q.cord.rotation.set(rock, 0, rock * 0.6); q.wheel.rotation.z = 0.14 * Math.sin(t * 0.9) + 0.07 * Math.sin(t * 2.3);
     if (this.bellT >= 0) { this.bellT += dt; q.bell.rotation.x = Math.max(0, 1 - this.bellT) * 0.22 * Math.sin(this.bellT * 60); if (this.bellT > 1.1) this.bellT = -1; }
-    for (let i = this.dents.length; i--;) { const d = this.dents[i], m = q.dents[d.i]; d.t += dt; const k = d.k * (d.t < 0.09 ? d.t / 0.09 : 1 - 0.55 * ease((d.t - 0.09) / 0.5)) * (1 - ease((d.t - 2.6) / 1.6)); m.visible = k > 0.02; m.scale.set(0.8 + 0.3 * d.k, Math.max(0.01, k), 0.8 + 0.3 * d.k); if (d.t > 4.3) { m.visible = false; this.dents.splice(i, 1); } }
+    for (let i = this.dents.length; i--;) { const d = this.dents[i], m = q.dents[d.i]; d.t += dt; const k = d.k * (d.t < 0.09 ? d.t / 0.09 : 1 - 0.55 * ease((d.t - 0.09) / 0.5)) * (1 - ease((d.t - 2.6) / 1.6)); m.visible = k > 0.02 && !(this.lidUp > 0.15 && Math.abs(m.position.x - MIDDLE) < 0.9 && Math.abs(m.position.z - D / 2) < 0.8); m.scale.set(0.8 + 0.3 * d.k, Math.max(0.01, k), 0.8 + 0.3 * d.k); if (d.t > 4.3) { m.visible = false; this.dents.splice(i, 1); } }
     // The strip over the part of the aisle that is about to be hit fills from the middle outwards.
     const warn = a && a.beaten < 0 && a.t < REACH[a.kind].strike[1] ? Math.min(1, a.t / REACH[a.kind].warn) : 0;
     q.trims.forEach((m, i) => { m.visible = warn > 0 && (a!.kind !== 'hook' || i === (a!.side < 0 ? 0 : 1)); if (m.visible) { const from = Math.max(a!.x0, 0.1), to = Math.min(a!.x1, CABIN.w - 0.1), o = a!.kind === 'rake' ? (a!.x0 > 1 ? from : to) : (from + to) / 2, k = 0.12 + 0.88 * warn; m.scale.x = (to - from) * k; m.position.x = o + ((from + to) / 2 - o) * k; } });

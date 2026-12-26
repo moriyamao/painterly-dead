@@ -255,7 +255,7 @@ function windows(L: Level, parts: RideParts) {
   const pane = (axis: 'x' | 'z', c: number, w: number, at: number, seed: number): Pane => {
     const lines = (q: Kit, g: THREE.Group) => {
       g.visible = false;
-      for (let i = 0; i < 13; i++) { const a = i * 0.483 + Math.sin(i * 5 + seed) * 0.2, len = 0.25 + 0.42 * Math.abs(Math.sin(i * 2.7 + seed)), m = len / 2 + 0.03; const y = 1.5 + Math.sin(a) * m * 0.75, u = Math.cos(a) * m; if (axis === 'x') q.box(u, y - 0.008, 0, len, 0.01, 0.006, 0x2a3438, 'flat', { rz: Math.atan2(Math.sin(a) * 0.75, Math.cos(a)) }); else q.box(0, y - 0.008, u, 0.006, 0.01, len, 0x2a3438, 'flat', { rx: -Math.atan2(Math.sin(a) * 0.75, Math.cos(a)) }); }
+      for (let i = 0; i < 13; i++) { const a = i * 0.483 + Math.sin(i * 5 + seed) * 0.2, len = 0.25 + 0.42 * Math.abs(Math.sin(i * 2.7 + seed)), m = len / 2 + 0.03; const y = 1.5 + Math.sin(a) * m * 0.75, u = Math.cos(a) * m; if (axis === 'x') q.box(u, y - 0.008, 0, len, 0.01, 0.006, 0x2a3438, 'flat', { rz: Math.atan2(Math.sin(a) * 0.75, Math.cos(a)) }); else q.box(0, y - 0.008, u, 0.006, 0.02, len, 0x1c2529, 'flat', { rx: -Math.atan2(Math.sin(a) * 0.75, Math.cos(a)) }); }
       for (const r of [0.13, 0.27]) for (let i = 0; i < 9; i++) { const a = i * 0.698 + r * 9, u = Math.cos(a) * r, y = 1.5 + Math.sin(a) * r * 0.75; if (axis === 'x') q.box(u, y, 0, r * 0.7, 0.012, 0.006, 0x242d31, 'flat', { rz: a + 1.57 }); else q.box(0, y, u, 0.006, 0.012, r * 0.7, 0x242d31, 'flat', { rx: -a - 1.57 }); }
     };
     const teeth = (q: Kit, g: THREE.Group) => {

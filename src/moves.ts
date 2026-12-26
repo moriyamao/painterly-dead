@@ -220,7 +220,7 @@ export class Moves {
 
   private landKick() {
     const { g } = this, p = g.player;
-    if (g.ride.on) { if (g.ride.swing(KICK.reach, KICK.cos)) { g.audio.kickLand(); p.shake = Math.min(1.2, p.shake + 0.4); } return; }
+    if (g.ride.on) { if (g.ride.swing(KICK.reach, KICK.cos, true)) { g.audio.kickLand(); p.shake = Math.min(1.2, p.shake + 0.4); } return; }
     const hit = this.fan(KICK.reach, KICK.cos);
     for (const { z, dx, dz } of hit) {
       g.vfx.blood(z.x - dx * 0.25, heightAt(z.x, z.z) + 0.95 * z.scale * z.lift, z.z - dz * 0.25, dx, dz, 0.2);

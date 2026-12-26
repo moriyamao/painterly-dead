@@ -14,7 +14,7 @@ type Part = THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
 type V3 = [number, number, number];
 const cube = boxGeo(1, 1, 1), DOWN = new THREE.Vector3(0, -1, 0);
 const UPPER = 0.47, FORE = 0.48, THIGH = 0.5, SHIN = 0.52;
-const YELLOW = 0xf0b91c, SHIRT = 0x58564c, WET = 0x31342f, SKIN = 0x2c332b, DARK = 0x0b090a;
+const YELLOW = 0xf0b91c, SHIRT = 0x47463d, WET = 0x31342f, SKIN = 0x2c332b, DARK = 0x0b090a;
 
 /** Where every part of it should be. Hands and feet are points to reach for. */
 export interface Hold {
@@ -42,7 +42,7 @@ export class BellPull {
   private m = new THREE.Matrix4(); private x = new THREE.Vector3(); private y = new THREE.Vector3(); private z = new THREE.Vector3(); private q = new THREE.Quaternion(); private v = new THREE.Vector3();
 
   constructor() {
-    const shirt = mat(SHIRT, 'grunge'), wet = mat(WET, 'grunge'), skin = mat(SKIN, 'grunge'), pale = mat(0x434a3c, 'grunge'), dark = mat(DARK), nail = mat(0x2c2018), trouser = mat(0x2a2d33, 'grunge'), blood = mat(0x4b1410, 'grunge');
+    const shirt = mat(SHIRT, 'grunge'), wet = mat(WET, 'grunge'), skin = mat(SKIN, 'grunge'), pale = mat(0x2f362b, 'grunge'), dark = mat(DARK), nail = mat(0x2c2018), trouser = mat(0x2a2d33, 'grunge'), blood = mat(0x4b1410, 'grunge');
     const up = this.root; this.home.position.set(OFFSET[RIDE].x, 0, OFFSET[RIDE].z); this.home.add(up);
     // Ribs like a birdcage under cloth that sticks to them.
     attach(up, shirt, 0.36, 0.4, 0.2, 0, -0.16, 0); attach(up, wet, 0.4, 0.13, 0.17, 0, -0.01, -0.01);

@@ -41,8 +41,8 @@ test('the ride: everybody is on board, the depot stands still, and nothing is sa
   expect(errors).toEqual([]);
 });
 
-test('the ride: six real hits, one with everything there is to hit with', async ({ page }) => {
-  const errors = await boot(page);
+test('the ride: beaten back six times, once with everything there is to hit with', async ({ page }) => {
+  const errors = await boot(page, true);
   await page.evaluate(() => { const g = window.__game; g.giveItem('shotgun'); g.giveItem('shells'); g.giveItem('axe'); });
   await board(page);
   const r = await page.evaluate(() => {
@@ -56,7 +56,7 @@ test('the ride: six real hits, one with everything there is to hit with', async 
       if (arm === 'm16') g.giveItem('soldier');
       if (arm !== 'kick') g.switchWeapon(arm);
       let shots = 0;
-      for (let i = 0; i < 30 && g.getState().ride.breaks === q.breaks; i++) { const n = g.getState().ride.target; if (n) { g.lookAt(n.x, n.z, n.y); if (arm === 'kick') g.kick(); else g.attack(); shots++; } g.advance(0.05); }
+      for (let i = 0; i < 500 && g.getState().ride.breaks === q.breaks; i++) { const n = g.getState().ride.target; if (n) { g.lookAt(n.x, n.z, n.y); if (arm === 'kick') g.kick(); else g.attack(); shots++; } g.advance(0.05); }
       const s = g.getState(); log.push({ arm, held: s.player.weapon, kind: q.attack.kind, side: q.attack.side, broke: s.ride.breaks - q.breaks, shots });
       g.teleportPlayer(129.9, 0, 1.8);
     }
@@ -96,6 +96,24 @@ test('the ride: standing in the wrong place kills, and stepping out of the way d
     return { t, h0, h1: g.getState().player.health, step: g.getState().objective.step };
   });
   expect(good.step).toBe('harbour'); expect(good.h1).toBeGreaterThan(0); expect(good.t).toBeGreaterThan(30);
+});
+
+test('the ride: it can be done with the pipe alone, without a single round', async ({ page }) => {
+  await boot(page, true);
+  await page.evaluate(() => { window.__game.switchWeapon('pipe'); });
+  await board(page);
+  const r = await page.evaluate(() => {
+    const g = window.__game, p0 = g.getState().player, seen: number[] = []; let t = 0;
+    for (; t < 150 && g.getState().ride?.stage !== 'over'; t += 0.05) {
+      const s = g.getState(), a = s.ride.attack, T = s.ride.target;
+      // Clear of it until it has struck, then in close for as long as it hangs there.
+      if (a && !a.beaten && T && a.t > (a.kind === 'hook' ? 2.65 : a.kind === 'rake' ? 3.05 : 2.25) - 0.35) { if (Math.hypot(T.x - s.player.x, T.z - s.player.z) > 1.2 && !g.botBusy()) g.botWalkTo(T.x > s.player.x ? T.x - 0.8 : T.x + 0.8, 1.8); g.lookAt(T.x, T.z, T.y); g.attack(); }
+      else if (!a && !g.botBusy()) g.botWalkTo(131.7, 1.8);
+      g.advance(0.05); const b = g.getState().ride?.breaks; if (b !== undefined && !seen.includes(b)) seen.push(b);
+    }
+    const p = g.getState().player; return { t, seen, over: g.getState().ride?.stage, rounds: [p.ammo, p.reserve], was: [p0.ammo, p0.reserve], weapon: p.weapon };
+  });
+  expect(r).toMatchObject({ over: 'over', weapon: 'pipe', seen: [0, 1, 2, 3, 4, 5, 6] }); expect(r.rounds).toEqual(r.was);
 });
 
 test('the ride: missing costs, fire stays in the bag, and the same reach comes again', async ({ page }) => {
