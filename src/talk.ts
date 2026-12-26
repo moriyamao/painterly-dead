@@ -41,7 +41,7 @@ export interface Script {
 }
 
 /** Lines with a beat of their own, by the words, since what comes before them differs from run to run. */
-const HALT = 'Whoa, whoa. Hands... oh. You\'re army. You\'re really army.', PILLOWCASE = 'We waved a pillowcase out the window. Did they see us?', BLEEDING = 'Wait, you\'re bleeding. Come here, I\'ll take a look.';
+const HALT = 'Whoa, whoa, hands up! Hands... oh my god, you\'re army. You\'re actually army.', PILLOWCASE = 'We were waving a pillowcase out the window when we heard the helicopter. Did they see us?', BLEEDING = 'Wait, you\'re bleeding. Come here, I\'ll take a look.';
 const CUES: Record<string, Cue> = { [HALT]: 'halt', [PILLOWCASE]: 'window', [BLEEDING]: 'offer' };
 
 const hurt = (g: Game, below: number) => g.player.health < below;
@@ -95,7 +95,7 @@ export const TALKS: Record<PersonId, Script> = {
         ],
         run: (g) => { g.said.add(treatedNow(g)); g.treat(); },
       },
-      out: { say: ['Okay. Okay, good. So where\'s the helicopter?', 'It can\'t land again. Of course it can\'t.', 'Fine. Then we find another way. Theo got through to somebody this morning, then the battery died.'] },
+      out: { say: ['Okay. Okay, good. So where\'s the helicopter?', 'It can\'t land again. Of course it can\'t.', 'Fine, then we find another way. Theo got through to somebody this morning, then the battery died.'] },
       laundry: {
         say: (g) => [
           'Oh, the key thing? Yeah, Dom leaves it in his shirt every single week.',
@@ -140,14 +140,14 @@ export const TALKS: Record<PersonId, Script> = {
     ],
     remarks: [
       { id: 'dead', when: (g) => g.bossDead, say: 'You killed him? I heard the whole thing through the floor. I had my hands over my ears.' },
-      { id: 'radio', when: (g) => radio(g) === 'used', say: 'She said four. She counted you too.' },
+      { id: 'radio', when: (g) => radio(g) === 'used', say: 'I heard you two talking on my radio! She said four, so she\'s counting you too.' },
       { id: 'battery', when: (g) => radio(g) === 'battery', say: 'You got the battery? Yes! The aquarium one? Oh man, yes!' },
       { id: 'key', when: (g) => radio(g) === 'key', say: 'Is that the key for 2C? So you went in 2B. Was it bad?' },
       { id: 'fled', when: (g) => superState(g) === 'fled', say: 'Mr. Pruitt ran up the stairs. He ran away. From you! What did you do to him?' },
       { id: 'power', met: true, when: (g) => g.powerOn, say: 'The fridge is humming again! That\'s the best sound I\'ve ever heard. Was that you?' },
       { id: 'hurt', met: true, when: (g) => hurt(g, 35), say: 'Uh, Ines? Ines! They need help over here!' },
     ],
-    hello: [(g) => g.radioUsed ? 'I\'m leaving it on in case she calls back.' : 'Hang on. She does this every few minutes.', (g) => g.bossDead ? 'Oh, it\'s you. You scared me.' : 'Shh. Wait. No, nothing. I thought I heard keys.', 'Oh, it\'s you. You scared me.'],
+    hello: [(g) => g.radioUsed ? 'I\'m leaving the radio on in case she calls back.' : 'Hang on, there\'s this lady on the radio. She comes on every few minutes and I don\'t want to miss her.', (g) => g.bossDead ? 'Oh, it\'s you. You scared me.' : 'Shh. Wait. No, nothing. I thought I heard keys.', 'Oh, it\'s you. You scared me.'],
     startled: 'Was that you?! My ears are ringing.',
     asides: [
       { text: 'I cut the shed open with your bolt cutters.', to: 'chain', when: (g) => shedCut(g) },
@@ -167,7 +167,7 @@ export const TALKS: Record<PersonId, Script> = {
       plan: {
         say: byRadio({
           used: ['We get to the transit office. It\'s past the park, at the end of the path.', 'I hope she waits for us.'],
-          battery: ['Take it up to 4A. I left it on the right channel.', 'I went up at six. Took my shoes off at the stairs. All I could hear was my own keys.'],
+          battery: ['Take it up to 4A and hook it up to the big radio. I already left it on the right channel, so you just have to talk.', 'I went up there at six this morning with my shoes off so nobody would hear me. The whole way up I could hear keys, and it was just mine in my pocket.'],
           key: ['So mine can only listen. There\'s a proper one in 4A, upstairs, but it\'s got no power.', 'The guy in 2C has a battery for his fish tank. You\'ve got his key already, so go get it.'],
           none: [
             'So mine can only listen. There\'s a proper one in 4A, upstairs, but it\'s got no power.',

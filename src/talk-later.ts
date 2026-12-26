@@ -12,13 +12,13 @@ const treated = (g: Game) => `nurse:treated:${step(g)}`;
 export const NEWCOMERS: Record<'driver' | 'mechanic' | 'conductor' | 'cleaner', Script> = {
   driver: {
     name: 'Nena',
-    meet: () => ['You made it. I\'m Nena, from the radio. Sorry about the driving, there was a guy on the windshield for half of it.', 'He didn\'t pay, either.'],
+    meet: () => ['Hey, you made it! I\'m Nena, from the radio. Sorry about the driving, there was a guy on the windshield for half of it.', 'He didn\'t even pay.'],
     startled: 'Hey! Warn me before you do that!',
     remarks: [
       { id: 'fuse', when: (g) => g.items.has('fuse') && !from(g, 'hold'), say: 'You found one? Great. The panel\'s in the control room, that\'s the door next to the gate that\'s stuck.' },
       { id: 'water', when: (g) => from(g, 'harbour'), say: 'So this is as far as the bus goes. The bridge is blocked, I can see it from here.' },
     ],
-    hello: ['Hey. We good?', 'Nobody gets left behind. That\'s the only rule on my bus.', 'Yeah, what\'s up?'],
+    hello: ['Hey, are you guys okay?', 'Nobody gets left behind on my bus, that\'s the one rule I\'ve got.', 'Yeah, what\'s up?'],
     asides: [],
     topics: [
       { text: 'What do we do now?', to: 'gate' },
@@ -28,11 +28,11 @@ export const NEWCOMERS: Record<'driver' | 'mechanic' | 'conductor' | 'cleaner', 
     bye: 'Okay.',
     nodes: {
       gate: { say: (g) => from(g, 'harbour')
-        ? ['There\'s a ferry that still runs. My cousin works on it. He only comes in if somebody gives him a signal.', 'We need a flare. They keep them in the customs shed, straight up through the containers.']
-        : ['We drove in the back, and the front gate won\'t open. No power on it, the fuse is gone.', 'There should be spare ones in the workshop. That\'s the last door, by the gate we came in. I\'d go, but I heard something in there.'] },
-      who: { say: (g) => from(g, 'gate') ? ['Ben fixed the buses. Carlo sold the tickets.', 'Six years I drank Carlo\'s terrible coffee. Ask me something else.']
+        ? ['There\'s one ferry still running and my cousin works on it, but he only comes in if somebody gives him a signal.', 'We need a flare. They keep them in the customs shed, straight up through the containers.']
+        : ['We came in the back because the front gate won\'t open. The fuse is gone, so there\'s no power to it.', 'There should be spare ones in the workshop. That\'s the last door, by the gate we came in. I\'d go, but I heard something in there.'] },
+      who: { say: (g) => from(g, 'gate') ? ['Ben fixed the buses and Carlo sold the tickets.', 'I drank Carlo\'s terrible coffee for six years. Can you ask me something else?']
         : ['This is my depot. Ben fixes the buses, Carlo does tickets, and Joy cleans. They\'ve been hiding here since Monday.', 'Ben\'s acting weird, though. He says he\'s just tired.'] },
-      self: { say: ['Eleven years on the number 9. I used to hate the traffic. I\'d kill for some traffic right now.', 'I was on my route when it started. I stopped at the transit office and stayed on the radio. You\'re the first ones who made it.'] },
+      self: { say: ['I\'ve been on the number 9 for eleven years. I used to hate the traffic, and now I\'d kill for some.', 'I was on my route when it all started, so I stopped at the transit office and stayed on the radio. You\'re the first people who actually made it to me.'] },
     },
   },
   mechanic: {

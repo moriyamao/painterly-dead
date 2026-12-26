@@ -166,11 +166,11 @@ test('the call from 4A names the people Ines introduced, or else counts them, an
   expect(await atRadio()).toBe('E   Call for four people');
   let r = await call();
   expect(r.step).toBe('hunt');
-  expect(r.line).toBe('RadioFour of you. I\'ve got room. Nena here. Number nine, transit office.');
+  expect(r.line).toBe('RadioOh thank god. Four of you? Yeah, I\'ve got room. I\'m Nena, I drive the number 9. Get to the transit office and I\'ll take you all.');
   // (The speaker's name stands in a box of its own, ahead of the words.) A continued run is past the call: the radio is quiet.
   await again();
   expect(await atRadio()).toBe('');
-  expect((await page.evaluate(() => document.getElementById('msg')!.textContent!))).not.toContain('Nena here');
+  expect((await page.evaluate(() => document.getElementById('msg')!.textContent!))).not.toContain('Nena');
 
   await page.evaluate(() => localStorage.clear());
   await page.reload(); await page.waitForFunction(() => !!window.__game);
@@ -180,6 +180,6 @@ test('the call from 4A names the people Ines introduced, or else counts them, an
   expect(await atRadio()).toBe('E   Call for Ines, Theo and Mr. Okafor');
   r = await call();
   expect(r.step).toBe('hunt');
-  expect(r.line).toBe('RadioInes, Theo, Mr. Okafor. And you. Four. Nena here. Bus nine, transit office.');
+  expect(r.line).toBe('RadioOh thank god. Okay, Ines, Theo, Mr. Okafor and you, that\'s four. I\'m Nena, I drive the number 9. Get to the transit office and I\'ll take you all.');
   expect(errors).toEqual([]);
 });

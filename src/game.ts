@@ -904,7 +904,7 @@ export class Game {
     if (id === 'siege' || id === 'final') for (const k of this.people) if (k.state === 'idle') k.guard(...GUARD[k.id]);
     if (id === 'gather' && this.storey === 2 && p.x > OFFSET[2].x + 20 && p.z > OFFSET[2].z + 22.3) {
       this.escorting = true; this.escort(true);
-      this.say('Theo: "She heard us. Ines, she actually heard us. Get your stuff."', 5);
+      this.say('Theo: "Ines, she actually heard us! She\'s waiting for us, so grab your stuff and let\'s go!"', 5);
     } else if (id === 'down' && this.storey === 0 && p.x > 26 && p.z < 17.5) {
       this.downT += dt;
       // Wait for the slowest, but not for ever.
@@ -1153,7 +1153,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     this.superStage = 4;
     this.callSuper(PLACES.hall.x, PLACES.hall.z, 0.6, 0.25).investigate(this.player.x, this.player.z);
     this.advanceStory();
-    this.say(this.knowsNames ? 'Radio: "Ines, Theo, Mr. Okafor. And you. Four. Nena here. Bus nine, transit office."' : 'Radio: "Four of you. I\'ve got room. Nena here. Number nine, transit office."', 7);
+    this.say(this.knowsNames ? 'Radio: "Oh thank god. Okay, Ines, Theo, Mr. Okafor and you, that\'s four. I\'m Nena, I drive the number 9. Get to the transit office and I\'ll take you all."' : 'Radio: "Oh thank god. Four of you? Yeah, I\'ve got room. I\'m Nena, I drive the number 9. Get to the transit office and I\'ll take you all."', 8);
   }
 
   // ---- story steps and checkpoints ------------------------------------------------

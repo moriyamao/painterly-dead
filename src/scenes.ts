@@ -194,7 +194,7 @@ export const SCENES: Record<string, Shot[]> = {
       secs: 6, place: 0, night: 0.05, fadeIn: 0.7, from: [63.4, 1.4, 57], to: [62.4, 1.6, 56], look: [56, 1.2, 52.6], fov: 48,
       start: (s) => { s.g.level.busLights!.visible = false; s.go(s.zombie('walker', 50, 56.4, E), 0.9, [57, 56]); },
       tick: (s, t) => {
-        if (s.cue(0.5)) s.g.say('Radio: "It\'s Nena. I\'m right outside the transit office. I can\'t wait all night. Please hurry."', 5);
+        if (s.cue(0.5)) s.g.say('Radio: "It\'s Nena, I\'m parked right outside the transit office. I don\'t know how long I can sit here, so please hurry."', 5);
         const on = t > 2.4 && !(t > 2.6 && t < 2.8) && !(t > 3 && t < 3.1); s.g.level.busLights!.visible = on;
         if (s.cue(2.4)) s.g.audio.powerUp();
       },
@@ -276,7 +276,7 @@ export const SCENES: Record<string, Shot[]> = {
     { // The sea, and nowhere further to drive.
       secs: 7, place: HARBOUR, night: 0.25, fadeIn: 1, light: 2.6, from: [38, 11.5, 34], to: [36, 8.5, 26], look: [21, 1, 2], lookTo: [24, 0, -18], fov: 58,
       start: (s) => { for (const [x, z] of [[9, 12.4], [27.4, 9], [21, 6], [34, 4]] as const) s.go(s.zombie('walker', x, z, W), 0.7, [x - 4, z + 1]); },
-      tick: (s) => { if (s.cue(1)) s.g.say('Nena: "The bridge is out. This is as far as the 9 goes."', 3.6); },
+      tick: (s) => { if (s.cue(1)) s.g.say('Nena: "The bridge is out, so this is as far as I can take us."', 3.6); },
     },
     { // Something is under the jetty.
       secs: 6, place: HARBOUR, night: 0.25, light: 2.6, from: [28.7, 1.3, -32], to: [28.9, 1.15, -31.4], look: [32.4, -0.5, -20], fov: 44,

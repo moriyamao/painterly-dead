@@ -34,7 +34,7 @@ test('Ines stops her hand at the uniform, looks at the window, and offers it to 
   expect(hands[5]).toMatchObject({ cue: 'halt', open: true });
   expect(top).toBeGreaterThan(0.35); expect(at).toBeGreaterThan(0.3); expect(at).toBeLessThan(1.2);
   expect(height.at(-1)!).toBeLessThan(0.05);
-  expect(await next(page)).toBe('We waved a pillowcase out the window. Did they see us?');
+  expect(await next(page)).toBe('We were waving a pillowcase out the window when we heard the helicopter. Did they see us?');
   const window3 = await film(page, 2), turn = window3.map((k) => Math.abs(k.turn));
   expect(window3[5]).toMatchObject({ cue: 'window', open: false });
   expect(Math.max(...turn)).toBeGreaterThan(0.6); expect(turn.at(-1)!).toBeLessThan(0.15);
