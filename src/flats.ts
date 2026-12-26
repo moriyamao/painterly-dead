@@ -47,6 +47,7 @@ export class Flats {
   private t = 0; private darkT = -1; private inT = 0; private sprung = false; private hookT = 0; private rose = 0;
 
   constructor(private g: Game, scene: THREE.Scene) {
+    for (const name of ['2E', '3E', '4C']) this.doors.set(name, g.level.doors.find((d) => d.name === name)!);
     const p = up(1, 16.3115, 12.65); this.picture = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 1.46), this.glow);
     this.glow.map = this.glow.emissiveMap = frame();
     const lamp = g.level.ceiling.find((c) => c.light.position.x === 22 && c.light.position.z === 13); if (lamp) this.lamp = { ...lamp, color: lamp.light.color.clone(), at: lamp.light.position.clone() };
@@ -55,7 +56,8 @@ export class Flats {
     if (!g.waveMode) for (const name of ['2E', '3E', '4C']) { const d = this.door(name), c = new THREE.Mesh(boxGeo(0.2, 0.15, 0.01), mat(0xe2dac2, 'none', 0xe2dac2, 0.3)); c.position.set(d.width / 2, 1.55, 0.065); d.pivot.add(c); }
   }
 
-  private door(name: string) { return this.g.level.doors.find((d) => d.name === name)!; }
+  private doors = new Map<string, Door>();
+  private door(name: string) { return this.doors.get(name)!; }
   private inside([x0, x1, z0, z1]: Post['room'], f: number) { const p = this.g.player, x = p.x - OFFSET[f].x, z = p.z - OFFSET[f].z; return floorAt(p.x, p.z) === f && x > x0 && x < x1 && z > z0 && z < z1; }
   private near(k: { type: string; x: number; z: number }, q: Post) { return k.type === q.type && [q.from, q.at].some(([x, z]) => { const u = up(q.storey, x, z); return Math.hypot(k.x - u.x, k.z - u.z) < 0.3; }); }
   /** A checkpoint moves whoever stands close to the player. These two stay where they are, behind their doors. */

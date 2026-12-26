@@ -265,10 +265,10 @@ test('the plan puts the shotgun in 3C and shells upstairs', async ({ page }) => 
     return { guns, shells: shells.length, blocked, player: g.getState().player };
   });
   expect(r.guns).toEqual([[94, 55]]);
-  expect(r.shells).toBe(4);
+  expect(r.shells).toBe(7);        // four on the way, two in the home cinema and one in the store
   expect(r.blocked).toEqual([]);
   expect(r.player.weapon).toBe('shotgun');
-  expect(r.player.shotgun).toEqual({ mag: 5, reserve: 21 });
+  expect(r.player.shotgun).toEqual({ mag: 5, reserve: 33 });
   expect(errors).toEqual([]);
 });
 
