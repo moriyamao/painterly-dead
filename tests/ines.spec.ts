@@ -97,13 +97,12 @@ test('pockets: gauze and spirit make a dressing, H bandages, R loads the pistol'
   expect(r.made).toEqual([1, 0, 1]); expect(r.dressed[0]).toBeGreaterThan(90); expect(r.dressed.slice(1)).toEqual([1, 0]); expect(r.bandaged[0]).toBeGreaterThan(40); expect(r.bandaged[0]).toBeLessThan(100); expect(r.bandaged.slice(1)).toEqual([0, 0]); expect(r.none).toBe(r.bandaged[0]);
   expect(r).toMatchObject({ bare: [0, 9], early: 1, loaded: [6, 4], full: [6, 4] }); expect(errors).toEqual([]);
 });
-// Two bugs, found 26 December: things vanish. `test.fail` says so by itself once they are mended; make it `test` then.
-test.fail('pockets: a dressing made with full pockets is not lost', async ({ page }) => {   // BUG: chapter.ts uses() takes the gauze and the spirit and does not look at what give('dressing') says
-  await open(page, 'fuses'); const r = await page.evaluate(() => { const T = window.T, c = window.__ines; T.quiet(); T.clear(); c.give('gauze', 3); c.give('spirit', 3); for (let i = 0; i < 6; i++) c.give('bottle', 3); c.uses(0).find((u: any) => /together/.test(u.label))?.go(); return ['gauze', 'spirit', 'dressing'].map(T.all); });
+test('pockets: a dressing made with full pockets is not lost', async ({ page }) => {
+  await open(page, 'fuses'); const r = await page.evaluate(() => { const T = window.T, c = window.__ines; T.quiet(); T.clear(); const lying = ['gauze', 'spirit', 'dressing'].map(T.all); c.give('gauze', 3); c.give('spirit', 3); for (let i = 0; i < 6; i++) c.give('bottle', 3); c.uses(0).find((u: any) => /together/.test(u.label))?.go(); return ['gauze', 'spirit', 'dressing'].map(T.all).map((n: number, i: number) => n - lying[i]); });
   expect([[2, 2, 1], [3, 3, 0]]).toContainEqual(r);   // made, or not made: either will do
 });
-test.fail('pockets: what makes room for a story thing is not lost when the locker is full', async ({ page }) => {   // BUG: chapter.ts must() empties the pocket even if the locker took nothing, or only a part
-  await open(page, 'fuses'); const r = await page.evaluate(() => { const T = window.T, c = window.__ines; T.quiet(); T.clear(); for (let i = 0; i < 8; i++) c.give('bottle', 3); for (let i = 0; i < 12; i++) c.give('rounds', 12, c.box); c.must('fuse'); return [c.count('fuse'), T.all('bottle')]; });
+test('pockets: what makes room for a story thing is not lost when the locker is full', async ({ page }) => {
+  await open(page, 'fuses'); const r = await page.evaluate(() => { const T = window.T, c = window.__ines; T.quiet(); T.clear(); const lying = T.all('bottle'); for (let i = 0; i < 8; i++) c.give('bottle', 3); for (let i = 0; i < 12; i++) c.give('rounds', 12, c.box); c.must('fuse'); return [c.count('fuse'), T.all('bottle') - lying]; });
   expect(r).toEqual([1, 24]);
 });
 
@@ -207,12 +206,12 @@ test('the night book: a reload goes on in the same place with the same things', 
   })).toBe(''); const was = await look(); expect(was.took).toContain('fuse1');
   await page.goto('/?test=1&preset=low'); await page.click('#inesOn'); await ready(page); await page.evaluate(() => window.T.settle()); expect(await look()).toEqual(was); expect(await page.evaluate(() => window.__ines.foes.some((f: any) => f.key === 'green'))).toBe(false); expect(errors).toEqual([]);
 });
-test.fail('the night book: what she has taken is not lying there again after a reload', async ({ page }) => {   // BUG: story.ts things() lays everything out in the constructor, before chapter.ts begin() knows what was taken
+test('the night book: what she has taken is not lying there again after a reload', async ({ page }) => {
   await open(page, 'fuses'); const there = () => page.evaluate(() => ['fuse1', 'roundsC', 'pistol', 'greenkey'].filter((id) => window.__ines.loot.some((l: any) => l.id === id)));
   expect(await page.evaluate(() => { const T = window.T, c = window.__ines; T.quiet(); T.clear(); for (const id of ['fuse1', 'roundsC', 'pistol', 'greenkey']) { const l = c.loot.find((q: any) => q.id === id); if (l) c.take(l); } T.place(11.5, 32, Math.PI / 2); return T.useAt('book'); })).toBe(''); expect(await there()).toEqual([]);
   await page.goto('/?test=1&preset=low'); await page.click('#inesOn'); await ready(page); expect(await there()).toEqual([]);
 });
-test.fail('the night book: something she put down is still lying there after a reload', async ({ page }) => {   // BUG: chapter.ts drop() lays it down, and store() keeps nothing of what is lying about
+test('the night book: something she put down is still lying there after a reload', async ({ page }) => {
   await open(page, 'fuses'); await page.evaluate(() => { const T = window.T, c = window.__ines; T.quiet(); T.clear(); T.place(11.4, 31, Math.PI / 2); c.give('gauze', 2); c.uses(0).find((u: any) => /Leave/.test(u.label)).go(); T.place(11.5, 32, Math.PI / 2); T.useAt('book'); });
   const was = await page.evaluate(() => window.T.all('gauze')); await page.goto('/?test=1&preset=low'); await page.click('#inesOn'); await ready(page); expect(await page.evaluate(() => window.T.all('gauze'))).toBe(was);
 });

@@ -26,7 +26,7 @@ const OTHER: Record<string, CastId> = { ruel: 'cora', cora: 'ruel', dely: 'lito'
 /** What happens at the hospital, in order, and what each part needs. */
 export class Story {
   at: StepId = 'tray'; drag = 1; private reel: ((dt: number) => void) | null = null; private t = 0; private lineT = 0; private calls: { t: number; go: () => void }[] = []; private escort: { to: { x: number; z: number }; went: number; think: number; stuck: boolean; name: string } | null = null; private laundry = false; private phoneT = 0; private hound = 0; private sawSeat = false; private seatMoves = 0; private seats: THREE.Object3D | null = null;
-  constructor(private c: Chapter) { this.spots(); this.things(); }
+  constructor(private c: Chapter) { this.spots(); }
   has(f: string) { return this.c.flags.has(f); }
   private mark(f: string) { this.c.flags.add(f); }
   /** The one who did not get the medicine, of the first two and of the second two. */
@@ -83,7 +83,8 @@ export class Story {
   /** Something Ines says to herself while the player goes on walking. */
   private mutter(text: string, who: CastId | 'ines' | 'driver' | 'desk' = 'ines') { if (this.c.busy) return; this.lineT = 1.6 + text.length * 0.055; this.c.hud.say(who === 'desk' ? 'The telephone' : NAME[who], text); if (who === 'driver') this.c.audio.radio(); }
 
-  private things() {
+  /** Lays out what there is to find. Only once it is known what she has already taken. */
+  things() {
     const c = this.c, lay = c.lay.bind(c), when = (id: StepId) => () => this.after(id);
     lay('dose1', 'dose', 1, 22.32, 1.0, 20, () => this.at === 'dose1'); lay('dose2', 'dose', 1, 24.6, null, 27.5, when('dose2')); lay('greenkey', 'greenkey', 1, 6.45, null, 30.9, when('night')); lay('backkey', 'backkey', 1, 12.0, null, 5.3, () => this.at === 'key');
     lay('fuse1', 'fuse', 1, 28.5, null, 6.8, when('night')); lay('fuse2', 'fuse', 1, 20.5, null, 29.1, when('night')); lay('pistol', 'pistol', 1, 32.45, null, 8.5, when('night'));

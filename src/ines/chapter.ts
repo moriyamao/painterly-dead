@@ -25,7 +25,7 @@ export interface Actor { id: CastId; p: Person; feet: Mover; mood: Person['mood'
 export interface Spot { id: string; x: number; z: number; r: number; y?: number; label: () => string | null; hold?: number; use: () => void }
 interface Hide { id: string; x: number; z: number; yaw: number; out: Pt; label: string }
 interface Loot { id: string; item: ItemId; n: number; x: number; y: number; z: number; mesh: THREE.Group; when: () => boolean }
-export interface Save { v: 2; at: StepId; hp: number; bag: (Stack | null)[]; box: (Stack | null)[]; slots: number; loaded: number; took: string[]; flags: string[]; locks: Record<string, HDoor['lock']>; first: CastId | ''; second: CastId | ''; dead: string[]; time: number; seen: string[]; x?: number; z?: number }
+export interface Save { v: 2; at: StepId; hp: number; bag: (Stack | null)[]; box: (Stack | null)[]; slots: number; loaded: number; took: string[]; flags: string[]; locks: Record<string, HDoor['lock']>; first: CastId | ''; second: CastId | ''; dead: string[]; time: number; seen: string[]; x?: number; z?: number; floor?: { id: string; item: ItemId; n: number; x: number; z: number }[]; part?: Record<string, number> }
 const KEY = 'pd.ines';
 export function loadInes(): Save | null { try { const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Save | null; return s && s.v === 2 && Array.isArray(s.bag) ? s : null; } catch { return null; } }
 
@@ -71,11 +71,12 @@ export class Chapter implements Ward {
   begin(save: Save | null) {
     if (!this.test) this.audio.init(); this.mix();
     if (save) { this.me.hp = save.hp; this.bag = save.bag.map((s) => s && { ...s }); this.box = save.box.map((s) => s && { ...s }); this.slots = save.slots; this.loaded = save.loaded; this.took = new Set(save.took); this.flags = new Set(save.flags); this.fallen = new Set(save.dead); this.seen = new Set(save.seen); this.first = save.first; this.second = save.second; this.time = save.time; }
+    this.story.things(); for (const f of save?.floor ?? []) this.lay(f.id, f.item, f.n, f.x, 0, f.z); for (const l of this.loot) l.n = save?.part?.[l.id] ?? l.n;
     this.story.locks(save?.locks); this.story.start(save?.at ?? 'tray', !save, save); if (!loadInes()) this.store(save?.at ?? 'tray'); this.lock();
   }
   store(at: StepId, here = false) {
     const locks: Save['locks'] = {}; for (const d of this.hosp.doors) locks[d.id] = d.lock;
-    const s: Save = { v: 2, at, hp: this.me.hp, bag: this.bag, box: this.box, slots: this.slots, loaded: this.loaded, took: [...this.took], flags: [...this.flags], locks, first: this.first, second: this.second, dead: [...this.fallen], time: this.time, seen: [...this.seen], ...(here ? { x: this.me.x, z: this.me.z } : {}) };
+    const s: Save = { v: 2, at, hp: this.me.hp, bag: this.bag, box: this.box, slots: this.slots, loaded: this.loaded, took: [...this.took], flags: [...this.flags], locks, first: this.first, second: this.second, dead: [...this.fallen], time: this.time, seen: [...this.seen], floor: this.loot.filter((l) => l.id.startsWith('left')).map((l) => ({ id: l.id, item: l.item, n: l.n, x: l.x - OX, z: l.z - OZ })), part: Object.fromEntries(this.loot.map((l) => [l.id, l.n])), ...(here ? { x: this.me.x, z: this.me.z } : {}) };
     try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* the run goes on without it */ }
   }
   forget() { try { localStorage.removeItem(KEY); } catch { /* storage refused */ } }
@@ -165,11 +166,11 @@ export class Chapter implements Ward {
     for (let i = 0; i < most && left; i++) if (!into[i]) { const k = Math.min(left, cap); into[i] = { id, n: k }; left -= k; } return n - left;
   }
   lose(id: ItemId, n = 1) { for (let i = 0; i < this.bag.length && n; i++) { const s = this.bag[i]; if (s?.id !== id) continue; const k = Math.min(n, s.n); s.n -= k; n -= k; if (!s.n) this.bag[i] = null; } }
-  /** A story thing always finds room: something else goes to the locker for it. */
-  must(id: ItemId, n = 1) { while (n > 0) { const k = this.give(id, n); n -= k; if (!n) break; const i = this.bag.findIndex((s) => s && !ITEMS[s.id].key); const s = this.bag[i]!; if (this.give(s.id, s.n, this.box)) this.hud.feed(`${ITEMS[s.id].name}: put in the locker`); this.bag[i] = null; } }
+  /** A story thing always finds room: something else goes to the locker for it, or on the floor if that is full too. The pistol goes last. */
+  must(id: ItemId, n = 1) { while (n > 0) { const k = this.give(id, n); n -= k; if (!n) break; let i = this.bag.findIndex((s) => s && !ITEMS[s.id].key && s.id !== 'pistol'); if (i < 0) i = this.bag.findIndex((s) => s && !ITEMS[s.id].key); if (i < 0) return; const s = this.bag[i]!, kept = this.give(s.id, s.n, this.box); if (kept) this.hud.feed(`${ITEMS[s.id].name}: put in the locker`); if (kept < s.n) { this.drop(s.id, s.n - kept); this.hud.feed(`${ITEMS[s.id].name}: put on the floor`); } this.bag[i] = null; } }
   private uses(i: number): Use[] {
     const s = this.bag[i]!, list: Use[] = []; if (s.id === 'gauze' || s.id === 'dressing') list.push({ label: 'Use it', go: () => this.heal(s.id as 'gauze') }); if (s.id === 'bottle') list.push({ label: 'Throw it', go: () => { this.hud.close(); this.toss(); } });
-    if ((s.id === 'gauze' && this.count('spirit')) || (s.id === 'spirit' && this.count('gauze'))) list.push({ label: 'Put gauze and spirit together', go: () => { this.lose('gauze'); this.lose('spirit'); this.give('dressing'); this.audio.cloth(true); } });
+    if ((s.id === 'gauze' && this.count('spirit')) || (s.id === 'spirit' && this.count('gauze'))) list.push({ label: 'Put gauze and spirit together', go: () => { this.lose('gauze'); this.lose('spirit'); if (this.give('dressing')) this.audio.cloth(true); else { this.give('gauze'); this.give('spirit'); this.hud.feed('No room for it in your pockets'); } } });
     if (s.id === 'pistol' || s.id === 'rounds') list.push({ label: 'Load the pistol', go: () => this.reload() });
     if (!ITEMS[s.id].key && s.id !== 'pistol') list.push({ label: 'Leave it here', go: () => { this.drop(s.id, s.n); this.bag[i] = null; } }); return list;
   }
@@ -177,7 +178,7 @@ export class Chapter implements Ward {
   private reload() { const n = Math.min(6 - this.loaded, this.count('rounds')); if (!this.count('pistol') || n <= 0 || this.reloadT > 0) return; this.reloadT = 1.5; this.audio.magazine(1.5, false); }
 
   // ---- things to pick up --------------------------------------------------------------------
-  drop(item: ItemId, n: number) { const p = this.me; this.lay(`left${Math.round(performance.now())}`, item, n, p.x - OX + Math.sin(p.yaw) * 0.45, 0, p.z - OZ + Math.cos(p.yaw) * 0.45); }
+  drop(item: ItemId, n: number) { const p = this.me; this.lay(`left${Math.round(performance.now())}-${this.loot.length}-${Math.round(this.time)}`, item, n, p.x - OX + Math.sin(p.yaw) * 0.45, 0, p.z - OZ + Math.cos(p.yaw) * 0.45); }
   /** Something small on a surface. Without a height it goes on top of whatever stands there. */
   lay(id: string, item: ItemId, n: number, x: number, y: number | null, z: number, when: () => boolean = () => true) {
     if (this.took.has(id)) return; const p = at(x, z); if (y === null) { const on = PIECES.filter((q) => p.x > q.rect[0] && p.x < q.rect[2] && p.z > q.rect[1] && p.z < q.rect[3]); y = on.length ? Math.max(...on.map((q) => /bench|chair|seat/.test(q.kind) && !/instrument/.test(q.kind) ? 0.46 : q.height)) : 0; }
