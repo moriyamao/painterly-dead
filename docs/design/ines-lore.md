@@ -1,6 +1,6 @@
 # Ines • The night desk
 
-Sampaguita Bend is a fictional neighbourhood hospital in Taguig, separate from the later army field clinic. This is one adult wing. Nobody here knows what happened in the rest of the city. Times below belong to the proposed chapter. The street blackout, the laundry and the nights at Marrow Court belong to the existing campaign.
+Sampaguita Bend is a fictional neighbourhood hospital on 26th Street in Bonifacio Global City (BGC), Taguig, separate from the later army field clinic. This is one adult wing. Nobody here knows what happened in the rest of the city. Times below belong to the proposed chapter. The street blackout, the laundry and the nights at Marrow Court belong to the existing campaign.
 
 Ines lives downstairs at Marrow Court. She takes the late shift because she likes having breakfast with the people coming off the early buses. She can eat a whole meal at the kiosk before Dom finishes telling her how he hurt his knee. She has promised herself a different breakfast place for six months.
 
@@ -38,7 +38,7 @@ The hour changes only after the listed action. Time passes between playable stre
 | 14 | The one still speaking helps Ines clear a way out. She gets Tess to the loading hall. There is no longer anyone answering the front desk. |
 | 15 | Ines collects Ruel's pistol. At 15:50 she sees the second treated patient turn in the east ward. |
 | 16 | She goes back for the first treated patient. At 16:55, through the glass at Receiving, she sees the last change. She stops waiting for an ambulance. |
-| 17 | At 17:10 she leaves on foot by the loading door. She gets home at 17:55, before the district goes dark. |
+| 17 | At 17:10 she leaves on foot by the loading door. She walks west along 26th Street, turns south on 5th Avenue by the mall and heads west again on 28th Street. At the stone gateposts she takes the path through the park. She gets home at 17:55, before the district goes dark. |
 | 18 | She puts a pan on the stove, changes into her spare uniform and carries the stained one down. At 18:40 the washer stops in the blackout. She finishes by hand. She cannot remember switching off the stove. |
 | 19 | At about 19:20 she checks Dom's shirt before washing it and leaves his key on the table. Shouting brings her upstairs. Do not show Dom retrieving it. |
 

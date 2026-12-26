@@ -4,19 +4,69 @@
   "units": "Local metres. +z south, y=0 floor. Rectangles [x0,z0,x1,z1]. Walls 0.2 centred, height 3.2. Sliding doors clear height 2.3. Fixed windows sill 1.1, top 2.5, retain wall collision.",
   "bounds": [
     1.9,
-    -23.1,
-    58.1,
-    51.1
+    -0.1,
+    38.1,
+    36.1
   ],
   "rooms": [
+    {
+      "id": "N",
+      "name": "Front hall",
+      "rect": [
+        2,
+        0,
+        38,
+        3
+      ]
+    },
+    {
+      "id": "J",
+      "name": "Visitors’ hall",
+      "rect": [
+        2,
+        10.5,
+        38,
+        13.5
+      ]
+    },
+    {
+      "id": "K",
+      "name": "Bed transfer hall",
+      "rect": [
+        2,
+        23.5,
+        38,
+        26.5
+      ]
+    },
+    {
+      "id": "S",
+      "name": "Loading hall",
+      "rect": [
+        2,
+        33,
+        38,
+        36
+      ]
+    },
+    {
+      "id": "W0",
+      "name": "Lift passage",
+      "rect": [
+        2,
+        3,
+        4.7,
+        10.5
+      ]
+    },
     {
       "id": "A",
       "name": "Receiving",
       "rect": [
-        2,
-        -18,
-        18,
-        0
+        4.7,
+        3,
+        12.7,
+        10.5
       ],
       "doors": [
         "AN",
@@ -24,13 +74,23 @@
       ]
     },
     {
+      "id": "W1",
+      "name": "Cross passage",
+      "rect": [
+        12.7,
+        3,
+        15.5,
+        10.5
+      ]
+    },
+    {
       "id": "B",
       "name": "Admissions",
       "rect": [
-        22,
-        -18,
-        38,
-        0
+        15.5,
+        3,
+        25,
+        10.5
       ],
       "doors": [
         "BN",
@@ -38,13 +98,23 @@
       ]
     },
     {
+      "id": "E1",
+      "name": "Cross passage",
+      "rect": [
+        25,
+        3,
+        28,
+        10.5
+      ]
+    },
+    {
       "id": "C",
       "name": "Security",
       "rect": [
-        42,
-        -18,
-        58,
-        0
+        28,
+        3,
+        33,
+        10.5
       ],
       "doors": [
         "CN",
@@ -52,13 +122,27 @@
       ]
     },
     {
+      "id": "Q",
+      "name": "Waiting room",
+      "rect": [
+        33,
+        3,
+        38,
+        10.5
+      ],
+      "doors": [
+        "QN",
+        "QS"
+      ]
+    },
+    {
       "id": "D",
       "name": "West ward",
       "rect": [
         2,
-        5,
-        18,
-        23
+        13.5,
+        14,
+        23.5
       ],
       "doors": [
         "DN",
@@ -66,13 +150,23 @@
       ]
     },
     {
+      "id": "W2",
+      "name": "Cross passage",
+      "rect": [
+        14,
+        13.5,
+        17,
+        23.5
+      ]
+    },
+    {
       "id": "E",
       "name": "Nurses’ station",
       "rect": [
-        22,
-        5,
-        38,
-        23
+        17,
+        13.5,
+        23,
+        23.5
       ],
       "doors": [
         "EN",
@@ -80,13 +174,23 @@
       ]
     },
     {
+      "id": "E2",
+      "name": "Cross passage",
+      "rect": [
+        23,
+        13.5,
+        26,
+        23.5
+      ]
+    },
+    {
       "id": "F",
       "name": "East ward",
       "rect": [
-        42,
-        5,
-        58,
-        23
+        26,
+        13.5,
+        38,
+        23.5
       ],
       "doors": [
         "FN",
@@ -98,9 +202,9 @@
       "name": "Linen room",
       "rect": [
         2,
-        28,
-        18,
-        46
+        26.5,
+        7,
+        33
       ],
       "doors": [
         "GN",
@@ -111,10 +215,10 @@
       "id": "H",
       "name": "Staff room",
       "rect": [
-        22,
-        28,
-        38,
-        46
+        7,
+        26.5,
+        13,
+        33
       ],
       "doors": [
         "HN",
@@ -122,619 +226,654 @@
       ]
     },
     {
-      "id": "I",
-      "name": "Ambulance bay",
-      "rect": [
-        42,
-        28,
-        58,
-        46
-      ],
-      "doors": [
-        "IN",
-        "IS"
-      ]
-    },
-    {
-      "id": "N",
-      "name": "Front hall",
-      "rect": [
-        2,
-        -23,
-        58,
-        -18
-      ]
-    },
-    {
-      "id": "J",
-      "name": "Visitors’ hall",
-      "rect": [
-        2,
-        0,
-        58,
-        5
-      ]
-    },
-    {
-      "id": "K",
-      "name": "Bed transfer hall",
-      "rect": [
-        2,
-        23,
-        58,
-        28
-      ]
-    },
-    {
-      "id": "S",
-      "name": "Loading hall",
-      "rect": [
-        2,
-        46,
-        58,
-        51
-      ]
-    },
-    {
-      "id": "W1",
-      "name": "Cross passage",
-      "rect": [
-        18,
-        -18,
-        22,
-        0
-      ]
-    },
-    {
-      "id": "E1",
-      "name": "Cross passage",
-      "rect": [
-        38,
-        -18,
-        42,
-        0
-      ]
-    },
-    {
-      "id": "W2",
-      "name": "Cross passage",
-      "rect": [
-        18,
-        5,
-        22,
-        23
-      ]
-    },
-    {
-      "id": "E2",
-      "name": "Cross passage",
-      "rect": [
-        38,
-        5,
-        42,
-        23
-      ]
-    },
-    {
       "id": "W3",
       "name": "Cross passage",
       "rect": [
-        18,
-        28,
-        22,
-        46
+        13,
+        26.5,
+        16,
+        33
+      ]
+    },
+    {
+      "id": "M",
+      "name": "Treatment room",
+      "rect": [
+        16,
+        26.5,
+        21,
+        33
+      ],
+      "doors": [
+        "MN",
+        "MS"
       ]
     },
     {
       "id": "E3",
       "name": "Cross passage",
       "rect": [
+        21,
+        26.5,
+        24,
+        33
+      ]
+    },
+    {
+      "id": "I",
+      "name": "Ambulance bay",
+      "rect": [
+        24,
+        26.5,
         38,
-        28,
-        42,
-        46
+        33
+      ],
+      "doors": [
+        "IN",
+        "IS"
       ]
     }
   ],
   "walls": [
     {
       "axis": "x",
-      "at": -23,
+      "at": 0,
       "from": 2,
-      "to": 58,
+      "to": 38,
       "gaps": [
         {
-          "center": 30,
-          "width": 2.8
+          "center": 20,
+          "width": 2.6
         }
       ]
     },
     {
       "axis": "x",
-      "at": 51,
+      "at": 36,
       "from": 2,
-      "to": 58,
+      "to": 38,
       "gaps": [
         {
-          "center": 50,
-          "width": 3.6
+          "center": 28,
+          "width": 3.4
         }
       ]
     },
     {
       "axis": "z",
       "at": 2,
-      "from": -23,
-      "to": 51,
-      "gaps": []
-    },
-    {
-      "axis": "z",
-      "at": 58,
-      "from": -23,
-      "to": 51,
-      "gaps": []
-    },
-    {
-      "axis": "x",
-      "at": -18,
-      "from": 2,
-      "to": 18,
-      "gaps": [
-        {
-          "center": 10,
-          "width": 2.8
-        }
-      ]
-    },
-    {
-      "axis": "x",
-      "at": 0,
-      "from": 2,
-      "to": 18,
-      "gaps": [
-        {
-          "center": 10,
-          "width": 2.8
-        }
-      ]
-    },
-    {
-      "axis": "z",
-      "at": 18,
-      "from": -18,
-      "to": 0,
-      "gaps": []
-    },
-    {
-      "axis": "x",
-      "at": -18,
-      "from": 22,
-      "to": 38,
-      "gaps": [
-        {
-          "center": 30,
-          "width": 2.8
-        }
-      ]
-    },
-    {
-      "axis": "x",
-      "at": 0,
-      "from": 22,
-      "to": 38,
-      "gaps": [
-        {
-          "center": 30,
-          "width": 2.8
-        }
-      ]
-    },
-    {
-      "axis": "z",
-      "at": 22,
-      "from": -18,
-      "to": 0,
+      "from": 0,
+      "to": 36,
       "gaps": []
     },
     {
       "axis": "z",
       "at": 38,
-      "from": -18,
-      "to": 0,
-      "gaps": []
-    },
-    {
-      "axis": "x",
-      "at": -18,
-      "from": 42,
-      "to": 58,
-      "gaps": [
-        {
-          "center": 50,
-          "width": 2.8
-        }
-      ]
-    },
-    {
-      "axis": "x",
-      "at": 0,
-      "from": 42,
-      "to": 58,
-      "gaps": [
-        {
-          "center": 50,
-          "width": 2.8
-        }
-      ]
-    },
-    {
-      "axis": "z",
-      "at": 42,
-      "from": -18,
-      "to": 0,
-      "gaps": []
-    },
-    {
-      "axis": "x",
-      "at": 5,
-      "from": 2,
-      "to": 18,
-      "gaps": [
-        {
-          "center": 10,
-          "width": 2.8
-        }
-      ]
-    },
-    {
-      "axis": "x",
-      "at": 23,
-      "from": 2,
-      "to": 18,
-      "gaps": [
-        {
-          "center": 10,
-          "width": 2.8
-        }
-      ]
-    },
-    {
-      "axis": "z",
-      "at": 18,
-      "from": 5,
-      "to": 23,
-      "gaps": []
-    },
-    {
-      "axis": "x",
-      "at": 5,
-      "from": 22,
-      "to": 38,
-      "gaps": [
-        {
-          "center": 30,
-          "width": 2.8
-        }
-      ]
-    },
-    {
-      "axis": "x",
-      "at": 23,
-      "from": 22,
-      "to": 38,
-      "gaps": [
-        {
-          "center": 30,
-          "width": 2.8
-        }
-      ]
-    },
-    {
-      "axis": "z",
-      "at": 22,
-      "from": 5,
-      "to": 23,
+      "from": 0,
+      "to": 36,
       "gaps": []
     },
     {
       "axis": "z",
-      "at": 38,
-      "from": 5,
-      "to": 23,
+      "at": 4.7,
+      "from": 3,
+      "to": 10.5,
       "gaps": []
-    },
-    {
-      "axis": "x",
-      "at": 5,
-      "from": 42,
-      "to": 58,
-      "gaps": [
-        {
-          "center": 50,
-          "width": 2.8
-        }
-      ]
-    },
-    {
-      "axis": "x",
-      "at": 23,
-      "from": 42,
-      "to": 58,
-      "gaps": [
-        {
-          "center": 50,
-          "width": 2.8
-        }
-      ]
     },
     {
       "axis": "z",
-      "at": 42,
-      "from": 5,
-      "to": 23,
+      "at": 12.7,
+      "from": 3,
+      "to": 10.5,
       "gaps": []
     },
     {
-      "axis": "x",
+      "axis": "z",
+      "at": 15.5,
+      "from": 3,
+      "to": 10.5,
+      "gaps": []
+    },
+    {
+      "axis": "z",
+      "at": 25,
+      "from": 3,
+      "to": 10.5,
+      "gaps": []
+    },
+    {
+      "axis": "z",
       "at": 28,
-      "from": 2,
-      "to": 18,
-      "gaps": [
-        {
-          "center": 10,
-          "width": 2.8
-        }
-      ]
-    },
-    {
-      "axis": "x",
-      "at": 46,
-      "from": 2,
-      "to": 18,
-      "gaps": [
-        {
-          "center": 10,
-          "width": 2.8
-        }
-      ]
+      "from": 3,
+      "to": 10.5,
+      "gaps": []
     },
     {
       "axis": "z",
-      "at": 18,
-      "from": 28,
-      "to": 46,
+      "at": 33,
+      "from": 3,
+      "to": 10.5,
       "gaps": []
     },
     {
       "axis": "x",
-      "at": 28,
-      "from": 22,
+      "at": 3,
+      "from": 4.7,
+      "to": 12.7,
+      "gaps": [
+        {
+          "center": 9,
+          "width": 2.6
+        }
+      ]
+    },
+    {
+      "axis": "x",
+      "at": 10.5,
+      "from": 4.7,
+      "to": 12.7,
+      "gaps": [
+        {
+          "center": 9,
+          "width": 2.6
+        }
+      ]
+    },
+    {
+      "axis": "x",
+      "at": 3,
+      "from": 15.5,
+      "to": 25,
+      "gaps": [
+        {
+          "center": 20,
+          "width": 2.6
+        }
+      ]
+    },
+    {
+      "axis": "x",
+      "at": 10.5,
+      "from": 15.5,
+      "to": 25,
+      "gaps": [
+        {
+          "center": 20,
+          "width": 2.6
+        }
+      ]
+    },
+    {
+      "axis": "x",
+      "at": 3,
+      "from": 28,
+      "to": 33,
+      "gaps": [
+        {
+          "center": 30.5,
+          "width": 1.8
+        }
+      ]
+    },
+    {
+      "axis": "x",
+      "at": 10.5,
+      "from": 28,
+      "to": 33,
+      "gaps": [
+        {
+          "center": 30.5,
+          "width": 1.8
+        }
+      ]
+    },
+    {
+      "axis": "x",
+      "at": 3,
+      "from": 33,
       "to": 38,
       "gaps": [
         {
-          "center": 30,
-          "width": 2.8
+          "center": 35.5,
+          "width": 1.8
         }
       ]
     },
     {
       "axis": "x",
-      "at": 46,
-      "from": 22,
+      "at": 10.5,
+      "from": 33,
       "to": 38,
       "gaps": [
         {
-          "center": 30,
-          "width": 2.8
+          "center": 35.5,
+          "width": 1.8
         }
       ]
     },
     {
       "axis": "z",
-      "at": 22,
-      "from": 28,
-      "to": 46,
+      "at": 14,
+      "from": 13.5,
+      "to": 23.5,
       "gaps": []
     },
     {
       "axis": "z",
-      "at": 38,
-      "from": 28,
-      "to": 46,
+      "at": 17,
+      "from": 13.5,
+      "to": 23.5,
+      "gaps": []
+    },
+    {
+      "axis": "z",
+      "at": 23,
+      "from": 13.5,
+      "to": 23.5,
+      "gaps": []
+    },
+    {
+      "axis": "z",
+      "at": 26,
+      "from": 13.5,
+      "to": 23.5,
       "gaps": []
     },
     {
       "axis": "x",
-      "at": 28,
-      "from": 42,
-      "to": 58,
+      "at": 13.5,
+      "from": 2,
+      "to": 14,
       "gaps": [
         {
-          "center": 50,
-          "width": 2.8
+          "center": 8,
+          "width": 2.6
         }
       ]
     },
     {
       "axis": "x",
-      "at": 46,
-      "from": 42,
-      "to": 58,
+      "at": 23.5,
+      "from": 2,
+      "to": 14,
       "gaps": [
         {
-          "center": 50,
-          "width": 2.8
+          "center": 8,
+          "width": 2.6
+        }
+      ]
+    },
+    {
+      "axis": "x",
+      "at": 13.5,
+      "from": 17,
+      "to": 23,
+      "gaps": [
+        {
+          "center": 20,
+          "width": 2
+        }
+      ]
+    },
+    {
+      "axis": "x",
+      "at": 23.5,
+      "from": 17,
+      "to": 23,
+      "gaps": [
+        {
+          "center": 20,
+          "width": 2
+        }
+      ]
+    },
+    {
+      "axis": "x",
+      "at": 13.5,
+      "from": 26,
+      "to": 38,
+      "gaps": [
+        {
+          "center": 32,
+          "width": 2.6
+        }
+      ]
+    },
+    {
+      "axis": "x",
+      "at": 23.5,
+      "from": 26,
+      "to": 38,
+      "gaps": [
+        {
+          "center": 32,
+          "width": 2.6
         }
       ]
     },
     {
       "axis": "z",
-      "at": 42,
-      "from": 28,
-      "to": 46,
+      "at": 7,
+      "from": 26.5,
+      "to": 33,
       "gaps": []
+    },
+    {
+      "axis": "z",
+      "at": 13,
+      "from": 26.5,
+      "to": 33,
+      "gaps": []
+    },
+    {
+      "axis": "z",
+      "at": 16,
+      "from": 26.5,
+      "to": 33,
+      "gaps": []
+    },
+    {
+      "axis": "z",
+      "at": 21,
+      "from": 26.5,
+      "to": 33,
+      "gaps": []
+    },
+    {
+      "axis": "z",
+      "at": 24,
+      "from": 26.5,
+      "to": 33,
+      "gaps": []
+    },
+    {
+      "axis": "x",
+      "at": 26.5,
+      "from": 2,
+      "to": 7,
+      "gaps": [
+        {
+          "center": 4.5,
+          "width": 1.8
+        }
+      ]
+    },
+    {
+      "axis": "x",
+      "at": 33,
+      "from": 2,
+      "to": 7,
+      "gaps": [
+        {
+          "center": 4.5,
+          "width": 1.8
+        }
+      ]
+    },
+    {
+      "axis": "x",
+      "at": 26.5,
+      "from": 7,
+      "to": 13,
+      "gaps": [
+        {
+          "center": 10,
+          "width": 2
+        }
+      ]
+    },
+    {
+      "axis": "x",
+      "at": 33,
+      "from": 7,
+      "to": 13,
+      "gaps": [
+        {
+          "center": 10,
+          "width": 2
+        }
+      ]
+    },
+    {
+      "axis": "x",
+      "at": 26.5,
+      "from": 16,
+      "to": 21,
+      "gaps": [
+        {
+          "center": 18.5,
+          "width": 1.8
+        }
+      ]
+    },
+    {
+      "axis": "x",
+      "at": 33,
+      "from": 16,
+      "to": 21,
+      "gaps": [
+        {
+          "center": 18.5,
+          "width": 1.8
+        }
+      ]
+    },
+    {
+      "axis": "x",
+      "at": 26.5,
+      "from": 24,
+      "to": 38,
+      "gaps": [
+        {
+          "center": 28,
+          "width": 3.2
+        }
+      ]
+    },
+    {
+      "axis": "x",
+      "at": 33,
+      "from": 24,
+      "to": 38,
+      "gaps": [
+        {
+          "center": 28,
+          "width": 3.2
+        }
+      ]
     }
   ],
   "doors": [
     {
-      "id": "front",
       "axis": "x",
-      "x": 30,
-      "z": -23,
-      "width": 2.8,
+      "x": 20,
+      "z": 0,
+      "id": "front",
+      "width": 2.6,
       "state": "open"
     },
     {
-      "id": "out",
       "axis": "x",
-      "x": 50,
-      "z": 51,
-      "width": 3.6,
+      "x": 28,
+      "z": 36,
+      "id": "out",
+      "width": 3.4,
       "state": "locked"
     },
     {
+      "axis": "x",
+      "x": 9,
+      "z": 3,
       "id": "AN",
-      "axis": "x",
-      "x": 10,
-      "z": -18,
-      "width": 2.8,
+      "width": 2.6,
       "state": "closed"
     },
     {
+      "axis": "x",
+      "x": 9,
+      "z": 10.5,
       "id": "AS",
-      "axis": "x",
-      "x": 10,
-      "z": 0,
-      "width": 2.8,
+      "width": 2.6,
       "state": "closed"
     },
     {
+      "axis": "x",
+      "x": 20,
+      "z": 3,
       "id": "BN",
-      "axis": "x",
-      "x": 30,
-      "z": -18,
-      "width": 2.8,
+      "width": 2.6,
       "state": "open"
     },
     {
+      "axis": "x",
+      "x": 20,
+      "z": 10.5,
       "id": "BS",
-      "axis": "x",
-      "x": 30,
-      "z": 0,
-      "width": 2.8,
+      "width": 2.6,
       "state": "open"
     },
     {
+      "axis": "x",
+      "x": 30.5,
+      "z": 3,
       "id": "CN",
-      "axis": "x",
-      "x": 50,
-      "z": -18,
-      "width": 2.8,
+      "width": 1.8,
       "state": "closed"
     },
     {
+      "axis": "x",
+      "x": 30.5,
+      "z": 10.5,
       "id": "CS",
-      "axis": "x",
-      "x": 50,
-      "z": 0,
-      "width": 2.8,
+      "width": 1.8,
       "state": "closed"
     },
     {
+      "axis": "x",
+      "x": 35.5,
+      "z": 3,
+      "id": "QN",
+      "width": 1.8,
+      "state": "closed"
+    },
+    {
+      "axis": "x",
+      "x": 35.5,
+      "z": 10.5,
+      "id": "QS",
+      "width": 1.8,
+      "state": "closed"
+    },
+    {
+      "axis": "x",
+      "x": 8,
+      "z": 13.5,
       "id": "DN",
-      "axis": "x",
-      "x": 10,
-      "z": 5,
-      "width": 2.8,
+      "width": 2.6,
       "state": "closed"
     },
     {
+      "axis": "x",
+      "x": 8,
+      "z": 23.5,
       "id": "DS",
-      "axis": "x",
-      "x": 10,
-      "z": 23,
-      "width": 2.8,
+      "width": 2.6,
       "state": "closed"
     },
     {
+      "axis": "x",
+      "x": 20,
+      "z": 13.5,
       "id": "EN",
-      "axis": "x",
-      "x": 30,
-      "z": 5,
-      "width": 2.8,
+      "width": 2,
       "state": "open"
     },
     {
+      "axis": "x",
+      "x": 20,
+      "z": 23.5,
       "id": "ES",
-      "axis": "x",
-      "x": 30,
-      "z": 23,
-      "width": 2.8,
+      "width": 2,
       "state": "open"
     },
     {
+      "axis": "x",
+      "x": 32,
+      "z": 13.5,
       "id": "FN",
-      "axis": "x",
-      "x": 50,
-      "z": 5,
-      "width": 2.8,
+      "width": 2.6,
       "state": "closed"
     },
     {
+      "axis": "x",
+      "x": 32,
+      "z": 23.5,
       "id": "FS",
-      "axis": "x",
-      "x": 50,
-      "z": 23,
-      "width": 2.8,
+      "width": 2.6,
       "state": "closed"
     },
     {
+      "axis": "x",
+      "x": 4.5,
+      "z": 26.5,
       "id": "GN",
-      "axis": "x",
-      "x": 10,
-      "z": 28,
-      "width": 2.8,
+      "width": 1.8,
       "state": "closed"
     },
     {
+      "axis": "x",
+      "x": 4.5,
+      "z": 33,
       "id": "GS",
+      "width": 1.8,
+      "state": "closed"
+    },
+    {
       "axis": "x",
       "x": 10,
-      "z": 46,
-      "width": 2.8,
-      "state": "closed"
-    },
-    {
+      "z": 26.5,
       "id": "HN",
-      "axis": "x",
-      "x": 30,
-      "z": 28,
-      "width": 2.8,
+      "width": 2,
       "state": "closed"
     },
     {
+      "axis": "x",
+      "x": 10,
+      "z": 33,
       "id": "HS",
-      "axis": "x",
-      "x": 30,
-      "z": 46,
-      "width": 2.8,
+      "width": 2,
       "state": "closed"
     },
     {
+      "axis": "x",
+      "x": 18.5,
+      "z": 26.5,
+      "id": "MN",
+      "width": 1.8,
+      "state": "closed"
+    },
+    {
+      "axis": "x",
+      "x": 18.5,
+      "z": 33,
+      "id": "MS",
+      "width": 1.8,
+      "state": "closed"
+    },
+    {
+      "axis": "x",
+      "x": 28,
+      "z": 26.5,
       "id": "IN",
-      "axis": "x",
-      "x": 50,
-      "z": 28,
-      "width": 2.8,
+      "width": 3.2,
       "state": "closed"
     },
     {
-      "id": "IS",
       "axis": "x",
-      "x": 50,
-      "z": 46,
-      "width": 2.8,
+      "x": 28,
+      "z": 33,
+      "id": "IS",
+      "width": 3.2,
       "state": "closed"
     }
   ],
@@ -742,939 +881,2677 @@
     {
       "room": "A",
       "axis": "x",
-      "x": 5,
-      "z": -18,
-      "width": 3
+      "x": 7,
+      "z": 10.5,
+      "width": 1.2,
+      "view": "internal"
     },
     {
-      "room": "A",
+      "room": "Q",
       "axis": "x",
-      "x": 5,
-      "z": 0,
-      "width": 3
-    },
-    {
-      "room": "A",
-      "axis": "z",
-      "x": 2,
-      "z": -9,
-      "width": 4
-    },
-    {
-      "room": "B",
-      "axis": "x",
-      "x": 25,
-      "z": -18,
-      "width": 3
-    },
-    {
-      "room": "B",
-      "axis": "x",
-      "x": 25,
-      "z": 0,
-      "width": 3
-    },
-    {
-      "room": "C",
-      "axis": "x",
-      "x": 45,
-      "z": -18,
-      "width": 3
-    },
-    {
-      "room": "C",
-      "axis": "x",
-      "x": 45,
-      "z": 0,
-      "width": 3
-    },
-    {
-      "room": "C",
-      "axis": "z",
-      "x": 58,
-      "z": -9,
-      "width": 4
+      "x": 34,
+      "z": 10.5,
+      "width": 1,
+      "view": "internal"
     },
     {
       "room": "D",
       "axis": "x",
-      "x": 5,
-      "z": 5,
-      "width": 3
+      "x": 5.8,
+      "z": 13.5,
+      "width": 1.4,
+      "view": "internal"
     },
     {
       "room": "D",
       "axis": "x",
-      "x": 5,
-      "z": 23,
-      "width": 3
+      "x": 5.8,
+      "z": 23.5,
+      "width": 1.4,
+      "view": "internal"
+    },
+    {
+      "room": "F",
+      "axis": "x",
+      "x": 29.8,
+      "z": 13.5,
+      "width": 1.4,
+      "view": "internal"
+    },
+    {
+      "room": "F",
+      "axis": "x",
+      "x": 29.8,
+      "z": 23.5,
+      "width": 1.4,
+      "view": "internal"
+    },
+    {
+      "room": "N",
+      "axis": "x",
+      "x": 9,
+      "z": 0,
+      "width": 6,
+      "view": "north"
+    },
+    {
+      "room": "N",
+      "axis": "x",
+      "x": 30,
+      "z": 0,
+      "width": 6,
+      "view": "north"
+    },
+    {
+      "room": "S",
+      "axis": "x",
+      "x": 8,
+      "z": 36,
+      "width": 6,
+      "view": "south"
+    },
+    {
+      "room": "S",
+      "axis": "x",
+      "x": 33,
+      "z": 36,
+      "width": 5,
+      "view": "south"
     },
     {
       "room": "D",
       "axis": "z",
       "x": 2,
-      "z": 14,
-      "width": 4
-    },
-    {
-      "room": "E",
-      "axis": "x",
-      "x": 25,
-      "z": 5,
-      "width": 3
-    },
-    {
-      "room": "E",
-      "axis": "x",
-      "x": 25,
-      "z": 23,
-      "width": 3
-    },
-    {
-      "room": "F",
-      "axis": "x",
-      "x": 45,
-      "z": 5,
-      "width": 3
-    },
-    {
-      "room": "F",
-      "axis": "x",
-      "x": 45,
-      "z": 23,
-      "width": 3
+      "z": 18.5,
+      "width": 2.2,
+      "view": "west"
     },
     {
       "room": "F",
       "axis": "z",
-      "x": 58,
-      "z": 14,
-      "width": 4
+      "x": 38,
+      "z": 18.5,
+      "width": 2.2,
+      "view": "east"
     },
     {
-      "room": "G",
-      "axis": "x",
-      "x": 5,
-      "z": 28,
-      "width": 3
+      "room": "Q",
+      "axis": "z",
+      "x": 38,
+      "z": 7.55,
+      "width": 2.1,
+      "view": "east"
     },
     {
-      "room": "G",
-      "axis": "x",
-      "x": 5,
-      "z": 46,
-      "width": 3
-    },
-    {
-      "room": "G",
+      "room": "W0",
       "axis": "z",
       "x": 2,
-      "z": 37,
-      "width": 4
-    },
-    {
-      "room": "H",
-      "axis": "x",
-      "x": 25,
-      "z": 28,
-      "width": 3
-    },
-    {
-      "room": "H",
-      "axis": "x",
-      "x": 25,
-      "z": 46,
-      "width": 3
-    },
-    {
-      "room": "I",
-      "axis": "x",
-      "x": 45,
-      "z": 28,
-      "width": 3
-    },
-    {
-      "room": "I",
-      "axis": "x",
-      "x": 45,
-      "z": 46,
-      "width": 3
+      "z": 7,
+      "width": 2,
+      "view": "west"
     },
     {
       "room": "I",
       "axis": "z",
-      "x": 58,
-      "z": 37,
-      "width": 4
+      "x": 38,
+      "z": 29.46,
+      "width": 1.65,
+      "view": "east"
     }
   ],
   "furniture": [
     {
       "room": "A",
-      "kind": "wash sink with wall phone",
+      "kind": "sink and wall phone",
       "rect": [
-        2.1,
-        -17,
-        3,
-        -13
+        4.8,
+        3.2,
+        5.65,
+        4.9
       ],
       "height": 0.9,
       "faces": "+x",
-      "solid": true,
-      "anchor": "wall"
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "A",
-      "kind": "folded privacy screens",
+      "kind": "glove trolley",
       "rect": [
-        17,
-        -17,
-        17.9,
-        -13
-      ],
-      "height": 1.9,
-      "faces": "-x",
-      "solid": true,
-      "anchor": "wall"
-    },
-    {
-      "room": "A",
-      "kind": "yellow waste bins",
-      "rect": [
-        2.1,
-        -5,
-        3,
-        -1
+        4.8,
+        4.96,
+        5.6,
+        5.96
       ],
       "height": 1,
       "faces": "+x",
-      "solid": true,
-      "anchor": "wall"
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "A",
-      "kind": "exam bench",
+      "kind": "exam couch",
       "rect": [
-        17,
-        -5,
-        17.9,
-        -1
+        4.8,
+        6.02,
+        5.8,
+        8.22
       ],
-      "height": 0.95,
-      "faces": "-x",
-      "solid": true,
-      "anchor": "wall"
-    },
-    {
-      "room": "A",
-      "kind": "gurney used as trolley",
-      "rect": [
-        5.05,
-        -9.35,
-        6.95,
-        -8.65
-      ],
-      "height": 0.87,
+      "height": 0.8,
       "faces": "+x",
-      "solid": true,
-      "anchor": "lamp A1"
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "A",
-      "kind": "instrument trolley",
+      "kind": "waste cabinet",
       "rect": [
-        12.5,
-        -9.5,
-        15.5,
-        -8.5
+        4.8,
+        8.28,
+        5.6,
+        9.28
       ],
       "height": 1,
-      "faces": "-x",
-      "solid": true,
-      "anchor": "lamp A2"
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
     },
     {
-      "room": "B",
-      "kind": "visitor chairs",
+      "room": "A",
+      "kind": "paper bin",
       "rect": [
-        22.1,
-        -17,
-        23,
-        -13
+        4.8,
+        9.34,
+        5.4,
+        9.99
+      ],
+      "height": 0.8,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "A",
+      "kind": "privacy screen rack",
+      "rect": [
+        11.85,
+        3.2,
+        12.6,
+        4.2
+      ],
+      "height": 1.8,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "A",
+      "kind": "instrument bench",
+      "rect": [
+        11.6,
+        4.26,
+        12.6,
+        6.26
       ],
       "height": 0.9,
-      "faces": "+x",
-      "solid": true,
-      "anchor": "wall"
-    },
-    {
-      "room": "B",
-      "kind": "switchboard and headset",
-      "rect": [
-        37,
-        -17,
-        37.9,
-        -13
-      ],
-      "height": 0.85,
       "faces": "-x",
-      "solid": true,
-      "anchor": "wall"
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "A",
+      "kind": "cot",
+      "rect": [
+        11.65,
+        6.32,
+        12.6,
+        8.42
+      ],
+      "height": 0.6,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "A",
+      "kind": "pillow shelf",
+      "rect": [
+        11.8,
+        8.48,
+        12.6,
+        9.38
+      ],
+      "height": 1.8,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "A",
+      "kind": "spare stool",
+      "rect": [
+        12,
+        9.44,
+        12.6,
+        10.04
+      ],
+      "height": 0.5,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "A",
+      "kind": "gurney",
+      "rect": [
+        5.9,
+        6.4,
+        7.8,
+        7.1
+      ],
+      "height": 0.88,
+      "faces": "+x",
+      "anchor": "lamp A-1",
+      "solid": true
+    },
+    {
+      "room": "A",
+      "kind": "folding screen",
+      "rect": [
+        10.5,
+        3.1,
+        11.65,
+        3.65
+      ],
+      "height": 1.8,
+      "faces": "+z",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "A",
+      "kind": "bag shelf",
+      "rect": [
+        10.5,
+        9.5,
+        11.7,
+        10.4
+      ],
+      "height": 1,
+      "faces": "-z",
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "B",
-      "kind": "paper ticket rack",
+      "kind": "visitor files",
       "rect": [
-        22.1,
-        -5,
-        23,
-        -1
+        15.6,
+        3.2,
+        16.45,
+        5.1
+      ],
+      "height": 1.7,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "B",
+      "kind": "printer",
+      "rect": [
+        15.6,
+        5.16,
+        16.5,
+        6.16
       ],
       "height": 1,
       "faces": "+x",
-      "solid": true,
-      "anchor": "wall"
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "B",
-      "kind": "admissions files",
+      "kind": "paper stand",
       "rect": [
-        37,
-        -5,
-        37.9,
-        -1
+        15.6,
+        6.22,
+        16.2,
+        6.97
       ],
-      "height": 0.95,
-      "faces": "-x",
-      "solid": true,
-      "anchor": "wall"
+      "height": 1,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "B",
-      "kind": "sign-in desk",
+      "kind": "records cabinet",
+      "rect": [
+        15.6,
+        7.03,
+        16.4,
+        8.33
+      ],
+      "height": 1.5,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "B",
+      "kind": "returns cart",
+      "rect": [
+        15.6,
+        8.39,
+        16.4,
+        9.49
+      ],
+      "height": 1,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "B",
+      "kind": "bin",
+      "rect": [
+        15.6,
+        9.55,
+        16.2,
+        10.2
+      ],
+      "height": 0.75,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "B",
+      "kind": "headset and switchboard",
+      "rect": [
+        23.9,
+        3.2,
+        24.9,
+        5.4
+      ],
+      "height": 0.89,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "B",
+      "kind": "fax machine",
+      "rect": [
+        24.1,
+        5.46,
+        24.9,
+        6.36
+      ],
+      "height": 1,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "B",
+      "kind": "staff sign-in",
       "rect": [
         24,
-        -9.6,
-        28,
-        -8.4
+        6.42,
+        24.9,
+        7.77
       ],
-      "height": 0.9,
-      "faces": "+x",
-      "solid": true,
-      "anchor": "lamp B1"
+      "height": 1,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "B",
-      "kind": "queue seats",
+      "kind": "notice case",
       "rect": [
-        32.5,
-        -9.5,
-        35.5,
-        -8.5
+        24.25,
+        7.83,
+        24.9,
+        8.73
+      ],
+      "height": 1.5,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "B",
+      "kind": "application forms",
+      "rect": [
+        24.1,
+        8.79,
+        24.9,
+        10.04
+      ],
+      "height": 1.2,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "B",
+      "kind": "admissions counter",
+      "rect": [
+        16.95,
+        6.6,
+        19.05,
+        7.6
       ],
       "height": 1,
-      "faces": "-x",
-      "solid": true,
-      "anchor": "lamp B2"
+      "faces": "-z",
+      "anchor": "lamp B-2",
+      "solid": true
+    },
+    {
+      "room": "B",
+      "kind": "returned trays",
+      "rect": [
+        21.6,
+        9.55,
+        23.6,
+        10.4
+      ],
+      "height": 1,
+      "faces": "-z",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "B",
+      "kind": "ticket dispenser",
+      "rect": [
+        21.8,
+        3.1,
+        23.3,
+        3.9
+      ],
+      "height": 1.2,
+      "faces": "+z",
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "C",
-      "kind": "lost umbrellas",
+      "kind": "umbrella stand",
       "rect": [
-        42.1,
-        -17,
-        43,
-        -13
+        28.1,
+        3.2,
+        28.7,
+        4
       ],
       "height": 0.9,
       "faces": "+x",
-      "solid": true,
-      "anchor": "wall"
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "C",
-      "kind": "steel lockers",
+      "kind": "radio rack",
       "rect": [
-        57,
-        -17,
-        57.9,
-        -13
+        28.1,
+        4.06,
+        28.75,
+        5.06
       ],
-      "height": 1.9,
-      "faces": "-x",
-      "solid": true,
-      "anchor": "wall"
+      "height": 1.7,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "C",
-      "kind": "key hooks",
+      "kind": "key cabinet",
       "rect": [
-        42.1,
-        -5,
-        43,
-        -1
+        28.1,
+        5.12,
+        28.7,
+        6.22
+      ],
+      "height": 1.5,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "C",
+      "kind": "battery shelf",
+      "rect": [
+        28.1,
+        6.28,
+        28.8,
+        7.28
+      ],
+      "height": 0.95,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "C",
+      "kind": "camera console",
+      "rect": [
+        28.1,
+        7.34,
+        28.95,
+        9.14
       ],
       "height": 1,
       "faces": "+x",
-      "solid": true,
-      "anchor": "wall"
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "C",
+      "kind": "stool",
+      "rect": [
+        28.1,
+        9.2,
+        28.75,
+        9.9
+      ],
+      "height": 0.55,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "C",
+      "kind": "steel locker",
+      "rect": [
+        32.1,
+        3.2,
+        32.9,
+        4.45
+      ],
+      "height": 2,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "C",
+      "kind": "spare boots",
+      "rect": [
+        32.3,
+        4.51,
+        32.9,
+        5.31
+      ],
+      "height": 0.5,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "C",
+      "kind": "file drawers",
+      "rect": [
+        32.2,
+        5.37,
+        32.9,
+        6.37
+      ],
+      "height": 1.3,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "C",
       "kind": "security desk",
       "rect": [
-        57,
-        -5,
-        57.9,
-        -1
+        32.1,
+        6.43,
+        32.9,
+        7.83
       ],
       "height": 0.95,
       "faces": "-x",
-      "solid": true,
-      "anchor": "wall"
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "C",
-      "kind": "camera monitor table",
+      "kind": "gun drawer",
       "rect": [
-        44,
-        -9.6,
-        48,
-        -8.4
-      ],
-      "height": 0.9,
-      "faces": "+x",
-      "solid": true,
-      "anchor": "lamp C1"
-    },
-    {
-      "room": "C",
-      "kind": "radio chargers",
-      "rect": [
-        52.5,
-        -9.5,
-        55.5,
-        -8.5
-      ],
-      "height": 1,
-      "faces": "-x",
-      "solid": true,
-      "anchor": "lamp C2"
-    },
-    {
-      "room": "D",
-      "kind": "west bedside drawers",
-      "rect": [
-        2.1,
-        6,
-        3,
-        10
-      ],
-      "height": 0.9,
-      "faces": "+x",
-      "solid": true,
-      "anchor": "wall"
-    },
-    {
-      "room": "D",
-      "kind": "wall oxygen outlets",
-      "rect": [
-        17,
-        6,
-        17.9,
-        10
-      ],
-      "height": 1.9,
-      "faces": "-x",
-      "solid": true,
-      "anchor": "wall"
-    },
-    {
-      "room": "D",
-      "kind": "reading chairs",
-      "rect": [
-        2.1,
-        18,
-        3,
-        22
-      ],
-      "height": 1,
-      "faces": "+x",
-      "solid": true,
-      "anchor": "wall"
-    },
-    {
-      "room": "D",
-      "kind": "washbasin",
-      "rect": [
-        17,
-        18,
-        17.9,
-        22
+        32.2,
+        7.89,
+        32.9,
+        9.04
       ],
       "height": 0.95,
       "faces": "-x",
-      "solid": true,
-      "anchor": "wall"
+      "anchor": "wall",
+      "solid": true
     },
     {
-      "room": "D",
-      "kind": "cot",
+      "room": "C",
+      "kind": "bag rack",
       "rect": [
-        5.6,
-        13,
-        6.4,
-        15
+        32.3,
+        9.1,
+        32.9,
+        9.95
+      ],
+      "height": 0.8,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "Q",
+      "kind": "ticket display",
+      "rect": [
+        33.1,
+        3.2,
+        33.65,
+        4.2
+      ],
+      "height": 1.5,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "Q",
+      "kind": "bench",
+      "rect": [
+        33.1,
+        4.26,
+        33.75,
+        6.06
+      ],
+      "height": 0.85,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "Q",
+      "kind": "armchair",
+      "rect": [
+        33.1,
+        6.12,
+        33.85,
+        6.92
+      ],
+      "height": 1,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "Q",
+      "kind": "wheelchair space with chair",
+      "rect": [
+        33.1,
+        6.98,
+        34,
+        8.23
+      ],
+      "height": 1,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "Q",
+      "kind": "book rack",
+      "rect": [
+        33.1,
+        8.29,
+        33.6,
+        9.14
+      ],
+      "height": 1.1,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "Q",
+      "kind": "bag bench",
+      "rect": [
+        33.1,
+        9.2,
+        33.75,
+        10.2
       ],
       "height": 0.5,
       "faces": "+x",
-      "solid": true,
-      "anchor": "lamp D1"
+      "anchor": "wall",
+      "solid": true
     },
     {
-      "room": "D",
-      "kind": "visitor cot",
+      "room": "Q",
+      "kind": "water cooler",
       "rect": [
-        13.6,
-        13,
-        14.4,
-        15
+        37.2,
+        3.2,
+        37.9,
+        4
       ],
-      "height": 0.5,
+      "height": 1.3,
       "faces": "-x",
-      "solid": true,
-      "anchor": "lamp D2"
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "Q",
+      "kind": "paper cups",
+      "rect": [
+        37.4,
+        4.06,
+        37.9,
+        4.61
+      ],
+      "height": 0.8,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "Q",
+      "kind": "raincoat rail",
+      "rect": [
+        37.3,
+        4.67,
+        37.9,
+        5.77
+      ],
+      "height": 1.7,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "Q",
+      "kind": "linked seats",
+      "rect": [
+        37.2,
+        5.83,
+        37.9,
+        8.23
+      ],
+      "height": 0.9,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "Q",
+      "kind": "fan",
+      "rect": [
+        37.35,
+        8.29,
+        37.9,
+        9.09
+      ],
+      "height": 1,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "Q",
+      "kind": "walker frame",
+      "rect": [
+        37.25,
+        9.15,
+        37.9,
+        10
+      ],
+      "height": 0.9,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "E",
-      "kind": "paper charts",
+      "kind": "chart rack",
       "rect": [
-        22.1,
-        6,
-        23,
-        10
+        17.1,
+        13.7,
+        17.9,
+        15.3
       ],
-      "height": 0.9,
+      "height": 1.2,
       "faces": "+x",
-      "solid": true,
-      "anchor": "wall"
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "E",
+      "kind": "call button",
+      "rect": [
+        17.1,
+        15.36,
+        17.7,
+        16.06
+      ],
+      "height": 1.1,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "E",
+      "kind": "shift counter",
+      "rect": [
+        17.1,
+        16.12,
+        18.05,
+        18.32
+      ],
+      "height": 0.91,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "E",
+      "kind": "writing chair",
+      "rect": [
+        17.1,
+        18.38,
+        17.8,
+        19.13
+      ],
+      "height": 0.95,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "E",
+      "kind": "mail slots",
+      "rect": [
+        17.1,
+        19.19,
+        17.8,
+        20.19
+      ],
+      "height": 1.5,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "E",
+      "kind": "laundry trolley",
+      "rect": [
+        17.1,
+        20.25,
+        17.9,
+        21.7
+      ],
+      "height": 1,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "E",
+      "kind": "waste bin",
+      "rect": [
+        17.1,
+        21.76,
+        17.8,
+        22.46
+      ],
+      "height": 0.8,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "E",
       "kind": "call board",
       "rect": [
-        37,
-        6,
-        37.9,
-        10
+        22.2,
+        13.7,
+        22.9,
+        15.15
       ],
-      "height": 1.9,
+      "height": 1.55,
       "faces": "-x",
-      "solid": true,
-      "anchor": "wall"
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "E",
-      "kind": "linen trolley",
+      "kind": "ward phone",
       "rect": [
-        22.1,
-        18,
-        23,
-        22
+        22.15,
+        15.21,
+        22.9,
+        16.21
       ],
       "height": 1,
-      "faces": "+x",
-      "solid": true,
-      "anchor": "wall"
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "E",
+      "kind": "forms drawers",
+      "rect": [
+        22.1,
+        16.27,
+        22.9,
+        17.57
+      ],
+      "height": 1,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "E",
+      "kind": "sink",
+      "rect": [
+        22.15,
+        17.63,
+        22.9,
+        19.08
+      ],
+      "height": 0.9,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "E",
       "kind": "medicine cupboard",
       "rect": [
-        37,
-        18,
-        37.9,
-        22
-      ],
-      "height": 1.8,
-      "faces": "-x",
-      "solid": true,
-      "anchor": "wall"
-    },
-    {
-      "room": "E",
-      "kind": "staff counter",
-      "rect": [
-        24,
-        13.4,
-        28,
-        14.6
-      ],
-      "height": 0.9,
-      "faces": "+x",
-      "solid": true,
-      "anchor": "lamp E1"
-    },
-    {
-      "room": "E",
-      "kind": "chart trolley",
-      "rect": [
-        32.5,
-        13.5,
-        35.5,
-        14.5
-      ],
-      "height": 1,
-      "faces": "-x",
-      "solid": true,
-      "anchor": "lamp E2"
-    },
-    {
-      "room": "F",
-      "kind": "coat hooks",
-      "rect": [
-        42.1,
-        6,
-        43,
-        10
-      ],
-      "height": 0.9,
-      "faces": "+x",
-      "solid": true,
-      "anchor": "wall"
-    },
-    {
-      "room": "F",
-      "kind": "washbasin",
-      "rect": [
-        57,
-        6,
-        57.9,
-        10
+        22.1,
+        19.14,
+        22.9,
+        20.79
       ],
       "height": 1.9,
       "faces": "-x",
-      "solid": true,
-      "anchor": "wall"
+      "anchor": "wall",
+      "solid": true
     },
     {
-      "room": "F",
-      "kind": "visitor bench with tray",
+      "room": "E",
+      "kind": "empty packets",
       "rect": [
-        42.1,
-        18,
-        43,
-        22
+        22.3,
+        20.85,
+        22.9,
+        21.75
+      ],
+      "height": 0.9,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "E",
+      "kind": "spare towels",
+      "rect": [
+        22.25,
+        21.81,
+        22.9,
+        22.81
       ],
       "height": 1,
-      "faces": "+x",
-      "solid": true,
-      "anchor": "wall"
-    },
-    {
-      "room": "F",
-      "kind": "folded blankets",
-      "rect": [
-        57,
-        18,
-        57.9,
-        22
-      ],
-      "height": 0.95,
       "faces": "-x",
-      "solid": true,
-      "anchor": "wall"
-    },
-    {
-      "room": "F",
-      "kind": "cot",
-      "rect": [
-        45.6,
-        13,
-        46.4,
-        15
-      ],
-      "height": 0.5,
-      "faces": "+x",
-      "solid": true,
-      "anchor": "lamp F1"
-    },
-    {
-      "room": "F",
-      "kind": "visitor cot",
-      "rect": [
-        53.6,
-        13,
-        54.4,
-        15
-      ],
-      "height": 0.5,
-      "faces": "-x",
-      "solid": true,
-      "anchor": "lamp F2"
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "G",
-      "kind": "deep laundry sink",
+      "kind": "deep sink",
       "rect": [
         2.1,
-        29,
-        3,
-        33
+        26.7,
+        2.9,
+        27.95
       ],
       "height": 0.9,
       "faces": "+x",
-      "solid": true,
-      "anchor": "wall"
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "G",
+      "kind": "sorting basket",
+      "rect": [
+        2.1,
+        28.01,
+        2.75,
+        28.81
+      ],
+      "height": 0.9,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "G",
+      "kind": "blue hamper",
+      "rect": [
+        2.1,
+        28.87,
+        2.8,
+        29.67
+      ],
+      "height": 1,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "G",
+      "kind": "red hamper",
+      "rect": [
+        2.1,
+        29.73,
+        2.8,
+        30.53
+      ],
+      "height": 1,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "G",
+      "kind": "cleaning cart",
+      "rect": [
+        2.1,
+        30.59,
+        2.9,
+        31.79
+      ],
+      "height": 1.2,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "G",
+      "kind": "wash bin",
+      "rect": [
+        2.1,
+        31.85,
+        2.75,
+        32.55
+      ],
+      "height": 0.8,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "G",
       "kind": "linen cupboard",
       "rect": [
-        17,
-        29,
-        17.9,
-        33
+        6.05,
+        26.7,
+        6.9,
+        27.95
       ],
-      "height": 1.9,
+      "height": 2,
       "faces": "-x",
-      "solid": true,
-      "anchor": "wall"
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "G",
-      "kind": "rolling hampers",
+      "kind": "ironing board",
       "rect": [
-        2.1,
-        41,
-        3,
-        45
-      ],
-      "height": 1,
-      "faces": "+x",
-      "solid": true,
-      "anchor": "wall"
-    },
-    {
-      "room": "G",
-      "kind": "clean sheet stacks",
-      "rect": [
-        17,
-        41,
-        17.9,
-        45
-      ],
-      "height": 0.95,
-      "faces": "-x",
-      "solid": true,
-      "anchor": "wall"
-    },
-    {
-      "room": "G",
-      "kind": "sheet folding bench",
-      "rect": [
-        4,
-        36.4,
-        8,
-        37.6
+        6.25,
+        28.01,
+        6.9,
+        29.36
       ],
       "height": 0.9,
-      "faces": "+x",
-      "solid": true,
-      "anchor": "lamp G1"
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "G",
-      "kind": "clean linen cart",
+      "kind": "towel rack",
       "rect": [
-        12.5,
-        36.5,
-        15.5,
-        37.5
+        6.25,
+        29.42,
+        6.9,
+        30.22
+      ],
+      "height": 1.5,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "G",
+      "kind": "folding bench",
+      "rect": [
+        6.1,
+        30.28,
+        6.9,
+        31.58
+      ],
+      "height": 0.9,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "G",
+      "kind": "pillow bin",
+      "rect": [
+        6.3,
+        31.64,
+        6.9,
+        32.29
       ],
       "height": 1,
       "faces": "-x",
-      "solid": true,
-      "anchor": "lamp G2"
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "G",
+      "kind": "stool",
+      "rect": [
+        6.4,
+        32.35,
+        6.9,
+        32.9
+      ],
+      "height": 0.5,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "H",
       "kind": "tea sink",
       "rect": [
-        22.1,
-        29,
-        23,
-        33
+        7.1,
+        26.7,
+        7.9,
+        27.8
       ],
       "height": 0.9,
       "faces": "+x",
-      "solid": true,
-      "anchor": "wall"
-    },
-    {
-      "room": "H",
-      "kind": "staff coat pegs",
-      "rect": [
-        37,
-        29,
-        37.9,
-        33
-      ],
-      "height": 1.9,
-      "faces": "-x",
-      "solid": true,
-      "anchor": "wall"
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "H",
       "kind": "fridge",
       "rect": [
-        22.1,
-        41,
-        23,
-        45
+        7.1,
+        27.86,
+        7.9,
+        28.76
+      ],
+      "height": 1.9,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "H",
+      "kind": "rice cooker stand",
+      "rect": [
+        7.1,
+        28.82,
+        7.8,
+        29.62
       ],
       "height": 1,
       "faces": "+x",
-      "solid": true,
-      "anchor": "wall"
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "H",
+      "kind": "kettle",
+      "rect": [
+        7.1,
+        29.68,
+        7.7,
+        30.33
+      ],
+      "height": 0.9,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "H",
+      "kind": "coat hooks and shelf",
+      "rect": [
+        7.1,
+        30.39,
+        7.65,
+        31.64
+      ],
+      "height": 1.6,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "H",
+      "kind": "boot bench",
+      "rect": [
+        7.1,
+        31.7,
+        7.7,
+        32.7
+      ],
+      "height": 0.6,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "H",
+      "kind": "sleeping bench",
+      "rect": [
+        12.05,
+        26.7,
+        12.9,
+        28.7
+      ],
+      "height": 0.65,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "H",
+      "kind": "alarm clock table",
+      "rect": [
+        12.35,
+        28.76,
+        12.9,
+        29.41
+      ],
+      "height": 0.8,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "H",
       "kind": "staff lockers",
       "rect": [
-        37,
-        41,
-        37.9,
-        45
+        12.1,
+        29.47,
+        12.9,
+        30.97
       ],
-      "height": 0.95,
+      "height": 1.95,
       "faces": "-x",
-      "solid": true,
-      "anchor": "wall"
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "H",
-      "kind": "breakfast table",
+      "kind": "folding chair",
       "rect": [
-        24,
-        36.4,
-        28,
-        37.6
+        12.3,
+        31.03,
+        12.9,
+        31.68
+      ],
+      "height": 0.9,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "H",
+      "kind": "meal table",
+      "rect": [
+        12.05,
+        31.74,
+        12.9,
+        32.74
+      ],
+      "height": 0.9,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "H",
+      "kind": "staff pigeonholes",
+      "rect": [
+        11.15,
+        26.6,
+        11.95,
+        27.25
+      ],
+      "height": 1.4,
+      "faces": "+z",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "M",
+      "kind": "hand basin",
+      "rect": [
+        16.1,
+        26.7,
+        16.75,
+        27.7
       ],
       "height": 0.9,
       "faces": "+x",
-      "solid": true,
-      "anchor": "lamp H1"
+      "anchor": "wall",
+      "solid": true
     },
     {
-      "room": "H",
-      "kind": "bench",
+      "room": "M",
+      "kind": "sterile packs",
       "rect": [
-        32.5,
-        36.5,
-        35.5,
-        37.5
+        16.1,
+        27.76,
+        16.65,
+        28.51
+      ],
+      "height": 1.4,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "M",
+      "kind": "exam table",
+      "rect": [
+        16.1,
+        28.57,
+        17,
+        30.57
+      ],
+      "height": 0.8,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "M",
+      "kind": "step",
+      "rect": [
+        16.1,
+        30.63,
+        16.65,
+        31.23
+      ],
+      "height": 0.3,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "M",
+      "kind": "foot bin",
+      "rect": [
+        16.1,
+        31.29,
+        16.6,
+        31.84
+      ],
+      "height": 0.6,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "M",
+      "kind": "stool",
+      "rect": [
+        16.1,
+        31.9,
+        16.7,
+        32.6
+      ],
+      "height": 0.55,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "M",
+      "kind": "dressing cabinet",
+      "rect": [
+        20.2,
+        26.7,
+        20.9,
+        27.7
+      ],
+      "height": 1.7,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "M",
+      "kind": "glove boxes",
+      "rect": [
+        20.35,
+        27.76,
+        20.9,
+        28.46
       ],
       "height": 1,
       "faces": "-x",
-      "solid": true,
-      "anchor": "lamp H2"
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "M",
+      "kind": "cart",
+      "rect": [
+        20.2,
+        28.52,
+        20.9,
+        29.62
+      ],
+      "height": 1,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "M",
+      "kind": "folded curtain",
+      "rect": [
+        20.3,
+        29.68,
+        20.9,
+        30.43
+      ],
+      "height": 1.8,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "M",
+      "kind": "splint shelf",
+      "rect": [
+        20.2,
+        30.49,
+        20.9,
+        31.59
+      ],
+      "height": 1.5,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "M",
+      "kind": "wheelchair",
+      "rect": [
+        20.1,
+        31.65,
+        20.9,
+        32.65
+      ],
+      "height": 1,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "I",
-      "kind": "transport blankets",
+      "kind": "blanket shelf",
       "rect": [
-        42.1,
-        29,
-        43,
-        33
+        24.1,
+        26.7,
+        24.95,
+        28.3
       ],
       "height": 0.9,
       "faces": "+x",
-      "solid": true,
-      "anchor": "wall"
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "I",
-      "kind": "folding ramps",
+      "kind": "transfer boards",
       "rect": [
-        57,
-        29,
-        57.9,
-        33
+        24.1,
+        28.36,
+        24.75,
+        29.36
       ],
-      "height": 1.9,
-      "faces": "-x",
-      "solid": true,
-      "anchor": "wall"
+      "height": 1.6,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "I",
+      "kind": "battery charger",
+      "rect": [
+        24.1,
+        29.42,
+        24.9,
+        30.42
+      ],
+      "height": 1.2,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "I",
       "kind": "wheelchair rack",
       "rect": [
-        42.1,
-        41,
-        43,
-        45
+        24.1,
+        30.48,
+        25.05,
+        31.98
       ],
-      "height": 1,
+      "height": 1.1,
       "faces": "+x",
-      "solid": true,
-      "anchor": "wall"
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "I",
-      "kind": "battery chargers",
+      "kind": "bin",
       "rect": [
-        57,
-        41,
-        57.9,
-        45
+        24.1,
+        32.04,
+        24.7,
+        32.69
       ],
-      "height": 0.95,
+      "height": 0.9,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "I",
+      "kind": "spare tyres",
+      "rect": [
+        37.05,
+        26.7,
+        37.9,
+        28.05
+      ],
+      "height": 1.2,
       "faces": "-x",
-      "solid": true,
-      "anchor": "wall"
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "I",
+      "kind": "jack trolley",
+      "rect": [
+        37.15,
+        28.11,
+        37.9,
+        29.11
+      ],
+      "height": 0.65,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "I",
+      "kind": "wheel chocks",
+      "rect": [
+        37.25,
+        29.17,
+        37.9,
+        30.07
+      ],
+      "height": 0.5,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "I",
+      "kind": "hose reel",
+      "rect": [
+        37.25,
+        30.13,
+        37.9,
+        31.08
+      ],
+      "height": 1.05,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "I",
+      "kind": "ramp rack",
+      "rect": [
+        37.1,
+        31.14,
+        37.9,
+        32.54
+      ],
+      "height": 1.4,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "I",
+      "kind": "parked ambulance facing south",
+      "rect": [
+        31,
+        27.1,
+        33.4,
+        32.4
+      ],
+      "height": 2.6,
+      "faces": "+z",
+      "anchor": "lamp I-3",
+      "solid": true
     },
     {
       "room": "I",
       "kind": "gurney",
       "rect": [
-        45.05,
-        36.65,
-        46.95,
-        37.35
+        34.6,
+        26.6,
+        36.5,
+        27.3
       ],
-      "height": 0.87,
-      "faces": "+x",
-      "solid": true,
-      "anchor": "lamp I1"
+      "height": 0.88,
+      "faces": "+z",
+      "anchor": "wall",
+      "solid": true
     },
     {
       "room": "I",
-      "kind": "spare wheelchairs",
+      "kind": "spare stretcher",
       "rect": [
-        52.5,
-        36.5,
-        55.5,
-        37.5
+        34.5,
+        32.1,
+        36.6,
+        32.9
+      ],
+      "height": 0.85,
+      "faces": "-z",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "bed 1",
+      "rect": [
+        2.1,
+        14.67,
+        4.45,
+        15.83
+      ],
+      "height": 0.74,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "locker 1",
+      "rect": [
+        2.1,
+        13.8,
+        2.95,
+        14.58
+      ],
+      "height": 0.95,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "chair 1",
+      "rect": [
+        2.1,
+        15.93,
+        2.9,
+        16.69
+      ],
+      "height": 0.9,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "curtain 1",
+      "rect": [
+        3.2,
+        13.8,
+        4.2,
+        14.09
+      ],
+      "height": 1.95,
+      "faces": "+x",
+      "anchor": "lamp D-4",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "bed 4",
+      "rect": [
+        11.55,
+        14.67,
+        13.9,
+        15.83
+      ],
+      "height": 0.74,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "locker 4",
+      "rect": [
+        13.05,
+        13.8,
+        13.9,
+        14.58
+      ],
+      "height": 0.95,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "chair 4",
+      "rect": [
+        13.1,
+        15.93,
+        13.9,
+        16.69
+      ],
+      "height": 0.9,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "curtain 4",
+      "rect": [
+        11.8,
+        13.8,
+        12.8,
+        14.09
+      ],
+      "height": 1.95,
+      "faces": "-x",
+      "anchor": "lamp D-5",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "bed 2",
+      "rect": [
+        2.1,
+        17.92,
+        4.45,
+        19.08
+      ],
+      "height": 0.74,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "locker 2",
+      "rect": [
+        2.1,
+        17.05,
+        2.95,
+        17.83
+      ],
+      "height": 0.95,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "chair 2",
+      "rect": [
+        2.1,
+        19.18,
+        2.9,
+        19.94
+      ],
+      "height": 0.9,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "curtain 2",
+      "rect": [
+        3.2,
+        17.05,
+        4.2,
+        17.34
+      ],
+      "height": 1.95,
+      "faces": "+x",
+      "anchor": "lamp D-6",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "bed 5",
+      "rect": [
+        11.55,
+        17.92,
+        13.9,
+        19.08
+      ],
+      "height": 0.74,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "locker 5",
+      "rect": [
+        13.05,
+        17.05,
+        13.9,
+        17.83
+      ],
+      "height": 0.95,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "chair 5",
+      "rect": [
+        13.1,
+        19.18,
+        13.9,
+        19.94
+      ],
+      "height": 0.9,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "curtain 5",
+      "rect": [
+        11.8,
+        17.05,
+        12.8,
+        17.34
+      ],
+      "height": 1.95,
+      "faces": "-x",
+      "anchor": "lamp D-7",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "bed 3",
+      "rect": [
+        2.1,
+        21.17,
+        4.45,
+        22.33
+      ],
+      "height": 0.74,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "locker 3",
+      "rect": [
+        2.1,
+        20.3,
+        2.95,
+        21.08
+      ],
+      "height": 0.95,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "chair 3",
+      "rect": [
+        2.1,
+        22.43,
+        2.9,
+        23.19
+      ],
+      "height": 0.9,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "curtain 3",
+      "rect": [
+        3.2,
+        20.3,
+        4.2,
+        20.59
+      ],
+      "height": 1.95,
+      "faces": "+x",
+      "anchor": "lamp D-8",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "bed 6",
+      "rect": [
+        11.55,
+        21.17,
+        13.9,
+        22.33
+      ],
+      "height": 0.74,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "locker 6",
+      "rect": [
+        13.05,
+        20.3,
+        13.9,
+        21.08
+      ],
+      "height": 0.95,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "chair 6",
+      "rect": [
+        13.1,
+        22.43,
+        13.9,
+        23.19
+      ],
+      "height": 0.9,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "curtain 6",
+      "rect": [
+        11.8,
+        20.3,
+        12.8,
+        20.59
+      ],
+      "height": 1.95,
+      "faces": "-x",
+      "anchor": "lamp D-9",
+      "solid": true
+    },
+    {
+      "room": "D",
+      "kind": "sink and tray ledge",
+      "rect": [
+        10.2,
+        13.6,
+        11.4,
+        14.4
+      ],
+      "height": 0.95,
+      "faces": "+z",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "bed 1",
+      "rect": [
+        26.1,
+        14.67,
+        28.45,
+        15.83
+      ],
+      "height": 0.74,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "locker 1",
+      "rect": [
+        26.1,
+        13.8,
+        26.95,
+        14.58
+      ],
+      "height": 0.95,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "chair 1",
+      "rect": [
+        26.1,
+        15.93,
+        26.9,
+        16.69
+      ],
+      "height": 0.9,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "curtain 1",
+      "rect": [
+        27.2,
+        13.8,
+        28.2,
+        14.09
+      ],
+      "height": 1.95,
+      "faces": "+x",
+      "anchor": "lamp F-11",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "bed 4",
+      "rect": [
+        35.55,
+        14.67,
+        37.9,
+        15.83
+      ],
+      "height": 0.74,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "locker 4",
+      "rect": [
+        37.05,
+        13.8,
+        37.9,
+        14.58
+      ],
+      "height": 0.95,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "chair 4",
+      "rect": [
+        37.1,
+        15.93,
+        37.9,
+        16.69
+      ],
+      "height": 0.9,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "curtain 4",
+      "rect": [
+        35.8,
+        13.8,
+        36.8,
+        14.09
+      ],
+      "height": 1.95,
+      "faces": "-x",
+      "anchor": "lamp F-12",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "bed 2",
+      "rect": [
+        26.1,
+        17.92,
+        28.45,
+        19.08
+      ],
+      "height": 0.74,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "locker 2",
+      "rect": [
+        26.1,
+        17.05,
+        26.95,
+        17.83
+      ],
+      "height": 0.95,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "chair 2",
+      "rect": [
+        26.1,
+        19.18,
+        26.9,
+        19.94
+      ],
+      "height": 0.9,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "curtain 2",
+      "rect": [
+        27.2,
+        17.05,
+        28.2,
+        17.34
+      ],
+      "height": 1.95,
+      "faces": "+x",
+      "anchor": "lamp F-13",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "bed 5",
+      "rect": [
+        35.55,
+        17.92,
+        37.9,
+        19.08
+      ],
+      "height": 0.74,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "locker 5",
+      "rect": [
+        37.05,
+        17.05,
+        37.9,
+        17.83
+      ],
+      "height": 0.95,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "chair 5",
+      "rect": [
+        37.1,
+        19.18,
+        37.9,
+        19.94
+      ],
+      "height": 0.9,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "curtain 5",
+      "rect": [
+        35.8,
+        17.05,
+        36.8,
+        17.34
+      ],
+      "height": 1.95,
+      "faces": "-x",
+      "anchor": "lamp F-14",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "bed 3",
+      "rect": [
+        26.1,
+        21.17,
+        28.45,
+        22.33
+      ],
+      "height": 0.74,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "locker 3",
+      "rect": [
+        26.1,
+        20.3,
+        26.95,
+        21.08
+      ],
+      "height": 0.95,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "chair 3",
+      "rect": [
+        26.1,
+        22.43,
+        26.9,
+        23.19
+      ],
+      "height": 0.9,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "curtain 3",
+      "rect": [
+        27.2,
+        20.3,
+        28.2,
+        20.59
+      ],
+      "height": 1.95,
+      "faces": "+x",
+      "anchor": "lamp F-15",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "bed 6",
+      "rect": [
+        35.55,
+        21.17,
+        37.9,
+        22.33
+      ],
+      "height": 0.74,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "locker 6",
+      "rect": [
+        37.05,
+        20.3,
+        37.9,
+        21.08
+      ],
+      "height": 0.95,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "chair 6",
+      "rect": [
+        37.1,
+        22.43,
+        37.9,
+        23.19
+      ],
+      "height": 0.9,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "curtain 6",
+      "rect": [
+        35.8,
+        20.3,
+        36.8,
+        20.59
+      ],
+      "height": 1.95,
+      "faces": "-x",
+      "anchor": "lamp F-16",
+      "solid": true
+    },
+    {
+      "room": "F",
+      "kind": "sink and tray ledge",
+      "rect": [
+        34.2,
+        13.6,
+        35.4,
+        14.4
+      ],
+      "height": 0.95,
+      "faces": "+z",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "N",
+      "kind": "broken lift doors and stalled luggage cart",
+      "rect": [
+        3,
+        0.1,
+        5.9,
+        0.8
+      ],
+      "height": 2.25,
+      "faces": "+z",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "N",
+      "kind": "visitor chairs",
+      "rect": [
+        23,
+        0.1,
+        26,
+        0.75
+      ],
+      "height": 0.85,
+      "faces": "+z",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "J",
+      "kind": "notice board",
+      "rect": [
+        10.65,
+        10.6,
+        12.45,
+        10.8
+      ],
+      "height": 1.95,
+      "faces": "+z",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "J",
+      "kind": "drinks machine",
+      "rect": [
+        22.2,
+        10.6,
+        23.4,
+        11.4
+      ],
+      "height": 1.85,
+      "faces": "+z",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "K",
+      "kind": "linen trolley",
+      "rect": [
+        10,
+        23.6,
+        11.9,
+        24.35
       ],
       "height": 1,
+      "faces": "+z",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "K",
+      "kind": "oxygen stand",
+      "rect": [
+        27,
+        23.6,
+        27.6,
+        24.2
+      ],
+      "height": 1.6,
+      "faces": "+z",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "S",
+      "kind": "spare gear locker",
+      "rect": [
+        36.2,
+        35.1,
+        37.8,
+        35.9
+      ],
+      "height": 2,
+      "faces": "-z",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "S",
+      "kind": "bench",
+      "rect": [
+        11.5,
+        35.2,
+        14.5,
+        35.9
+      ],
+      "height": 0.9,
+      "faces": "-z",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "S",
+      "kind": "ambulance route board",
+      "rect": [
+        21,
+        35.7,
+        24,
+        35.9
+      ],
+      "height": 1.9,
+      "faces": "-z",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "W1",
+      "kind": "dispatch notice",
+      "rect": [
+        12.8,
+        6,
+        13,
+        8
+      ],
+      "height": 1.6,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "E1",
+      "kind": "coat rail",
+      "rect": [
+        27.35,
+        5,
+        27.9,
+        7
+      ],
+      "height": 1.6,
       "faces": "-x",
-      "solid": true,
-      "anchor": "lamp I2"
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "W2",
+      "kind": "folded chair stack",
+      "rect": [
+        14.1,
+        17,
+        14.65,
+        19
+      ],
+      "height": 1.3,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "E2",
+      "kind": "wall phone",
+      "rect": [
+        25.6,
+        17,
+        25.9,
+        18
+      ],
+      "height": 1.3,
+      "faces": "-x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "W3",
+      "kind": "linen return slot",
+      "rect": [
+        13.1,
+        28,
+        13.4,
+        29
+      ],
+      "height": 1,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
+    },
+    {
+      "room": "E3",
+      "kind": "folded stretcher",
+      "rect": [
+        21.1,
+        29,
+        21.5,
+        31
+      ],
+      "height": 1.6,
+      "faces": "+x",
+      "anchor": "wall",
+      "solid": true
     }
   ],
   "hidingPlaces": [
     {
-      "room": "C",
-      "kind": "steel lockers",
-      "x": 57.45,
-      "z": -15,
+      "room": "A",
+      "kind": "behind folding screen",
+      "x": 11,
+      "z": 3.35,
       "stand": [
-        56,
-        -15
+        10.7,
+        4.6
+      ],
+      "faces": "+z",
+      "capacity": 1
+    },
+    {
+      "room": "C",
+      "kind": "steel locker",
+      "x": 32.5,
+      "z": 3.9,
+      "stand": [
+        31,
+        4.2
+      ],
+      "faces": "-x",
+      "capacity": 1
+    },
+    {
+      "room": "D",
+      "kind": "under bed 2",
+      "x": 3.3,
+      "z": 18.5,
+      "stand": [
+        5.5,
+        18.5
+      ],
+      "faces": "+x",
+      "capacity": 1
+    },
+    {
+      "room": "F",
+      "kind": "behind curtain 5",
+      "x": 36.3,
+      "z": 17.2,
+      "stand": [
+        34.5,
+        17.2
       ],
       "faces": "-x",
       "capacity": 1
@@ -1682,11 +3559,11 @@
     {
       "room": "G",
       "kind": "linen cupboard",
-      "x": 17.45,
-      "z": 31,
+      "x": 6.5,
+      "z": 27.35,
       "stand": [
-        16,
-        31
+        5,
+        27.7
       ],
       "faces": "-x",
       "capacity": 1
@@ -1694,11 +3571,35 @@
     {
       "room": "H",
       "kind": "staff lockers",
-      "x": 37.45,
-      "z": 43,
+      "x": 12.5,
+      "z": 30.2,
       "stand": [
-        36,
-        43
+        11,
+        30.2
+      ],
+      "faces": "-x",
+      "capacity": 1
+    },
+    {
+      "room": "S",
+      "kind": "spare gear locker",
+      "x": 37,
+      "z": 35.5,
+      "stand": [
+        37,
+        34.1
+      ],
+      "faces": "-z",
+      "capacity": 1
+    },
+    {
+      "room": "M",
+      "kind": "behind folded curtain",
+      "x": 20.6,
+      "z": 30.1,
+      "stand": [
+        19,
+        30.1
       ],
       "faces": "-x",
       "capacity": 1
@@ -1708,92 +3609,92 @@
     {
       "id": "ines",
       "room": "E",
-      "x": 30,
-      "z": 14,
+      "x": 20,
+      "z": 18.5,
       "faces": "-z"
     },
     {
       "id": "ruel",
       "room": "B",
-      "x": 32,
-      "z": -11.5,
+      "x": 21.5,
+      "z": 6,
       "faces": "-x"
     },
     {
       "id": "cora",
       "room": "B",
-      "x": 28,
-      "z": -11.5,
+      "x": 18.5,
+      "z": 5,
       "faces": "+x"
     },
     {
       "id": "dely",
       "room": "B",
-      "x": 36,
-      "z": -15,
+      "x": 23,
+      "z": 5,
       "faces": "-x"
     },
     {
       "id": "lito",
       "room": "A",
       "x": 9,
-      "z": -9,
+      "z": 7,
       "faces": "+z"
     },
     {
       "id": "tess",
       "room": "F",
-      "x": 48,
-      "z": 14,
+      "x": 30,
+      "z": 18.5,
       "faces": "-x"
     }
   ],
   "zombies": [
     {
       "type": "screen",
-      "x": 30,
-      "z": -14,
+      "x": 20,
+      "z": 4,
       "entry": "02 from front hall, through open BN"
     },
     {
       "type": "walker",
-      "x": 14,
-      "z": 39,
+      "x": 3.7,
+      "z": 31.7,
       "entry": "06 prone until folding bench used"
     },
     {
       "type": "listener",
-      "x": 40,
-      "z": 18,
+      "x": 24.5,
+      "z": 20,
       "entry": "08 after south turn, off camera only"
     },
     {
       "type": "walker",
-      "x": 30,
-      "z": -16,
-      "entry": "09 inside B once screen is south. Retreat towards front hall after bites."
+      "x": 20,
+      "z": 1.5,
+      "entry": "09 approaches B from N once the screen is south. Retreat to N after the bites."
     }
   ],
   "items": [
     {
       "id": "bottleA",
       "room": "A",
-      "x": 2.7,
-      "z": -15,
+      "x": 5.4,
+      "z": 4,
       "y": 0.91,
       "stand": [
-        4,
-        -15
+        6.7,
+        4
       ]
     },
     {
       "id": "dose1",
       "room": "E",
-      "x": 37.1,
+      "x": 22.2,
       "z": 20,
       "y": 1.2,
       "stand": [
-        36,
+        21,
         20
       ]
     },
@@ -1801,276 +3702,330 @@
       "id": "bottleG",
       "room": "G",
       "x": 2.7,
-      "z": 31,
+      "z": 27.3,
       "y": 0.91,
       "stand": [
         4,
-        31
+        27.5
       ]
     },
     {
       "id": "dose2",
       "room": "I",
-      "x": 42.7,
-      "z": 31,
+      "x": 24.7,
+      "z": 27.5,
       "y": 0.91,
       "stand": [
-        44,
-        31
+        26,
+        27.5
       ]
     },
     {
       "id": "pistol",
       "room": "C",
-      "x": 57.1,
-      "z": -3,
+      "x": 32.4,
+      "z": 8.5,
       "y": 0.96,
       "stand": [
-        56,
-        -3
+        31.2,
+        8.5
       ]
     },
     {
       "id": "bottleH",
       "room": "H",
-      "x": 22.7,
-      "z": 31,
+      "x": 7.7,
+      "z": 27.2,
       "y": 0.91,
       "stand": [
-        24,
-        31
+        9,
+        27.8
       ]
     },
     {
       "id": "list",
       "room": "E",
-      "x": 26,
-      "z": 14,
+      "x": 17.9,
+      "z": 17,
       "y": 0.92,
       "stand": [
-        26,
-        15.6
+        19,
+        17
       ]
     },
     {
       "id": "tray",
       "room": "F",
-      "x": 42.8,
-      "z": 20,
-      "y": 1.02,
+      "x": 34.7,
+      "z": 14,
+      "y": 0.96,
       "stand": [
-        44,
-        20
+        34.7,
+        15.4
       ]
     }
   ],
   "lights": [
     {
       "room": "A",
-      "id": "A1",
-      "x": 6,
-      "y": 2.95,
-      "z": -9,
+      "id": "A-1",
+      "x": 6.85,
+      "y": 3,
+      "z": 6.75,
       "realLight": true,
-      "kind": "ceiling panel"
-    },
-    {
-      "room": "A",
-      "id": "A2",
-      "x": 14,
-      "y": 2.95,
-      "z": -9,
-      "realLight": false,
-      "kind": "ceiling panel"
+      "kind": "panel"
     },
     {
       "room": "B",
-      "id": "B1",
-      "x": 26,
-      "y": 2.95,
-      "z": -9,
+      "id": "B-2",
+      "x": 18,
+      "y": 3,
+      "z": 7,
       "realLight": true,
-      "kind": "ceiling panel"
-    },
-    {
-      "room": "B",
-      "id": "B2",
-      "x": 34,
-      "y": 2.95,
-      "z": -9,
-      "realLight": false,
-      "kind": "ceiling panel"
-    },
-    {
-      "room": "C",
-      "id": "C1",
-      "x": 46,
-      "y": 2.95,
-      "z": -9,
-      "realLight": false,
-      "kind": "ceiling panel"
-    },
-    {
-      "room": "C",
-      "id": "C2",
-      "x": 54,
-      "y": 2.95,
-      "z": -9,
-      "realLight": false,
-      "kind": "ceiling panel"
-    },
-    {
-      "room": "D",
-      "id": "D1",
-      "x": 6,
-      "y": 2.95,
-      "z": 14,
-      "realLight": true,
-      "kind": "ceiling panel"
-    },
-    {
-      "room": "D",
-      "id": "D2",
-      "x": 14,
-      "y": 2.95,
-      "z": 14,
-      "realLight": false,
-      "kind": "ceiling panel"
-    },
-    {
-      "room": "E",
-      "id": "E1",
-      "x": 26,
-      "y": 2.95,
-      "z": 14,
-      "realLight": true,
-      "kind": "ceiling panel"
-    },
-    {
-      "room": "E",
-      "id": "E2",
-      "x": 34,
-      "y": 2.95,
-      "z": 14,
-      "realLight": false,
-      "kind": "ceiling panel"
-    },
-    {
-      "room": "F",
-      "id": "F1",
-      "x": 46,
-      "y": 2.95,
-      "z": 14,
-      "realLight": true,
-      "kind": "ceiling panel"
-    },
-    {
-      "room": "F",
-      "id": "F2",
-      "x": 54,
-      "y": 2.95,
-      "z": 14,
-      "realLight": false,
-      "kind": "ceiling panel"
-    },
-    {
-      "room": "G",
-      "id": "G1",
-      "x": 6,
-      "y": 2.95,
-      "z": 37,
-      "realLight": false,
-      "kind": "ceiling panel"
-    },
-    {
-      "room": "G",
-      "id": "G2",
-      "x": 14,
-      "y": 2.95,
-      "z": 37,
-      "realLight": false,
-      "kind": "ceiling panel"
-    },
-    {
-      "room": "H",
-      "id": "H1",
-      "x": 26,
-      "y": 2.95,
-      "z": 37,
-      "realLight": false,
-      "kind": "ceiling panel"
-    },
-    {
-      "room": "H",
-      "id": "H2",
-      "x": 34,
-      "y": 2.95,
-      "z": 37,
-      "realLight": false,
-      "kind": "ceiling panel"
+      "kind": "panel"
     },
     {
       "room": "I",
-      "id": "I1",
-      "x": 46,
-      "y": 2.95,
-      "z": 37,
+      "id": "I-3",
+      "x": 32.2,
+      "y": 3,
+      "z": 29.75,
+      "realLight": false,
+      "kind": "panel"
+    },
+    {
+      "room": "D",
+      "id": "D-4",
+      "x": 3.7,
+      "y": 3,
+      "z": 13.945,
+      "realLight": false,
+      "kind": "panel"
+    },
+    {
+      "room": "D",
+      "id": "D-5",
+      "x": 12.3,
+      "y": 3,
+      "z": 13.945,
+      "realLight": false,
+      "kind": "panel"
+    },
+    {
+      "room": "D",
+      "id": "D-6",
+      "x": 3.7,
+      "y": 3,
+      "z": 17.195,
+      "realLight": false,
+      "kind": "panel"
+    },
+    {
+      "room": "D",
+      "id": "D-7",
+      "x": 12.3,
+      "y": 3,
+      "z": 17.195,
+      "realLight": false,
+      "kind": "panel"
+    },
+    {
+      "room": "D",
+      "id": "D-8",
+      "x": 3.7,
+      "y": 3,
+      "z": 20.445,
+      "realLight": false,
+      "kind": "panel"
+    },
+    {
+      "room": "D",
+      "id": "D-9",
+      "x": 12.3,
+      "y": 3,
+      "z": 20.445,
+      "realLight": false,
+      "kind": "panel"
+    },
+    {
+      "room": "D",
+      "id": "D-10",
+      "x": 8,
+      "y": 3,
+      "z": 18.5,
       "realLight": true,
-      "kind": "ceiling panel"
+      "kind": "panel"
+    },
+    {
+      "room": "F",
+      "id": "F-11",
+      "x": 27.7,
+      "y": 3,
+      "z": 13.945,
+      "realLight": false,
+      "kind": "panel"
+    },
+    {
+      "room": "F",
+      "id": "F-12",
+      "x": 36.3,
+      "y": 3,
+      "z": 13.945,
+      "realLight": false,
+      "kind": "panel"
+    },
+    {
+      "room": "F",
+      "id": "F-13",
+      "x": 27.7,
+      "y": 3,
+      "z": 17.195,
+      "realLight": false,
+      "kind": "panel"
+    },
+    {
+      "room": "F",
+      "id": "F-14",
+      "x": 36.3,
+      "y": 3,
+      "z": 17.195,
+      "realLight": false,
+      "kind": "panel"
+    },
+    {
+      "room": "F",
+      "id": "F-15",
+      "x": 27.7,
+      "y": 3,
+      "z": 20.445,
+      "realLight": false,
+      "kind": "panel"
+    },
+    {
+      "room": "F",
+      "id": "F-16",
+      "x": 36.3,
+      "y": 3,
+      "z": 20.445,
+      "realLight": false,
+      "kind": "panel"
+    },
+    {
+      "room": "F",
+      "id": "F-17",
+      "x": 32,
+      "y": 3,
+      "z": 18.5,
+      "realLight": true,
+      "kind": "panel"
+    },
+    {
+      "room": "E",
+      "id": "E-18",
+      "x": 20,
+      "y": 3,
+      "z": 18.5,
+      "realLight": true,
+      "kind": "panel"
     },
     {
       "room": "I",
-      "id": "I2",
-      "x": 54,
-      "y": 2.95,
-      "z": 37,
+      "id": "I-19",
+      "x": 28,
+      "y": 3,
+      "z": 29.7,
+      "realLight": true,
+      "kind": "panel"
+    },
+    {
+      "room": "C",
+      "id": "C-20",
+      "x": 30.5,
+      "y": 3,
+      "z": 7,
       "realLight": false,
-      "kind": "ceiling panel"
+      "kind": "panel"
+    },
+    {
+      "room": "Q",
+      "id": "Q-21",
+      "x": 35.5,
+      "y": 3,
+      "z": 6.5,
+      "realLight": false,
+      "kind": "panel"
+    },
+    {
+      "room": "G",
+      "id": "G-22",
+      "x": 4.5,
+      "y": 3,
+      "z": 29.7,
+      "realLight": false,
+      "kind": "panel"
+    },
+    {
+      "room": "H",
+      "id": "H-23",
+      "x": 10,
+      "y": 3,
+      "z": 29.7,
+      "realLight": false,
+      "kind": "panel"
+    },
+    {
+      "room": "M",
+      "id": "M-24",
+      "x": 18.5,
+      "y": 3,
+      "z": 29.7,
+      "realLight": false,
+      "kind": "panel"
     }
   ],
   "notes": [
     {
       "id": "N1",
       "room": "E",
-      "x": 37.1,
-      "z": 8,
+      "x": 22.25,
+      "z": 14.5,
       "y": 1.3,
       "stand": [
-        36,
-        8
+        21,
+        14.6
       ]
     },
     {
       "id": "N2",
       "room": "B",
-      "x": 37.1,
-      "z": -15,
-      "y": 0.87,
+      "x": 24.2,
+      "z": 4,
+      "y": 0.91,
       "stand": [
-        36,
-        -15
+        22.8,
+        4.8
       ]
     },
     {
       "id": "N3",
       "room": "H",
-      "x": 23,
-      "z": 43,
+      "x": 7.6,
+      "z": 31,
       "y": 1.3,
       "stand": [
-        24,
-        43
+        9,
+        31
       ]
     },
     {
       "id": "N4",
       "room": "C",
-      "x": 54,
-      "z": -9,
+      "x": 28.85,
+      "z": 8,
       "y": 1.01,
       "stand": [
-        54,
-        -7.5
+        30,
+        8
       ]
     }
   ],
@@ -2080,180 +4035,464 @@
     "All room doors slide into walls. Only one entrance per room may be barricaded. The opposite leaf always opens from within. Outer doors cannot be barricaded.",
     "Only the nearest four marked real lamps are active. Others use painted pools, including daylight. Keep existing flashlight within eight total. Reuse clinic cots, gurneys, screens, chairs and bins. No new assets.",
     "At most eight active enemies including the hunter and all four transformed adults. Replace the living actor in place, never instantiate a second copy on reload.",
-    "Scripted safe beats and sightings use moves. For each watch, bring the changing actor into the near window light, 2 m inside the glass. Stage 05 before moving the treated patient. Doors out and front are controlled by events, never free travel.",
+    "Scripted safe beats and sightings use moves. For each watch, bring the changing actor into the near window light, 1.5 m inside the glass. Stage 05 before moving the treated patient. Doors out and front are controlled by events, never free travel.",
     "A and I gurneys use clinic dimensions. On 04 park the A trolley back under its lamp after the cut. In F the movable privacy curtain is a non-solid visual between beds during the protected beat. Keep the two actors on their own sides by script.",
     "Dose and aid decisions never depend on reading a note. Ruel writes N4 at step 03. Lito leaves it there before midnight. Keep the security drawer disabled until step 12. Phone and pickup points are on furniture. Use stand for interaction and nav.",
-    "Corridor lights are painted spill from door panels. Main doors are 2.8 m clear. Outer front locks during 02, loading exit opens in 15. Before locking use a scripted threshold. Break the street sightline with frosted glass.",
-    "From 09 one spare chair moves from the bay to F with Lito. Keep the wheelchair rack footprint. No need for the player to fetch the chair. The shelf in I receives dose2 at 10:00. Use the steps in ines-chapter.md for visibility and eligibility."
+    "Paired sliding leaves retract on each side. Widths are clear openings. Front locks in 02. Loading exit opens in 15. All exterior views are painted behind fixed glass.",
+    "From 09 one spare chair moves from the bay to F with Lito. Keep the wheelchair rack footprint. No need for the player to fetch the chair. The shelf in I receives dose2 at 10:00. Use the steps in ines-chapter.md for visibility and eligibility.",
+    "The rear road serves Admissions. Read the interior loading sign facing south, with west on the right.",
+    "All curtains stow in their listed footprints. A bed hide uses the underside of the existing bed, never another collider. Keep a 2.5 m minimum clear hall before wall fixtures.",
+    "Loop through N, W1, J and E1, then J, W2, K and E2, then K, W3, S and E3. The three loops never require cutting through a ward.",
+    "A closed ward cannot trap the player. Keep W0 beside the lift usable after A closes. The locker at the far east end of S covers the only blind end beyond the loading door.",
+    "Use the room codes on the plan only. Post the hospital name and district on the street doors. Use the full room names inside."
   ],
   "moves": {
     "firstBites": {
       "ines": [
-        30,
-        -7
+        20,
+        9
       ],
       "ruel": [
-        32,
-        -11.5
+        21.5,
+        6
       ],
       "cora": [
-        28,
-        -11.5
+        18.5,
+        5
       ]
     },
     "afterFirstBites": {
       "ruel": [
-        8,
-        14
+        6,
+        18.5
       ],
       "cora": [
-        12,
-        14
+        10,
+        18.5
       ]
     },
     "secondBites": {
       "ines": [
-        30,
-        2.5
+        20,
+        12
       ],
       "lito": [
-        28,
-        -2
+        19,
+        9
       ],
       "dely": [
-        32,
-        -2
+        21,
+        8.6
       ]
     },
     "afterSecondBites": {
       "lito": [
-        48,
-        11
+        30,
+        15.25
       ],
       "dely": [
-        52,
-        11
+        34,
+        15.25
       ]
     },
     "tessExit": [
-      53,
-      48
-    ],
-    "lastLook": [
-      5,
-      2
+      31,
+      34.5
     ],
     "tessRefuge": [
-      32,
-      40
+      10,
+      30
     ],
     "tessBeforeTurn": [
-      50,
-      19
+      32,
+      22
     ],
     "earlyTransfer": {
       "ruel": [
         9,
-        -9
+        6.75
       ],
       "cora": [
-        11.5,
-        -9
+        10,
+        7.5
       ]
     },
     "watch": [
       [
-        5,
-        2
+        5.8,
+        12
       ],
       [
-        45,
+        29.8,
         25
       ],
       [
-        45,
-        2
+        29.8,
+        12
       ],
       [
-        5,
-        2
+        7,
+        12
       ]
     ],
     "escortStart": [
-      50,
+      32,
       25
+    ],
+    "lastLook": [
+      7,
+      12
+    ],
+    "witnessActors": [
+      [
+        5.8,
+        15
+      ],
+      [
+        29.8,
+        22
+      ],
+      [
+        29.8,
+        15
+      ],
+      [
+        7,
+        9
+      ]
     ]
   },
   "interactions": [
     {
       "id": "phone",
       "room": "A",
-      "x": 2.7,
-      "z": -13.4,
+      "x": 5.4,
+      "z": 4.6,
       "stand": [
-        4,
-        -13.4
+        6.7,
+        4.6
       ]
     },
     {
       "id": "buzzer",
       "room": "E",
-      "x": 22.7,
-      "z": 8,
+      "x": 17.6,
+      "z": 15.7,
       "stand": [
-        24,
-        8
+        19,
+        15.7
       ]
     },
     {
       "id": "sheets",
       "room": "G",
-      "x": 6,
-      "z": 37,
+      "x": 6.2,
+      "z": 30.6,
       "stand": [
-        6,
-        38.6
+        5,
+        30.6
       ]
     },
     {
       "id": "record",
       "room": "B",
-      "x": 37.1,
-      "z": -14,
+      "x": 24.2,
+      "z": 5,
       "stand": [
-        36,
-        -14
+        23,
+        5
       ]
     },
     {
       "id": "rest",
       "room": "H",
-      "x": 26,
-      "z": 37,
+      "x": 12.1,
+      "z": 28,
       "stand": [
-        26,
-        38.6
+        11,
+        28
       ]
     },
     {
       "id": "trolley",
       "room": "A",
-      "x": 6.95,
-      "z": -9,
+      "x": 7.8,
+      "z": 6.75,
       "stand": [
-        8,
-        -9
+        8.8,
+        6.75
       ]
     },
     {
       "id": "board",
       "room": "S",
-      "x": 50,
-      "z": 51,
+      "x": 28,
+      "z": 36,
       "stand": [
-        50,
-        49.5
+        28,
+        34.6
       ]
     }
-  ]
+  ],
+  "site": {
+    "district": "Bonifacio Global City (BGC), Taguig",
+    "street": "26th Street between 5th and 7th Avenues",
+    "cityOffset": [
+      49,
+      -77
+    ],
+    "cityBlock": [
+      50,
+      -78,
+      88,
+      -40
+    ],
+    "edition": "Monday cutaway within the skyline block north of 26th. Keep the campaign scene separate. North is decreasing z.",
+    "signs": [
+      {
+        "x": 20,
+        "z": 0,
+        "faces": "-z",
+        "text": "Sampaguita Bend Hospital • BGC   |   Admissions"
+      },
+      {
+        "x": 28,
+        "z": 36,
+        "faces": "+z",
+        "text": "Sampaguita Bend Hospital • BGC   |   26th Street   |   Ambulances only"
+      },
+      {
+        "x": 22.5,
+        "z": 35.9,
+        "faces": "-z",
+        "text": "7th Avenue ←   26th Street   → 5th Avenue"
+      }
+    ],
+    "views": {
+      "north": "Unnumbered rear road at city z −83, facing the next row of buildings.",
+      "south": "Across 26th, the broad glass office tower at x 53–85.5. No fires yet.",
+      "west": "5th Avenue, then the block behind the mall. Street trees and traffic below the window line.",
+      "east": "7th Avenue and the next row of towers. No direct view into the field clinic."
+    },
+    "walkCity": [
+      [
+        77,
+        -41
+      ],
+      [
+        51,
+        -41
+      ],
+      [
+        51,
+        -26
+      ],
+      [
+        51,
+        15
+      ],
+      [
+        39,
+        15
+      ],
+      [
+        39,
+        21
+      ],
+      [
+        -0.7,
+        21
+      ]
+    ]
+  },
+  "scares": [
+    {
+      "step": "04",
+      "stand": [
+        8,
+        1.5
+      ],
+      "look": [
+        4.5,
+        0.5
+      ],
+      "cue": "lift"
+    },
+    {
+      "step": "07",
+      "stand": [
+        34,
+        12
+      ],
+      "look": [
+        33.6,
+        5.7
+      ],
+      "cue": "queue"
+    },
+    {
+      "step": "08",
+      "stand": [
+        31,
+        34.5
+      ],
+      "look": [
+        32,
+        36
+      ],
+      "cue": "reflection"
+    }
+  ],
+  "lanes": {
+    "width": 1.8,
+    "description": "Sample clear centre lines offset around corridor fixtures. Each cross passage joins adjacent horizontal runs. Last two runs connect beds to the bay via K.",
+    "runs": [
+      [
+        [
+          3.4,
+          1.8
+        ],
+        [
+          37,
+          1.8
+        ]
+      ],
+      [
+        [
+          3.4,
+          12.4
+        ],
+        [
+          37,
+          12.4
+        ]
+      ],
+      [
+        [
+          3.4,
+          25.3
+        ],
+        [
+          37,
+          25.3
+        ]
+      ],
+      [
+        [
+          3.4,
+          34.1
+        ],
+        [
+          37,
+          34.1
+        ]
+      ],
+      [
+        [
+          3.4,
+          1.8
+        ],
+        [
+          3.4,
+          12.4
+        ]
+      ],
+      [
+        [
+          14.1,
+          1.8
+        ],
+        [
+          14.1,
+          12.4
+        ]
+      ],
+      [
+        [
+          26.2,
+          1.8
+        ],
+        [
+          26.2,
+          12.4
+        ]
+      ],
+      [
+        [
+          15.8,
+          12.4
+        ],
+        [
+          15.8,
+          25.3
+        ]
+      ],
+      [
+        [
+          24.3,
+          12.4
+        ],
+        [
+          24.3,
+          25.3
+        ]
+      ],
+      [
+        [
+          14.6,
+          25.3
+        ],
+        [
+          14.6,
+          34.1
+        ]
+      ],
+      [
+        [
+          22.7,
+          25.3
+        ],
+        [
+          22.7,
+          34.1
+        ]
+      ],
+      [
+        [
+          8,
+          12.4
+        ],
+        [
+          8,
+          25.3
+        ],
+        [
+          28,
+          25.3
+        ],
+        [
+          28,
+          34.1
+        ]
+      ],
+      [
+        [
+          32,
+          12.4
+        ],
+        [
+          32,
+          25.3
+        ],
+        [
+          28,
+          25.3
+        ],
+        [
+          28,
+          34.1
+        ]
+      ]
+    ]
+  }
 }
