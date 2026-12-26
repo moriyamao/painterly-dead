@@ -17,6 +17,23 @@ const state = (page: Page) => page.evaluate(() => window.__game.getState());
 /** From the seat by the door until it is about to come in for the first time. */
 const board = (page: Page) => page.evaluate(() => { const g = window.__game; g.ride(); for (let i = 0; i < 200 && !g.getState().ride.attack; i++) g.advance(0.1); return g.getState(); });
 
+/** Plays it with care: gets out of the way on foot, and shoots when it can. */
+const careful = (page: Page) => page.evaluate(() => {
+    const g = window.__game, h0 = g.getState().player.health; let t = 0, was = 0;
+    for (; t < 120 && g.getState().ride; t += 0.1) {
+      const s = g.getState(), a = s.ride.attack, x = s.player.x;
+      if (a && !a.beaten) {
+        if (a.t < 0.35) was = 0;
+        const to = a.x0 < 129.5 ? a.x1 + 0.7 : a.x1 > 138 ? a.x0 - 0.7 : x < 133.5 ? a.x0 - 0.7 : a.x1 + 0.7;
+        // 0.35 s to understand it, then walk, then turn and shoot, a little after it shows.
+        if (a.t > 0.35 && !was) { was = 1; if (x > a.x0 - 0.35 && x < a.x1 + 0.35) g.botWalkTo(to, 1.8); }
+        if (s.ride.target && !g.botBusy() && a.t > 1.5) { g.lookAt(s.ride.target.x, s.ride.target.z, s.ride.target.y); g.attack(); if (s.player.ammo === 0) g.reload(); }
+      }
+      g.advance(0.1);
+    }
+    return { t, h0, h1: g.getState().player.health, step: g.getState().objective.step };
+  });
+
 test('the ride: everybody is on board, the depot stands still, and nothing is saved on the way', async ({ page }) => {
   const errors = await boot(page);
   const before = await state(page);
@@ -80,22 +97,20 @@ test('the ride: standing in the wrong place kills, and stepping out of the way d
   expect(lazy.h.length, String(lazy.h)).toBeGreaterThanOrEqual(3);   // never in one blow
   // A new page: this one gets out of the way, on foot, and hits it when it can.
   await boot(page); await board(page);
-  const good = await page.evaluate(() => {
-    const g = window.__game, h0 = g.getState().player.health; let t = 0, was = 0;
-    for (; t < 120 && g.getState().ride; t += 0.1) {
-      const s = g.getState(), a = s.ride.attack, x = s.player.x;
-      if (a && !a.beaten) {
-        if (a.t < 0.35) was = 0;
-        const to = a.x0 < 129.5 ? a.x1 + 0.7 : a.x1 > 138 ? a.x0 - 0.7 : x < 133.5 ? a.x0 - 0.7 : a.x1 + 0.7;
-        // 0.35 s to understand it, then walk, then turn and shoot, a little after it shows.
-        if (a.t > 0.35 && !was) { was = 1; if (x > a.x0 - 0.35 && x < a.x1 + 0.35) g.botWalkTo(to, 1.8); }
-        if (s.ride.target && !g.botBusy() && a.t > 1.5) { g.lookAt(s.ride.target.x, s.ride.target.z, s.ride.target.y); g.attack(); if (s.player.ammo === 0) g.reload(); }
-      }
-      g.advance(0.1);
-    }
-    return { t, h0, h1: g.getState().player.health, step: g.getState().objective.step };
-  });
+  const good = await careful(page);
   expect(good.step).toBe('harbour'); expect(good.h1).toBeGreaterThan(0); expect(good.t).toBeGreaterThan(30);
+});
+
+test('the ride: on Nightmare it can still be lived through with care, and it kills sooner', async ({ page }) => {
+  await page.goto('/?test=1&preset=low');
+  await page.evaluate(async () => { const { settings } = await import('/src/settings.ts' as string); localStorage.setItem('pd.settings', JSON.stringify({ ...settings, difficulty: 'nightmare' })); });
+  await boot(page); await board(page);
+  const still = await page.evaluate(() => { const g = window.__game; g.teleportPlayer(133.5, 0, 1.8); const h = [Math.round(g.getState().player.health)]; for (let t = 0; t < 60 && g.getState().phase === 'playing'; t += 0.1) { g.advance(0.1); const x = Math.round(g.getState().player.health); if (x < h[h.length - 1]) h.push(x); } return { h, phase: g.getState().phase }; });
+  expect(still.phase).toBe('dead'); expect(still.h.length, String(still.h)).toBeGreaterThanOrEqual(3);   // even here, never in one blow
+  await boot(page); await board(page);
+  const good = await careful(page);
+  console.log(JSON.stringify({ still, good }));
+  expect(good.step).toBe('harbour'); expect(good.h1).toBeGreaterThan(0);
 });
 
 test('the ride: it can be done with the pipe alone, without a single round', async ({ page }) => {

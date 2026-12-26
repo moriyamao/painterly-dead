@@ -219,7 +219,7 @@ test('zombies route around a barricade when another way exists', async ({ page }
       return [...new Set(path.map((p: G) => nav.doorAtPos(p.x, p.z)).filter((id: number) => id >= 0))];
     };
     const g = window.__game;
-    return { near: doors(2), barricaded: doors(25), links: g.getState().doors.filter((d: G) => /link/.test(d.name)).length };
+    return { near: doors(2), barricaded: doors(25), links: g.getState().doors.filter((d: G) => /link/.test(d.name) && d.name !== 'depot-link').length };
   });
   expect(r.near).toEqual([0]);           // the straight way through the near door
   expect(r.barricaded).toEqual([1]);     // the long way once that door is boarded up
