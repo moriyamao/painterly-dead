@@ -1,0 +1,371 @@
+{
+  "name": "Last trip • The Bell Pull",
+  "units": "metres, seconds, y up, +x forward, +z door side. Wall thickness 0.2 centred. Finished floor y=0, ceiling y=2.35.",
+  "shell": "Keep coach() 6.2 × 2.2 × 2.5 outside. Cut inside on the folding door closing. Cheat the cabin to 9.6 × 3.6 for sightlines and a 2 m aisle. Never show both scales together. Do not instantiate the exterior collider inside.",
+  "rooms": [
+    {
+      "name": "Rear",
+      "rect": [
+        0,
+        0,
+        3.2,
+        3.6
+      ]
+    },
+    {
+      "name": "Roof vent",
+      "rect": [
+        3.2,
+        0,
+        6,
+        3.6
+      ]
+    },
+    {
+      "name": "Cab",
+      "rect": [
+        6,
+        0,
+        9.6,
+        3.6
+      ]
+    }
+  ],
+  "walls": [
+    {
+      "axis": "x",
+      "at": 0,
+      "from": 0,
+      "to": 9.6,
+      "gaps": []
+    },
+    {
+      "axis": "x",
+      "at": 3.6,
+      "from": 0,
+      "to": 9.6,
+      "gaps": [
+        {
+          "center": 8.3,
+          "width": 1.6
+        }
+      ]
+    },
+    {
+      "axis": "z",
+      "at": 0,
+      "from": 0,
+      "to": 3.6,
+      "gaps": []
+    },
+    {
+      "axis": "z",
+      "at": 9.6,
+      "from": 0,
+      "to": 3.6,
+      "gaps": []
+    }
+  ],
+  "doors": [
+    {
+      "id": "fold",
+      "x": 8.3,
+      "z": 3.6,
+      "axis": "x",
+      "width": 1.6,
+      "state": "locked",
+      "note": "Closed collider the entire ride. Cut to exterior arrival."
+    }
+  ],
+  "windows": [
+    {
+      "x": 1.7,
+      "z": 0,
+      "axis": "x",
+      "width": 2.1
+    },
+    {
+      "x": 4.5,
+      "z": 0,
+      "axis": "x",
+      "width": 2.1
+    },
+    {
+      "x": 6.55,
+      "z": 0,
+      "axis": "x",
+      "width": 1.5
+    },
+    {
+      "x": 1.7,
+      "z": 3.6,
+      "axis": "x",
+      "width": 2.1
+    },
+    {
+      "x": 4.5,
+      "z": 3.6,
+      "axis": "x",
+      "width": 2.1
+    },
+    {
+      "x": 6.55,
+      "z": 3.6,
+      "axis": "x",
+      "width": 1.5
+    },
+    {
+      "x": 0,
+      "z": 1.8,
+      "axis": "z",
+      "width": 2.6
+    },
+    {
+      "x": 9.6,
+      "z": 1.8,
+      "axis": "z",
+      "width": 3
+    }
+  ],
+  "windowRule": "Glass y 0.92 to 2.1. Retain sill collision after breaking centre panes. Hatch [3.8,1.2,5.2,2.4] in ceiling only.",
+  "furniture": [
+    {
+      "kind": "seat",
+      "id": "groundskeeper",
+      "rect": [
+        0.65,
+        0.1,
+        1.55,
+        0.8
+      ],
+      "height": 1.08,
+      "faces": "+z",
+      "solid": true
+    },
+    {
+      "kind": "seat",
+      "id": "nurse",
+      "rect": [
+        1.85,
+        0.1,
+        2.75,
+        0.8
+      ],
+      "height": 1.08,
+      "faces": "+z",
+      "solid": true
+    },
+    {
+      "kind": "seat",
+      "id": "student",
+      "rect": [
+        6.05,
+        0.1,
+        6.95,
+        0.8
+      ],
+      "height": 1.08,
+      "faces": "+z",
+      "solid": true
+    },
+    {
+      "kind": "driver seat and wheel",
+      "id": "driver",
+      "rect": [
+        8.35,
+        0.1,
+        9.25,
+        0.8
+      ],
+      "height": 1.08,
+      "faces": "+x",
+      "solid": true
+    },
+    {
+      "kind": "seat",
+      "id": "cleaner",
+      "rect": [
+        0.65,
+        2.8,
+        1.55,
+        3.5
+      ],
+      "height": 1.08,
+      "faces": "-z",
+      "solid": true
+    },
+    {
+      "kind": "seat",
+      "id": "conductor",
+      "rect": [
+        1.85,
+        2.8,
+        2.75,
+        3.5
+      ],
+      "height": 1.08,
+      "faces": "-z",
+      "solid": true
+    },
+    {
+      "kind": "seat",
+      "id": "spare",
+      "rect": [
+        6.05,
+        2.8,
+        6.95,
+        3.5
+      ],
+      "height": 1.08,
+      "faces": "-z",
+      "solid": true
+    }
+  ],
+  "people": [
+    {
+      "id": "groundskeeper",
+      "x": 1.1,
+      "z": 0.5,
+      "faces": "+z",
+      "when": "always"
+    },
+    {
+      "id": "nurse",
+      "x": 2.3,
+      "z": 0.5,
+      "faces": "+z",
+      "when": "always"
+    },
+    {
+      "id": "student",
+      "x": 6.5,
+      "z": 0.5,
+      "faces": "+z",
+      "when": "always"
+    },
+    {
+      "id": "driver",
+      "x": 8.8,
+      "z": 0.5,
+      "faces": "+x",
+      "when": "always"
+    },
+    {
+      "id": "cleaner",
+      "x": 1.1,
+      "z": 3.1,
+      "faces": "-z",
+      "when": "always"
+    },
+    {
+      "id": "conductor",
+      "x": 2.3,
+      "z": 3.1,
+      "faces": "-z",
+      "when": "benTold(g)"
+    }
+  ],
+  "player": {
+    "x": 7.4,
+    "z": 1.8,
+    "faces": "-x",
+    "lane": [
+      0.1,
+      0.8,
+      9.5,
+      2.8
+    ]
+  },
+  "cast": "Seven seats plus standing soldier. Six aboard including player, seven if Carlo lives. Empty seat stays empty. Everyone seated ducks, no roaming, friendly fire or ally shots. Preserve bitten groundskeeper and never set cleaner:bitten here.",
+  "lights": [],
+  "lighting": "No new lights. Reuse flashlight. Paint passing pools of sodium on recycled street panels and cream roof lining. Scroll scenery toward -x, keep bus fixed. Reduced motion freezes streaks, never move the camera.",
+  "items": [],
+  "notes": [
+    {
+      "id": "request",
+      "x": 4.5,
+      "y": 1.2,
+      "z": 0.11,
+      "subject": "The label under the frayed cord reads “Pull once to ask the driver to stop.”"
+    }
+  ],
+  "zombies": [
+    {
+      "type": "bellPull",
+      "x": 0.55,
+      "y": 2.45,
+      "z": 1.8,
+      "spawn": "roof only"
+    }
+  ],
+  "boss": {
+    "identity": "A narrow infected commuter with a yellow plastic hand loop jammed around one wrist. It caught the rear gutter as the gate rose. Its chin drags on the metal between steps. No keys, charge, water or reinforcements. The loop physically knocks the metal bell above the rear glass. Show the cut wire swaying.",
+    "size": "2.05 m standing, 0.42 m shoulders, 1.25 m shoulder to fingertip, 0.38 m high prone. Long white shirt rides up over its face when it hangs upside down.",
+    "movement": "Four flattened contacts on gutters at z 0.18 and 3.42. Crawl from rear to x 4.5 in 3 s. Pivot on heels and lower one shoulder through broken glass or fold headfirst through vent. Retreat for 2.6 s between attacks. Track by dents and scraping. Never chase along floor.",
+    "opening": "0–4 s Nena says “Ines, can you keep his arm up until we get there?” Ines tucks Mr. Okafor’s sleeve over the bite. At 5 s the stop bell rings. At 7 s Nena says “I cut the wire to that bell last week.” At 10 s see the yellow loop strike the back glass. Start crawl. No input lock.",
+    "rules": "All times local to each attack. At warning start lock the lane and light the corresponding cream trim with a painted scrape. Show a directional caption even when looking away. One damage event at strike start if player centre is in the inclusive x band, full aisle width. No stun chain. Hit the exposed part once with a direct shot or normal melee impact to tear one grip and instantly cancel any pending damage. One grip per attack including burst or pellets. Hit proxies never extend into seats or require aiming straight up. No damage through intact metal. Disable throws with an explanation and no consumption. No permanent ammo requirement. Have Joy say “Hit the hand when it comes through the window.” on the first missed hook. Do not pause an attack to play it. Brush the white cuff red on a successful break, snap the limb back and release the bell cord. Use ordinary difficulty damage scaling once.",
+    "attacks": [
+      {
+        "id": "hook",
+        "warn": "Glass bows inward on the chosen side. The loop taps twice. Caption names driver side or door side with a direction arrow.",
+        "warning": 2.3,
+        "exposed": [
+          1,
+          3.2
+        ],
+        "strike": [
+          2.3,
+          2.6
+        ],
+        "band": [
+          3.2,
+          5.8
+        ],
+        "damage": 22,
+        "target": "Wrist at (4.5,1.4,1.05 or 2.55), radius 0.31. Alternate panes."
+      },
+      {
+        "id": "rake",
+        "warn": "Roof buckles toward the occupied end. A dragged fingernail draws a white line along that half. Caption names front or rear.",
+        "warning": 2.7,
+        "exposed": [
+          1.3,
+          3.6
+        ],
+        "strike": [
+          2.7,
+          3
+        ],
+        "band": "x < 4.5 at lock selects rear [0,4.5], else front [4.5,9.6]",
+        "damage": 28,
+        "target": "The hooked hand yanks the overhead grab rail down along that half. Hit hand at broken centre window (4.5,1.4,1.05), radius 0.33."
+      },
+      {
+        "id": "drop",
+        "warn": "The vent handle slowly rotates. The bell stops halfway through a ring. Caption identifies the middle.",
+        "warning": 1.9,
+        "exposed": [
+          0.8,
+          3.4
+        ],
+        "strike": [
+          1.9,
+          2.2
+        ],
+        "band": [
+          3,
+          6
+        ],
+        "damage": 34,
+        "target": "Upside-down head at (4.5,1.48,1.8), radius 0.34. Jaw catches on vent until retreat."
+      }
+    ],
+    "phases": [
+      "Break two hooks, one on each side. Repeat failed side. Show one and then two strips of torn cuff on sills.",
+      "Break two rakes. The first leaves one rail hanging, the second pulls the vent loose. Restore rail overhead on misses.",
+      "Break two drops. After the first, shirt tears away from face. Before the second allow one silent false dent for 1 s, then give the full warning. Repeat real attacks until successful."
+    ],
+    "finish": "Sixth break tears the loop free. The face recedes through the hatch and slides past the back glass. One ring as the loop lands. After 3 s Joy says “Could you pull over for a minute? I think I’m going to be sick.” Nena answers at 7 s, “We’re nearly there, Joy. Try opening the window.” At 12 s enter harbour once. Leave the outcome outside unseen."
+  },
+  "checkpoint": "Intercept leave → harbour on boarding. Use a transient isolated scene and retry from the leave checkpoint on death or reload. Preserve both fate branches, inventory costs on success and existing fresh harbour health floor. No new save step, boss type in persisted zombies or skipped goodbye. Suspend depot AI and timers, restore input on exit."
+}

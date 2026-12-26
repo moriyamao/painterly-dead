@@ -1,0 +1,1085 @@
+{
+  "name": "Before the first sailing",
+  "units": "Metres local to HARBOUR, +z south, y=0. All wall centre lines are 0.2 m thick. Window openings keep a solid sill. Rectangles are [x0,z0,x1,z1]. Only additions and changed edges are drawn here.",
+  "core": {
+    "source": "abb86ae src/areas/harbour*.ts and spots.ts",
+    "keep": [
+      "Original container yard including its forklift, bus and survivors",
+      "Customs shed and flare gun",
+      "Dock gate, jetty, tower, climbing points, battle area, ferry and rope"
+    ],
+    "edits": [
+      "Cut the fence at z=35.95 over x=14..18 including its hit box. Keep the chained west gate. Remove the town shells with centres south of z=40 and their panes. Match the south paving at y=0.",
+      "At x=40 replace the east kerb and its continuous water collider with the gapped wall below. Strip side tyres from the openings. Preserve the old north kerb west of x=40. Clip its east water box at x=40. Keep the sea under the new slab and pier. Block all off-deck water cells, including north of the new arm. Keep all ferry approach space clear.",
+      "Move the one dinghy from (36.4,3.6) to the fish pier. Keep the old yard forklift empty. Build a second, white one at the ice counter. Move both CHORE pickups and their prompts, never clone them. Keep existing IDs, checkpoints and inventory checks."
+    ],
+    "grounds": [
+      0,
+      60,
+      -36,
+      79
+    ],
+    "boundsOrder": "GROUNDS order x0,x1,z0,z1, offset +200. Mask to old land plus room union."
+  },
+  "rooms": [
+    {
+      "id": "P",
+      "name": "Fish pier",
+      "rect": [
+        44,
+        -32,
+        56,
+        -10
+      ],
+      "floor": "planks",
+      "idea": "An orange keel points at the breakwater. The signal tower stays across open water."
+    },
+    {
+      "id": "D",
+      "name": "Dry dock",
+      "rect": [
+        40,
+        -10,
+        59.8,
+        36
+      ],
+      "floor": "concrete",
+      "idea": "Walk around a workboat lifted clear of the rainwater. Its propeller is missing."
+    },
+    {
+      "id": "M",
+      "name": "Fish market",
+      "rect": [
+        32,
+        36,
+        59.8,
+        60
+      ],
+      "floor": "tile",
+      "idea": "A scale still holds a bag of melting ice beside the white forklift."
+    },
+    {
+      "id": "I",
+      "name": "Ice room",
+      "rect": [
+        32,
+        60,
+        59.8,
+        79
+      ],
+      "floor": "concrete",
+      "idea": "Follow a trail of empty blue fish boxes for optional supplies."
+    },
+    {
+      "id": "T",
+      "name": "Ferry terminal",
+      "rect": [
+        2,
+        36,
+        32,
+        60
+      ],
+      "floor": "tile",
+      "idea": "An unclaimed ticket roll snakes from the counter to the aisle."
+    },
+    {
+      "id": "W",
+      "name": "Waiting room",
+      "rect": [
+        2,
+        60,
+        32,
+        79
+      ],
+      "floor": "lino",
+      "idea": "A folded uniform keeps a place on the bench below the clock."
+    }
+  ],
+  "walls": [
+    {
+      "axis": "x",
+      "at": -32,
+      "from": 44,
+      "to": 56,
+      "kind": "rail",
+      "height": 1.1,
+      "gaps": []
+    },
+    {
+      "axis": "z",
+      "at": 44,
+      "from": -32,
+      "to": -10,
+      "kind": "rail",
+      "height": 1.1,
+      "gaps": []
+    },
+    {
+      "axis": "z",
+      "at": 56,
+      "from": -32,
+      "to": -10,
+      "kind": "rail",
+      "height": 1.1,
+      "gaps": []
+    },
+    {
+      "axis": "x",
+      "at": -10,
+      "from": 40,
+      "to": 59.8,
+      "kind": "rail",
+      "height": 1.1,
+      "gaps": [
+        {
+          "center": 50,
+          "width": 10
+        }
+      ]
+    },
+    {
+      "axis": "z",
+      "at": 40,
+      "from": -10,
+      "to": 36,
+      "kind": "kerb",
+      "height": 0.38,
+      "gaps": [
+        {
+          "center": 9,
+          "width": 4
+        },
+        {
+          "center": 27,
+          "width": 4
+        }
+      ]
+    },
+    {
+      "axis": "z",
+      "at": 59.8,
+      "from": -10,
+      "to": 36,
+      "kind": "rail",
+      "height": 1.1,
+      "gaps": []
+    },
+    {
+      "axis": "x",
+      "at": 35.95,
+      "from": 0,
+      "to": 40,
+      "kind": "fence replacement",
+      "height": 3.6,
+      "gaps": [
+        {
+          "center": 16,
+          "width": 4
+        }
+      ]
+    },
+    {
+      "axis": "x",
+      "at": 36,
+      "from": 40,
+      "to": 59.8,
+      "kind": "wall",
+      "height": 3.6,
+      "gaps": [
+        {
+          "center": 54,
+          "width": 4
+        }
+      ]
+    },
+    {
+      "axis": "z",
+      "at": 2,
+      "from": 36,
+      "to": 79,
+      "kind": "wall",
+      "height": 3.6,
+      "gaps": []
+    },
+    {
+      "axis": "z",
+      "at": 59.8,
+      "from": 36,
+      "to": 79,
+      "kind": "wall",
+      "height": 3.6,
+      "gaps": []
+    },
+    {
+      "axis": "z",
+      "at": 32,
+      "from": 36,
+      "to": 79,
+      "kind": "wall",
+      "height": 3.6,
+      "gaps": [
+        {
+          "center": 50,
+          "width": 4
+        },
+        {
+          "center": 70,
+          "width": 3
+        }
+      ]
+    },
+    {
+      "axis": "x",
+      "at": 60,
+      "from": 2,
+      "to": 59.8,
+      "kind": "wall",
+      "height": 3.6,
+      "gaps": [
+        {
+          "center": 10,
+          "width": 4
+        },
+        {
+          "center": 25,
+          "width": 4
+        },
+        {
+          "center": 39,
+          "width": 4
+        },
+        {
+          "center": 54,
+          "width": 4
+        }
+      ]
+    },
+    {
+      "axis": "x",
+      "at": 79,
+      "from": 2,
+      "to": 59.8,
+      "kind": "wall",
+      "height": 3.6,
+      "gaps": []
+    }
+  ],
+  "doors": [
+    {
+      "id": "P",
+      "axis": "x",
+      "x": 50,
+      "z": -10,
+      "width": 10,
+      "state": "open",
+      "note": "Fixed open with no leaf in the lane."
+    },
+    {
+      "id": "T",
+      "axis": "x",
+      "x": 16,
+      "z": 35.95,
+      "width": 4,
+      "state": "open",
+      "note": "Fixed open with no leaf in the lane."
+    },
+    {
+      "id": "M",
+      "axis": "x",
+      "x": 54,
+      "z": 36,
+      "width": 4,
+      "state": "open",
+      "note": "Fixed open with no leaf in the lane."
+    },
+    {
+      "id": "MT",
+      "axis": "z",
+      "x": 32,
+      "z": 50,
+      "width": 4,
+      "state": "open",
+      "note": "Fixed open with no leaf in the lane."
+    },
+    {
+      "id": "IW",
+      "axis": "z",
+      "x": 32,
+      "z": 70,
+      "width": 3,
+      "state": "open",
+      "note": "Fixed open with no leaf in the lane."
+    },
+    {
+      "id": "W",
+      "axis": "x",
+      "x": 10,
+      "z": 60,
+      "width": 4,
+      "state": "open",
+      "note": "Fixed open with no leaf in the lane."
+    },
+    {
+      "id": "WT",
+      "axis": "x",
+      "x": 25,
+      "z": 60,
+      "width": 4,
+      "state": "open",
+      "note": "Fixed open with no leaf in the lane."
+    },
+    {
+      "id": "I",
+      "axis": "x",
+      "x": 39,
+      "z": 60,
+      "width": 4,
+      "state": "open",
+      "note": "Fixed open with no leaf in the lane."
+    },
+    {
+      "id": "IM",
+      "axis": "x",
+      "x": 54,
+      "z": 60,
+      "width": 4,
+      "state": "open",
+      "note": "Fixed open with no leaf in the lane."
+    }
+  ],
+  "windows": [
+    {
+      "axis": "z",
+      "x": 2,
+      "z": 48,
+      "width": 6,
+      "sill": 1.2,
+      "height": 1.5
+    },
+    {
+      "axis": "z",
+      "x": 2,
+      "z": 70,
+      "width": 4,
+      "sill": 1.2,
+      "height": 1.5
+    },
+    {
+      "axis": "x",
+      "x": 17,
+      "z": 79,
+      "width": 8,
+      "sill": 1.2,
+      "height": 1.5
+    },
+    {
+      "axis": "z",
+      "x": 59.8,
+      "z": 48,
+      "width": 6,
+      "sill": 1.2,
+      "height": 1.5
+    },
+    {
+      "axis": "z",
+      "x": 59.8,
+      "z": 70,
+      "width": 4,
+      "sill": 1.2,
+      "height": 1.5
+    },
+    {
+      "axis": "x",
+      "x": 46,
+      "z": 79,
+      "width": 6,
+      "sill": 1.2,
+      "height": 1.5
+    }
+  ],
+  "furniture": [
+    {
+      "room": "P",
+      "kind": "Orange dinghy on trestles",
+      "rect": [
+        49.24,
+        -28.88,
+        50.76,
+        -25.12
+      ],
+      "height": 1.05,
+      "faces": "-x",
+      "solid": true,
+      "anchor": "P doorway centre x50"
+    },
+    {
+      "room": "P",
+      "kind": "Hand winch",
+      "rect": [
+        44.1,
+        -23,
+        45.3,
+        -20
+      ],
+      "height": 1.1,
+      "faces": "+x",
+      "solid": true,
+      "anchor": "flush"
+    },
+    {
+      "room": "P",
+      "kind": "Stacked crab pots",
+      "rect": [
+        54.5,
+        -19,
+        55.9,
+        -14
+      ],
+      "height": 1.3,
+      "faces": "-x",
+      "solid": true,
+      "anchor": "flush"
+    },
+    {
+      "room": "D",
+      "kind": "Blue hull on blocks with closed base",
+      "rect": [
+        47,
+        -3,
+        53,
+        20
+      ],
+      "height": 4.6,
+      "faces": "-z",
+      "solid": true,
+      "anchor": "P doorway centre x50"
+    },
+    {
+      "room": "D",
+      "kind": "Pair of sleeper stacks",
+      "rect": [
+        57,
+        -6,
+        59.7,
+        2
+      ],
+      "height": 1.5,
+      "faces": "-x",
+      "solid": true,
+      "anchor": "flush"
+    },
+    {
+      "room": "D",
+      "kind": "Propeller cradle",
+      "rect": [
+        57,
+        17,
+        59.7,
+        22
+      ],
+      "height": 1.8,
+      "faces": "-x",
+      "solid": true,
+      "anchor": "flush"
+    },
+    {
+      "room": "D",
+      "kind": "Cable reels",
+      "rect": [
+        40.1,
+        14,
+        42,
+        19
+      ],
+      "height": 1.6,
+      "faces": "+x",
+      "solid": true,
+      "anchor": "flush"
+    },
+    {
+      "room": "D",
+      "kind": "Marine paint cans on pallet",
+      "rect": [
+        40.1,
+        31,
+        43,
+        35
+      ],
+      "height": 1,
+      "faces": "+x",
+      "solid": true,
+      "anchor": "flush"
+    },
+    {
+      "room": "M",
+      "kind": "Ice counter with hanging scale",
+      "rect": [
+        33,
+        36.1,
+        44,
+        37.6
+      ],
+      "height": 1.1,
+      "faces": "+z",
+      "solid": true,
+      "anchor": "flush"
+    },
+    {
+      "room": "M",
+      "kind": "White forklift with forks down",
+      "rect": [
+        38.38,
+        41.68,
+        39.62,
+        43.8
+      ],
+      "height": 2.2,
+      "faces": "-x",
+      "solid": true,
+      "anchor": "I doorway centre x39, builder origin (39,43)"
+    },
+    {
+      "room": "M",
+      "kind": "Two tiled stalls",
+      "rect": [
+        45,
+        41,
+        49,
+        55
+      ],
+      "height": 1.25,
+      "faces": "-x",
+      "solid": true,
+      "anchor": "east window centre z48"
+    },
+    {
+      "room": "M",
+      "kind": "Wash trough",
+      "rect": [
+        58,
+        45,
+        59.7,
+        51
+      ],
+      "height": 0.95,
+      "faces": "-x",
+      "solid": true,
+      "anchor": "flush"
+    },
+    {
+      "room": "M",
+      "kind": "Blue hand carts",
+      "rect": [
+        32.1,
+        53,
+        34,
+        58
+      ],
+      "height": 1.15,
+      "faces": "+x",
+      "solid": true,
+      "anchor": "flush"
+    },
+    {
+      "room": "M",
+      "kind": "Stacked tubs",
+      "rect": [
+        42,
+        58.5,
+        50,
+        59.9
+      ],
+      "height": 1.3,
+      "faces": "-z",
+      "solid": true,
+      "anchor": "flush"
+    },
+    {
+      "room": "T",
+      "kind": "Ticket counter with open drawer",
+      "rect": [
+        2.1,
+        40,
+        3.6,
+        56
+      ],
+      "height": 1.05,
+      "faces": "+x",
+      "solid": true,
+      "anchor": "flush"
+    },
+    {
+      "room": "T",
+      "kind": "Bag scale",
+      "rect": [
+        7,
+        36.05,
+        11,
+        37.5
+      ],
+      "height": 1,
+      "faces": "+z",
+      "solid": true,
+      "anchor": "flush"
+    },
+    {
+      "room": "T",
+      "kind": "Parcel cages",
+      "rect": [
+        26,
+        36.05,
+        31,
+        38.5
+      ],
+      "height": 2,
+      "faces": "+z",
+      "solid": true,
+      "anchor": "flush"
+    },
+    {
+      "room": "T",
+      "kind": "Two luggage belts",
+      "rect": [
+        13,
+        47,
+        19,
+        49
+      ],
+      "height": 1,
+      "faces": "-z",
+      "solid": true,
+      "anchor": "T doorway centre x16"
+    },
+    {
+      "room": "T",
+      "kind": "Lost property shelves",
+      "rect": [
+        30.6,
+        52.8,
+        31.9,
+        58
+      ],
+      "height": 2,
+      "faces": "-x",
+      "solid": true,
+      "anchor": "flush"
+    },
+    {
+      "room": "T",
+      "kind": "Fare board and kiosk",
+      "rect": [
+        14,
+        58.3,
+        21,
+        59.9
+      ],
+      "height": 2.2,
+      "faces": "-z",
+      "solid": true,
+      "anchor": "flush"
+    },
+    {
+      "room": "W",
+      "kind": "Bench with uniform",
+      "rect": [
+        12,
+        77.9,
+        22,
+        78.9
+      ],
+      "height": 0.55,
+      "faces": "-z",
+      "solid": true,
+      "anchor": "flush"
+    },
+    {
+      "room": "W",
+      "kind": "Joined seats",
+      "rect": [
+        7,
+        65,
+        15,
+        66.5
+      ],
+      "height": 1,
+      "faces": "+z",
+      "solid": true,
+      "anchor": "striped rug [6,64,16,67.5]"
+    },
+    {
+      "room": "W",
+      "kind": "Joined seats",
+      "rect": [
+        20,
+        65,
+        28,
+        66.5
+      ],
+      "height": 1,
+      "faces": "+z",
+      "solid": true,
+      "anchor": "striped rug [19,64,29,67.5]"
+    },
+    {
+      "room": "W",
+      "kind": "Water dispenser and cup bin",
+      "rect": [
+        2.1,
+        67,
+        3.2,
+        70
+      ],
+      "height": 1.4,
+      "faces": "+x",
+      "solid": true,
+      "anchor": "flush"
+    },
+    {
+      "room": "W",
+      "kind": "Baggage lockers",
+      "rect": [
+        30.5,
+        73,
+        31.9,
+        78
+      ],
+      "height": 2,
+      "faces": "-x",
+      "solid": true,
+      "anchor": "flush"
+    },
+    {
+      "room": "I",
+      "kind": "Compressor",
+      "rect": [
+        32.1,
+        61,
+        34,
+        67
+      ],
+      "height": 2,
+      "faces": "+x",
+      "solid": true,
+      "anchor": "flush"
+    },
+    {
+      "room": "I",
+      "kind": "Stack of insulated fish boxes",
+      "rect": [
+        43,
+        64,
+        49,
+        73
+      ],
+      "height": 2.2,
+      "faces": "+x",
+      "solid": true,
+      "anchor": "south window centre x46"
+    },
+    {
+      "room": "I",
+      "kind": "Ice chute",
+      "rect": [
+        58,
+        64,
+        59.7,
+        68
+      ],
+      "height": 2.6,
+      "faces": "-x",
+      "solid": true,
+      "anchor": "flush"
+    },
+    {
+      "room": "I",
+      "kind": "Drain table",
+      "rect": [
+        41,
+        77.6,
+        51,
+        78.9
+      ],
+      "height": 0.9,
+      "faces": "-z",
+      "solid": true,
+      "anchor": "flush"
+    },
+    {
+      "room": "I",
+      "kind": "Scale and barrow",
+      "rect": [
+        32.1,
+        73,
+        35,
+        78
+      ],
+      "height": 1.2,
+      "faces": "+x",
+      "solid": true,
+      "anchor": "flush"
+    }
+  ],
+  "items": [
+    {
+      "type": "cartridge",
+      "x": 48.9,
+      "z": -26.2,
+      "y": 0.3,
+      "stand": [
+        48,
+        -26.2
+      ],
+      "from": [
+        35.3,
+        4.4
+      ]
+    },
+    {
+      "type": "dockkey",
+      "x": 38.1,
+      "z": 42.65,
+      "y": 0.95,
+      "stand": [
+        37.3,
+        42.65
+      ],
+      "from": [
+        22.6,
+        12.55
+      ]
+    },
+    {
+      "type": "ammo",
+      "x": 53,
+      "z": 76,
+      "y": 0.5,
+      "from": [
+        36.4,
+        25.6
+      ]
+    },
+    {
+      "type": "health",
+      "x": 23,
+      "z": 76,
+      "y": 0.5,
+      "from": [
+        30.5,
+        12
+      ]
+    }
+  ],
+  "zombies": [
+    {
+      "type": "walker",
+      "x": 55.4,
+      "z": 10,
+      "replace": [
+        9,
+        15
+      ]
+    },
+    {
+      "type": "runner",
+      "x": 55,
+      "z": 31,
+      "replace": [
+        36.9,
+        11.6
+      ]
+    },
+    {
+      "type": "walker",
+      "x": 41,
+      "z": 54,
+      "replace": [
+        6,
+        17.6
+      ]
+    },
+    {
+      "type": "walker",
+      "x": 26,
+      "z": 44,
+      "replace": [
+        9,
+        12.4
+      ]
+    },
+    {
+      "type": "walker",
+      "x": 38,
+      "z": 74,
+      "replace": [
+        37,
+        15
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "id": "first",
+      "x": 3.4,
+      "y": 1.06,
+      "z": 48,
+      "subject": "Pencil under the till lid",
+      "text": "I put Nan on the last boat. If she asks where I am, tell her I still have to count the money."
+    },
+    {
+      "id": "seat",
+      "x": 17,
+      "y": 0.57,
+      "z": 78.4,
+      "subject": "On the folded shirt",
+      "text": "I traded my ticket for the morning one. You always take forever to close up."
+    }
+  ],
+  "lights": [
+    {
+      "x": 50,
+      "y": 3,
+      "z": -30,
+      "kind": "reflective strip on rail",
+      "source": "flashlight only, no emitter"
+    },
+    {
+      "x": 39,
+      "y": 2.4,
+      "z": 36.12,
+      "kind": "white paint above scale",
+      "source": "flashlight only, no emitter"
+    },
+    {
+      "x": 16,
+      "y": 2.6,
+      "z": 36.08,
+      "kind": "exit arrow",
+      "source": "flashlight only, no emitter"
+    }
+  ],
+  "route": [
+    "Keep the bus spawn, shed pickup and goodbye. Leave the family a moment of quiet. Replace the cartridge wave positions only, as below.",
+    "Follow the orange hull painted on the yard sign through (40,9). Pass the west side of the dry dock to the pier. Walk round either side of the dinghy. Carry the flare south along the east side of the ship and through (54,36).",
+    "Take the key by the white forklift. Head west through (32,50) and follow the painted exit arrow north through (16,35.95). Cross the old yard back to the locked gate. The waiting room and ice room form an optional supply loop.",
+    "Leave dock gate, tower, rescue of Joy, Undertow, mooring and boarding unchanged. No second boarding trigger. Keep companions off the new pier during the final fight."
+  ],
+  "cues": {
+    "cartridge": "Theo says, “See the sign for the fish pier? Let’s check the boats there for a spare flare.”",
+    "dockgate": "Theo says, “The sign says the driver has the gate key. His white forklift is in the fish market.”",
+    "sign": "The driver of the white forklift has the gate key.",
+    "location": [
+      50,
+      -31.86
+    ],
+    "timing": "Show the sign behind the dinghy. Put a white forklift symbol over the market door. Update both story text and chore dialogue. Check other hints for references to the old pickup positions.",
+    "scare": "Once the player passes the bow, a loose hook taps twice against the hull. On the way back the sound stops. Let a shadow cross the propeller opening as the runner rounds the stern. No forced camera or extra spawn."
+  },
+  "reinforcements": {
+    "stage": "cartridge",
+    "replace": "SENT.cartridge only. Keep original enemy counts. Do not spawn in view or inside the player. If occupied, keep the old spawn for that entry.",
+    "positions": [
+      [
+        "walker",
+        47,
+        31
+      ],
+      [
+        "walker",
+        42,
+        46
+      ],
+      [
+        "drowned",
+        45.8,
+        -28
+      ]
+    ]
+  },
+  "performance": "Replace the five listed starting positions, two supplies and two quest items by source coordinates. Keep all other spawns, pickups and light lists unchanged. Reuse rails, steel, benches and pallets. Merge static pieces by finish per zone. The hook is a sound cue only.",
+  "paths": [
+    [
+      [
+        40,
+        9
+      ],
+      [
+        44,
+        9
+      ],
+      [
+        44,
+        -6
+      ],
+      [
+        48,
+        -6
+      ],
+      [
+        48,
+        -26.2
+      ]
+    ],
+    [
+      [
+        48,
+        -26.2
+      ],
+      [
+        48,
+        -23
+      ],
+      [
+        52,
+        -23
+      ],
+      [
+        52,
+        -6
+      ],
+      [
+        55,
+        -6
+      ],
+      [
+        55,
+        33
+      ],
+      [
+        54,
+        33
+      ],
+      [
+        54,
+        39
+      ],
+      [
+        37.3,
+        39
+      ],
+      [
+        37.3,
+        42.65
+      ],
+      [
+        37.3,
+        50
+      ],
+      [
+        22,
+        50
+      ],
+      [
+        22,
+        44
+      ],
+      [
+        16,
+        44
+      ],
+      [
+        16,
+        35.95
+      ]
+    ]
+  ]
+}
