@@ -143,6 +143,7 @@ export class Chores {
     const g = this.g, b = this.barriers[k].box, all: { x: number; z: number }[] = [g.player, ...g.people, ...g.zombies];
     for (const o of all) if (o.x > b.minX - 0.4 && o.x < b.maxX + 0.4 && o.z > b.minZ - 0.4 && o.z < b.maxZ + 0.4) { if (k === 'corridor') o.z = b.minZ - 0.45; else o.x = b.minX - 0.45; }
   }
+  get tied() { return this.rope.visible; }
   /** Both ways into the lobby are blocked. */
   get braced() { return this.did.has('corridor') && this.did.has('stairs'); }
 

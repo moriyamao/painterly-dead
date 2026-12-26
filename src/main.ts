@@ -91,6 +91,8 @@ if (testMode || reviewMode) painter.adaptive = false;
   giveItem: (name: string) => game.giveItem(name),
   completeObjectiveStep: () => game.completeObjectiveStep(),
   killAllZombies: () => game.killAllZombies(),
+  /** Is the ferry's rope round its post? */
+  tied: () => game.chores.tied,
   // extras used by the scripted tests
   scene: (name: string) => game.cinema.play(name),
   /** Who is in the scene that is on, and how far each is from the bodywork of the car in it. */

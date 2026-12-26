@@ -19,7 +19,7 @@ test('the barriers and the dock gate stand only while they should, also after a 
   await page.evaluate(() => { const g = window.__game; g.start(); g.setGodMode(true); });
   const look = () => page.evaluate(() => { const b = window.__game.walls().boxes, at = (x: number, z: number, h: number) => b.filter((k: any) => k.minX < x && k.maxX > x && k.minZ < z && k.maxZ > z && k.maxY > h).length; return [at(32, 15.8, 0.8), at(34.6, 12.6, 0.8), at(223, -10.2, 2)]; });
   const want: [string, number[]][] = [['down', [0, 0, 1]], ['brace', [0, 0, 1]], ['flash', [1, 1, 1]], ['siege', [1, 1, 1]], ['run', [1, 1, 1]], ['depot', [0, 0, 1]], ['dockgate', [0, 0, 1]], ['beacon', [0, 0, 0]], ['ferry', [0, 0, 0]]];
-  const tied = () => page.evaluate(() => window.__game.chores.rope.visible);
+  const tied = () => page.evaluate(() => window.__game.tied());
   for (const [step, there] of want) {
     await page.evaluate((step) => { const g = window.__game; for (let i = 0; i < 90 && g.getState().objective.step !== step; i++) { g.completeObjectiveStep(); g.advance(0.1); } }, step);
     expect(await look(), step).toEqual(there);
