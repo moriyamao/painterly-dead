@@ -12,7 +12,7 @@ const ask = (page: Page, words: string) => page.evaluate((words) => {
   const g = (window as any).__game, k = g.getState().people.find((p: any) => p.id === 'nurse');
   for (let i = 0; i < 12 && !g.getState().talk; i++) { const a = i * Math.PI / 6; g.teleportPlayer(k.x + Math.sin(a) * 1.4, 0, k.z + Math.cos(a) * 1.4); g.lookAt(k.x, k.z, 1.5); g.advance(0.1); g.interact(); }
   g.choose(-1); const offered = g.getState().talk.replies as string[], i = offered.findIndex((r) => r.includes(words)), lines: string[] = [];
-  if (i >= 0) { g.choose(i); for (let n = 0; n < 8 && g.getState().talk; n++) { const t = g.getState().talk; lines.push(t.line); if (t.replies.length) break; g.interact(); } }
+  if (i >= 0) { g.choose(i); for (let n = 0; n < 8 && g.getState().talk; n++) { const t = g.getState().talk; lines.push(t.line); if (t.replies.length) break; for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyE' })); } }
   return { offered: i >= 0, said: lines.join(' ') };
 }, words);
 
