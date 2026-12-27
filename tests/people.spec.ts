@@ -106,6 +106,7 @@ test('what people say follows the run, and gifts are given once', async ({ page 
   await page.evaluate(() => { const g = window.__game; g.setGodMode(false); g.damagePlayer(80); g.setGodMode(true); });
   await first('nurse');
   expect(await reply(page, 'look at this')).toBe(true);
+  await page.evaluate(() => window.__game.advance(3.4));   // the bandage goes on first
   expect((await state(page)).player.health).toBe(70);
   expect(await reply(page, 'look at this')).toBe(false);
   await leave(page);
