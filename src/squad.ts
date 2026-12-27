@@ -11,7 +11,7 @@ import { dizonGot, ordered } from './talk-squad';
 
 const at = (id: string) => STEPS.findIndex((k) => k.id === id);
 /** The radio in the control room of the depot, and where the helicopter sets down at the harbour. */
-export const RADIO: [number, number] = [31.75, 33], PAD: [number, number] = [14, 12];
+export const RADIO: [number, number] = [31.75, 33], PAD: [number, number] = [25.5, -0.5];
 /** Seconds the helicopter waits, and where the gate of the clinic sticks. */
 export const WAIT = 45, STUCK = 15;
 /** Where Bautista comes from: ward 4, where nobody was treated any more. */
@@ -110,7 +110,7 @@ export class Squad {
     const come = Math.min(1, t / 6), go = Math.max(0, t - 6 - WAIT), y = 1.05 + (1 - come) ** 2 * 26 + go * go * 0.7;
     heli.group.visible = go < 9; heli.group.position.set(x - (1 - come) * 22 - go * go * 0.6, y, z + (1 - come) * 14); heli.group.rotation.set(0, 0.4, go ? -0.12 : 0.1 * (1 - come)); this.spin(dt, q.x, q.z);
     if (come < 1 || go > 0 && go < 2) { const a = Math.random() * 6.3; g.vfx.dust(q.x + Math.cos(a) * 4, 0.3, q.z + Math.sin(a) * 4, 1); }
-    if (before < 0.5 && t >= 0.5) g.say('Pilot: "Sergeant, I\'m setting down behind the market. I\'ve got one seat, and I\'m not staying long."', 5);
+    if (before < 0.5 && t >= 0.5) g.say('Pilot: "Sergeant, I\'m setting down where the dock starts. I\'ve got one seat, and I\'m not staying long."', 5);
     if (before < 26 && t >= 26) g.say('Pilot: "I can see the ferry from here. If you\'re coming, come now."', 4);
     if (before < 6 + WAIT && t >= 6 + WAIT) g.say('Base: "The seat\'s empty. All right, Reyes. I hope that boat floats."', 5);
   }

@@ -253,7 +253,7 @@ export const STEPS: Step[] = [
   },
   {
     id: 'ferry', act: 'The harbour', checkpoint: true,
-    text: g => !g.acts.docked ? 'The ferry is coming in. Get to the <b>end of the dock</b>.' : g.chores.did.has('rope') ? '<b>Get on the ferry.</b>' : 'Tie the ferry\'s <b>rope</b> to the post, or it will drift off.' + (g.squad.waiting ? ' The <b>helicopter</b> is waiting behind the market.' : ''),
+    text: g => !g.acts.docked ? 'The ferry is coming in. Get to the <b>end of the dock</b>.' : g.chores.did.has('rope') ? '<b>Get on the ferry.</b>' : 'Tie the ferry\'s <b>rope</b> to the post, or it will drift off.' + (g.squad.waiting ? ' The <b>helicopter</b> is waiting where the dock starts.' : ''),
     target: g => g.acts.docked && !g.chores.did.has('rope') ? g.pointAt(up(HARBOUR, ...CHORE_AT.rope), 'Rope') : g.pointAt(up(HARBOUR, ...HARBOUR_AT.board), 'Ferry'), done: g => g.acts.aboard || g.squad.flown,
   },
   { id: 'done', act: 'The harbour', text: () => 'Get in. Get in!', target: () => null, done: () => false },
