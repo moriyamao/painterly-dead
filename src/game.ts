@@ -1,3 +1,4 @@
+import { Squad } from './squad';
 import { smoky, waterTime } from './materials';
 import * as THREE from 'three';
 import { Level, SPAWNS, type Door } from './level';
@@ -729,7 +730,7 @@ export class Game {
     const p = this.player, g = this.level.generator;
     if (this.ride.on) { const use = this.ride.near(); return use && { kind: 'use', use }; }
     if (Math.hypot(g.x - p.x, g.z - p.z) < 2.6) return this.generatorTarget;
-    const use = this.waveMode ? null : this.step < MARROW ? this.city.near() : this.chores.near() ?? this.acts.near(); if (use) return { kind: 'use', use };
+    const use = this.waveMode ? null : this.squad.near() ?? (this.step < MARROW ? this.city.near() : this.chores.near() ?? this.acts.near()); if (use) return { kind: 'use', use };
     if (!this.waveMode && Math.hypot(PLACES.radio.x - p.x, PLACES.radio.z - p.z) < 2) return this.radioTarget;
     const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
     let best: Door | null = null, bd = 2.3;
@@ -816,6 +817,8 @@ export class Game {
     if (!this.talk) { now(); for (const [, f] of more) f(); return; }
     this.withHands(...[[what, now] as [Good, () => void], ...more].map(([good, f]) => (me: Party, them: Party) => new Handover(them, me, GOODS[good](), this.scene, f)));
   }
+  /** The player puts something in somebody's hand. */
+  given(what: Good, now: () => void) { if (!this.talk) { now(); return; } this.withHands((me, them) => new Handover(me, them, GOODS[what](), this.scene, now)); }
   /** Somebody sees to the player's arm. */
   tended(now: () => void) { if (!this.talk) { now(); return; } this.withHands((me, them) => new Tend(them, me, GOODS.gauze(), this.scene, now)); }
   private dropHands() {
@@ -1011,7 +1014,7 @@ export class Game {
   private updateEscape(dt: number) {
     const p = this.player, id = STEPS[this.step].id;
     if (this.acts.busy) this.helpOut(dt);
-    this.acts.update(dt);
+    this.acts.update(dt); this.squad.update(dt);
     if (id === 'siege' || id === 'final') for (const k of this.people) if (k.state === 'idle') k.guard(...GUARD[k.id]);
     if (id === 'gather' && this.storey === 2 && p.x > OFFSET[2].x + 20 && p.z > OFFSET[2].z + 22.3) {
       this.escorting = true; this.escort(true);
@@ -1105,6 +1108,8 @@ export class Game {
   flats: Flats;
   /** The way in: the city between the helicopter and Marrow Court. */
   city = new City(this);
+  /** The four who went in before, and what comes of them. */
+  squad = new Squad(this);
   /** What the dark does while nothing else is going on. */
   dread = new Dread(this);
   readonly cinema: Cinema = new Cinema(this);
@@ -1278,9 +1283,9 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     while (!this.waveMode && STEPS[this.step].done(this)) {
       const id = STEPS[++this.step].id;
       if (this.step <= MARROW) this.city.enter(id);
-      this.acts.enter(id); this.chores.enter(id);
+      this.acts.enter(id); this.chores.enter(id); this.squad.enter(id);
       if (STEPS[this.step].checkpoint) { this.entering = true; this.saveCheckpoint(); this.entering = false; }
-      this.cinema.play(id);
+      this.cinema.play(id === 'done' && this.squad.flown ? 'alone' : id);
     }
   }
 
@@ -1372,7 +1377,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     this.asleep = []; this.waking = false;
     if (s.quiet) { if (s.step === 'harbour') this.sleepHarbour(); else this.sleepFloors(); }
     if (this.step < MARROW) this.city.enter(s.step, true);
-    this.acts.enter(s.step, true); this.chores.enter(s.step, true);
+    this.acts.enter(s.step, true); this.chores.enter(s.step, true); this.squad.enter(s.step, true);
     p.syncCamera(0);
     this.say('Back at the last checkpoint.');
   }
@@ -1755,7 +1760,8 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     return false;
   }
   completeObjectiveStep() {
-    if (this.step < MARROW) this.city.complete(STEPS[this.step].id);
+    if (this.squad.complete(STEPS[this.step].id)) { if (STEPS[this.step].id === 'bautista') this.city.complete('ward'); }
+    else if (this.step < MARROW) this.city.complete(STEPS[this.step].id);
     else if (!this.powerOn) { this.fuelDelivered++; if (this.fuelDelivered >= FUEL_NEEDED) this.turnPowerOn(); }
     else if (this.chores.complete(STEPS[this.step].id)) { /* done there */ }
     else switch (STEPS[this.step].id) {

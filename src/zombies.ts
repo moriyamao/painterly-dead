@@ -65,6 +65,7 @@ export const WORN: Record<PersonId, { type: 'walker' | 'runner'; hp?: number; sp
   nurse: { type: 'walker', lean: 0.02, tilt: 0.05, reach: 0.1 }, student: { type: 'walker', speed: 1.6, lean: 0.08, tilt: -0.1, reach: 0 },
   groundskeeper: { type: 'walker', hp: 260, speed: 1.05, lean: 0.14, tilt: 0.08, reach: 0.35 }, driver: { type: 'walker', hp: 130, speed: 1.3, lean: 0, tilt: 0.02, reach: 0.15 },
   mechanic: { type: 'walker', hp: 130, lean: 0.1, tilt: -0.06, reach: -0.1 }, conductor: { type: 'runner', lean: 0, tilt: 0, reach: 0 }, cleaner: { type: 'walker', lean: 0.05, tilt: 0.1, reach: 0.05 },
+  corporal: { type: 'walker', lean: 0.05, tilt: 0, reach: 0 }, base: { type: 'walker', lean: 0, tilt: 0, reach: 0 },
 };
 /** The Super waits in the stairwell lobby until he sees or hears the player. After that nothing holds him. */
 const BOSS_DEN = { minX: 26.7, maxX: 37.5, minZ: 4.4, maxZ: 15.5 };

@@ -1,3 +1,4 @@
+import { STUCK } from './squad';
 import * as THREE from 'three';
 import type { Game } from './game';
 import type { Use } from './acts';
@@ -13,7 +14,7 @@ import type { GateName } from './areas/bgc/fences';
 import { glowMat, tongue } from './vfx';
 
 /** Seconds: how long a tower takes to come down, and how long the clinic gate takes to go up. */
-export const FALL_T = 7.5, GATE = { pushes: [1.5, 8, 15], end: 22 };
+export const FALL_T = 7.5, GATE = { pushes: [1.5, 8], end: 22 };
 const at = (id: string) => STEPS.findIndex((k) => k.id === id);
 const PUFFS = 11, TONGUES = 5, DUST = 56, NEAR = 60, GLOWS = 9;
 const EAST: Spot[] = [[139, 47], [140, 40], [139.4, 55], [141.5, 34]];
@@ -42,6 +43,8 @@ export class City {
   /** The padlock on the army's gate is still on. */
   get locked() { return !this.parts.gates.north.want; }
   get here() { return this.g.storey === CITY; }
+  /** The gate has gone as far as it will while Bautista is on his feet. */
+  get stuck() { return !this.open && this.gateT >= STUCK; }
   private get parts() { return this.g.level.city; }
 
   // ---- the story -----------------------------------------------------------------
@@ -58,12 +61,12 @@ export class City {
     if (n >= at('fuel')) { if (this.here && !resumed) this.arrive(); this.shut(true); this.leave(); return; }
     this.shut(false);
     if (resumed) {
-      this.fell = n >= at('card'); this.power = n >= at('ward'); this.open = n >= at('valve'); this.wet = n >= at('court');
+      this.fell = n >= at('card'); this.power = n >= at('ward'); this.open = n > at('bautista'); this.wet = n >= at('court');
       this.set('north', true); this.set('main', this.fell); this.set('south', n >= at('court')); this.set('west', false);
       this.jetT = 20; parts.water.stop();
       if (this.open) this.clear('gate'); if (this.wet) this.clear('blaze');
       this.gate('lobby', n >= at('card'), true); this.gate('north', n >= at('ward'), true); this.gate('south', n >= at('ward'), true);
-      this.gateT = -1; this.blazeT = this.wet ? 9 : 0; parts.heli.group.visible = false;
+      this.gateT = id === 'bautista' ? STUCK : -1; this.pushes = id === 'bautista' ? 2 : 0; this.blazeT = this.wet ? 9 : 0; parts.heli.group.visible = false;
     }
     const say = (text: string, t = 6) => g.say(text, t);
     if (!resumed && CITY_ZOMBIES[id]) this.rouse(CITY_ZOMBIES[id]);
@@ -128,17 +131,17 @@ export class City {
 
   // ---- the clinic gate ----------------------------------------------------------------
   private raise(dt: number) {
-    const g = this.g, before = this.gateT; this.gateT += dt;
+    const g = this.g, before = this.gateT; this.gateT = g.squad.down ? this.gateT + dt : Math.min(STUCK, this.gateT + dt); if (this.gateT === before) return;
     const q = up(CITY, ...CITY_AT.gate);
     if (Math.floor(this.gateT / 1.1) !== Math.floor(before / 1.1)) { g.audio.chain(q.x, q.z); g.emitNoise(q.x, q.z, 34, true); }
     if (this.pushes < GATE.pushes.length && this.gateT >= GATE.pushes[this.pushes]) {
-      const n = this.pushes++, crowd = ([['walker', 'walker', 'runner'], ['walker', 'walker', 'walker', 'dog'], ['walker', 'walker', 'runner', 'brute']] as ZType[][])[n];
+      const n = this.pushes++, crowd = ([['walker', 'walker', 'runner'], ['walker', 'walker', 'walker', 'dog']] as ZType[][])[n];
       crowd.forEach((type, i) => {
         if (this.living() >= 18) return;
         const a = up(CITY, ...EAST[(i + n) % EAST.length]), spot = g.level.nav.randomNear(a.x, a.z, 1.5, g.rnd) ?? a;
         g.spawnZombie(type, spot.x, spot.z).investigate(g.player.x, g.player.z);
       });
-      g.say(['Base: "It\'s slow. Hold on, it\'s coming up."', 'Base: "There\'s more coming from 9th Avenue, a lot more."', 'Base: "Nearly there! Something big is behind them!"'][n], 3.5);
+      g.say(['Base: "It\'s slow. Hold on, it\'s coming up."', 'Base: "There\'s more coming from 9th Avenue, a lot more."'][n], 3.5);
     }
     if (this.gateT >= GATE.end) { this.open = true; this.clear('gate'); g.audio.bang(q.x, q.z); }
   }

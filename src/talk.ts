@@ -1,3 +1,4 @@
+import { SOLDIERS } from './talk-squad';
 import { night, nightTold } from './fates';
 import type { Game } from './game';
 import type { Cue, Person, PersonId } from './people';
@@ -73,6 +74,7 @@ const bySuper = (lines: Record<ReturnType<typeof superState>, string[]>) => (g: 
 
 export const TALKS: Record<PersonId, Script> = {
   ...NEWCOMERS,
+  ...SOLDIERS,
   nurse: {
     name: 'Ines',
     meet: (g) => [
