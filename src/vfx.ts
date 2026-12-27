@@ -133,7 +133,7 @@ export class Vfx {
     this.fm.frustumCulled = false; this.fm.count = 0;
     scene.add(this.fm);
 
-    this.pools = new THREE.InstancedMesh(spill(), uniqueMat(0x2e0604, 'none', 0x0c0000, 0.3), Vfx.POOLS);
+    this.pools = new THREE.InstancedMesh(spill(), uniqueMat(0x1d0403, 'none', 0x080000, 0.25), Vfx.POOLS);
     this.pools.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < Vfx.POOLS; i++) this.poolData.push({ x: 0, z: 0, r: 0, age: 0, rot: 0 });
     this.pools.frustumCulled = false; this.pools.count = 0;

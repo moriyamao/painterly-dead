@@ -3,8 +3,8 @@ import { thumbs } from './keys';
 
 const CSS = `
 #iPads { position:absolute; inset:0; pointer-events:auto; touch-action:none; } #iPads.off { display:none; } #iPads.scene .ib { display:none; }
-.ib { position:absolute; display:flex; align-items:center; justify-content:center; width:10.5cqh; height:10.5cqh; border-radius:50%; background:#0a0a0c6b; border:2px solid #e8dcc080; color:var(--bone); font-style:italic; font-size:1.9cqh; text-shadow:1px 1px 0 #000; touch-action:none; user-select:none; }
-.ib.on { background:#b3261e99; } .ib.big { width:15cqh; height:15cqh; font-size:2.6cqh; border-color:#b3261ee6; }
+.ib { position:absolute; display:flex; align-items:center; justify-content:center; width:10.5cqh; height:10.5cqh; border-radius:50%; background:#0a0a0c6b; border:2px solid #e8dcc080; color:var(--bone); font-size:2.4cqh; text-shadow:1px 1px 0 #000; touch-action:none; user-select:none; }
+.ib.on { background:#b3261e99; } .ib.big { width:15cqh; height:15cqh; font-size:3.4cqh; border-color:#b3261ee6; }
 #iStick { position:absolute; width:18cqh; height:18cqh; margin:-9cqh; border-radius:50%; border:2px solid #e8dcc073; background:#0a0a0c40; pointer-events:none; } #iStick.off { display:none; } #iStick i { position:absolute; left:50%; top:50%; width:8cqh; height:8cqh; margin:-4cqh; border-radius:50%; background:#e8dcc08c; }
 body.touch #iState { left:50%; transform:translateX(-50%); bottom:2.5cqh; } body.touch #iAmmo { right:auto; left:60%; bottom:2.5cqh; } body.touch #iFeed { right:auto; left:2.5cqw; bottom:auto; top:26cqh; justify-items:start; } body.touch #iPrompt { top:54%; } body.touch #iHold { top:61%; } body.touch #iHear { top:65%; }
 body.touch #iPick button, body.touch #iMenu button { min-height:9cqh; }
