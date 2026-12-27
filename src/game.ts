@@ -826,16 +826,19 @@ export class Game {
     else if (this.kept) { l.position.copy(this.kept.at); l.color.copy(this.kept.color); l.distance = this.kept.distance; l.intensity = 0; this.kept = null; }
   }
   /** Two of the survivors with each other: one walks up and sees to the other's arm, while the world goes on. */
-  private pair: { a: Person; b: Person; t: number; touch: Touch | null } | null = null;
+  private pair: { a: Person; b: Person; t: number; was: Person['state']; run: number; touch: Touch | null } | null = null;
   tendTo(a: Person | undefined, b: Person | undefined) {
-    if (this.pair || !a || !b || a.turning || b.turning || a.seat || b.seat || Math.hypot(a.x - b.x, a.z - b.z) > 6 || this.sightBlocked(a.x, a.z, b.x, b.z)) return;
-    this.pair = { a, b, t: 0, touch: null }; a.withWhom = b; b.withWhom = a;
+    if (this.pair || !a || !b || a.turning || b.turning || a.seat || b.seat || Math.hypot(a.x - b.x, a.z - b.z) > 14 || floorAt(a.x, a.z) !== floorAt(b.x, b.z)) return;
+    this.pair = { a, b, t: 0, was: a.state, run: 0, touch: null }; b.withWhom = a;
   }
   private stepPair(dt: number) {
     const q = this.pair; if (!q) return; const { a, b } = q; q.t += dt;
-    if (q.t > 11 || a.turning || b.turning || !this.people.includes(a) || !this.people.includes(b) || this.talk || q.touch?.done) { q.touch?.finish(); a.withWhom = b.withWhom = null; a.freeHands(); b.freeHands(); this.pair = null; return; }
+    if (q.t > 13 || a.turning || b.turning || !this.people.includes(a) || !this.people.includes(b) || this.talk || q.touch?.done) { q.touch?.finish(); a.withWhom = b.withWhom = null; a.freeHands(); b.freeHands(); a.resume(q.was); this.pair = null; return; }
     if (q.touch) { q.touch.update(dt); return; }
-    if (a.approach(dt * 1.7, b, 1)) q.touch = new Tend(body(a), body(b, false), GOODS.gauze(), this.scene, () => this.audio.cloth(true));
+    // Round whatever is in the way at a run, and the last steps straight up to them.
+    const far = Math.hypot(a.x - b.x, a.z - b.z);
+    if (!a.withWhom && (far > 1.9 || this.sightBlocked(a.x, a.z, b.x, b.z))) { if ((q.run -= dt) <= 0) { q.run = 0.6; a.hurry = 4; const k = 1.2 / far; if (!a.walkTo(b.x + (a.x - b.x) * k, b.z + (a.z - b.z) * k, this)) q.t += 0.6; } return; }
+    a.withWhom = b; if (a.approach(dt * 1.7, b, 1)) q.touch = new Tend(body(a), body(b, false), GOODS.gauze(), this.scene, () => this.audio.cloth(true));
   }
   get handsBusy() { return !!this.touching; }
   private stepHands(dt: number) {

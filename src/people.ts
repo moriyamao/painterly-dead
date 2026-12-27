@@ -550,6 +550,8 @@ export class Person {
   /** Come along behind the player, up and down the stairs too, until told to stay. */
   follow() { this.state = 'follow'; this.path = null; this.thinkT = 0; this.waiting = this.sidestep = false; }
   stay() { this.state = 'idle'; this.path = null; this.homeYaw = this.yaw; }
+  /** Back to what this one was doing before. */
+  resume(was: PersonState) { this.hurry = 0; if (this.state === was) return; if (was === 'guard') this.guard(...this.zone as [number, number, number, number]); else if (was === 'follow') this.follow(); else this.stay(); }
   /** Hold a stretch of floor: keep moving about in it, make room when crowded, close in with a spade. */
   guard(x0: number, x1: number, z0: number, z1: number) {
     if (this.state === 'guard') return;
