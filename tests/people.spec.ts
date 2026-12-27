@@ -85,6 +85,9 @@ test('what people say follows the run, and gifts are given once', async ({ page 
   // An intact chain, then a cut one.
   expect(await first('groundskeeper')).toContain('Good evening');
   await reply(page, 'anything here I can use');
+  // The bullets are held out with the last line, and are the player's once both hands have met.
+  expect((await state(page)).player.reserve).toBe(24);
+  await page.evaluate(() => { const g = window.__game; g.choose(-1); g.advance(3); });
   expect((await state(page)).player.reserve).toBe(30);
   expect(await reply(page, 'anything here I can use')).toBe(false);
   expect((await state(page)).player.reserve).toBe(30);
@@ -103,6 +106,7 @@ test('what people say follows the run, and gifts are given once', async ({ page 
   await page.evaluate(() => { const g = window.__game; g.setGodMode(false); g.damagePlayer(80); g.setGodMode(true); });
   await first('nurse');
   expect(await reply(page, 'look at this')).toBe(true);
+  await page.evaluate(() => window.__game.advance(3.4));   // the bandage goes on first
   expect((await state(page)).player.health).toBe(70);
   expect(await reply(page, 'look at this')).toBe(false);
   await leave(page);

@@ -25,6 +25,7 @@ import { Moves, FIRE, AXE, GRENADE } from './moves';
 import { grenadeMesh } from './grenade';
 import { CHORE_PICKUPS, Chores } from './chores';
 import { held, tooSoon } from './limits';
+import { GOODS, Handover, Tend, body, eyes, type Good, type Party, type Touch } from './touch';
 import { CHOP, flask, fireAxe } from './hands';
 import type { Pt, Box } from './nav';
 import { bagItems, NAMES } from './bag';
@@ -800,6 +801,54 @@ export class Game {
     this.moves.stop(); this.player.lowerHands();   // the weapon goes down
     this.onTalk?.(true);
   }
+  /** What the player and somebody else are doing with their hands. What it brings comes when the hands meet, and at the latest when the talk is over. */
+  private touching: { person: Person; list: (() => Touch)[]; now: Touch | null; near: number } | null = null;
+  private withHands(...list: ((me: Party, them: Party) => Touch)[]) {
+    const person = this.talk?.person; this.dropHands(); if (!person) return;
+    const me = (left: boolean) => eyes(this.player, this.player.hands, left);
+    this.touching = { person, list: list.map((f) => () => { const t = f(me(false), body(person)); return t instanceof Tend ? f(me(true), body(person)) : t; }), now: null, near: 1.12 };
+  }
+  /** Somebody puts something in the player's hand. */
+  handed(what: Good, now: () => void, ...more: [Good, () => void][]) {
+    if (!this.talk) { now(); for (const [, f] of more) f(); return; }
+    this.withHands(...[[what, now] as [Good, () => void], ...more].map(([good, f]) => (me: Party, them: Party) => new Handover(them, me, GOODS[good](), this.scene, f)));
+  }
+  /** Somebody sees to the player's arm. */
+  tended(now: () => void) { if (!this.talk) { now(); return; } this.withHands((me, them) => new Tend(them, me, GOODS.gauze(), this.scene, now)); }
+  private dropHands() {
+    const h = this.touching; if (!h) return; this.touching = null; this.widen(0, 1); h.now?.finish(); for (const f of h.list) f().finish(); this.player.hands.extend(null); h.person.freeHands();
+  }
+  /** The flashlight is turned aside, and what it throws back lights the hands from above. It is the lamp of the muzzle, which has nothing to do in a talk. */
+  private beam = 0; private kept: { at: THREE.Vector3; color: THREE.Color; distance: number } | null = null;
+  private widen(to: number, k: number) {
+    const l = this.player.muzzle; this.beam += (to - this.beam) * k; if (this.beam < 0.01) this.beam = 0;
+    if (this.beam) { this.kept ||= { at: l.position.clone(), color: l.color.clone(), distance: l.distance }; l.position.set(-0.22, 0.34, 0.12); l.color.setHex(0xffe6c8); l.distance = 4; l.intensity = 5 * this.beam; }
+    else if (this.kept) { l.position.copy(this.kept.at); l.color.copy(this.kept.color); l.distance = this.kept.distance; l.intensity = 0; this.kept = null; }
+  }
+  /** Two of the survivors with each other: one walks up and sees to the other's arm, while the world goes on. */
+  private pair: { a: Person; b: Person; t: number; was: Person['state']; run: number; touch: Touch | null } | null = null;
+  tendTo(a: Person | undefined, b: Person | undefined) {
+    if (this.pair || !a || !b || a.turning || b.turning || a.seat || b.seat || Math.hypot(a.x - b.x, a.z - b.z) > 14 || floorAt(a.x, a.z) !== floorAt(b.x, b.z)) return;
+    this.pair = { a, b, t: 0, was: a.state, run: 0, touch: null }; b.withWhom = a;
+  }
+  private stepPair(dt: number) {
+    const q = this.pair; if (!q) return; const { a, b } = q; q.t += dt;
+    if (q.t > 13 || a.turning || b.turning || !this.people.includes(a) || !this.people.includes(b) || this.talk || q.touch?.done) { q.touch?.finish(); a.withWhom = b.withWhom = null; a.freeHands(); b.freeHands(); a.resume(q.was); this.pair = null; return; }
+    if (q.touch) { q.touch.update(dt); return; }
+    // Round whatever is in the way at a run, and the last steps straight up to them.
+    const far = Math.hypot(a.x - b.x, a.z - b.z);
+    if (!a.withWhom && (far > 1.9 || this.sightBlocked(a.x, a.z, b.x, b.z))) { if ((q.run -= dt) <= 0) { q.run = 0.6; a.hurry = 4; const k = 1.2 / far; if (!a.walkTo(b.x + (a.x - b.x) * k, b.z + (a.z - b.z) * k, this)) q.t += 0.6; } return; }
+    a.withWhom = b; if (a.approach(dt * 1.7, b, 1)) q.touch = new Tend(body(a), body(b, false), GOODS.gauze(), this.scene, () => this.audio.cloth(true));
+  }
+  get handsBusy() { return !!this.touching; }
+  private stepHands(dt: number) {
+    const h = this.touching; if (!h) { if (this.beam) this.widen(0, Math.min(1, dt * 4)); return; } const p = this.player, k = h.person;
+    // Close enough to reach first, and the player looks at who is in front of them.
+    if (!h.now && !k.approach(dt, p, h.near) && this.level.nav.los(k.x, k.z, p.x, p.z, this.doorSolid)) return;
+    let off = Math.atan2(-(k.x - p.x), -(k.z - p.z)) - p.yaw; off -= Math.round(off / (Math.PI * 2)) * Math.PI * 2; const turn = Math.min(1, dt * 5); p.yaw += off * turn; p.pitch += (-0.07 - p.pitch) * turn; p.syncCamera(0); this.widen(1, turn);
+    if (!h.now) { const f = h.list.shift(); if (!f) { this.touching = null; p.hands.extend(null); return; } h.now = f(); }
+    h.now.update(dt); if (h.now.done) h.now = null;
+  }
   /** Give reply `i`, by key, click or tap. */
   choose(i: number): boolean {
     const ok = !!this.talk?.choose(i);
@@ -808,6 +857,7 @@ export class Game {
   }
   private endTalk() {
     if (!this.talk?.done) return;
+    this.dropHands();
     this.talk = null; this.wantFire = false;
     this.onTalk?.(false);
   }
@@ -1447,7 +1497,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     const p = this.player;
     this.ride.update(dt);
     if (p.dead) return;
-    for (const k of this.people) k.update(dt, this);
+    this.stepPair(dt); for (const k of this.people) k.update(dt, this);
     this.vfx.update(dt, p.x, p.z, p.muzzleT > 0, p.weapon === 'shotgun' || p.weapon === 'm16' ? p.barrelTip : null);
     this.updateLights(dt);
     this.messageT = Math.max(0, this.messageT - dt); this.hitT = Math.max(0, this.hitT - dt); this.killT = Math.max(0, this.killT - dt);
@@ -1467,8 +1517,9 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     if (this.note) { if (this.wantFire) { this.wantFire = false; this.note = null; } return; }
     if (this.talk) {
       if (this.wantFire) { this.wantFire = false; this.talk.press(); this.endTalk(); }
+      this.stepHands(dt);
       this.talk?.person.talking(dt, this);
-      this.torch += (0.12 - this.torch) * Math.min(1, dt * 6);
+      this.torch += ((this.touching ? 0.02 : 0.12) - this.torch) * Math.min(1, dt * 6);
       this.player.flashlight.intensity = this.player.flashlightOn ? 120 * this.torch : 0;
       if (this.messageT > 0) this.messageT -= dt;
       return;
@@ -1531,7 +1582,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     }
     separate(this);
     if (this.people.length) this.peopleFight(dt);
-    for (const k of this.people) k.update(dt, this);
+    this.stepPair(dt); for (const k of this.people) k.update(dt, this);
     this.replaceTurned();
     for (let i = zs.length - 1; i >= 0; i--) if (zs[i].removed) { this.scene.remove(zs[i].group); zs.splice(i, 1); }
 

@@ -267,7 +267,7 @@ export class Acts {
     }
     if (place === DEPOT && !this.bitten && this.holdT >= HOLD.bite) {
       this.bitten = true;
-      const o = this.person('groundskeeper'); if (o) { o.bitten = true; o.speak(); }
+      const o = this.person('groundskeeper'); if (o) { o.bitten = true; o.speak(); } g.tendTo(this.person('nurse'), o);
       g.say('Mr. Okafor: "Ah!" Ines: "Show me. Show me your arm. Now."', 5);
     }
     if (place === HARBOUR) this.holdJoy(dt);

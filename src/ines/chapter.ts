@@ -1,3 +1,4 @@
+import { GOODS, Handover, Tend, body, type Good, type Touch } from '../touch';
 import * as THREE from 'three';
 import type { Box, Pt } from '../nav';
 import type { Door } from '../level';
@@ -53,7 +54,9 @@ export class Chapter implements Ward {
   hide: Hide | null = null; private hides: Hide[] = []; private holdT = 0; private near: Spot | null = null; private holdKey = false; private grab: { by: Dead; t: number } | null = null; private flash = 0; private heard = { t: 0, text: '' }; private tipT = 0; private bottles: { m: THREE.Group; v: THREE.Vector3; t: number }[] = [];
   // ---- a scene that is being played ------------------------------------------------------
   private act: Act | null = null; private wait: Wait = 0; private frozen = false; private hurry = false; private pressed = false; private picking = -1; private line: { t: number; done: boolean } | null = null; private dark = 0; private darkTo = 0; private darkRate = 1;
-  carrying: 'tray' | '' = ''; paused = false; over = false; leaving = false; goalAt: Pt | null = null;
+  carrying: 'tray' | '' = '';
+  /** What two people are doing with their hands, and hands that rest on something for as long as a scene wants. */
+  private touch: Touch | null = null; private rests: { p: Person; right: boolean; at: THREE.Vector3; w: number; on: boolean; secs: number }[] = []; private inHand: { o: THREE.Object3D; p: Person; t: number; y: number }[] = []; paused = false; over = false; leaving = false; goalAt: Pt | null = null;
   private off: (() => void)[] = [];
 
   constructor(private canvas: HTMLCanvasElement, frame: HTMLElement, private painter: Painter, private leave: () => void, private test = false) {
@@ -81,7 +84,7 @@ export class Chapter implements Ward {
   }
   forget() { try { localStorage.removeItem(KEY); } catch { /* storage refused */ } }
   mix() { const s = settings; this.audio.setMix(s.vol / 100, s.music / 100, s.sfx / 100, s.ambient / 100, s.mute); }
-  dispose() { this.off.forEach((f) => f()); this.hud.dispose(); this.audio.dispose(); enemyMark.value = 1; if (document.pointerLockElement === this.canvas) document.exitPointerLock(); }
+  dispose() { this.handsOff(); this.off.forEach((f) => f()); this.hud.dispose(); this.audio.dispose(); enemyMark.value = 1; if (document.pointerLockElement === this.canvas) document.exitPointerLock(); }
   /** The same moment again, as it was last kept. */
   again() { this.over = true; this.leaving = true; }
 
@@ -102,6 +105,33 @@ export class Chapter implements Ward {
     this.hud.say(name, text, this.shot ? '' : `${binding('KeyE')}: go on`); const a = who !== 'ines' && who !== 'driver' && who !== 'desk' ? this.cast.get(who) : null; if (a) a.mood = 'talk'; else if (who === 'ines' && this.frozen) this.mood = 'talk', this.moodT = 9;
     if (who === 'driver') this.audio.radio(); yield () => { if (this.hurry || this.pressed || line.t > (this.shot ? long : long * 1.6)) line.done = true; return line.done; };
     if (a) a.mood = ''; else if (who === 'ines') this.moodT = 0; this.hud.say('', ''); this.line = null; yield 0.12;
+  }
+  // ---- hands
+  person(id: CastId | 'ines') { return id === 'ines' ? this.body : this.cast.get(id)!.p; }
+  /** One holds something out, the other comes to meet it, and only then does it change hands. */
+  *hand(from: CastId | 'ines', to: CastId | 'ines', what: Good | THREE.Object3D, now: () => void = () => {}, keep = false, wide = 0): Act {
+    const o = typeof what === 'string' ? GOODS[what]() : what, p = this.person(to); this.free(from); this.free(to); const h = this.touch = new Handover(body(this.person(from)), body(p), o, this.scene, () => { this.audio.cloth(); now(); }, keep, wide);
+    yield () => { if (this.hurry) h.finish(); return h.done; }; if (keep) this.inHand.push({ o, p, t: Infinity, y: 0 });
+  }
+  /** One sees to the arm of the other. */
+  *tend(from: CastId | 'ines', to: CastId, needle = true, now: () => void = () => {}): Act {
+    this.free(from); this.free(to); const h = this.touch = new Tend(body(this.person(from)), body(this.person(to), false), GOODS[needle ? 'needle' : 'gauze'](), this.scene, now, needle); yield () => { if (this.hurry) h.finish(); return h.done; };
+  }
+  /** A hand laid on something, in the hospital's own metres. It stays until `free`, or for some seconds. */
+  rest(id: CastId | 'ines', x: number, y: number, z: number, secs = Infinity, right = true) {
+    const p = this.person(id), q = at(x, z); let r = this.rests.find((o) => o.p === p && o.right === right); if (!r) this.rests.push(r = { p, right, at: new THREE.Vector3(), w: 0, on: true, secs }); r.at.set(q.x, y, q.z); r.on = true; r.secs = secs;
+  }
+  free(id: CastId | 'ines') { for (const r of this.rests) if (r.p === this.person(id)) r.on = false; }
+  /** Whatever somebody still had in the hand is put away. */
+  putAway(id: CastId | 'ines') { const p = this.person(id); this.inHand = this.inHand.filter((h) => { if (h.p !== p) return true; this.scene.remove(h.o); return false; }); this.free(id); }
+  /** A new part begins: nobody holds or touches anything. */
+  handsOff() { this.touch?.finish(); this.touch = null; for (const r of this.rests) r.p.freeHands(); this.rests = []; for (const h of this.inHand) this.scene.remove(h.o); this.inHand = []; this.body.freeHands(); for (const a of this.cast.values()) a.p.freeHands(); }
+  private hands(dt: number) {
+    for (const r of this.rests) { if ((r.secs -= dt) <= 0) r.on = false; r.w += ((r.on ? 1 : 0) - r.w) * Math.min(1, dt * (r.on ? 9 : 7)); if (!r.on && r.w < 0.02) r.w = 0; const w = r.right ? r.p.wantR : r.p.wantL; w.at.copy(r.at); w.w = ease(r.w); }
+    this.rests = this.rests.filter((r) => r.on || r.w > 0);
+    if (this.touch) { this.touch.update(dt); if (this.touch.done) this.touch = null; }
+    for (const h of this.inHand) { h.t -= dt; h.p.palmAt(true, V); if (h.t === Infinity) { h.p.palmAt(false, F); if (h.p.wantL.w > 0.5) V.lerp(F, 0.5); h.o.position.copy(V); } else h.o.position.lerp(V.setY(V.y + h.y), Math.min(1, dt * 16)); h.o.rotation.y = h.p.yaw; h.o.updateMatrixWorld(true); if (h.t <= 0) this.scene.remove(h.o); }
+    this.inHand = this.inHand.filter((h) => h.t > 0);
   }
   *fade(to: 0 | 1, secs = 0.8): Act { this.darkTo = to; this.darkRate = 1 / secs; yield () => { if (this.hurry) this.dark = to; return Math.abs(this.dark - to) < 0.02; }; }
   *card(a: string, b: string, c = '', secs = 2.4): Act { this.hud.card(a, b, c); yield secs; this.hud.card('', ''); yield 0.5; }
@@ -194,7 +224,7 @@ export class Chapter implements Ward {
   }
   private take(l: Loot) {
     const key = ITEMS[l.item].key; let got = l.n; if (key) this.must(l.item, l.n); else got = this.give(l.item, l.n); if (!got) { this.hud.feed('Your pockets are full'); this.audio.click(); return; }
-    this.audio.pickup(); this.hud.feed(`${ITEMS[l.item].name}${got > 1 ? ` × ${got}` : ''}`); l.n -= got; if (l.n > 0) return; this.took.add(l.id); this.scene.remove(l.mesh); this.loot.splice(this.loot.indexOf(l), 1); if (!this.seen.has('i:' + l.item)) { this.seen.add('i:' + l.item); if (!key) this.tip(ITEMS[l.item].text, 5); } this.story.took(l.id);
+    this.audio.pickup(); this.hud.feed(`${ITEMS[l.item].name}${got > 1 ? ` × ${got}` : ''}`); l.n -= got; if (l.n > 0) return; this.took.add(l.id); this.rest('ines', l.x - OX, l.y + 0.05, l.z - OZ, 0.3); if (l.y < 0.4) { this.mood = 'sneak'; this.moodT = 0.5; } this.inHand.push({ o: l.mesh, p: this.body, t: 0.42, y: -0.03 }); this.loot.splice(this.loot.indexOf(l), 1); if (!this.seen.has('i:' + l.item)) { this.seen.add('i:' + l.item); if (!key) this.tip(ITEMS[l.item].text, 5); } this.story.took(l.id);
   }
   left(roomId: string) { return this.loot.some((l) => l.when() && roomAt(l.x, l.z)?.id === roomId); }
 
@@ -288,8 +318,10 @@ export class Chapter implements Ward {
     for (const d of this.hosp.doors) if (d.lock !== 'street') { const lx = Math.max(d.box.minX, Math.min(d.box.maxX, m.x)); see(d.id, lx, d.z, 1.35, () => this.doorText(d), () => this.useDoor(d)); }
     for (const a of this.cast.values()) if (a.here) see(a.id, a.feet.x, a.feet.z, 1.7, () => (this.story.canTalk(a.id) ? `${E} Talk to ${NAME[a.id]}` : null), () => this.story.talk(a.id));
   }
-  press() { if (this.hud.menu) { if (this.hud.menu !== 'pause' && this.hud.menu !== 'dead' && this.hud.menu !== 'end') this.hud.close(); return; } if (this.act && this.frozen) { this.pressed = true; return; } this.find(); const s = this.near; if (!s) return; if (s.hold) { this.holdKey = true; return; } s.use(); }
-  private keep(dt: number) { const s = this.near; if (this.holdKey && s?.hold && !this.frozen) { this.holdT += dt; this.hud.hold(this.holdT / s.hold); if (this.holdT >= s.hold) { this.holdT = 0; this.holdKey = false; this.hud.hold(0); s.use(); } } else if (this.holdT) { this.holdT = Math.max(0, this.holdT - dt * 3); this.hud.hold(this.holdT / (s?.hold ?? 1)); if (!s?.hold) this.holdT = 0; } }
+  press() { if (this.hud.menu) { if (this.hud.menu !== 'pause' && this.hud.menu !== 'dead' && this.hud.menu !== 'end') this.hud.close(); return; } if (this.act && this.frozen) { this.pressed = true; return; } this.find(); const s = this.near; if (!s) return; if (s.hold) { this.holdKey = true; return; } this.touchSpot(s, 0.35); s.use(); }
+  /** Her hand goes to whatever she uses. */
+  private touchSpot(s: Spot, secs: number) { const m = this.me, d = Math.hypot(s.x - m.x, s.z - m.z); if (this.cast.has(s.id as CastId) || this.loot.some((l) => l.id === s.id) || s.id.startsWith('hide') || s.id === 'out' && this.hide || this.carrying || d < 0.2) return; const k = Math.min(1, 0.78 / d); this.rest('ines', m.x + (s.x - m.x) * k - OX, s.id === 'wheel' ? 0.42 : 1.05, m.z + (s.z - m.z) * k - OZ, secs); if (s.id === 'wheel') { this.mood = 'sneak'; this.moodT = 0.3; } }
+  private keep(dt: number) { const s = this.near; if (this.holdKey && s?.hold && !this.frozen) { this.holdT += dt; this.touchSpot(s, 0.2); this.hud.hold(this.holdT / s.hold); if (this.holdT >= s.hold) { this.holdT = 0; this.holdKey = false; this.hud.hold(0); s.use(); } } else if (this.holdT) { this.holdT = Math.max(0, this.holdT - dt * 3); this.hud.hold(this.holdT / (s?.hold ?? 1)); if (!s?.hold) this.holdT = 0; } }
   openMap() { const m = this.me; this.unlock(); this.hud.map((id) => (HALLS.has(id) ? '' : this.left(id) ? (this.flags.has('been' + id) ? 'red' : '') : this.flags.has('been' + id) ? 'blue' : ''), this.hosp.doors, { x: m.x, z: m.z, yaw: m.yaw }, this.goalAt); }
   openBag() { this.unlock(); this.hud.bag(this.bag, this.slots, (i) => this.uses(i)); }
   openBox() { this.unlock(); this.audio.play('creak', this.me.x, this.me.z, { gain: 0.3 }); this.hud.store(this.bag, this.slots, this.box, (from, i) => { const a = from === 'bag' ? this.bag : this.box, s = a[i]; if (!s) return; s.n -= this.give(s.id, s.n, from === 'bag' ? this.box : this.bag); if (!s.n) a[i] = null; }); }
@@ -299,7 +331,7 @@ export class Chapter implements Ward {
   update(dt: number) {
     if (this.leaving) return; if (this.hud.menu) { if (this.hud.menu === 'end') this.audio.update(dt, 100, true); return; }
     this.time += dt; const m = this.me; if (this.line) this.line.t += dt; this.dark += Math.sign(this.darkTo - this.dark) * Math.min(Math.abs(this.darkTo - this.dark), dt * this.darkRate); this.hud.black(ease(this.dark));
-    this.runAct(dt); this.move(dt); this.struggle(dt); this.fly(dt); for (const a of this.cast.values()) if (a.here) this.lead(a, dt);
+    this.runAct(dt); this.hands(dt); this.move(dt); this.struggle(dt); this.fly(dt); for (const a of this.cast.values()) if (a.here) this.lead(a, dt);
     if (!(this.frozen && this.act)) { this.hunter.update(dt); for (const f of this.foes) f.update(dt); } else for (const f of this.foes) if (this.shot && f.mode === 'pane' && f.key !== 'lost2') f.update(dt); if (this.act) this.story.film(dt);
     this.story.tick(dt); const r = roomAt(m.x, m.z); if (r) this.flags.add('been' + r.id);
     this.find(); this.keep(dt); this.hosp.update(dt, this.shot ? this.shot.from[0] : m.x, this.shot ? this.shot.from[2] : m.z, settings.reducedMotion);

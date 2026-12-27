@@ -44,8 +44,8 @@ test('Ines stops her hand at the uniform, looks at the window, and offers it to 
   const offer = await film(page, 2.6);
   expect(offer[5].cue).toBe('offer'); expect(Math.max(...offer.map((k) => k.hand))).toBeGreaterThan(0.35);
   expect(offer.at(-1)!.hand).toBeLessThan(0.05);
-  // The treatment is still there, once, and only when it is asked for.
-  const talk = await page.evaluate(() => { const g = window.__game, before = g.getState(); g.choose(before.talk.replies.indexOf('Can you look at this?')); const after = g.getState(); g.choose(-1); return { before: before.player.health, after: after.player.health, again: g.getState().talk.replies.includes('Can you look at this?') }; });
+  // The treatment is still there, once, and only when it is asked for. It helps once the bandage is on.
+  const talk = await page.evaluate(() => { const g = window.__game, before = g.getState(); g.choose(before.talk.replies.indexOf('Can you look at this?')); g.advance(3.4); const after = g.getState(); g.choose(-1); return { before: before.player.health, after: after.player.health, again: g.getState().talk.replies.includes('Can you look at this?') }; });
   expect(talk.after).toBeGreaterThan(talk.before); expect(talk.again).toBe(false);
   expect(errors).toEqual([]);
 });

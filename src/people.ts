@@ -133,6 +133,8 @@ export function spawnPeople(): Person[] {
 }
 
 // Joints of a pose. Each eases towards its target, so no change of mind snaps. "Left" is the person's own.
+/** Work space for the reaching arms. */
+const BODY = new THREE.Matrix4(), BACK = new THREE.Matrix4(), G1 = new THREE.Vector3(), G2 = new THREE.Vector3(), G3 = new THREE.Vector3(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion();
 const LEAN = 0, TWIST = 1, ROLL = 2, DROP = 3, NOD = 4, TURN = 5, TILT = 6;
 const ARM_L = 7, OUT_L = 8, IN_L = 9, ELBOW_L = 10, ARM_R = 11, OUT_R = 12, IN_R = 13, ELBOW_R = 14, SWAY = 15, JOINTS = 16;
 
@@ -179,6 +181,40 @@ export class Person {
   /** The shot goes up the arms. */
   jolt() { this.kick = 1; }
   /** Where something held out in the left hand is, in the world. */
+  /** Where each hand is wanted, in the world, and how much of the way it has gone: the back bends when the arm alone is too short. */
+  readonly wantR = { at: new THREE.Vector3(), w: 0 }; readonly wantL = { at: new THREE.Vector3(), w: 0 };
+  /** Lets go of whatever the hands were sent to. */
+  freeHands() { this.wantR.w = this.wantL.w = 0; }
+  /** The middle of a palm, in the world, as the body stands now. */
+  palmAt(right: boolean, out: THREE.Vector3) {
+    this.frameNow(); const arm = right ? this.armR : this.armL, fore = right ? this.foreR : this.foreL; arm.updateMatrix(); fore.updateMatrix();
+    return out.set(0, -0.33, 0.035).applyMatrix4(fore.matrix).applyMatrix4(arm.matrix).applyMatrix4(BODY);
+  }
+  /** The left hand is the free one for those who lean on something. */
+  get rightFree() { return !this.staff; }
+  private frameNow() { const r = this.root; r.position.set(this.x, heightAt(this.x, this.z), this.z); r.updateMatrix(); this.upper.updateMatrix(); BODY.multiplyMatrices(r.matrix, this.upper.matrix); }
+  /** How far the back has to bend, and which shoulder comes forward. */
+  private stretch(hip: number) {
+    let bow = 0; const s = this.root.scale.x, y0 = heightAt(this.x, this.z);
+    for (const h of [this.wantR, this.wantL]) {
+      if (h.w <= 0) continue; const far = Math.hypot(h.at.x - this.x, h.at.z - this.z) / s, up = (h.at.y - y0) / s; let k = 0;
+      while (k < 0.5 && Math.hypot(far - 0.5 * Math.sin(k) - 0.04, up - hip - 0.5 * Math.cos(k)) > 0.57) k += 0.03;
+      bow = Math.max(bow, k * h.w);
+    }
+    return bow;
+  }
+  /** Bends one arm so that its palm lies on the point it was sent to. */
+  private grasp(right: boolean) {
+    const h = right ? this.wantR : this.wantL; if (h.w <= 0) return;
+    const arm = right ? this.armR : this.armL, fore = right ? this.foreR : this.foreL, A = 0.29, B = 0.325;
+    this.frameNow(); G1.copy(h.at).applyMatrix4(BACK.copy(BODY).invert()).sub(arm.position); const d = Math.max(0.16, Math.min(A + B - 0.012, G1.length())); G1.normalize();
+    const e = Math.acos(Math.max(-1, Math.min(1, (A * A + B * B - d * d) / (2 * A * B)))) - Math.PI;
+    G2.set(0, -A - B * Math.cos(e), -B * Math.sin(e)).normalize(); Q1.setFromUnitVectors(G2, G1);
+    // Round that line until the elbow hangs down and a little out.
+    G2.set(0, -1, 0).applyQuaternion(Q1); G2.addScaledVector(G1, -G2.dot(G1)); G3.set(right ? -0.5 : 0.5, -1, -0.3); G3.addScaledVector(G1, -G3.dot(G1));
+    if (G2.lengthSq() > 1e-6 && G3.lengthSq() > 1e-6) { G2.normalize(); G3.normalize(); const c = Math.max(-1, Math.min(1, G2.dot(G3))), turn = Math.acos(c) * (G2.cross(G3).dot(G1) < 0 ? -1 : 1); Q1.premultiply(Q2.setFromAxisAngle(G1, turn)); }
+    arm.quaternion.slerp(Q1, h.w); fore.rotation.x += (e - fore.rotation.x) * h.w;
+  }
   handAt(out: THREE.Vector3) { return this.foreL.localToWorld(out.set(0, -0.33, 0.12)); }
   muzzleAt(out: THREE.Vector3) { return this.foreR.localToWorld(out.set(0, -0.54, 0.055)); }
   private arms = new THREE.Group(); private phone = new THREE.Group();
@@ -514,6 +550,8 @@ export class Person {
   /** Come along behind the player, up and down the stairs too, until told to stay. */
   follow() { this.state = 'follow'; this.path = null; this.thinkT = 0; this.waiting = this.sidestep = false; }
   stay() { this.state = 'idle'; this.path = null; this.homeYaw = this.yaw; }
+  /** Back to what this one was doing before. */
+  resume(was: PersonState) { this.hurry = 0; if (this.state === was) return; if (was === 'guard') this.guard(...this.zone as [number, number, number, number]); else if (was === 'follow') this.follow(); else this.stay(); }
   /** Hold a stretch of floor: keep moving about in it, make room when crowded, close in with a spade. */
   guard(x0: number, x1: number, z0: number, z1: number) {
     if (this.state === 'guard') return;
@@ -804,8 +842,11 @@ export class Person {
   private claim(t: number) { this.waiting = false; this.sidestep = true; this.aimX = spot.x; this.aimZ = spot.z; this.thinkT = t; }
   private rest() { this.waiting = true; this.sidestep = false; this.path = null; this.stuck = 0; this.thinkT = 0; }
 
+  /** Somebody this one is busy with: they stand face to face, and everything else waits. */
+  withWhom: Person | null = null;
   update(dt: number, g: Game) {
     if (this.turning) { this.change(dt, g); return; }
+    if (this.withWhom) { const o = this.withWhom; this.frightT += dt; this.aim = Math.max(0, this.aim - dt * 3); this.face(dt * 1.6, Math.atan2(o.x - this.x, o.z - this.z)); this.animate(dt, g, false, false); return; }
     this.pressed = Math.max(0, this.pressed - dt); this.frightT += dt; this.swing += dt;
     const p = g.player;
     if (this.state === 'talk') this.state = this.before;
@@ -828,6 +869,12 @@ export class Person {
 
   private before: PersonState = 'idle';
   /** Only the one being spoken to moves while the world waits. */
+  /** A step or two closer to somebody, until `near` away. True once there. */
+  approach(dt: number, to: Pt, near: number) {
+    const dx = to.x - this.x, dz = to.z - this.z, d = Math.hypot(dx, dz), go = Math.min(dt * 1.25, d - near);
+    if (this.seat || go <= 0) return true;
+    this.x += dx / d * go; this.z += dz / d * go; this.phase += dt * 5.2; return d - go - near < 0.01;
+  }
   talking(dt: number, g: Game) {
     if (this.turning) return;
     if (this.state !== 'talk') { this.before = this.state; this.state = 'talk'; }
@@ -1179,10 +1226,12 @@ export class Person {
     for (const f of [FOOT_L, FOOT_R]) hip = Math.min(hip, f.y + Math.sqrt(Math.max(0.02, long * long - f.z * f.z)));
     this.bend(this.legL, this.kneeL, this.footL, FOOT_L, hip, p[SWAY]); this.bend(this.legR, this.kneeR, this.footR, FOOT_R, hip, p[SWAY]);
     this.upper.position.set(p[SWAY], hip, p[DROP] * 0.35);
-    this.upper.rotation.set(p[LEAN], p[TWIST], p[ROLL]);
-    this.head.rotation.set(p[NOD], p[TURN], p[TILT] - p[ROLL]);
+    const busy = Math.max(this.wantR.w, this.wantL.w), bow = busy > 0 ? this.stretch(hip) : 0;
+    this.upper.rotation.set(p[LEAN] + bow, p[TWIST] + 0.2 * (this.wantR.w - this.wantL.w), p[ROLL]);
+    this.head.rotation.set(p[NOD] + 0.2 * busy - 0.45 * bow, p[TURN] * (1 - 0.7 * busy) - 0.14 * (this.wantR.w - this.wantL.w), p[TILT] - p[ROLL]);
     this.armL.rotation.set(p[ARM_L], p[IN_L], p[OUT_L]); this.armR.rotation.set(p[ARM_R], -p[IN_R], -p[OUT_R]);
     this.foreL.rotation.x = p[ELBOW_L]; this.foreR.rotation.x = p[ELBOW_R];
+    if (busy > 0) { this.grasp(true); this.grasp(false); }
     const t = this.clock;
     this.eyes.scale.y = t % 3.7 < 0.13 ? 0.15 : this.fright > 0.25 ? 1.35 : 1;
     const jaw = talking ? this.jaw : 0; this.mouth.scale.y = 1 + 1.9 * jaw; this.mouth.position.y = 0.018 - 0.01 * jaw;
@@ -1191,10 +1240,10 @@ export class Person {
     // The clipboard and the radio go away while the hands are needed.
     const armed = this.aim > 0.45 && !this.staff;
     this.arms.visible = armed; this.phone.visible = this.cue === 'photo';
-    this.open.visible = !armed && (this.cue === 'halt' || this.cue === 'offer'); this.pen.visible = !this.open.visible && !this.free; this.torch.visible = this.lit && !armed;
+    this.open.visible = !armed && (this.cue === 'halt' || this.cue === 'offer'); this.pen.visible = !this.open.visible && !this.free && busy < 0.05; this.torch.visible = this.lit && !armed;
     // Offered, the hand tips over at the wrist so that the palm lies open to whoever is looking.
     const tip = this.cue === 'offer' ? 0.95 : 0; this.open.rotation.x = tip; this.open.position.set(0, 0.27 * (Math.cos(tip) - 1), 0.27 * Math.sin(tip));
-    if (!this.staff) this.thing.visible = !armed && !this.free && !(this.seat && (this.low || this.fright > 0.25)) && this.seat !== 'wheel';
+    if (!this.staff) this.thing.visible = !armed && !this.free && busy < 0.05 && !(this.seat && (this.low || this.fright > 0.25)) && this.seat !== 'wheel';
     if (this.id === 'cleaner') {
       // The head of the mop slides about in front of her; on the move it is carried at her side.
       const c = this.carry, push = p[TWIST] / -0.16 * (1 - c);

@@ -50,11 +50,13 @@ export const SCENES: Record<string, Shot[]> = {
     },
     { // She stops to help.
       secs: 9, place: 0, night: 0.85, light: 2.6, from: [-11.6, 1.55, 27.3], to: [-10.6, 1.5, 26.6], look: [-7.3, 1.25, 24.5], lookTo: [-6.9, 1.05, 24.9], fov: 46,
-      start: (s) => { sick = s.risen('mechanic', -7.6, 24, E, 0.12); hurt = s.person('cleaner', -8.6, 30, S, 0.9); s.go(hurt, 1.7, [-6.89, 24.9]); hurt.face = -2.47; },
-      tick: (s) => {
+      start: (s) => { sick = s.risen('mechanic', -7.6, 24, E, 0.12); hurt = s.person('cleaner', -8.6, 30, S, 0.9); s.go(hurt, 1.7, [-7.04, 24.7]); hurt.face = -2.47; },
+      tick: (s, t) => {
         if (s.cue(1.4)) s.g.say('Woman: "Sir? Are you okay? Do you need a doctor?"', 3.4);
-        if (s.cue(3.2)) { hurt.mood = 'reach'; s.sound('walker.idle', -7.6, 24, 1); }
-        if (s.cue(4.9)) { sick.face = Math.atan2(hurt.x - sick.x, hurt.z - sick.z); hurt.mood = ''; }
+        if (s.cue(3.2)) s.sound('walker.idle', -7.6, 24, 1);
+        // Her hand goes to his shoulder, and stays there until he turns on her.
+        { const w = (hurt.who as Person).wantR, on = Math.min(1, Math.max(0, (t - 3.1) / 0.7)) * Math.min(1, Math.max(0, (5.6 - t) / 0.2)); w.at.set(sick.x + (hurt.x - sick.x) * 0.2, 1.38, sick.z + (hurt.z - sick.z) * 0.2); w.w = on * on * (3 - 2 * on); }
+        if (s.cue(4.9)) { sick.face = Math.atan2(hurt.x - sick.x, hurt.z - sick.z); }
         if (s.cue(5.5)) { sick.act = 'bite'; s.go(sick, 1.6, [-7.4, 24.26]); s.sound('walker.attack', -7.6, 24, 1.1); }
         if (s.cue(5.8)) { hurt.mood = 'held'; s.sound('person.turn', -8, 25, 1.3, 1.5); s.g.say('Woman: "Get off! Get OFF me!"', 2.2); }
         for (const t of [6.1, 6.8, 7.5]) if (s.cue(t)) { s.blood(-7, 1.42, 24.75, 0.8); s.sound('claw', -7, 24.8, 0.9); }
