@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { binding } from '../settings';
+import { binding } from './keys';
 import { furnishRoom4 } from '../interiors/storage';
 import type { Act, Chapter, Save, Wait } from './chapter';
 import { loose, type HDoor, type Shut } from './hospital';

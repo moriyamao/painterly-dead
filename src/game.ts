@@ -773,6 +773,8 @@ export class Game {
   tap() {
     const t = this.findTarget();
     if (!t || t.kind === 'sneak') { if (t) this.moves.takedown(t.z); return; }
+    const eye = this.player.eyeY; if (t.kind === 'use') this.reachFor(t.use.x, eye - 0.35, t.use.z, 0.5); else if (t.kind === 'note') this.reachFor(t.note.x, t.note.y ?? eye - 0.3, t.note.z); else if (t.kind === 'door') { const b = t.door.box; this.reachFor(Math.max(b.minX, Math.min(b.maxX, this.player.x)), eye - 0.45, Math.max(b.minZ, Math.min(b.maxZ, this.player.z))); }
+    else if (t.kind === 'gen') this.reachFor(this.level.generator.x, eye - 0.5, this.level.generator.z, 0.6); else if (t.kind === 'radio') this.reachFor(PLACES.radio.x, eye - 0.4, PLACES.radio.z, 0.6);
     if (t.kind === 'gen') { this.deposit(); return; }
     if (t.kind === 'use') { t.use.run(); return; }
     if (t.kind === 'radio') { this.useRadio(); return; }
@@ -794,6 +796,7 @@ export class Game {
 
   // ---- people ---------------------------------------------------------------------
   startTalk(person: Person) {
+    this.poke = null; this.player.hands.extend(null);
     if (person.turning) return;
     this.prompt = ''; this.wantFire = false;
     this.talk = new Conversation(this, person);
@@ -846,6 +849,20 @@ export class Game {
     const far = Math.hypot(a.x - b.x, a.z - b.z);
     if (!a.withWhom && (far > 1.9 || this.sightBlocked(a.x, a.z, b.x, b.z))) { if ((q.run -= dt) <= 0) { q.run = 0.6; a.hurry = 4; const k = 1.2 / far; if (!a.walkTo(b.x + (a.x - b.x) * k, b.z + (a.z - b.z) * k, this)) q.t += 0.6; } return; }
     a.withWhom = b; if (a.approach(dt * 1.7, b, 1)) q.touch = new Tend(body(a), body(b, false), GOODS.gauze(), this.scene, () => this.audio.cloth(true));
+  }
+  /** The player's own left hand, on its way to what is being used or picked up. */
+  private poke: { at: THREE.Vector3; t: number; secs: number } | null = null;
+  private reachFor(x: number, y: number, z: number, secs = 0.42) {
+    const p = this.player, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (p.act || p.dead || this.talk || this.touching || this.waveMode && d < 0.1) return;
+    // No further than an arm, and never behind the shoulder: things walked over are taken low down in front.
+    const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), k = Math.min(1, 0.72 / (d || 1)), front = d > 0.3 && (dx * fx + dz * fz) / d > 0.35, at = front ? { x: p.x + dx * k, z: p.z + dz * k } : { x: p.x + fx * 0.6, z: p.z + fz * 0.6 };
+    const y1 = Math.max(p.eyeY - 0.5, Math.min(p.eyeY - 0.12, y)); if (this.poke && this.poke.t > this.poke.secs * 0.3) { this.poke.at.set(at.x, y1, at.z); this.poke.t = Math.min(this.poke.t, this.poke.secs * 0.5); return; }
+    this.poke = { at: new THREE.Vector3(at.x, y1, at.z), t: 0, secs };
+  }
+  private stepReach(dt: number) {
+    const q = this.poke; if (!q) return; q.t += dt; const u = q.t / q.secs, p = this.player;
+    if (u >= 1 || p.act || p.dead) { this.poke = null; p.hands.extend(null); return; }
+    p.hands.extend(q.at, Math.sin(Math.PI * Math.min(1, u)) ** 0.7, true);
   }
   get handsBusy() { return !!this.touching; }
   private stepHands(dt: number) {
@@ -1455,7 +1472,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
       else if (k.type === 'board') { p.boards++; this.got('Board'); }
       else if (k.type === 'fuel') { p.fuel++; this.got('Fuel can'); }
       else this.items.add(k.type as Item);
-      k.taken = true; k.mesh.visible = false;
+      k.taken = true; k.mesh.visible = false; this.reachFor(k.x, k.y, k.z, 0.36);
       if (ITEMS.includes(k.type as Item)) {
         this.got(NAMES[k.type as Item]); this.saveCheckpoint();
       }
@@ -1576,7 +1593,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     }
     if (p.back > 0.3) this.wantFire = false;   // nobody aims over a shoulder
     if (this.wantFire && !this.moves.busy) { this.wantFire = false; this.attack(); }
-    this.interaction(dt);
+    this.interaction(dt); this.stepReach(dt);
     // Nobody likes a torch in the face, and it washes them out.
     this.torch += ((this.prompt.startsWith('E   Talk') ? 0.3 : 1) - this.torch) * Math.min(1, dt * 6);
     if (!this.ride.on) this.dread.update(dt);

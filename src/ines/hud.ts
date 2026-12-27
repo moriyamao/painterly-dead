@@ -58,6 +58,8 @@ export class Hud {
   feed(t: string) { const d = document.createElement('div'); d.textContent = t; this.el.iFeed.append(d); setTimeout(() => d.remove(), 3600); }
   say(name: string, text: string, more = '') { this.show('iSay', !!text); if (text) this.set('iSay', `<b>${name}</b><p>${text}</p>${more ? `<i>${more}</i>` : ''}`); }
 
+  /** Two offers are on the screen. */
+  get choosing() { return !this.el.iPick.classList.contains('off'); }
   pick(title: string, list: { line: string; button: string }[], done: (i: number) => void) {
     this.show('iPick', true); this.el.iPick.innerHTML = `<h3>${title}</h3>` + list.map((o, i) => `<button value="${i}">${o.line}<b>${i + 1}. ${o.button}</b></button>`).join('');
     this.el.iPick.onclick = (e) => { const b = (e.target as HTMLElement).closest('button'); if (b) done(Number(b.value)); };
