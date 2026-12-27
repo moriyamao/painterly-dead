@@ -129,7 +129,7 @@ export class Acts {
       }
       case 'beacon': this.toJetty(resumed); break;
       case 'signal': this.guard(JETTY_GUARD, HARBOUR); break;
-      case 'hulk': this.hulkComes(); break;
+      case 'hulk': this.hulkComes(resumed); break;
       case 'ferry': this.ferryT = resumed ? 4.4 : 0; if (!resumed) g.say('Nena: "That\'s him! That\'s my cousin! Go, go!"', 5); break;
     }
   }
@@ -165,13 +165,14 @@ export class Acts {
   private hulkBack() {
     this.g.giveRounds(12); this.g.giveShells(6);
   }
-  private hulkComes() {
+  /** `resumed`: the rounds he brought out were given before the run was saved. */
+  private hulkComes(resumed: boolean) {
     const g = this.g, q = up(HARBOUR, ...HARBOUR_AT.hulk);
     // He is trouble enough: of the crowd still standing only the three furthest off stay. The scene hides it.
     const rest = g.zombies.filter((z) => z.state !== 'dead' && floorAt(z.x, z.z) === HARBOUR).sort((a, b) => Math.hypot(b.x - g.player.x, b.z - g.player.z) - Math.hypot(a.x - g.player.x, a.z - g.player.z));
     for (const z of rest.slice(3)) z.removed = true;
     g.callOff();
-    this.hulkBack();
+    if (!resumed) this.hulkBack();
     g.onHulkUnder = (_z, down) => { if (down) g.say(['Theo: "Where did he go? Where did he GO?"', 'Nena: "He\'s under us. He\'s right under us."'][this.unders++ % 2], 3.2); else this.hulkBack(); };
     g.onHulkCall = (z) => { g.onHulkCall = null; g.hulkHalfHealth(z); this.hulkBack(); };
     g.boss = g.spawnZombie('hulk', q.x, q.z);

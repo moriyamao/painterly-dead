@@ -2,7 +2,7 @@ import type { Game } from './game';
 import type { PersonId } from './people';
 import { STEPS } from './story';
 import type { Script } from './talk';
-import { benTold } from './fates';
+import { benTold, night, NIGHT } from './fates';
 
 /** What people say after the bus: the four from the depot, and the three from 3B once they are on the road. */
 const step = (g: Game) => STEPS[g.step].id;
@@ -140,6 +140,7 @@ export const LATER: Partial<Record<PersonId, Script>> = {
     topics: [
       { text: 'What do you think of this place?', to: 'place' },
       { text: 'Can anybody get better from a bite?', to: 'bite' },
+      { text: 'What happened to Tess?', to: 'tess', when: (g) => !!night() && g.said.has('nurse:hospital') },
       { text: 'What will you do after this?', to: 'after' },
     ],
     bye: 'Let\'s keep moving.',
@@ -147,7 +148,8 @@ export const LATER: Partial<Record<PersonId, Script>> = {
       treat: { say: ['Come here. Yeah, that needs a bandage.', 'There. Better?'], run: (g) => { g.said.add(treated(g)); g.tended(() => g.treat()); } },
       place: { say: (g) => from(g, 'harbour') ? ['I don\'t like it, they could come at us from anywhere. Stay close to me, okay?']
         : from(g, 'gate') ? ['I keep looking over at that door. That\'s where Ben was standing.'] : benTold(g) ? ['At least we\'re out of the rain. I cleaned Ben\'s arm and wrapped it, but there\'s nothing else I can do for him.'] : ['At least we\'re out of the rain. But Ben\'s not well. I asked to see his arm and he just walked off.'] },
-      bite: { say: ['I\'ve seen four people get bitten. One of them turned within an hour, and the slowest took about a day.', 'None of them got better.'] },
+      bite: { say: () => { const n = night(); return n ? [`I had enough medicine for two people at the hospital. I gave it to ${NIGHT[n.first]} and then to ${NIGHT[n.second]}, and it kept the fever down for most of a day.`, 'After that they got up like everybody else. So no, I don\'t think anybody gets better from it.'] : ['I\'ve seen four people get bitten. One of them turned within an hour, and the slowest took about a day.', 'None of them got better.']; } },
+      tess: { say: () => night()?.tess ? ['Tess was one of my patients. She told me her sister was coming for her, and I left her in the yard with half a box of crackers.', 'I keep telling myself the sister had a car.'] : ['She\'s in the staff room at the hospital with the door shut. I told her I\'d come back for her, and I didn\'t.', 'If we ever get off this island with a boat and a radio, that\'s the first place I\'m sending somebody.'] },
       after: { say: ['I\'m going to sleep for a week. Then I\'ll find out if I really did leave my stove on.'] },
     },
   },

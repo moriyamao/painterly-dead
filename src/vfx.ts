@@ -46,7 +46,8 @@ const FLAMES = [[1, 1, 1], [0.5, 0.24, 0.2]];
 const MAX_FLAMES = 640;
 
 const FX = {
-  blood: { stretch: 0.03, stick: true, drag: 1.2 },
+  blood: { stretch: 0.012, stick: true, drag: 1.6 },
+  clot: { stretch: 0.006, stick: true, drag: 0.7 },
   mist: { grav: 0.5, drag: 3 },
   spark: { glow: true, stretch: 0.07, drag: 0.4 },
   grit: { stick: true },
@@ -68,6 +69,13 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const indoors = (x: number, z: number) => x > 80 && x < 195 && !inYard(x, z) || x > 204 && x < 218 && z > -6 && z < 6 || roofed(x, z) || x > 1.4 && x < 38.6 && z > 3.4 && z < 34.6;
 
 const PISTOL_TIP = new THREE.Vector3(0.2, -0.16, -0.62);
+/** What has run out on the floor: an uneven edge with a few arms, and drops that landed beside it. Flat, and one shape for all of them. */
+function spill() {
+  const at: number[] = [], face = (cx: number, cz: number, n: number, r: (a: number) => number) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2; at.push(cx, 0, cz, cx + Math.cos(b) * r(b), 0, cz + Math.sin(b) * r(b), cx + Math.cos(a) * r(a), 0, cz + Math.sin(a) * r(a)); } };
+  face(0, 0, 26, (a) => 0.72 + 0.13 * Math.sin(a * 2 + 0.6) + 0.1 * Math.sin(a * 5 + 1.9) + 0.07 * Math.sin(a * 9 + 0.4));
+  for (const [x, z, r] of [[0.98, 0.3, 0.09], [-0.86, 0.62, 0.12], [-1.02, -0.36, 0.06], [0.42, -1.04, 0.1], [0.72, -0.86, 0.045], [-0.2, 1.08, 0.055]]) face(x, z, 7, (a) => r * (1 + 0.25 * Math.sin(a * 3 + x * 9)));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(at.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(at.length / 3 * 2).fill(0), 2)); return g;
+}
 export class Vfx {
   // ---- free particles -------------------------------------------------------------
   private pm: THREE.InstancedMesh;   // glowing: sparks, embers, glints
@@ -125,8 +133,7 @@ export class Vfx {
     this.fm.frustumCulled = false; this.fm.count = 0;
     scene.add(this.fm);
 
-    const disc = new THREE.CylinderGeometry(1, 1, 0.012, 9);
-    this.pools = new THREE.InstancedMesh(disc, uniqueMat(0x5c0905, 'none', 0x1a0000, 0.4), Vfx.POOLS);
+    this.pools = new THREE.InstancedMesh(spill(), uniqueMat(0x2e0604, 'none', 0x0c0000, 0.3), Vfx.POOLS);
     this.pools.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < Vfx.POOLS; i++) this.poolData.push({ x: 0, z: 0, r: 0, age: 0, rot: 0 });
     this.pools.frustumCulled = false; this.pools.count = 0;
@@ -196,15 +203,16 @@ export class Vfx {
     const n = Math.round(30 * amount * quality.density);
     for (let i = 0; i < n; i++) {
       const sp = rnd(1.5, 5.5) * (0.6 + amount * 0.4);
-      const dark = rnd(0.25, 0.75);
+      // Mostly a fine dark spray, and now and then something heavier that drops short.
+      const dark = rnd(0.5, 1), clot = i % 6 === 0, v = clot ? 0.55 : 1;
       this.spawn(x, y, z,
-        dx * sp + rnd(-1.6, 1.6), rnd(0.2, 3.2), dz * sp + rnd(-1.6, 1.6),
-        rnd(0.9, 1.8), rnd(0.02, 0.046), 0.5 * dark + 0.16, 0.012, 0.01,
-        FX.blood);
+        (dx * sp + rnd(-1.6, 1.6)) * v, rnd(0.1, 2.8) * v, (dz * sp + rnd(-1.6, 1.6)) * v,
+        rnd(0.9, 1.8), clot ? rnd(0.024, 0.04) : rnd(0.009, 0.022), 0.17 * dark, 0.007 * dark, 0.006 * dark,
+        clot ? FX.clot : FX.blood);
     }
     // a mist puff that hangs for a moment
-    for (let i = 0; i < 4 * amount * quality.density; i++) this.spawn(x, y, z, dx * rnd(0.3, 1) + rnd(-0.3, 0.3), rnd(-0.1, 0.4), dz * rnd(0.3, 1) + rnd(-0.3, 0.3), rnd(0.18, 0.3), rnd(0.05, 0.09), 0.3, 0.015, 0.012, FX.mist);
-    if (Math.random() < 0.6 * amount) this.pool(x + dx * rnd(0.6, 1.6), z + dz * rnd(0.6, 1.6), rnd(0.12, 0.28) * Math.min(1.6, amount));
+    for (let i = 0; i < 4 * amount * quality.density; i++) this.spawn(x, y, z, dx * rnd(0.3, 1) + rnd(-0.3, 0.3), rnd(-0.1, 0.4), dz * rnd(0.3, 1) + rnd(-0.3, 0.3), rnd(0.18, 0.3), rnd(0.03, 0.06), 0.13, 0.008, 0.007, FX.mist);
+    if (Math.random() < 0.6 * amount) this.pool(x + dx * rnd(0.6, 1.6), z + dz * rnd(0.6, 1.6), rnd(0.09, 0.22) * Math.min(1.5, amount));
   }
 
   /** Bullet hitting a wall: hot sparks bouncing back towards the shooter, plus grey grit. */
@@ -226,15 +234,15 @@ export class Vfx {
     this.blood(x, 1.2 * scale, z, 0, 0, 1.6 * scale);
     for (let i = 0; i < 18 * scale * quality.density; i++) {
       const a = Math.random() * Math.PI * 2, sp = rnd(1, 3.5);
-      this.spawn(x, 0.9 * scale, z, Math.cos(a) * sp, rnd(1, 4), Math.sin(a) * sp, rnd(1, 2), rnd(0.035, 0.07), rnd(0.28, 0.5), 0.012, 0.01, FX.chunk);
+      this.spawn(x, 0.9 * scale, z, Math.cos(a) * sp, rnd(1, 4), Math.sin(a) * sp, rnd(1, 2), rnd(0.016, 0.045), rnd(0.09, 0.18), 0.007, 0.006, FX.clot);
     }
-    this.pool(x, z, rnd(0.55, 0.8) * scale);
-    this.pool(x + rnd(-0.6, 0.6), z + rnd(-0.6, 0.6), rnd(0.25, 0.4) * scale);
+    this.pool(x, z, rnd(0.42, 0.62) * scale);
+    this.pool(x + rnd(-0.6, 0.6), z + rnd(-0.6, 0.6), rnd(0.16, 0.3) * scale);
   }
 
   /** A single drop off a wounded zombie. */
   drip(x: number, y: number, z: number) {
-    this.spawn(x + rnd(-0.15, 0.15), y, z + rnd(-0.15, 0.15), 0, -0.5, 0, 1.2, rnd(0.03, 0.05), 0.45, 0.02, 0.015, FX.drop);
+    this.spawn(x + rnd(-0.15, 0.15), y, z + rnd(-0.15, 0.15), 0, -0.5, 0, 1.2, rnd(0.018, 0.032), 0.16, 0.008, 0.006, FX.drop);
   }
 
   /** Sea water running off something. */
@@ -414,7 +422,7 @@ export class Vfx {
       if (p.age < 1) p.age = Math.min(1, p.age + dt * 1.6);
       const r = p.r * (1 - (1 - p.age) ** 3);
       d.position.set(p.x, heightAt(p.x, p.z) + 0.012 + (i % 7) * 0.0015, p.z);
-      d.rotation.set(0, p.rot, 0); d.scale.set(r, 1, r * 0.78);
+      d.rotation.set(0, p.rot, 0); d.scale.set(r * (1 + 0.16 * Math.sin(i * 2.7)), 1, r * (0.86 + 0.2 * Math.sin(i * 4.1)));
       d.updateMatrix();
       this.pools.setMatrixAt(i, d.matrix);
     }

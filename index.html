@@ -56,7 +56,8 @@
   body.touch #talkReplies button { padding: 1.5cqh 1cqw; }
   #hud.talking > :not(#feed):not(#objective) { visibility: hidden; }
   #tPause { z-index: 3; }
-  #prompt { position: absolute; left: 0; right: 0; top: 60%; text-align: center; font-size: 2.3cqh; font-style: italic; text-shadow: 2px 2px 0 #000; }
+  #prompt { position: absolute; left: 0; right: 0; top: 60%; width: fit-content; max-width: 70cqw; margin: 0 auto; padding: .7cqh 1.4cqw; text-align: center; font-size: 2.5cqh; text-shadow: 2px 2px 0 #000; background: #0b0d10b0; border-radius: 3px; }
+  #prompt:empty { background: none; }
   #lockHint { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-size: 1.9cqh; font-style: italic; color: #f1e3b8; text-shadow: 2px 2px 0 #000; }
   #hold { position: absolute; left: 42%; right: 42%; top: 65.5%; height: 1cqh; border: 2px solid rgba(232,220,192,0.6); border-radius: 4px; overflow: hidden; }
   #hold > i { display: block; height: 100%; width: 0; background: #e9b44c; }

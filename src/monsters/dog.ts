@@ -5,8 +5,8 @@ import { ARM_L, attach, DULL_EYE, HEAD_YAW, JAW, lerpAngle, ROLL, unit, smooth, 
 import type { Kind } from './kind';
 import { limb, walk } from './quad';
 
-/** A yard dog. It runs in, goes round, drops without a sound, and jumps. They take turns. */
-export const BITE = { damage: 14, crouch: 0.5, leap: 0.42, near: 5, ring: 3.7, every: 1.5 };
+/** A yard dog. It runs in, goes round, drops with a growl, and jumps. They take turns. */
+export const BITE = { damage: 14, crouch: 0.85, leap: 0.42, near: 5, ring: 3.7, every: 1.5 };
 const LEGS = { height: 0.6, reach: 0.62, lift: 0.13, bob: 0.03 };
 
 /** Only one of a pair is in the air at a time. */
@@ -74,7 +74,7 @@ export const DOG: Kind = {
         if (z.stateT > 0) return true;
         if (away) { z.state = 'chase'; z.repathT = 0; return true; }
         if (z.cool > 0 || mateBusy(z, g)) { z.stateT = 0.25; return true; }
-        z.state = 'crouch'; z.stateT = 0; g.audio.cut(z);
+        z.state = 'crouch'; z.stateT = 0; g.audio.cut(z); g.audio.play('dog.chase', z.x, z.z, { gain: 1.3, max: 22, rate: 0.8, clear: true });
         return true;
       }
       case 'crouch':
@@ -95,8 +95,8 @@ export const DOG: Kind = {
   pose(z, _wave, k, dt) {
     const t = z.stateT, leap = z.state === 'leap' ? Math.sin(Math.PI * unit(t / BITE.leap)) : 0, low = z.state === 'crouch' ? smooth(unit(t / 0.28)) : 0, run = unit((z.span - 0.9) / 0.6) * k, beat = Math.sin(z.walkPhase * (run > 0.5 ? 1 : 2));
     const pant = Math.sin(z.clock * 9 + z.id) * 0.012 * (1 - k), hurt = z.flinch;
-    // Chest on the floor, rump up and shivering, the eyes on whoever it is. The teeth only show at the last.
-    if (z.state === 'crouch') { const shake = Math.sin(t * 38) * 0.05 * low, last = t > BITE.crouch - 0.14; z.body(last ? 30 : 20, 0.27 * low, shake, -0.25 * low - (last ? 0.02 : 0), (last ? -0.2 : -0.12) * low, 0, -0.6 * low); z.to(ROLL, -shake * 1.4, 26); z.to(JAW, last ? 0.6 : 0.12, 24); }
+    // Chest on the floor, rump up and shivering, the eyes on whoever it is. The lips go up while it waits, and the mouth opens wide just before.
+    if (z.state === 'crouch') { const shake = Math.sin(t * 38) * 0.05 * low, last = t > BITE.crouch - 0.2, bare = smooth(unit((t - 0.2) / 0.35)); z.body(last ? 30 : 20, 0.36 * low, shake * 1.4, -0.27 * low - (last ? 0.03 : 0), (last ? -0.26 : -0.12) * low, 0, -0.72 * low); z.to(ROLL, -shake * 2, 26); z.to(JAW, last ? 0.85 : 0.12 + 0.42 * bare, 24); }
     else if (z.state === 'leap') { z.body(24, -0.3 + 0.6 * unit(t / BITE.leap), 0, 0.02, 0.05, 0, -0.1); z.to(JAW, 0.75, 30); }
     else if (z.state === 'stagger') { z.body(18, -0.12, 0.3 * z.hurtSide, -0.08, -0.08, 0, 0.3); z.to(JAW, 0.4, 18); }
     else { z.body(13, 0.02 + 0.1 * run * beat, 0, pant + LEGS.bob * k * beat, 0, 0, z.alerted ? 0.12 : 0.55); z.to(JAW, z.alerted ? 0.3 + 0.1 * Math.sin(z.clock * 11) : 0.12, 10); }

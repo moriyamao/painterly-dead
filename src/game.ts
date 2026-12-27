@@ -377,7 +377,7 @@ export class Game {
   /** Somebody bitten begins to turn. About five seconds later a zombie stands there in their clothes, and it wants the player. */
   turnPerson(p: Person): boolean {
     if (p.turning || !this.people.includes(p)) return false;
-    if (this.talk?.person === p) { this.talk = null; this.onTalk?.(false); }
+    if (this.talk?.person === p) { this.dropHands(); this.widen(0, 1); this.talk = null; this.onTalk?.(false); }
     p.turn();
     return true;
   }
@@ -816,7 +816,7 @@ export class Game {
   /** Somebody sees to the player's arm. */
   tended(now: () => void) { if (!this.talk) { now(); return; } this.withHands((me, them) => new Tend(them, me, GOODS.gauze(), this.scene, now)); }
   private dropHands() {
-    const h = this.touching; if (!h) return; this.touching = null; this.widen(0, 1); h.now?.finish(); for (const f of h.list) f().finish(); this.player.hands.extend(null); h.person.freeHands();
+    const h = this.touching; if (!h) return; this.touching = null; h.now?.finish(); for (const f of h.list) f().finish(); this.player.hands.extend(null); h.person.freeHands();
   }
   /** The flashlight is turned aside, and what it throws back lights the hands from above. It is the lamp of the muzzle, which has nothing to do in a talk. */
   private beam = 0; private kept: { at: THREE.Vector3; color: THREE.Color; distance: number } | null = null;
@@ -825,6 +825,13 @@ export class Game {
     if (this.beam) { this.kept ||= { at: l.position.clone(), color: l.color.clone(), distance: l.distance }; l.position.set(-0.22, 0.34, 0.12); l.color.setHex(0xffe6c8); l.distance = 4; l.intensity = 5 * this.beam; }
     else if (this.kept) { l.position.copy(this.kept.at); l.color.copy(this.kept.color); l.distance = this.kept.distance; l.intensity = 0; this.kept = null; }
   }
+  /** Whoever stands right in front of the flashlight takes less of it, and it is held further back. */
+  private closeUp(p: Game['player']) {
+    let near = 2.6; const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+    for (const list of [this.people, this.zombies]) for (const k of list) { const dx = k.x - p.x, dz = k.z - p.z, d = Math.hypot(dx, dz); if (d < near && (dx * fx + dz * fz) / (d || 1) > 0.8 && !('state' in k && k.state === 'dead')) near = d; }
+    this.nearest += (near - this.nearest) * 0.15; const k = Math.max(0, Math.min(1, (this.nearest - 0.7) / 1.9)); p.flashlight.position.z = Math.max(p.flashlight.position.z, -0.75 + 0.7 * (1 - k)); return 0.22 + 0.78 * k * k;
+  }
+  private nearest = 2.6;
   /** Two of the survivors with each other: one walks up and sees to the other's arm, while the world goes on. */
   private pair: { a: Person; b: Person; t: number; was: Person['state']; run: number; touch: Touch | null } | null = null;
   tendTo(a: Person | undefined, b: Person | undefined) {
@@ -842,7 +849,7 @@ export class Game {
   }
   get handsBusy() { return !!this.touching; }
   private stepHands(dt: number) {
-    const h = this.touching; if (!h) { if (this.beam) this.widen(0, Math.min(1, dt * 4)); return; } const p = this.player, k = h.person;
+    const h = this.touching; if (!h) return; const p = this.player, k = h.person;
     // Close enough to reach first, and the player looks at who is in front of them.
     if (!h.now && !k.approach(dt, p, h.near) && this.level.nav.los(k.x, k.z, p.x, p.z, this.doorSolid)) return;
     let off = Math.atan2(-(k.x - p.x), -(k.z - p.z)) - p.yaw; off -= Math.round(off / (Math.PI * 2)) * Math.PI * 2; const turn = Math.min(1, dt * 5); p.yaw += off * turn; p.pitch += (-0.07 - p.pitch) * turn; p.syncCamera(0); this.widen(1, turn);
@@ -857,7 +864,7 @@ export class Game {
   }
   private endTalk() {
     if (!this.talk?.done) return;
-    this.dropHands();
+    this.dropHands(); this.widen(0, 1);
     this.talk = null; this.wantFire = false;
     this.onTalk?.(false);
   }
@@ -1519,7 +1526,8 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
       if (this.wantFire) { this.wantFire = false; this.talk.press(); this.endTalk(); }
       this.stepHands(dt);
       this.talk?.person.talking(dt, this);
-      this.torch += ((this.touching ? 0.02 : 0.12) - this.torch) * Math.min(1, dt * 6);
+      // Face to face the beam would burn them white: it is turned aside, and its glow does the work.
+      this.torch += (0.02 - this.torch) * Math.min(1, dt * 6); if (!this.touching) this.widen(0.8, Math.min(1, dt * 6));
       this.player.flashlight.intensity = this.player.flashlightOn ? 120 * this.torch : 0;
       if (this.messageT > 0) this.messageT -= dt;
       return;
@@ -1572,7 +1580,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     // Nobody likes a torch in the face, and it washes them out.
     this.torch += ((this.prompt.startsWith('E   Talk') ? 0.3 : 1) - this.torch) * Math.min(1, dt * 6);
     if (!this.ride.on) this.dread.update(dt);
-    p.flashlight.intensity *= this.torch * this.dread.light;
+    p.flashlight.intensity *= this.torch * this.dread.light * this.closeUp(p);
     if (this.ride.on) { this.rideOn(dt); return; }
 
     const zs = this.zombies;
