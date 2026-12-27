@@ -712,7 +712,7 @@ export class Person {
     this.root.rotation.x = (mood === 'fell' ? 1.5 : -1.5) * smooth(this.lie);
   }
   /** Sitting where they died: chin down, arms where they fell. */
-  slump() { this.upper.rotation.set(-0.2, 0.06, 0.1); this.head.rotation.set(0.62, 0.2, 0.24); this.armL.rotation.set(-0.12, 0, 0.2); this.armR.rotation.set(-0.3, 0.1, -0.24); this.foreL.rotation.x = -0.3; this.foreR.rotation.x = -0.75; }
+  slump(side = 0.1, back = -0.2) { this.upper.rotation.set(back, 0.06, side); this.head.rotation.set(0.62, 0.2, side * 0.8 + 0.1 * Math.sign(side)); this.armL.rotation.set(-0.12, 0, 0.2); this.armR.rotation.set(-0.3, 0.1, -0.24); this.foreL.rotation.x = -0.3; this.foreR.rotation.x = -0.75; }
   /** Get part of the change over with, without a sound. */
   rehearse(secs: number, g: Game) { const quiet = { audio: { play() {} }, player: g.player } as unknown as Game; for (let t = 0; t < secs; t += 1 / 60) this.change(1 / 60, quiet); }
   private perform(q: Float32Array, k: number, wave: number) {

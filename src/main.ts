@@ -89,6 +89,10 @@ if (testMode || reviewMode) painter.adaptive = false;
   },
   setGodMode: (on: boolean) => game.setGodMode(on),
   giveItem: (name: string) => game.giveItem(name),
+  /** Something that was said or done before. */
+  recall: (...flags: string[]) => { for (const f of flags) game.said.add(f); },
+  /** Is there room to stand here? */
+  open: (x: number, z: number) => !game.level.nav.isBlocked(x, z),
   tend: (a: string, b: string) => game.tendTo(game.people.find((k) => k.id === a), game.people.find((k) => k.id === b)),
   completeObjectiveStep: () => game.completeObjectiveStep(),
   killAllZombies: () => game.killAllZombies(),

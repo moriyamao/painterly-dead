@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Game } from './game';
 import type { Use } from './acts';
 import { Person } from './people';
-import type { ZType } from './zombies';
+import { Z_STATS, type ZType } from './zombies';
 import { CITY, DEPOT, HARBOUR } from './floors';
 import { STEPS, up } from './story';
 import { TRACES, Traces } from './areas/bgc/squad';
@@ -11,7 +11,7 @@ import { dizonGot, ordered } from './talk-squad';
 
 const at = (id: string) => STEPS.findIndex((k) => k.id === id);
 /** The radio in the control room of the depot, and where the helicopter sets down at the harbour. */
-export const RADIO: [number, number] = [31.2, 32.9], PAD: [number, number] = [14, 12];
+export const RADIO: [number, number] = [31.75, 33], PAD: [number, number] = [14, 12];
 /** Seconds the helicopter waits, and where the gate of the clinic sticks. */
 export const WAIT = 45, STUCK = 15;
 /** Where Bautista comes from: ward 4, where nobody was treated any more. */
@@ -71,7 +71,7 @@ export class Squad {
   // ---- Bautista ----------------------------------------------------------------------------
   private comes(resumed: boolean) {
     const g = this.g, q = up(CITY, ...FROM); this.down = false; this.fell = null;
-    g.boss = this.friend = g.spawnZombie('armor' as ZType, q.x, q.z); g.boss.investigate(g.player.x, g.player.z); g.audio.setBoss(true);
+    g.boss = this.friend = g.spawnZombie(('armor' in Z_STATS ? 'armor' : 'brute') as ZType, q.x, q.z); g.boss.investigate(g.player.x, g.player.z); g.audio.setBoss(true);
     g.say(resumed ? 'Base: "The gate\'s stuck, and there\'s somebody in there with you."' : this.has('bautista') || this.has('heard4') ? 'Base: "The gate\'s stuck. Reyes, there\'s somebody behind you. Is that Bautista?"' : 'Base: "The gate\'s stuck. Somebody\'s walking around in that last tent, and he\'s huge."', 5);
   }
 
@@ -132,7 +132,7 @@ export class Squad {
       for (const t of TRACES.tapes) if (!this.has(t.id)) { const q = up(CITY, t.x, t.z), it = set(q.x, q.z, 1.5, 'E   Play the recording', () => { this.mark(t.id); g.audio.click(); this.play(TAPES[t.id], 0.4); }); if (it) return it; }
       return null;
     }
-    if (id === 'orders') { const q = up(DEPOT, ...RADIO); return set(q.x, q.z, 1.9, 'E   Answer the radio', () => { g.audio.radio(); g.startTalk(this.voice(q.x, q.z)); }); }
+    if (id === 'orders') { const q = up(DEPOT, ...RADIO); return set(q.x, q.z, 2.1, 'E   Answer the radio', () => { g.audio.radio(); g.startTalk(this.voice(q.x, q.z)); }); }
     if (id === 'ferry' && this.waiting) { const q = up(HARBOUR, ...PAD); return set(q.x, q.z, 3.6, 'E   Get in the helicopter, alone', () => { this.flown = true; }); }
     return null;
   }
