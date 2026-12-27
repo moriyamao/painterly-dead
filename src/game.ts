@@ -12,6 +12,7 @@ import { quality } from './quality';
 import { PLANS } from './condo/plan';
 import { Dread } from './dread';
 import { Ride } from './ride';
+import { Cover } from './cover';
 import { newRun, RARE, upgrades, type difficulty } from './progression';
 import { Acts, type Use } from './acts';
 import { DEPOT_PICKUPS, DEPOT_Y, DEPOT_ZOMBIES } from './areas/depot';
@@ -473,6 +474,7 @@ export class Game {
   // ---- combat ---------------------------------------------------------------
   reload(): boolean {
     const p = this.player;
+    if (this.cover.on) return this.cover.reload();
     if (p.act && p.act !== 'kick') return false;
     if (p.weapon === 'shotgun') {
       if (p.reloadT > 0 || p.tube >= SHOTGUN.tube || p.shells <= 0) return false;
@@ -491,13 +493,14 @@ export class Game {
   }
   switchWeapon(w: WeaponId) {
     const p = this.player;
-    if (p.weapon === w || p.swingT > 0 || (w === 'shotgun' && !p.hasShotgun) || (w === 'axe' && !p.hasAxe) || (w === 'm16' && !p.soldier)) return;
+    if (this.cover.on || p.weapon === w || p.swingT > 0 || (w === 'shotgun' && !p.hasShotgun) || (w === 'axe' && !p.hasAxe) || (w === 'm16' && !p.soldier)) return;
     if (p.soldier ? w === 'pipe' : w === 'knife') return;
     p.weapon = w; p.reloadT = 0; p.burst = 0; this.audio.own(w === 'knife' ? 'draw' : 'sling', 0.4);
   }
   /** The next weapon that is owned, for the single swap button of touch and gamepad. */
   cycleWeapon() {
     const p = this.player;
+    if (this.cover.on) { this.cover.aim(true); return; }   // the same button is the scope up there
     const own = (['pipe', 'knife', 'm16', 'pistol', 'shotgun', 'axe'] as const).filter((w) => w === 'shotgun' ? p.hasShotgun : w === 'axe' ? p.hasAxe : w === 'pipe' ? !p.soldier : w === 'pistol' || p.soldier);
     this.switchWeapon(own[(own.indexOf(p.weapon as 'pistol') + 1) % own.length]);
   }
@@ -518,6 +521,7 @@ export class Game {
 
   attack(): boolean {
     const p = this.player;
+    if (this.cover.on) return this.phase === 'playing' && this.cover.fire();
     if (p.dead || this.phase !== 'playing' || this.moves.busy) return false;
     this.moves.interrupt();
     if (p.weapon === 'axe') {
@@ -659,7 +663,7 @@ export class Game {
   }
 
   /** Follow one bullet or pellet from the eye to the first thing it meets, and draw its path. The result is reused. */
-  private trace(d: THREE.Vector3, walls: Box[], doors: Door[], targets: Zombie[], far: number, settled = false): Shot {
+  trace(d: THREE.Vector3, walls: Box[], doors: Door[], targets: Zombie[], far: number, settled = false): Shot {
     const p = this.player;
     let tWall = far;
     for (const b of walls) { const t = rayBox(p.x, p.eyeY, p.z, d.x, d.y, d.z, b); if (t < tWall) tWall = t; }
@@ -727,7 +731,7 @@ export class Game {
   }
   private facing(): Target {
     const p = this.player, g = this.level.generator;
-    if (this.ride.on) { const use = this.ride.near(); return use && { kind: 'use', use }; }
+    if (this.ride.on || this.cover.on) { const use = this.ride.on ? this.ride.near() : this.cover.near(); return use && { kind: 'use', use }; }
     if (Math.hypot(g.x - p.x, g.z - p.z) < 2.6) return this.generatorTarget;
     const use = this.waveMode ? null : this.step < MARROW ? this.city.near() : this.chores.near() ?? this.acts.near(); if (use) return { kind: 'use', use };
     if (!this.waveMode && Math.hypot(PLACES.radio.x - p.x, PLACES.radio.z - p.z) < 2) return this.radioTarget;
@@ -1099,6 +1103,8 @@ export class Game {
   acts = new Acts(this);
   /** The way from the depot to the harbour, and what gets on. */
   ride = new Ride(this);
+  /** Corporal Dizon's run to the clinic, seen from the hotel's balcony. */
+  cover = new Cover(this);
   /** The jobs between the big moments. */
   chores: Chores;
   /** The side stories upstairs. */
@@ -1291,7 +1297,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
   /** Without `store` it is good for this run only, and an older save on this computer stays. */
   saveCheckpoint(store = true) {
     const p = this.player;
-    if (this.waveMode || p.dead || this.ride.on) return;   // a run broken off on the bus goes on from the depot
+    if (this.waveMode || p.dead || this.ride.on || this.cover.on) return;   // a run broken off on the bus goes on from the depot
     if (this.progress.saves === 'rarely' && this.checkpoint && !(this.entering && RARE.has(STEPS[this.step].id))) return;
     this.checkpoint = {
       v: 3, mode: this.mode, step: STEPS[this.step].id,
@@ -1498,7 +1504,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
 
   private updateLights(dt: number, t = this.time) {
     waterTime.value = t; this.weather(dt);
-    if (this.open && this.indoors < 1) this.city.tick(dt, t, this.cinema.on ? this.cinema.at : this.player);
+    if (this.open && this.indoors < 1) this.city.tick(dt, t, this.cinema.on ? this.cinema.at : this.cover.on ? this.cover.heart : this.player);
     for (const e of this.level.emergency) {
       const on = this.powerOn ? 0.12 : 0.72;   // steady: nothing in the building blinks
       e.light.intensity = e.base * on;
@@ -1528,6 +1534,18 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     this.audio.setPlace('bus'); this.audio.setListener(p.x, p.z, p.viewYaw);
     this.audio.update(dt, p.health, true, p.stamina, 0);
     if (!this.ride.on) this.advanceStory();
+  }
+
+  /** On the balcony nothing else goes on either. */
+  private coverOn(dt: number) {
+    const p = this.player; if (this.eHeld) this.eT += dt;
+    this.cover.update(dt);
+    this.vfx.update(dt, p.x, p.z, p.muzzleT > 0, p.barrelTip);
+    this.updateLights(dt);
+    this.messageT = Math.max(0, this.messageT - dt); this.hitT = Math.max(0, this.hitT - dt); this.killT = Math.max(0, this.killT - dt);
+    this.audio.setPlace('city'); this.audio.setListener(p.x, p.z, p.viewYaw);
+    this.audio.update(dt, p.health, true, p.stamina, 0);
+    if (!this.cover.on) this.advanceStory();
   }
 
   update(dt: number) {
@@ -1566,7 +1584,8 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
         return;
       }
     }
-    this.time += dt;
+    this.time += dt; this.cover.fade(dt);
+    if (this.cover.on) { this.coverOn(dt); return; }
     if (p.auto) this.botDoors();
     const cd = p.fireCd;
     p.update(dt, this.collidePlayer);
@@ -1721,7 +1740,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
       generator: { ...this.level.generator },
       storey: this.storey, kills: this.kills, note: this.note?.id ?? null, read: [...this.read],
       people: this.people.map((k) => ({ id: k.id, x: k.x, z: k.z, state: k.state, turning: k.turning, bitten: k.bitten })),
-      ride: this.ride.state,
+      ride: this.ride.state, cover: this.cover.state,
       card: this.acts.card?.name ?? null, scene: this.cinema.on ? this.cinema.name : null, bag: this.bag, feed: this.feed.map((f) => f.text),
       said: [...this.said],
       talk: this.talk && { who: this.talk.who, node: this.talk.node, line: this.talk.lines[this.talk.line], replies: this.talk.asking ? this.talk.replies.map((r) => r.text) : [] },

@@ -142,11 +142,16 @@ export class UI {
     const e = this.el, p = g.player;
     this.set('hp', Math.round(100 * p.health / p.maxHealth), (v) => { e.hp.style.width = v + '%'; });
     this.set('st', Math.round(p.stamina), (v) => { e.st.style.width = v + '%'; });
-    const pistol = p.weapon === 'pistol', shotgun = p.weapon === 'shotgun', axe = p.weapon === 'axe', rifle = p.weapon === 'm16', knife = p.weapon === 'knife';
-    this.set('ammo', shotgun ? `${p.tube} / ${p.shells}` : pistol ? `${p.mag} / ${p.reserve}` : rifle ? `${p.rifleMag} / ${p.rifleReserve}` : axe ? 'Axe' : knife ? 'Knife' : 'Pipe', (v) => { e.ammoMain.textContent = v; });
-    this.set('ammoSub', shotgun ? (p.reloadT > 0 ? 'Loading shells...' : p.tube === 0 ? (p.shells ? `Empty. ${binding('KeyR')} to load` : 'Out of shells') : 'Shotgun') : pistol ? (p.reloadT > 0 ? 'Reloading...' : p.mag === 0 ? `Empty. ${binding('KeyR')} to reload` : `Pistol  ${p.magSize}-round`) : rifle ? (p.reloadT > 0 ? 'Reloading...' : p.rifleMag === 0 ? (p.rifleReserve ? `Empty. ${binding('KeyR')} to reload` : 'Out of rifle ammo') : 'M16') : knife ? (p.stamina < weapons.knife.cost ? 'Too tired to swing' : 'Swiss knife') : axe ? (p.stamina < AXE.cost && p.swingT <= 0 ? 'Too tired to swing' : 'Fire axe') : (p.stamina < 15 ? 'Too tired to swing' : 'Lead pipe'), (v) => { e.ammoSub.textContent = v; });
+    const perch = g.cover.on && !!p.perch, pistol = p.weapon === 'pistol', shotgun = p.weapon === 'shotgun', axe = p.weapon === 'axe', rifle = p.weapon === 'm16', knife = p.weapon === 'knife';
+    this.set('ammo', perch ? g.cover.ammo[0] : shotgun ? `${p.tube} / ${p.shells}` : pistol ? `${p.mag} / ${p.reserve}` : rifle ? `${p.rifleMag} / ${p.rifleReserve}` : axe ? 'Axe' : knife ? 'Knife' : 'Pipe', (v) => { e.ammoMain.textContent = v; });
+    this.set('ammoSub', perch ? g.cover.ammo[1] : shotgun ? (p.reloadT > 0 ? 'Loading shells...' : p.tube === 0 ? (p.shells ? `Empty. ${binding('KeyR')} to load` : 'Out of shells') : 'Shotgun') : pistol ? (p.reloadT > 0 ? 'Reloading...' : p.mag === 0 ? `Empty. ${binding('KeyR')} to reload` : `Pistol  ${p.magSize}-round`) : rifle ? (p.reloadT > 0 ? 'Reloading...' : p.rifleMag === 0 ? (p.rifleReserve ? `Empty. ${binding('KeyR')} to reload` : 'Out of rifle ammo') : 'M16') : knife ? (p.stamina < weapons.knife.cost ? 'Too tired to swing' : 'Swiss knife') : axe ? (p.stamina < AXE.cost && p.swingT <= 0 ? 'Too tired to swing' : 'Fire axe') : (p.stamina < 15 ? 'Too tired to swing' : 'Lead pipe'), (v) => { e.ammoSub.textContent = v; });
+    // Up on the balcony: the scope is a black sheet with a round hole in it, and there are fewer buttons.
+    this.set('perch', perch ? 1 : 0, (v) => { document.body.classList.toggle('perch', !!v); $('tSwap').textContent = v ? 'Scope' : 'Swap'; });
+    this.set('scope', perch && g.cover.k > 0.72 ? 1 : 0, (v) => { $('scope').classList.toggle('hidden', !v); e.crosshair.classList.toggle('hidden', !!v); });
+    this.set('jolt', perch ? Math.round(g.cover.jolt * 20) / 20 : 0, (v) => { $('scope').style.transform = v ? `translateY(${-2.2 * v}cqh) scale(${1 + 0.06 * v})` : ''; });
+    this.set('fade', Math.round(g.cover.black * 50) / 50, (v) => { $('fade').style.opacity = String(v); });
     const touch = document.body.classList.contains('touch'), key = (k: string) => touch ? '' : `${binding(k)}  `;
-    this.set('kit', [p.grenades && `${key('KeyT')}Grenades ${p.grenades}`, p.bottles && `${key('KeyG')}Bottles ${p.bottles}`, p.medkits && `${key('KeyJ')}Medkits ${p.medkits}`, p.bandages && `${key('KeyH')}Bandages ${p.bandages}`].filter(Boolean).join('   ·   '), (v) => { $('kit').textContent = v; });
+    this.set('kit', perch ? '' : [p.grenades && `${key('KeyT')}Grenades ${p.grenades}`, p.bottles && `${key('KeyG')}Bottles ${p.bottles}`, p.medkits && `${key('KeyJ')}Medkits ${p.medkits}`, p.bandages && `${key('KeyH')}Bandages ${p.bandages}`].filter(Boolean).join('   ·   '), (v) => { $('kit').textContent = v; });
     this.set('kitTouch', `${p.bottles}|${p.bandages}|${p.grenades}|${p.medkits}`, () => { $('tGrenade').classList.toggle('none', !p.grenades); $('tKit').classList.toggle('none', !p.medkits); $('tBottle').classList.toggle('none', !p.bottles); $('tBandage').classList.toggle('none', !p.bandages); });
     this.set('obj', g.objectiveText(), (v) => { e.objective.innerHTML = v; });
     this.set('inv', g.waveMode ? `Wave ${g.director.wave}/10 · ${g.director.remaining} incoming · ${g.progress.credits} credits` : `${key('KeyI')}Inventory`, (v) => { e.inv.textContent = v; });
@@ -180,7 +185,7 @@ export class UI {
     if (asks && talk) this.set('reply', talk.picked, (v) => { [...$('talkReplies').children].forEach((b, i) => b.classList.toggle('picked', i === v)); });
     const hold = Math.round(Math.min(1, g.holdFrac) * 50) * 2;
     this.set('hold', hold, (v) => { e.hold.classList.toggle('hidden', v <= 0); e.holdFill.style.width = v + '%'; });
-    this.set('msg', g.messageT > 0 && !g.talk ? g.message : '', (v) => { if (/^(Base|Pilot):/.test(v)) g.audio.radio(); this.subtitle(v); });
+    this.set('msg', g.messageT > 0 && !g.talk ? g.message : '', (v) => { if (/^(Base|Pilot|Dizon):/.test(v)) g.audio.radio(); this.subtitle(v); });
     this.set('banner', g.banner?.name ?? '', (v) => {
       const at = $('banner'); at.classList.toggle('on', !!v); if (!v) return;
       const { act, name, when } = g.banner!; at.replaceChildren(...[act, name, when].map((s) => { const d = document.createElement('div'); d.textContent = s; return d; }));

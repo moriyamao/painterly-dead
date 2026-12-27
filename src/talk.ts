@@ -73,6 +73,8 @@ const bySuper = (lines: Record<ReturnType<typeof superState>, string[]>) => (g: 
 
 export const TALKS: Record<PersonId, Script> = {
   ...NEWCOMERS,
+  /** Only the name so far: on the short radio in src/cover.ts. */
+  corporal: { name: 'Dizon', meet: () => ['You came.'], remarks: [], hello: ['I\'m still here.'], asides: [], topics: [], bye: 'I\'ll be back.', startled: 'I\'m still here.', nodes: {} },
   nurse: {
     name: 'Ines',
     meet: (g) => [

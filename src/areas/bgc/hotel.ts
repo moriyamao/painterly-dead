@@ -7,6 +7,7 @@ import { fronts, type Pickup, type Spawns } from './common';
 import { LOBBY } from './fences';
 import { IN, buildLobby } from './hotel-lobby';
 import { buildBack } from './hotel-back';
+import { buildBalcony } from './hotel-balcony';
 import { BRASS, CASES, GREEN, STONE, WALNUT, WINE, papers, plant, stand, suitcase, trolley } from './hotel-parts';
 
 export const ZOMBIES: Spawns = {
@@ -30,6 +31,7 @@ export function buildHotel(L: Level, fires: Blaze[]) {
   for (const [x, z, X, on, van] of [[172, 70.6, true, false, false]] as const) wreck(L, fires, x, z, X, on, van);
   // Indoors has a kit of its own, so none of it is drawn while the hotel is out of view.
   const world = L.kit; L.kit = new Kit(L); L.city.roofs.push([149, 177, 40, 66]); buildLobby(L); buildBack(L); L.kit.finish(); L.kit = world;
+  L.city.balcony = buildBalcony(L);
 }
 
 /** South of the park: a podium with a deep canopy, two towers on it, and one way in. */

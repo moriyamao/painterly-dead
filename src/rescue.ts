@@ -21,6 +21,8 @@ const EAST: Spot[] = [[139, 47], [140, 40], [139.4, 55], [141.5, 34]];
 /** The prologue: from the helicopter to the gate of Marrow Court. Also everything in the city that burns, falls or flies. */
 export class City {
   fell = false; power = false; open = false; wet = false;
+  /** The clinic's lamps, for a moment before it has any power: 0 to 1. */
+  flash = 0;
   gateT = -1; private pushes = 0; private blazeT = 0; private jetT = 0; private heliT = -1; private chopT = 0;
   private frame = 0; private flames: THREE.InstancedMesh; private smoke: Puffs; private chimneys: number[] = [];
   private d = new THREE.Object3D(); private col = new THREE.Color(); private kept: { color: THREE.Color; distance: number; decay: number }[] | null = null;
@@ -57,6 +59,7 @@ export class City {
     const g = this.g, n = at(id), parts = this.parts;
     if (n >= at('fuel')) { if (this.here && !resumed) this.arrive(); this.shut(true); this.leave(); return; }
     this.shut(false);
+    g.cover.resume(n > at('cover'));
     if (resumed) {
       this.fell = n >= at('card'); this.power = n >= at('ward'); this.open = n >= at('valve'); this.wet = n >= at('court');
       this.set('north', true); this.set('main', this.fell); this.set('south', n >= at('court')); this.set('west', false);
@@ -70,6 +73,7 @@ export class City {
     switch (id) {
       case 'drop': if (!resumed) { for (const k of ['lobby', 'north', 'south'] as const) this.gate(k, false, true); this.set('north', true); this.heliT = 0; } say('Pilot: "I can\'t stay, there\'s too much smoke. Marrow Court is the apartment building at the other end of 28th Street. Go!"', 7); break;
       case 'card': say(resumed ? 'Base: "The clinic doctors were staying at the hotel. One of them must have the card for the gate."' : 'Base: "28th Street is blocked, so you\'ll have to cut through the army clinic. You need a card to open the gate, and the doctors who have one were staying at the hotel."', 8); break;
+      case 'cover': say(resumed ? 'Dizon: "The staff stairs are next to the lifts. Please hurry, I can\'t stay out here much longer."' : 'Dizon: "Is anybody on this channel? I can see your torch in the hotel. I\'m Corporal Dizon, I\'m hurt, and I can\'t cross this street on my own."', 7); if (!resumed) this.more = [7.2, 'Dizon: "Manalo went up to the balcony with the long rifle and stopped answering. Take the staff stairs, they\'re next to the lifts."']; break;
       case 'breaker': say('Base: "The clinic gate has no power. You can turn it back on at the power station on 26th Street. Go quietly, they\'re all over that street."', 7); break;
       case 'ward': say('Base: "You\'ve got lights! So they can see you now. Get to the clinic gate."', 6); break;
       case 'valve': say('Base: "There\'s a fuel truck on fire on High Street. There\'s a hydrant on the same street, and the fire engine on 7th Avenue should have the key that opens it."', 7); break;
@@ -109,12 +113,15 @@ export class City {
     });
   }
   private shut(on: boolean) { const { open, shut } = this.g.level.gate; open.visible = !on; shut.visible = on; }
+  /** A second thing to say, once the first has been read. */
+  private more: [number, string] | null = null;
   private living() { let n = 0; for (const z of this.g.zombies) if (z.state !== 'dead' && floorAt(z.x, z.z) === CITY) n++; return n; }
   private hear(name: string) { if (this.heard.has(name)) return false; this.heard.add(name); return true; }
 
   update(dt: number) {
     if (!this.here) return;
     const g = this.g, p = g.player, x = p.x - up(CITY, 0, 0).x, z = p.z, id = this.id; this.appear(dt);
+    if (this.more && (this.more[0] -= dt) <= 0) { if (id === 'cover') g.say(this.more[1], 7); this.more = null; }
     if (id === 'drop' && !this.fell && x < 151 && z > 12 && z < 30) {
       this.fell = true; this.bringDown('main'); this.gate('lobby', true);
       g.say('Base: "The tower! It\'s coming down! Get back!"', 5);
@@ -189,6 +196,7 @@ export class City {
     };
     const N = this.parts.gates.north;
     if (!N.want) { const it = id === 'breaker' ? set(CITY_AT.north, 'E   Unlock the gate', () => { this.gate('north', true); g.audio.chain(up(CITY, N.x, N.z).x, N.z); }) : set(CITY_AT.north, 'Padlocked', () => {}); if (it) return it; }
+    if (id === 'cover') { const up = g.cover.near(); if (up) return up; }
     if (id === 'breaker') return set(CITY_AT.breaker, 'E   Switch the power on', () => this.switchOn());
     if (!this.open && this.gateT < 0) {
       if (id === 'ward') return set(CITY_AT.panel, 'E   Use the card', () => { this.gateT = 0; this.pushes = 0; g.audio.powerUp(); });
@@ -266,11 +274,11 @@ export class City {
     if (!this.here) return;
     // The condo's own lamps are lent to whatever burns nearest, so the city costs no light of its own.
     const lamps = level.ceiling; this.kept ??= lamps.map((c) => ({ color: c.light.color.clone(), distance: c.light.distance, decay: c.light.decay }));
-    const lit = [...parts.fires.filter((f) => f.lit && !f.out), ...parts.lights.filter((l) => this.power || !l.power)].sort((a, b) => Math.hypot(a.x - ex, a.z - ez) - Math.hypot(b.x - ex, b.z - ez));
+    const lit = [...parts.fires.filter((f) => f.lit && !f.out), ...parts.lights.filter((l) => this.power || !l.power || this.flash > 0), ...(this.g.cover.on ? [this.g.cover.glow] : [])].sort((a, b) => Math.hypot(a.x - ex, a.z - ez) - Math.hypot(b.x - ex, b.z - ez));
     lamps.forEach(({ light }, i) => {
       const f = i < GLOWS ? lit[i] : undefined;
       if (!f) light.intensity = 0;
-      else if ('color' in f) { light.position.set(f.x, f.y, f.z); light.color.setHex(f.color); light.distance = f.reach; light.decay = 1.4; light.intensity = f.level; }
+      else if ('color' in f) { light.position.set(f.x, f.y, f.z); light.color.setHex(f.color); light.distance = f.reach; light.decay = 1.4; light.intensity = f.level * (f.power && !this.power ? this.flash : 1); }
       else { light.position.set(f.x, f.y + 1.6, f.z); light.color.setHex(0xff8a34); light.distance = 21; light.decay = 1.35; light.intensity = 24 * (0.96 + 0.04 * Math.sin(t * 2.1 + i * 2)); }
     });
     parts.lamp.emissive.setHex(this.power ? 0x30ff60 : 0xff2010); parts.lamp.emissiveIntensity = this.power ? 2 : 0;
@@ -327,6 +335,7 @@ export class City {
     switch (id) {
       case 'drop': this.gate('lobby', true, true); this.fell = true; this.set('main', true); break;
       case 'card': g.items.add('card'); break;
+      case 'cover': g.cover.complete(); break;
       case 'breaker': this.gate('north', true, true); this.gate('south', true, true); this.power = true; break;
       case 'ward': this.open = true; this.clear('gate'); break;
       case 'valve': g.items.add('handle'); this.wet = true; this.blazeT = 9; this.clear('blaze'); break;

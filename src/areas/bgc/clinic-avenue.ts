@@ -54,4 +54,6 @@ export function buildAvenue(L: Level, fires: Blaze[]) {
   sandbags(L, 137.6, 77.3, 3.1, true, 4); crate(k, 137.2, 78.4, 1, 0.55, 0.5); crate(k, 138.3, 78.45, 0.8, 0.5, 0.4, 0, 0x6d6748); L.solid(136.7, 138.7, 0.5, 78.1, 78.72); brass(k, 137.6, 77.8, 2.6, 0.5, 8);
   laid(k, 144.4, 78.3, 0, OLIVE); helmet(k, 143.1, 78.3); puddle(k, 142.8, 78, 0.6, 0.4, BLOOD, 0.018); sign(L, 'ROAD CLOSED', '-z', 144.7, 1.3, 75.72, 2.6, 0.44, 0.45); for (const x of [143.7, 145.7]) k.box(x, 0.9, 75.8, 0.06, 0.62, 0.06, DARK);
   chair(k, 139.6, 78.3, 1.2, 0x4d5742, true);
+  // One length of the same barrier in the middle of the avenue, where they began to close that as well.
+  jersey(L, 140.4, 53.6, true, true);
 }

@@ -64,7 +64,7 @@ export const HULK = {
 export const WORN: Record<PersonId, { type: 'walker' | 'runner'; hp?: number; speed?: number; lean: number; tilt: number; reach: number }> = {
   nurse: { type: 'walker', lean: 0.02, tilt: 0.05, reach: 0.1 }, student: { type: 'walker', speed: 1.6, lean: 0.08, tilt: -0.1, reach: 0 },
   groundskeeper: { type: 'walker', hp: 260, speed: 1.05, lean: 0.14, tilt: 0.08, reach: 0.35 }, driver: { type: 'walker', hp: 130, speed: 1.3, lean: 0, tilt: 0.02, reach: 0.15 },
-  mechanic: { type: 'walker', hp: 130, lean: 0.1, tilt: -0.06, reach: -0.1 }, conductor: { type: 'runner', lean: 0, tilt: 0, reach: 0 }, cleaner: { type: 'walker', lean: 0.05, tilt: 0.1, reach: 0.05 },
+  mechanic: { type: 'walker', hp: 130, lean: 0.1, tilt: -0.06, reach: -0.1 }, conductor: { type: 'runner', lean: 0, tilt: 0, reach: 0 }, cleaner: { type: 'walker', lean: 0.05, tilt: 0.1, reach: 0.05 }, corporal: { type: 'walker', lean: 0.05, tilt: 0, reach: 0.1 },
 };
 /** The Super waits in the stairwell lobby until he sees or hears the player. After that nothing holds him. */
 const BOSS_DEN = { minX: 26.7, maxX: 37.5, minZ: 4.4, maxZ: 15.5 };
@@ -322,6 +322,8 @@ export class Zombie {
   stateT = 0; attackT = 0; lostT = 0; staggerT = 0; deadT = 0; wanderT = 0; groanT: number; walkPhase = 0; doorWait = 0;
   removed = false; chargeCd = 1.0; chargeDx = 0; chargeDz = 0; chargeHit = false; spawnedAdds = false;
   breaking = false;
+  /** Seen through a scope: it moves smoothly however far off it is. */
+  watched = false;
   /** Who this used to be. */
   was?: PersonId;
   /** Seconds left of running faster, after a scream. */
@@ -827,7 +829,7 @@ export class Zombie {
     const d = Math.hypot(dx, dz);
     // Nobody wanders on a storey the player cannot see.
     if (this.state === 'wander' && !this.giant && floorAt(this.x, this.z) !== g.storey) return;
-    if (d > 14 && !this.giant && !this.breaking) {
+    if (d > 14 && !this.giant && !this.breaking && !this.watched) {
       this.lodT += dt;
       if (this.lodT < 0.1 - 1e-8) return;
       dt = this.lodT;
