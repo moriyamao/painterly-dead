@@ -15,7 +15,7 @@ import { Ride } from './ride';
 import { newRun, RARE, upgrades, type difficulty } from './progression';
 import { Acts, type Use } from './acts';
 import { DEPOT_PICKUPS, DEPOT_Y, DEPOT_ZOMBIES } from './areas/depot';
-import { HARBOUR_FLARE_Y, HARBOUR_PICKUPS, HARBOUR_ZOMBIES } from './areas/harbour';
+import { HARBOUR_FLARE_Y, HARBOUR_PICKUPS, HARBOUR_QUEUE, HARBOUR_ZOMBIES } from './areas/harbour';
 import { CITY_AT, DEPOT_AT, HARBOUR_AT } from './areas/spots';
 import { Flats, FLAT_PICKUPS } from './flats';
 import { OFFSTAGE, phrases } from './voices';
@@ -61,6 +61,8 @@ export const FUEL_NEEDED = 3;
 const SAFE_HEALTH = 50, SAFE_ROUNDS = 12, SAFE_DIST = 10;
 const pickKey = (k: { type: string; x: number; z: number }) => `${k.type}@${k.x},${k.z}`;
 
+/** The line at the ticket window of the ferry, in the world. */
+const QUEUE = HARBOUR_QUEUE.map(([x, z]) => ({ ...up(HARBOUR, x, z), yaw: -Math.PI / 2 }));
 const DAWN = new THREE.Color(0x4a3d46), SUN = new THREE.Color(0xf0b088), ROSE = new THREE.Color(0xffa07c);
 const xz = (p: Pt) => [p.x, p.z] as const;
 
@@ -347,6 +349,7 @@ export class Game {
     zb.group.traverse((o) => { o.receiveShadow = true; });
     this.zombies.push(zb);
     zb.hp = zb.maxHp = Math.round(zb.maxHp * this.progress.health);
+    if (type === 'walker' && !was) zb.post = QUEUE.find((q) => Math.hypot(q.x - x, q.z - z) < 0.5) ?? null;
     return zb;
   }
 
