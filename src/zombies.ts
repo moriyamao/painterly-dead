@@ -16,7 +16,7 @@ export type ZType = 'walker' | 'runner' | 'brute' | 'boss' | 'screamer' | 'hulk'
 /** What one of them does in a cutscene. */
 export type StageMood = 'walk' | 'idle' | 'bite' | 'feed' | 'roar' | 'thrown';
 export type ZState = 'wander' | 'investigate' | 'chase' | 'attack' | 'stagger' | 'dead' | 'telegraph' | 'charge' | 'recover' | 'flee' | 'scream' | 'swing' | 'slam'
-  | 'lunge' | 'bite' | 'lie' | 'down' | 'rise' | 'climb' | 'listen' | 'circle' | 'crouch' | 'leap' | 'away' | 'spit' | 'tear' | 'drag' | 'under';
+  | 'lunge' | 'bite' | 'lie' | 'down' | 'rise' | 'climb' | 'listen' | 'circle' | 'crouch' | 'leap' | 'away' | 'spit' | 'tear' | 'drag' | 'under' | 'heed';
 /** What a monster of its own kind is told each frame: the player's place as seen from here, and whether it sees them. */
 export interface PlayerSense { d: number; dx: number; dz: number; px: number; pz: number; sees: boolean }
 /**
@@ -61,6 +61,8 @@ export const HULK = {
   tear: { time: 2, at: 0.95 }, haste: 1.25, open: 2.4, weak: 2, melee: 2.4, cap: 170,
   drag: { windup: 0.8, damage: 12, far: 8.5, speed: 17, width: 0.55, every: 4.5, pull: 0.45, to: 2.1 },
 };
+/** Mr. Pruitt hears the bell his wife rang for dinner: how long he stands there, how far it carries to him, and what the blow that wakes him is worth. */
+export const BELL = { time: 6, range: 30, open: 2 };
 /** What somebody becomes. They keep their own size, so nothing jumps. */
 export const WORN: Record<PersonId, { type: 'walker' | 'runner'; hp?: number; speed?: number; lean: number; tilt: number; reach: number }> = {
   nurse: { type: 'walker', lean: 0.02, tilt: 0.05, reach: 0.1 }, student: { type: 'walker', speed: 1.6, lean: 0.08, tilt: -0.1, reach: 0 },
@@ -350,6 +352,8 @@ export class Zombie {
   risen = false; counted = false; private lost = false;
   /** Where this one stood every day. It still does, and it comes back to it when there is nothing to chase. */
   post: { x: number; z: number; yaw: number } | null = null;
+  /** The Super: he has heard the bell, and will not be stopped by it again. */
+  called = false;
   private limp = 0; private wakeT = 0; private warned = false; private twitch = 0; private twitchT = 2; private snap = 0; private grabT = 0;
   /** The Undertow: 2 once the arm has torn open. */
   phase = 1; private dragCd = 0; private hook = 0; private whipZ = 0; private core?: THREE.Group; private whole?: THREE.Group; private whip?: THREE.Group;
@@ -500,7 +504,7 @@ export class Zombie {
 
   investigate(x: number, z: number) {
     if (this.type === 'listener') { this.hear(x, z); return; }
-    if (this.state === 'dead' || this.state === 'flee' || this.state === 'down' || this.state === 'climb' || this.state === 'rise' || this.state === 'under' || this.alerted) return;
+    if (this.state === 'dead' || this.state === 'flee' || this.state === 'down' || this.state === 'climb' || this.state === 'rise' || this.state === 'under' || this.state === 'heed' || this.alerted) return;
     if (this.state === 'lie') { this.lastX = x; this.lastZ = z; this.getUp(); return; }
     this.loose = true;
     this.tx = x; this.tz = z;
@@ -592,6 +596,7 @@ export class Zombie {
   /** `soft` is a steady hurt such as fire: it does not stop them in their tracks. */
   hit(dmg: number, g: Game, soft = false): boolean {
     if (this.state === 'dead') return false;
+    if (this.state === 'heed' && !soft) g.bellOver(this);
     if (this.state === 'under' && this.hidden && dmg < 1e6) return false;   // fire does not follow him down
     if (this.least && this.hp - dmg <= this.least) { this.hp = this.least; this.flinch = 1; g.superFlees(); return false; }
     const full = !soft && swollen(this);
@@ -688,6 +693,8 @@ export class Zombie {
     this.repathT -= dt; if (this.repathT <= 0 || !this.path) { this.setPath(post.x, post.z, g); this.repathT = 2; }
     this.follow(dt, this.pace * 0.45, g);
   }
+  /** Everything else is forgotten: somebody is calling from over there. */
+  heed(x: number, z: number) { this.called = true; this.state = 'heed'; this.stateT = 0; this.path = null; this.tx = x; this.tz = z; }
   setPath(tx: number, tz: number, g: Game) {
     if (this.type === 'boss' && !this.loose) {
       const L = BOSS_DEN;
@@ -968,6 +975,11 @@ export class Zombie {
         this.repathT -= dt;
         if (this.repathT <= 0) { this.setPath(this.tx, this.tz, g); this.repathT = 0.8; }
         this.follow(dt, 6.2, g);
+        break;
+      case 'heed':
+        // He stands up straight for the first time in days, and looks for her on the stairs.
+        this.stateT += dt; this.yaw = lerpAngle(this.yaw, Math.atan2(this.tx - this.x, this.tz - this.z), dt * 2.2);
+        if (this.stateT > BELL.time) g.bellOver(this);
         break;
       case 'recover':
         this.stateT += dt;
@@ -1684,7 +1696,11 @@ export class Zombie {
   private bossPose(wave: number, k: number) {
     const breath = Math.sin(this.clock * 2.2) * 0.02;
     this.to(ROLL, 0, 9);
-    if (this.state === 'telegraph') {
+    if (this.state === 'heed') {
+      // The hands hang, the back comes up, and the head goes back until he looks up the stairs.
+      const t = this.stateT, up = smooth(unit(t / 1.2));
+      this.body(5, 0.1 - 0.16 * up + breath, 0.05 * Math.sin(t * 0.8) * up, 0.015 * up, -0.01, 0, -0.3 * up); this.arms(5, 0.03, 0.03, -0.1, -0.1, 0.08, 0.08);
+    } else if (this.state === 'telegraph') {
       const t = this.stateT / CHARGE_TELEGRAPH, sink = smooth(unit((t - 0.14) / 0.5)), tremble = Math.sin(this.stateT * 47) * 0.014 * sink;
       this.body(16, -0.1 + 0.78 * sink + tremble, 0, 0.01 - 0.25 * sink, -0.02 - 0.2 * sink, 0.13, 0.05 - 0.28 * sink);
       this.arms(13, 0.05 + 0.62 * sink, 0.05 + 0.62 * sink, -0.3 - 1.25 * sink, -0.3 - 1.25 * sink, 0.25 + 0.2 * sink, 0.25 + 0.2 * sink);

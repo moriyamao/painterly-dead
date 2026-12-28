@@ -360,6 +360,9 @@ const recipes: Record<string, ((seed: number) => Render)[]> = {
     ...[[1720, 1, 0.075], [2610, 0.75, 0.06], [3380, 0.55, 0.05], [4890, 0.3, 0.035]].map(([f, a, d]) => ({ at, dur: d, gain: g * a * 0.5, tone: [f * k, f * k * 0.998] as [number, number] })),
   ]), { level: 0.2, tail: 0.01 }),
   /** An old lift bell on a stand: the clapper, then a long brass hum. */
+  /** The small one: three quick strokes, each before the last has died away. */
+  handbell: hits(1, () => [0, 0.15, 0.31].flatMap((at, i) => [[1190, 1, 1.5], [2390, 0.55, 1], [3180, 0.4, 0.6], [4720, 0.25, 0.35]].flatMap(([f, a, d]) => [
+    { at, dur: d, gain: a * (0.5 - i * 0.06), tone: [f * (1 + i * 0.002), f] as [number, number] }, { at, dur: 0.01, gain: 0.3, noise: [6000, 4200] as [number, number], q: 1.4 }])), { level: 0.16, room: 0.2, tail: 0.3 }),
   bell: hits(1, () => [
     { dur: 0.012, gain: 0.8, noise: [5200, 3600], q: 1.2 },
     ...[[312, 0.55, 2.4], [622, 1, 2], [746, 0.6, 1.5], [935, 0.45, 1.1], [1248, 0.6, 0.9], [1866, 0.3, 0.5], [2590, 0.22, 0.28]].flatMap(([f, a, d]) => [

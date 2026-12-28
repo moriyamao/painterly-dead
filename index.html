@@ -56,7 +56,7 @@
   body.touch #talkReplies button { padding: 1.5cqh 1cqw; }
   #hud.talking > :not(#feed):not(#objective) { visibility: hidden; }
   #tPause { z-index: 3; }
-  #prompt { position: absolute; left: 0; right: 0; top: 60%; text-align: center; font-size: 2.3cqh; font-style: italic; text-shadow: 2px 2px 0 #000; }
+  #prompt { position: absolute; left: 0; right: 0; top: 60%; text-align: center; font-size: 2.3cqh; font-style: italic; text-shadow: 2px 2px 0 #000, 0 0 6px #000, 0 0 10px #000; }
   #lockHint { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-size: 1.9cqh; font-style: italic; color: #f1e3b8; text-shadow: 2px 2px 0 #000; }
   #hold { position: absolute; left: 42%; right: 42%; top: 65.5%; height: 1cqh; border: 2px solid rgba(232,220,192,0.6); border-radius: 4px; overflow: hidden; }
   #hold > i { display: block; height: 100%; width: 0; background: #e9b44c; }
@@ -146,6 +146,7 @@
   #tKit { right: 19.4cqw; bottom: 44cqh; width: 9.5cqh; height: 9.5cqh; font-size: 1.7cqh; }
   .slot.mix { border-color: #7fae7a; cursor: pointer; }
   #tBandage { right: 19.4cqw; bottom: 32.5cqh; width: 9.5cqh; height: 9.5cqh; font-size: 1.7cqh; }
+  #tRing { right: 26.4cqw; bottom: 55.5cqh; width: 9.5cqh; height: 9.5cqh; font-size: 1.7cqh; border-color: #e9b44c; }
   .tb.none { opacity: 0.4; }
   #tBehind { right: 26.4cqw; bottom: 32.5cqh; width: 9.5cqh; height: 9.5cqh; font-size: 1.7cqh; }
   #tBag { right: 9cqw; top: 9cqh; width: 8cqh; height: 8cqh; font-size: 1.8cqh; }
@@ -213,7 +214,7 @@
     <div id="stickBase" class="hidden"><div id="stickKnob"></div></div>
     <div class="tb" id="tFire">Fire</div><div class="tb" id="tUse">Use</div><div class="tb" id="tReload">Reload</div>
     <div class="tb" id="tSwap">Swap</div><div class="tb on" id="tLight">Light</div><div class="tb" id="tPause">II</div><div class="tb" id="tBag">Bag</div>
-    <div class="tb" id="tKick">Kick</div><div class="tb" id="tDodge">Dodge</div><div class="tb none" id="tBottle">Bottle</div><div class="tb none" id="tBandage">Bandage</div><div class="tb none" id="tGrenade">Grenade</div><div class="tb none" id="tKit">Medkit</div><div class="tb" id="tBehind">Behind</div>
+    <div class="tb" id="tKick">Kick</div><div class="tb" id="tDodge">Dodge</div><div class="tb none" id="tBottle">Bottle</div><div class="tb none" id="tBandage">Bandage</div><div class="tb none" id="tGrenade">Grenade</div><div class="tb none" id="tKit">Medkit</div><div class="tb hidden" id="tRing">Bell</div><div class="tb" id="tBehind">Behind</div>
   </div>
   <div id="talk" class="hidden"><div id="talkBox"><div id="talkName"></div><p id="talkLine"></p><div id="talkReplies"></div><div id="talkMore"></div></div></div>
   <div id="bench" class="layer hidden"></div>

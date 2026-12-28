@@ -343,11 +343,11 @@ test('bindings saved before the new moves are kept, whatever they were', async (
     return page.evaluate(async () => { const { settings, mapCode } = await import('/src/settings.ts'); return { sens: settings.sens, keys: settings.keys, q: mapCode('KeyQ'), four: mapCode('Digit4') }; });
   };
   const old = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ShiftLeft', 'KeyC', 'Space', 'KeyE', 'KeyR', 'Digit1', 'Digit2', 'KeyF', 'Digit3'];
-  expect((await migrate(old)).keys).toEqual([...old, 'KeyV', 'KeyQ', 'KeyG', 'KeyH', 'Digit4', 'KeyI', 'KeyX', 'Digit5', 'KeyT', 'KeyJ', 'KeyB']);
+  expect((await migrate(old)).keys).toEqual([...old, 'KeyV', 'KeyQ', 'KeyG', 'KeyH', 'Digit4', 'KeyI', 'KeyX', 'Digit5', 'KeyT', 'KeyJ', 'KeyB', 'KeyN']);
   // Q was already Use and 4 the shotgun: they stay so, and the new moves go elsewhere.
   const mine = old.map((k) => k === 'KeyE' ? 'KeyQ' : k === 'Digit3' ? 'Digit4' : k), r = await migrate(mine);
   expect(r.sens).toBe(130); expect(r.keys.slice(0, 13)).toEqual(mine);
-  expect(r.keys).toHaveLength(24); expect(new Set(r.keys).size).toBe(24);
+  expect(r.keys).toHaveLength(25); expect(new Set(r.keys).size).toBe(25);
   expect([r.q, r.four]).toEqual(['KeyE', 'Digit3']);
   expect(errors).toEqual([]);
 });
@@ -388,14 +388,14 @@ test('touch buttons do not overlap on a phone, and work', async ({ page }) => {
     await page.setViewportSize({ width, height });
     const r = await page.evaluate(() => {
       document.body.classList.add('touch'); const g = window.__game; g.start();
-      document.getElementById('touch')!.classList.remove('hidden');
+      for (const id of ['touch', 'tRing']) document.getElementById(id)!.classList.remove('hidden');   // the bell's button is only there now and then
       const f = document.getElementById('frame')!.getBoundingClientRect();
       const b = [...document.querySelectorAll<HTMLElement>('.tb')].map((e) => { const r = e.getBoundingClientRect(); return { id: e.id, x: r.x + r.width / 2, y: r.y + r.height / 2, r: r.width / 2, wide: e.scrollWidth > e.clientWidth + 1, out: r.x < f.x || r.right > f.right || r.y < f.y || r.bottom > f.bottom }; });
       const clash = b.flatMap((p, i) => b.slice(i + 1).filter((q) => Math.hypot(p.x - q.x, p.y - q.y) < p.r + q.r).map((q) => `${p.id}/${q.id}`));
       const ammo = document.getElementById('ammo')!.getBoundingClientRect();
       return { n: b.length, clash, bad: b.filter((p) => p.wide || p.out || (p.x - p.r < ammo.right && p.y + p.r > ammo.top)).map((p) => p.id) };
     });
-    expect(r, `${width}x${height}`).toEqual({ n: 14, clash: [], bad: [] });
+    expect(r, `${width}x${height}`).toEqual({ n: 15, clash: [], bad: [] });
   }
   await page.setViewportSize({ width: 812, height: 375 });
   await page.locator('#tKick').dispatchEvent('pointerdown');
@@ -409,13 +409,13 @@ test('the gamepad reaches every move once per press', async ({ page }) => {
     const { pollPad } = await import('/src/pad.ts'), g = (window as any).yard();
     const pad = { mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
     Object.defineProperty(navigator, 'getGamepads', { value: () => [pad], configurable: true });
-    g.player.bottles = g.player.bandages = 2; g.player.health = 50;
-    return [5, 1, 4, 13].map((i) => {
+    g.player.bottles = g.player.bandages = 2; g.player.health = 50; g.giveItem('bell');
+    return [5, 1, 4, 13, 10].map((i) => {
       g.player.stamina = 100; pad.buttons[i].pressed = true; pollPad(g, 1 / 60);
       const did = g.player.act ?? (g.player.dodgeT > 0 ? 'dodge' : null);
       g.advance(3); pollPad(g, 1 / 60); const again = g.player.act; pad.buttons[i].pressed = false; pollPad(g, 1 / 60);
       return [did, again];
     });
   });
-  expect(r).toEqual([['kick', null], ['dodge', null], ['throw', null], ['wrap', null]]);
+  expect(r).toEqual([['kick', null], ['dodge', null], ['throw', null], ['wrap', null], ['ring', null]]);
 });

@@ -5,7 +5,7 @@ const actions: Record<string, string> = {
   KeyW: 'Forward', KeyS: 'Back', KeyA: 'Left', KeyD: 'Right', ShiftLeft: 'Sprint', KeyC: 'Crouch',
   Space: 'Attack', KeyE: 'Use', KeyR: 'Reload', Digit1: 'Knife', Digit2: 'Pistol', KeyF: 'Light', Digit3: 'Shotgun',
   KeyV: 'Kick', KeyQ: 'Dodge', KeyG: 'Fire bottle', KeyH: 'Bandage', Digit4: 'Axe', KeyI: 'Inventory', KeyX: 'Look behind',
-  Digit5: 'M16', KeyT: 'Grenade', KeyJ: 'Medkit', KeyB: 'Mix medkit',
+  Digit5: 'M16', KeyT: 'Grenade', KeyJ: 'Medkit', KeyB: 'Mix medkit', KeyN: 'Ring the bell',
 };
 const codes = Object.keys(actions);
 const validCode = /^(Key[A-OQ-Z]|Digit[0-9]|ShiftLeft|Space|ControlLeft|ControlRight)$/;

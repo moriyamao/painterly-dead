@@ -54,6 +54,10 @@
   - Zombies no longer sense the player right behind their backs at close range, and crouched steps make no noise. Otherwise nobody could be taken down quietly.
   - Saves hold `player.bottles`, `player.bandages` and `player.axe` only when there are any. At this milestone the axe had no spawn. Act 4 added it in the depot locker room at local (26, 33).
 
+- **The bell**: `ringBell` in `src/game.ts`, the `heed` state in `src/zombies.ts`. He stands still and unarmed for `BELL.time`, the others hold their fire, and the first hit counts `BELL.open` times and ends it.
+  - It works once each time he appears (`Zombie.called`, not saved: a checkpoint gives it back). The HUD offers it only while `bellHearer` finds him.
+  - The queue at the ticket window (`Zombie.post`) does not count towards the harbour's crowd until somebody disturbs it, so the pushes there are as big as before.
+
 ## Tests
 - In `?test=1` the simulation only advances through `__game.advance(seconds)` at a fixed 60 Hz, so game tests are deterministic
   and independent of headless frame rate. Drawing is on demand (`__perf.draw()`), because software GL takes seconds per frame.
@@ -76,3 +80,4 @@
 - A talk offers at most one passing remark, what to do next, one or two other topics, and a way out. Ines treats a wound once per story step.
 - The world waits during a talk. The mouse is let go so replies can be clicked, the weapon goes down, and the flashlight dims so faces do not wash out.
 - The player is stopped by a person, but after 0.7 s of pushing may walk through, so nobody can be trapped. Followers are not saved: after continuing, everybody is back in 3B.
+- Each line is heard as a murmur (`AudioSys.say`), rendered when it is said and thrown away after. The mouth and the voice follow the same `phrases()`. One line at a time: a new subtitle breaks off the last one.

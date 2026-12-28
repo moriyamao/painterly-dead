@@ -9,10 +9,10 @@ import { glowMat, tongue } from './vfx';
  * What the player sees of their own body: the boot, the left hand with a bottle, a forearm being bandaged, the axe, and
  * two arms from behind. Every move is a short list of poses, and the speed between two poses is set by the second one.
  */
-export type Act = 'kick' | 'throw' | 'wrap' | 'takedown';
+export type Act = 'kick' | 'throw' | 'wrap' | 'takedown' | 'ring';
 /** Seconds: length of each move, and the moment that counts. */
 export const ACTS: Record<Act, { time: number; at: number }> = {
-  kick: { time: 0.6, at: 0.24 }, throw: { time: 0.85, at: 0.55 }, wrap: { time: 2.2, at: 2.2 }, takedown: { time: 0.8, at: 0.48 },
+  kick: { time: 0.6, at: 0.24 }, throw: { time: 0.85, at: 0.55 }, wrap: { time: 2.2, at: 2.2 }, takedown: { time: 0.8, at: 0.48 }, ring: { time: 1.5, at: 0.36 },
 };
 export const CHOP = { time: 1.05, at: 0.45 };
 
@@ -46,6 +46,8 @@ const ARM: Key[] = [
   [0, -0.12, -0.6, -0.45, 0.4, 0.2, 0.7], [0.32, -0.05, -0.2, -0.47, 0.1, 0.16, 0.28, 2], [1.8, -0.05, -0.19, -0.47, 0.1, 0.16, 0.28],
   [1.93, -0.07, -0.185, -0.45, 0.02, 0.16, 0.34, 2], [2.2, -0.14, -0.62, -0.42, 0.4, 0.2, 0.7],
 ];
+/** The bell comes up on the left, is shaken, and goes down again. */
+const RING: Key[] = [[0, -0.3, -0.66, -0.44, 0.5, 0, 0.4], [0.32, -0.17, 0.02, -0.55, 0.1, 0.1, 0.1, 2], [1.12, -0.16, 0.03, -0.55, 0.06, 0.1, 0.08], [1.5, -0.3, -0.7, -0.42, 0.5, 0, 0.3]];
 /** The axe, in a group drawn at 0.62 of its size and as much nearer: it looks the same, and stays out of the flashlight. */
 const REST: Key = [0, 0.04, -0.47, -0.62, -0.3, 0, -0.62];
 const CHOPS: Key[] = [
@@ -66,6 +68,13 @@ export function flask() {
   tube(0.036, 0.036, 0.15, 0.07, glass); tube(0.036, 0.014, 0.04, 0.165, glass); tube(0.014, 0.014, 0.05, 0.205, glass);
   tube(0.037, 0.037, 0.055, 0.075, mat(0xc8b98c));
   attach(g, mat(0xb8a988), 0.03, 0.06, 0.03, 0.006, 0.25, 0, 0, 0, -0.25);
+  return g;
+}
+/** A dinner bell, mouth down on the origin and its handle up along y. */
+export function handBell() {
+  const g = new THREE.Group(), brass = mat(0xb9923f, 'none', 0x6a5020, 0.35);
+  const cup = new THREE.Mesh(new THREE.LatheGeometry([[0.062, 0], [0.056, 0.012], [0.043, 0.035], [0.036, 0.065], [0.026, 0.082], [0, 0.088]].map(([r, y]) => new THREE.Vector2(r, y)), 14), brass); brass.side = THREE.DoubleSide; g.add(cup);
+  attach(g, brass, 0.022, 0.022, 0.022, 0, 0.095, 0); attach(g, mat(0x4a2e1c), 0.03, 0.1, 0.03, 0, 0.15, 0); attach(g, brass, 0.02, 0.02, 0.02, 0, 0.205, 0); attach(g, mat(0x2b2723), 0.018, 0.018, 0.018, 0, 0.004, 0);
   return g;
 }
 /** The fire axe, handle up along y, blade towards -z. */
@@ -103,6 +112,7 @@ export class Hands {
   private leg = new THREE.Group(); private hip = new THREE.Group(); private knee = new THREE.Group(); private foot = new THREE.Group();
   private toss = new THREE.Group(); private tossArm = arm(); private bottle = flask(); private grenade = grenadeMesh(); private rag: THREE.Mesh[] = [];
   private wrap = new THREE.Group(); private fore = new THREE.Group(); private winder = arm(); private roll!: THREE.Mesh; private strip!: THREE.Mesh; private bands: THREE.Mesh[] = []; private cut!: THREE.Mesh;
+  private chime = new THREE.Group(); private bell = handBell(); private ringArm = arm();
   private grab = new THREE.Group(); private gl = arm(0.95); private gr = arm(0.5);
   private haft = new THREE.Group(); private tool = fireAxe(); private low = arm(); private high = arm();
   /** One glove that goes out to somebody: to take what they hold, to give, or to have the arm looked at. */
@@ -112,9 +122,9 @@ export class Hands {
 
   constructor() {
     this.buildLeg(); this.buildToss(); this.buildWrap(); this.buildAxe();
-    this.grab.add(this.gl, this.gr);
+    this.grab.add(this.gl, this.gr); this.chime.add(this.bell, this.ringArm);
     this.offer.add(this.glove);
-    this.root.add(this.leg, this.toss, this.wrap, this.grab, this.offer);
+    this.root.add(this.leg, this.toss, this.wrap, this.grab, this.offer, this.chime);
     for (const g of this.root.children) g.visible = false;
   }
 
@@ -173,11 +183,12 @@ export class Hands {
     // Two hands on the job, or only one leg: how far the weapon goes down.
     const low = !act ? 0 : act === 'kick' ? (t < 0.4 ? 0.45 : 0) : act === 'throw' ? (t < 0.68 ? 0.4 : 0) : t < ACTS[act].time - 0.2 ? 1 : 0;
     this.stow += (low - this.stow) * (1 - Math.exp(-15 * dt));
-    this.leg.visible = act === 'kick'; this.toss.visible = act === 'throw'; this.wrap.visible = act === 'wrap'; this.grab.visible = act === 'takedown';
+    this.leg.visible = act === 'kick'; this.toss.visible = act === 'throw'; this.wrap.visible = act === 'wrap'; this.grab.visible = act === 'takedown'; this.chime.visible = act === 'ring';
     this.axe.visible = armed;
     if (act === 'kick') this.poseKick(t);
     else if (act === 'throw') this.poseToss(t, throwingGrenade);
     else if (act === 'wrap') this.poseWrap(t);
+    else if (act === 'ring') this.poseRing(t);
     else if (act === 'takedown') {
       const away = ramp(0.55, 0.78, t) * 0.8;
       let k = sample(GRAB_L, t); reach(this.gl, k[0], k[1], k[2], -0.46, -0.16 - away, -0.5 + away * 0.4);
@@ -218,6 +229,12 @@ export class Hands {
       // Flames rise, however the bottle is held.
       f.rotation.set(-this.toss.rotation.x * 0.8, 0, -this.toss.rotation.z);
     }
+  }
+
+  private poseRing(t: number) {
+    pose(this.chime, RING, t);
+    this.chime.rotation.z += 0.42 * Math.sin((t - ACTS.ring.at) * 23) * ramp(0.3, 0.42, t) * (1 - ramp(0.95, 1.15, t));
+    this.bell.position.set(0, -0.15, 0); this.chime.updateMatrix(); at.set(-0.42, -0.66, -0.1).applyMatrix4(this.inverse.copy(this.chime.matrix).invert()); reach(this.ringArm, 0, 0.01, 0, at.x, at.y, at.z);
   }
 
   private poseWrap(t: number) {

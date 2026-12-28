@@ -2,7 +2,7 @@ import { smoky, waterTime } from './materials';
 import * as THREE from 'three';
 import { Level, SPAWNS, type Door } from './level';
 import { Player, weapons, SHOTGUN, SWING_T, SWING_COST, type WeaponId } from './player';
-import { Zombie, ZombieBatch, type ZType, BARRICADE_BREAK_T, HEAR_RANGE, HULK } from './zombies';
+import { Zombie, ZombieBatch, type ZType, BARRICADE_BREAK_T, BELL, HEAR_RANGE, HULK } from './zombies';
 import { AudioSys } from './audio';
 import { Vfx } from './vfx';
 import { collideCircle, rayBox, sightBlocked } from './physics';
@@ -24,6 +24,7 @@ import { PeopleBatch, spawnPeople, Person, type PersonId } from './people';
 import { Conversation, nameOf } from './talk';
 import { Moves, FIRE, AXE, GRENADE } from './moves';
 import { grenadeMesh } from './grenade';
+import { handBell } from './hands';
 import { CHORE_PICKUPS, Chores } from './chores';
 import { held, tooSoon } from './limits';
 import { GOODS, Handover, Tend, body, eyes, type Good, type Party, type Touch } from './touch';
@@ -321,6 +322,7 @@ export class Game {
     else if (type === 'pills') { add(0.13, 0.2, 0.13, 0xc9701e, 0, 0, 0, 0.5); add(0.15, 0.06, 0.15, 0xe6dfcf, 0, 0.13, 0, 0.5); add(0.135, 0.09, 0.135, 0xe6dfcf, 0, -0.01, 0, 0.4); }
     else if (type === 'jerry') { add(0.34, 0.4, 0.16, 0x4a5c3a, 0, 0, 0, 0.45); add(0.2, 0.04, 0.05, 0x30343a, -0.03, 0.25, 0); add(0.08, 0.08, 0.08, 0xd9cfb4, 0.12, 0.23, 0); }
     else if (type === 'cartridge') { add(0.36, 0.16, 0.22, 0xd9561e, 0, -0.06, 0, 0.6); for (const px of [-0.09, 0, 0.09]) add(0.06, 0.14, 0.06, 0xd9cfb4, px, 0.08, 0, 0.6); }
+    else if (type === 'bell') { const b = handBell(); b.scale.setScalar(1.7); b.position.y = -0.2; b.rotation.z = 0.2; g.add(b); }
     else if (type === 'cutters') { for (const s of [-1, 1]) { add(0.05, 0.5, 0.05, 0xc0261c, s * 0.08, -0.1, 0, 0.6).rotation.z = s * 0.2; add(0.07, 0.2, 0.04, 0x9aa4a6, s * 0.04, 0.27, 0, 0.5).rotation.z = -s * 0.2; } add(0.16, 0.1, 0.06, 0x7f8a8c, 0, 0.16, 0, 0.4); }
     else if (type === 'shotgun') {
       const s = new THREE.Group(), lay = (w: number, h: number, d: number, c: number, px: number, py: number, em: number, turn = 0) => { const o = add(w, h, d, c, px, py, 0, em); o.rotation.z = turn; s.add(o); };
@@ -453,6 +455,7 @@ export class Game {
       return;
     }
     if (head) zb.snapHead();
+    const listening = zb.state === 'heed'; if (listening && how !== 'burn') dmg *= BELL.open;
     const died = zb.hit(dmg, this, how === 'burn');
     if (how !== 'burn') { this.hitT = 0.18; this.hitHead = head; }
     if (how !== 'burn' || died) this.audio.wound(zb, how, head, died);
@@ -460,17 +463,17 @@ export class Game {
     this.killT = 0.35;
     if (how !== 'quiet') this.vfx.death(zb.x, zb.z, zb.scale * (zb.low ? 0.6 : 1));
     if (!zb.counted) { this.kills++; this.progress.credits++; this.maybeDrop(zb); }
-    if (zb.type === 'hulk') this.hulkFalls(zb); else if (zb === this.boss) this.superFalls(zb);
+    if (zb.type === 'hulk') this.hulkFalls(zb); else if (zb === this.boss) this.superFalls(zb, listening);
   }
   private hulkFalls(zb: Zombie) {
     this.audio.setBoss(false); this.audio.quieten(1, 1);
     this.player.shake = 1.3; this.vfx.dust(zb.x, 0.2, zb.z, 34); this.audio.chain(zb.x, zb.z);
     this.onHulkDown?.(zb);
   }
-  private superFalls(zb: Zombie) {
+  private superFalls(zb: Zombie, listening: boolean) {
     this.bossDead = true;
     this.audio.setBoss(false);
-    this.say('His keys hit the floor. Then nothing.', 5);
+    this.say(listening ? 'He was still looking up the stairs. His keys hit the floor.' : 'His keys hit the floor. Then nothing.', 5);
     this.player.shake = 1.3;
     this.vfx.dust(zb.x, 0.2, zb.z, 30);
     this.vfx.blood(zb.x, 1.9, zb.z, 0, 0, 2.6);
@@ -954,11 +957,32 @@ export class Game {
   superFlees() {
     const b = this.boss;
     if (!b || b.state === 'dead' || b.state === 'flee') return;
+    if (b.state === 'heed') this.bellOver(b);
     b.state = 'flee'; b.repathT = 0; b.path = null; this.huntT = 0;
     const first = this.superStage === 0, at = first ? { x: 35.1, z: 12.3 } : up(2, 35.1, 9);
     b.tx = at.x; b.tz = at.z;
     this.audio.speak(b, 'roar');
     this.say(first ? 'He runs for the stairs, keys swinging.' : 'He\'s backing off.', 4);
+  }
+
+  // ---- the bell from 4C ------------------------------------------------------------
+  /** Mr. Pruitt, if he is near enough to hear it and has not stopped for it before. */
+  get bellHearer(): Zombie | null {
+    const b = this.boss, p = this.player;
+    return this.items.has('bell') && b && b.type === 'boss' && !b.called && b.state !== 'dead' && b.state !== 'flee' && floorAt(b.x, b.z) === floorAt(p.x, p.z) && Math.hypot(b.x - p.x, b.z - p.z) < BELL.range ? b : null;
+  }
+  /** She rang it on the stairs when dinner was ready. He puts everything down, and the others hold their fire. */
+  ringBell() {
+    const p = this.player, b = this.bellHearer;
+    this.audio.play('handbell', p.x, p.z, { gain: 1.1, max: 60, clear: true }); this.emitNoise(p.x, p.z, 24, true);
+    if (!b) return;
+    const o = OFFSET[floorAt(b.x, b.z)]; b.heed(o.x + CORE.mid - 0.9, o.z + CORE.foot);
+    this.audio.cut(b); this.audio.setBoss(false); this.audio.quieten(0.2, 0.8);
+    this.say(this.people.some((k) => k.id === 'groundskeeper' && !k.turning && floorAt(k.x, k.z) === this.storey) ? 'Mr. Okafor: "That\'s his wife\'s bell. He thinks dinner is ready."' : 'He stops. He knows that bell.', 5);
+  }
+  /** Nobody came down, or somebody hurt him. */
+  bellOver(b: Zombie) {
+    b.state = 'chase'; this.audio.quieten(1, 0.4); this.audio.setBoss(true); this.audio.speak(b, 'roar');
   }
 
   private updateSuper(dt: number) {
@@ -1023,11 +1047,11 @@ export class Game {
       const arm = ARMS[k.id], foe = k.foe as Zombie | null;
       if (!arm || k.turning) { k.foe = null; continue; }   // the others have nothing to fight with
       this.armT[k.id] = (this.armT[k.id] ?? 0) - dt;
-      if (foe && (foe.state === 'dead' || foe.removed || foe.still)) k.foe = null;
+      if (foe && (foe.state === 'dead' || foe.removed || foe.still || foe.state === 'heed')) k.foe = null;
       if (seek) {
         let near: Zombie | null = null, best = arm.see;
         if (floorAt(k.x, k.z) === storey && k.state !== 'talk') for (const z of this.zombies) {
-          if (z.state === 'dead' || z.removed || z.state === 'flee' || z.still || z.prey) continue;   // not with somebody in its arms
+          if (z.state === 'dead' || z.removed || z.state === 'flee' || z.state === 'heed' || z.still || z.prey) continue;   // not with somebody in its arms
           const d = Math.hypot(z.x - k.x, z.z - k.z) - z.radius;
           if (d < best && (z.alerted || d < 2.5) && !this.sightBlocked(k.x, k.z, z.x, z.z)) { best = d; near = z; }
         }
@@ -1722,7 +1746,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
       case 'health': p.health = Math.min(p.maxHealth, p.health + 40); return true;
       case 'board': p.boards++; return true;
       case 'fuel': p.fuel++; return true;
-      case 'key': case 'cutters': case 'flatkey': case 'battery': case 'fuse': case 'flare': case 'card': case 'handle': case 'filmkey': case 'sewkey': case 'cable': case 'pills': case 'jerry': case 'gatekey': case 'cartridge': case 'dockkey': this.items.add(name); return true;
+      case 'key': case 'cutters': case 'flatkey': case 'battery': case 'fuse': case 'flare': case 'card': case 'handle': case 'filmkey': case 'sewkey': case 'cable': case 'pills': case 'jerry': case 'gatekey': case 'cartridge': case 'dockkey': case 'bell': this.items.add(name); return true;
       case 'pipe': case 'pistol': p.weapon = name; return true;
       case 'soldier': p.equip(); return true;
       case 'shells': p.shells += 4; return true;
