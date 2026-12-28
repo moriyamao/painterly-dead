@@ -18,6 +18,7 @@ import { DEPOT_PICKUPS, DEPOT_Y, DEPOT_ZOMBIES } from './areas/depot';
 import { HARBOUR_FLARE_Y, HARBOUR_PICKUPS, HARBOUR_ZOMBIES } from './areas/harbour';
 import { CITY_AT, DEPOT_AT, HARBOUR_AT } from './areas/spots';
 import { Flats, FLAT_PICKUPS } from './flats';
+import { OFFSTAGE, phrases } from './voices';
 import { STEPS, LOCKS, NOTES, ITEMS, PLACES, NENA_AT, SIEGE, POSTS, GUARD, MARROW, up, type Save, type Item, type Note } from './story';
 import { PeopleBatch, spawnPeople, Person, type PersonId } from './people';
 import { Conversation, nameOf } from './talk';
@@ -283,10 +284,12 @@ export class Game {
   resume() { if (this.phase === 'paused') this.setPhase('playing'); }
   say(text: string, t = 3) {
     this.message = text; this.messageT = t;
-    // Whoever is saying it is seen to say it, one after the other.
+    this.audio.hushVoice();   // the line before this one is off the screen
+    // Whoever is saying it is seen and heard to say it, one after the other.
     let after = 0;
     for (const [, name, line] of text.matchAll(/([A-Z][A-Za-z. ]*): "([^"]*)"/g)) {
-      (this.cinema?.on ? this.cinema.stage.people : this.people)?.find((k) => nameOf(k.id) === name)?.call(line, after);
+      if (OFFSTAGE[name]) this.audio.say(OFFSTAGE[name], null, phrases(line), after);
+      else (this.cinema?.on ? this.cinema.stage.people : this.people)?.find((k) => nameOf(k.id) === name)?.call(line, after);
       after += 0.6 + line.length * 0.045;
     }
   }
@@ -857,7 +860,7 @@ export class Game {
   }
   private endTalk() {
     if (!this.talk?.done) return;
-    this.dropHands();
+    this.dropHands(); this.audio.hushVoice(this.talk.person.voice);
     this.talk = null; this.wantFire = false;
     this.onTalk?.(false);
   }

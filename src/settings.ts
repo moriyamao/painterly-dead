@@ -10,13 +10,13 @@ const actions: Record<string, string> = {
 const codes = Object.keys(actions);
 const validCode = /^(Key[A-OQ-Z]|Digit[0-9]|ShiftLeft|Space|ControlLeft|ControlRight)$/;
 const defaults = {
-  sens: 100, vol: 70, music: 75, sfx: 100, ambient: 80, density: 100, scale: 100, feedback: 1,
+  sens: 100, vol: 70, music: 75, sfx: 100, ambient: 80, voices: 80, density: 100, scale: 100, feedback: 1,
   boil: true, mute: false, invertY: false, bob: true, fov: true, highContrast: false,
   reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches, reducedShake: false,
   waveMode: false, difficulty: 'normal' as 'easy' | 'normal' | 'hard' | 'nightmare', keys: codes.slice(),
 };
 const ranges = {
-  sens: [20, 250], vol: [0, 100], music: [0, 100], sfx: [0, 100], ambient: [0, 100],
+  sens: [20, 250], vol: [0, 100], music: [0, 100], sfx: [0, 100], ambient: [0, 100], voices: [0, 100],
   density: [25, 100], scale: [60, 100], feedback: [0, 1],
 };
 const storageKey = 'pd.settings';
@@ -26,6 +26,7 @@ function load(): typeof defaults {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return defaults;
     // Migrate the original three-field save.
     const s = Object.keys(raw).length === 3 && 'sens' in raw && 'vol' in raw && 'boil' in raw ? { ...defaults, ...raw } : raw;
+    s.voices ??= defaults.voices;   // saved before anybody could be heard
     // Keys saved before there was a shotgun, or a kick and the rest: each new action gets its own key, or the first one that is free.
     if (Array.isArray(s.keys) && s.keys.length >= 12 && s.keys.length < codes.length) {
       s.keys = s.keys.slice();
@@ -57,7 +58,7 @@ let lastScale = -1;
 export function applySettings(g: Game, painter: Painter) {
   const s = settings;
   g.player.sensitivity = s.sens / 100;
-  g.audio.setMix(s.vol / 100, s.music / 100, s.sfx / 100, s.ambient / 100, s.mute);
+  g.audio.setMix(s.vol / 100, s.music / 100, s.sfx / 100, s.ambient / 100, s.voices / 100, s.mute);
   painter.boil = s.boil && !s.reducedMotion;
   painter.highContrast = s.highContrast;
   if (lastScale !== s.scale) { painter.setScale(s.scale / 100); lastScale = s.scale; }
@@ -89,7 +90,7 @@ export function bindSettings(game: () => Game, painter: Painter, setPreset: (p: 
   showMode();
 
   const labels = {
-    scale: 'Resolution limit', music: 'Music', sfx: 'Effects', ambient: 'Ambience', mute: 'Mute',
+    scale: 'Resolution limit', music: 'Music', sfx: 'Effects', ambient: 'Ambience', voices: 'Voices', mute: 'Mute',
     invertY: 'Invert Y', bob: 'Head bob', fov: 'Sprint FOV', feedback: 'Hit feedback',
     reducedMotion: 'Reduced motion', reducedShake: 'Reduced shake', highContrast: 'High contrast outlines',
   };

@@ -83,7 +83,7 @@ export class Story {
   private ring(x: number, z: number, office = false) { const c = this.c, p = at(x, z); for (const s of [0, 2, 4]) this.later(s, () => (office ? c.audio.play('door.bell', p.x, p.z, { gain: 0.8, max: 60 }) || c.audio.ring(p.x, p.z, 60) : c.audio.ring(p.x, p.z, 60))); this.later(0.6, () => c.hunter.send(p.x, p.z, 8)); c.caption(office ? 'A bell rings' : 'A telephone rings', p.x, p.z); }
   private later(t: number, go: () => void) { this.calls.push({ t, go }); }
   /** Something Ines says to herself while the player goes on walking. */
-  private mutter(text: string, who: CastId | 'ines' | 'driver' | 'desk' = 'ines') { if (this.c.busy) return; this.lineT = 1.6 + text.length * 0.055; this.c.hud.say(who === 'desk' ? 'The telephone' : NAME[who], text); if (who === 'driver') this.c.audio.radio(); }
+  private mutter(text: string, who: CastId | 'ines' | 'driver' | 'desk' = 'ines') { if (this.c.busy) return; this.lineT = 1.6 + text.length * 0.055; this.c.hud.say(who === 'desk' ? 'The telephone' : NAME[who], text); this.c.voice(who, text); }
 
   /** Lays out what there is to find. Only once it is known what she has already taken. */
   things() {
