@@ -47,21 +47,22 @@ export class LongRifle {
   root = new THREE.Group();
   private bolt = new THREE.Group(); private mag = new THREE.Group(); private hand = new THREE.Group(); private casing: THREE.Mesh;
   constructor() {
-    const g = this.root, steel = 0x3f454b, dark = 0x25282b, stock = 0x4c5138, worn = 0x7a828a; g.scale.setScalar(0.8);
+    // Lighter than it would be by day: nobody lights a torch up there, so only the sky falls on it.
+    const g = this.root, steel = 0x76808a, dark = 0x4d555c, stock = 0x8b9168, worn = 0xb4bdc4, glove = 0x5f6152, sleeve = 0x858c66, cuff = 0x9ba278; g.scale.setScalar(0.8);
     // Stock, with a pad for the cheek; the action lies in it.
-    part(g, stock, 0.056, 0.07, 0.62, 0, -0.028, -0.1); part(g, stock, 0.05, 0.12, 0.26, 0, -0.06, 0.33, 0.06); part(g, dark, 0.056, 0.13, 0.03, 0, -0.068, 0.47, 0.06); part(g, 0x5b6044, 0.052, 0.035, 0.18, 0, 0.018, 0.31); part(g, stock, 0.044, 0.12, 0.055, 0, -0.1, 0.13, 0.4);
+    part(g, stock, 0.056, 0.07, 0.62, 0, -0.028, -0.1); part(g, stock, 0.05, 0.12, 0.26, 0, -0.06, 0.33, 0.06); part(g, dark, 0.056, 0.13, 0.03, 0, -0.068, 0.47, 0.06); part(g, 0xa0a67c, 0.052, 0.035, 0.18, 0, 0.018, 0.31); part(g, stock, 0.044, 0.12, 0.055, 0, -0.1, 0.13, 0.4);
     part(g, steel, 0.046, 0.05, 0.3, 0, 0.022, 0); part(g, dark, 0.012, 0.024, 0.09, 0.021, 0.03, 0.0);
     // The barrel, longer than anything else in the game, and its brake.
     part(g, steel, 0.028, 0.028, 0.5, 0, 0.022, -0.4); part(g, steel, 0.022, 0.022, 0.42, 0, 0.022, -0.84); part(g, dark, 0.036, 0.034, 0.09, 0, 0.022, -1.08); for (const z of [-1.06, -1.1]) part(g, worn, 0.038, 0.012, 0.012, 0, 0.022, z);
     for (const s of [-1, 1]) { part(g, dark, 0.014, 0.2, 0.014, s * 0.055, -0.115, -0.44, 0.1, 0, s * 0.42); part(g, dark, 0.03, 0.012, 0.03, s * 0.098, -0.212, -0.45); } part(g, dark, 0.05, 0.03, 0.05, 0, -0.03, -0.43);
     // The scope on two rings, with caps turned up.
-    part(g, dark, 0.034, 0.034, 0.3, 0, 0.094, 0.0); part(g, dark, 0.052, 0.052, 0.09, 0, 0.094, -0.18); part(g, dark, 0.046, 0.046, 0.07, 0, 0.094, 0.17); part(g, 0x31525c, 0.04, 0.04, 0.004, 0, 0.094, -0.226); part(g, 0x16242a, 0.036, 0.036, 0.004, 0, 0.094, 0.206); part(g, dark, 0.026, 0.03, 0.03, 0, 0.122, 0); part(g, dark, 0.03, 0.026, 0.03, 0.03, 0.094, 0); for (const z of [-0.08, 0.09]) part(g, steel, 0.042, 0.06, 0.022, 0, 0.066, z);
+    part(g, dark, 0.034, 0.034, 0.3, 0, 0.094, 0.0); part(g, dark, 0.052, 0.052, 0.09, 0, 0.094, -0.18); part(g, dark, 0.046, 0.046, 0.07, 0, 0.094, 0.17); part(g, 0x5f97a6, 0.04, 0.04, 0.004, 0, 0.094, -0.226); part(g, 0x2a4450, 0.036, 0.036, 0.004, 0, 0.094, 0.206); part(g, dark, 0.026, 0.03, 0.03, 0, 0.122, 0); part(g, dark, 0.03, 0.026, 0.03, 0.03, 0.094, 0); for (const z of [-0.08, 0.09]) part(g, steel, 0.042, 0.06, 0.022, 0, 0.066, z);
     part(this.mag, dark, 0.034, 0.075, 0.09, 0, 0, 0); g.add(this.mag);
     // The bolt turns and slides; the right hand goes with it.
     part(this.bolt, worn, 0.024, 0.024, 0.13, 0, 0, 0); part(this.bolt, worn, 0.062, 0.013, 0.013, 0.036, -0.008, 0.045, 0, 0, -0.3); part(this.bolt, dark, 0.026, 0.026, 0.026, 0.072, -0.02, 0.045); g.add(this.bolt);
-    const h = this.hand; part(h, GLOVE, 0.088, 0.082, 0.095, 0, 0, 0, 0.3); part(h, KNUCKLE, 0.092, 0.03, 0.06, 0, 0.03, -0.02, 0.3); part(h, CUFF, 0.102, 0.102, 0.05, 0.035, -0.035, 0.075, 0.25, 0.5); part(h, SLEEVE, 0.096, 0.096, 0.36, 0.13, -0.08, 0.23, 0.25, 0.5); g.add(h);
+    const h = this.hand; part(h, glove, 0.088, 0.082, 0.095, 0, 0, 0, 0.3); part(h, 0x787b68, 0.092, 0.03, 0.06, 0, 0.03, -0.02, 0.3); part(h, cuff, 0.102, 0.102, 0.05, 0.035, -0.035, 0.075, 0.25, 0.5); part(h, sleeve, 0.096, 0.096, 0.36, 0.13, -0.08, 0.23, 0.25, 0.5); g.add(h);
     // The left hand holds the stock down on the bag from below.
-    part(g, GLOVE, 0.088, 0.07, 0.11, -0.03, -0.09, 0.27, 0, 0.5); part(g, CUFF, 0.1, 0.1, 0.05, -0.085, -0.105, 0.33, 0.1, -0.9); part(g, SLEEVE, 0.095, 0.095, 0.36, -0.22, -0.14, 0.42, 0.1, -0.95);
+    part(g, glove, 0.088, 0.07, 0.11, -0.03, -0.09, 0.27, 0, 0.5); part(g, cuff, 0.1, 0.1, 0.05, -0.085, -0.105, 0.33, 0.1, -0.9); part(g, sleeve, 0.095, 0.095, 0.36, -0.22, -0.14, 0.42, 0.1, -0.95);
     this.casing = part(g, 0xc79a3c, 0.016, 0.016, 0.06, 0, 0, 0);
   }
   /** `t`: seconds since the shot, or a lot. `load` runs 0 to 1 over a reload and is negative without one. `low` 1 is laid down, out of the way. Returns where the barrel ends. */
@@ -76,6 +77,23 @@ export class LongRifle {
     const x = 0.075 * Math.cos(up * 1.15) + 0.02, y = 0.034 + 0.075 * Math.sin(up * 1.15) - 0.02;
     this.hand.position.set(0.004 + x * reach, -0.1 + (y + 0.1) * reach - k * 0.04 - out * 0.16, 0.13 + (0.1 + back * 0.1 - 0.13) * reach - k * 0.12);
     const fly = (t - 0.56) / 0.4; this.casing.visible = fly > 0 && fly < 1; if (this.casing.visible) { this.casing.position.set(0.03 + fly * 0.4, 0.05 + fly * 0.3 - fly * fly * 0.55, 0.02 + fly * 0.08); this.casing.rotation.set(fly * 9, fly * 6, 0); }
+  }
+}
+
+/** The left hand alone: it goes out to something, closes on it and brings it back. In the colours of the long rifle, for the same dark. */
+export class TakingHand {
+  root = new THREE.Group(); private tags = new THREE.Group(); private from = new THREE.Vector3(-0.3, -0.62, -0.16); private to = new THREE.Vector3();
+  constructor() {
+    const g = this.root, glove = 0x5f6152, s = new THREE.Group(); s.name = 'sleeve'; g.add(s);
+    part(g, glove, 0.09, 0.05, 0.085, 0, 0, 0); for (let i = 0; i < 4; i++) part(g, i % 2 ? glove : 0x787b68, 0.02, 0.026, 0.075, -0.034 + i * 0.0225, -0.004, -0.07, -0.25); part(g, glove, 0.024, 0.026, 0.06, 0.052, -0.012, -0.025, -0.2, -0.5);
+    part(s, 0x9ba278, 0.1, 0.1, 0.05, 0, 0, 0.075); part(s, 0x858c66, 0.095, 0.095, 0.62, 0, 0, 0.4);
+    for (const [x, r] of [[-0.012, 0.16], [0.016, -0.2]]) part(this.tags, 0xc4cbd0, 0.036, 0.06, 0.006, x, -0.075, -0.07, 0, 0, r); for (const x of [-0.02, 0.02]) part(this.tags, 0x8a9196, 0.006, 0.05, 0.006, x, -0.035, -0.07); g.add(this.tags);
+    g.visible = false;
+  }
+  /** `t` runs from 0 to 1, `at` is what it takes, in the eyes' own space. At half way it has it. */
+  pose(t: number, at: THREE.Vector3) {
+    const u = t < 0.5 ? t / 0.5 : (1 - t) / 0.5, k = u * u * (3 - 2 * u), g = this.root; g.visible = t > 0 && t < 1; if (!g.visible) return;
+    this.to.copy(at); if (this.to.length() > 0.74) this.to.setLength(0.74); g.position.lerpVectors(this.from, this.to, k); g.rotation.set(0.15 - 0.4 * k, 0.12, t < 0.5 ? 0 : 0.35 * (1 - k)); this.tags.visible = t > 0.5; elbow(g, -0.4, -0.7, 0.1);
   }
 }
 

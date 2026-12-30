@@ -57,7 +57,7 @@ export const STEPS: Step[] = [
   },
   {
     id: 'cover', act: 'The drop', checkpoint: true,
-    text: g => g.cover.on ? g.cover.task : 'Corporal Dizon is alive, across the road from the hotel. Take the <b>staff stairs</b> beside the lifts up to the balcony.',
+    text: g => g.cover.on ? g.cover.task : 'Corporal Dizon is alive, down on 9th Avenue. Take the <b>staff stairs</b> beside the lifts up to the balcony.',
     target: g => g.cover.on ? null : g.pointAt(up(CITY, ...CITY_AT.stairs), 'Staff stairs'), done: g => g.cover.done && !g.cover.on,
   },
   {

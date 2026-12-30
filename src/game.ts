@@ -857,7 +857,7 @@ export class Game {
   /** The player's own left hand, on its way to what is being used or picked up. */
   private poke: { at: THREE.Vector3; t: number; secs: number } | null = null;
   private reachFor(x: number, y: number, z: number, secs = 0.42) {
-    const p = this.player, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (p.act || p.dead || this.talk || this.touching || this.waveMode && d < 0.1) return;
+    const p = this.player, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (p.act || p.dead || this.talk || this.touching || this.cover.on || this.waveMode && d < 0.1) return;
     // No further than an arm, and never behind the shoulder: things walked over are taken low down in front.
     const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), k = Math.min(1, 0.72 / (d || 1)), front = d > 0.3 && (dx * fx + dz * fz) / d > 0.35, at = front ? { x: p.x + dx * k, z: p.z + dz * k } : { x: p.x + fx * 0.6, z: p.z + fz * 0.6 };
     const y1 = Math.max(p.eyeY - 0.5, Math.min(p.eyeY - 0.12, y)); if (this.poke && this.poke.t > this.poke.secs * 0.3) { this.poke.at.set(at.x, y1, at.z); this.poke.t = Math.min(this.poke.t, this.poke.secs * 0.5); return; }
@@ -1538,7 +1538,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
 
   /** On the balcony nothing else goes on either. */
   private coverOn(dt: number) {
-    const p = this.player; if (this.eHeld) this.eT += dt;
+    const p = this.player; this.poke = null; if (this.eHeld) this.eT += dt;
     this.cover.update(dt);
     this.vfx.update(dt, p.x, p.z, p.muzzleT > 0, p.barrelTip);
     this.updateLights(dt);

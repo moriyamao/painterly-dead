@@ -102,7 +102,7 @@ test('nobody covers them: Dizon dies, and it begins again from the barrier', asy
   });
   console.log(JSON.stringify({ lost: r.lost, stop: r.stop }));
   expect(r.lost).toBeGreaterThan(0); expect(r.phase).toBe('playing'); expect(r.step).toBe('cover'); expect(r.hp).toBe(100);
-  expect(r.c).toMatchObject({ stage: 'run', tries: 1, mag: 5, dizon: { hp: 100, stop: 0 } }); expect(r.c.foes.length).toBe(3);
+  expect(r.c).toMatchObject({ stage: 'run', tries: 1, mag: 5, dizon: { hp: 100, stop: 0 } }); expect(r.c.foes.length).toBe(4);
   expect(errors).toEqual([]);
 });
 
@@ -110,12 +110,14 @@ test('a shot while three of them go past turns them all round, and Dizon can be 
   test.setTimeout(150_000);
   await boot(page); await climb(page);
   const r = await page.evaluate(() => {
-    const g = window.__game, C = () => g.getState().cover; let look = 0, t = 0;
-    for (; t < 120 && !(C().quiet && C().foes.filter((f: any) => f.plan === 'pass').some((f: any) => f.far < 6)); t += 0.1) { const c = C(); if (c.ready && c.mag && !c.quiet && c.dizon.stop < 2) { const f = c.foes.filter((f: any) => f.open && f.state !== 'dead' && f.plan !== 'sleep' && f.plan !== 'pass').sort((a: any, b: any) => a.far - b.far)[0]; if (f && (look += 0.1) > 0.4) { g.lookAt(f.x, f.z, f.y); g.attack(); look = 0; } } g.advance(0.1); }
+    const g = window.__game, C = () => g.getState().cover; let look = 0, t = 0, hp = 0, after = 0;
+    for (; t < 120 && !(C().quiet && C().foes.filter((f: any) => f.plan === 'pass').some((f: any) => f.far < 6)); t += 0.1) {
+      const c = C(), d = c.dizon; if (!hp && d.going && d.z < 74.4 && c.ready && c.mag) { hp = d.hp; g.lookAt(d.x, d.z, 1.1); g.attack(); after = C().dizon.hp; }   // out in the open, on the way to the van
+      if (c.ready && c.mag && !c.quiet && c.dizon.stop < 2) { const f = c.foes.filter((f: any) => f.open && f.state !== 'dead' && f.plan !== 'sleep' && f.plan !== 'pass').sort((a: any, b: any) => a.far - b.far)[0]; if (f && (look += 0.1) > 0.4) { g.lookAt(f.x, f.z, f.y); g.attack(); look = 0; } } g.advance(0.1); }
     const quiet = C().quiet, pass = C().foes.filter((f: any) => f.plan === 'pass').length; g.advance(1.5); g.lookAt(290 + 140, 30, 0); g.attack(); g.advance(1.2); const hunt = C().foes.filter((f: any) => f.plan === 'hunt' && f.state !== 'dead').length;
-    g.advance(0.3); const hp = C().dizon.hp, d = C().dizon; g.lookAt(d.x, d.z, 0.8); g.attack(); return { quiet, pass, hunt, hp, after: C().dizon.hp };
+    return { quiet, pass, hunt, hp, after };
   });
-  expect(r.quiet).toBe(true); expect(r.pass).toBe(3); expect(r.hunt).toBeGreaterThanOrEqual(2); expect(r.after).toBe(r.hp - 45);
+  expect(r.quiet).toBe(true); expect(r.pass).toBe(3); expect(r.hunt).toBeGreaterThanOrEqual(2); expect(r.hp).toBeGreaterThan(40); expect(r.after).toBe(r.hp - 35);
 });
 
 test('the step is saved below, never on the balcony, and Continue leads back to the stairs', async ({ page }) => {
@@ -130,4 +132,12 @@ test('the step is saved below, never on the balcony, and Continue leads back to 
   const e = await page.evaluate(() => { const g = window.__game; g.completeObjectiveStep(); g.advance(0.2); return g.getState(); });
   expect(e).toMatchObject({ cover: null, objective: { step: 'breaker' } }); expect(e.player.y).toBeCloseTo(1.65, 2); expect(e.player.x).toBeCloseTo(290 + 169.4, 1);
   expect(errors).toEqual([]);
+});
+
+test('Private Manalo\'s dog tags can be taken from beside the rifle, once', async ({ page }) => {
+  const errors = await boot(page); await climb(page);
+  const r = await page.evaluate(() => {
+    const g = window.__game, out: any = {}; g.lookAt(290 + 147.35, 49.4, 6.2); g.advance(0.1); const seen = () => g.getState().cover.prompt; out.offer = seen(); g.interact(); g.advance(0.2); out.after = seen(); g.lookAt(290 + 140, 60, 0); g.advance(0.1); out.away = seen(); out.stage = g.getState().cover.stage; return out;
+  });
+  expect(r.offer).toBe('E   Take the dog tags'); expect(r.after).not.toBe(r.offer); expect(r.away).not.toBe(r.offer); expect(r.stage).toBe('run'); expect(errors).toEqual([]);
 });

@@ -3,10 +3,11 @@ import type { Game } from './game';
 import type { Use } from './acts';
 import type { Pt } from './nav';
 import type { Glow } from './areas/city-parts';
-import { Zombie, type ZType } from './zombies';
-import { Person, type Bones, type Mood } from './people';
+import { Zombie, attach, type ZType } from './zombies';
+import { mat } from './materials';
+import { Person, cube, type Bones, type Mood } from './people';
 import { dizon, trooper } from './dizon';
-import { LONG, LongRifle } from './soldier';
+import { LONG, LongRifle, TakingHand } from './soldier';
 import { CITY, OFFSET } from './floors';
 import { CITY_AT } from './areas/spots';
 import { AJAR, BALCONY, MANALO, WIDER } from './areas/bgc/hotel-balcony';
@@ -35,18 +36,20 @@ export const LEGS: [number, number][][] = [
 const FROM: Record<string, [number, number][]> = {
   bus: [[142.3, 60.2], [142.5, 61.6], [142.2, 58.8], [142.5, 63]],              // the far side of the last bus
   walk: [[135.1, 39], [135.2, 37.6], [134.9, 40.4]],                             // the pavement behind the ambulances
-  far: [[135, 32.4], [135.3, 31.2]],                                             // beyond the second one
+  far: [[135, 32.4], [135.3, 31.2]],                                             // beyond the second one, and from there down the middle of the road
+  still: [[140, 61], [139.3, 59.8], [140.3, 58.6]],                              // out in the open: nobody saw it come
   yard: [[131.6, 51.6], [131.8, 41.9]],                                          // behind the clinic's own wall
 };
 type Plan = 'stand' | 'stare' | 'pass' | 'sleep' | 'hunt';
-interface Foe { z: Zombie; plan: Plan; way: [number, number][]; t: number; bite: number; path: number; heard: number; voice: number }
+interface Foe { z: Zombie; plan: Plan; way: [number, number][]; t: number; bite: number; bites: number; jam: number; path: number; heard: number; voice: number }
 interface Due { at: number; type: ZType; from: string; plan: Plan; way?: [number, number][]; late: number }
+const ROAD: [number, number][] = [[140.6, 31.6], [141, 37]];
 const PAST: [number, number][] = [[135.7, 45.4], [139.4, 50.5], [139.6, 57], [140.3, 67.5], [138.2, 72.4]];
 /** What is there when it begins, and what comes while Dizon waits at each stop: seconds, kind, from where, and what it means to do. */
-const HERE: [[number, number], Plan, number][] = [[[137.4, 71.7], 'stand', -0.6], [[134.2, 69.6], 'sleep', 2], [[140.7, 58.8], 'sleep', 0.4]];
+const HERE: [[number, number], Plan, number][] = [[[137.4, 71.7], 'stand', -0.6], [[136.1, 69.5], 'sleep', 2], [[140.8, 64.4], 'sleep', 0.4], [[134.8, 49.3], 'sleep', 1.1]];
 const WAVES: Omit<Due, 'late'>[][] = [
   [],
-  [{ at: 0.8, type: 'walker', from: 'bus', plan: 'stare', way: [[140.2, 63.8]] }, { at: 7.5, type: 'walker', from: 'walk', plan: 'hunt' }, { at: 9.5, type: 'walker', from: 'bus', plan: 'hunt' }],
+  [{ at: 0.8, type: 'walker', from: 'still', plan: 'stare', way: [[140, 61]] }, { at: 7.5, type: 'walker', from: 'walk', plan: 'hunt' }, { at: 9.5, type: 'walker', from: 'bus', plan: 'hunt' }],
   [],
   [{ at: 2.6, type: 'runner', from: 'far', plan: 'hunt' }, { at: 11.5, type: 'walker', from: 'yard', plan: 'hunt' }, { at: 12.5, type: 'walker', from: 'bus', plan: 'hunt' }],
   [{ at: 0.2, type: 'walker', from: 'bus', plan: 'hunt' }, { at: 0.8, type: 'walker', from: 'bus', plan: 'hunt' }, { at: 3, type: 'walker', from: 'far', plan: 'hunt' }, { at: 6, type: 'walker', from: 'bus', plan: 'hunt' }, { at: 9, type: 'runner', from: 'far', plan: 'hunt' }],
@@ -56,9 +59,9 @@ const PATIENCE = [24, 30, 30, 32, 42], CROWD = 8;
 const LINES = {
   hello: 'Dizon: "I can see you up there! I\'m behind the sandbags at the end of the avenue. My leg is bad, but I can get to the clinic if you cover me."',
   again: 'Dizon: "I\'m behind the sandbags at the end of the avenue. I can get to the clinic if you cover me."',
-  van: 'Dizon: "There\'s one standing near the burning van, right where I have to go. Can you get it?"',
+  van: 'Dizon: "There\'s one standing by the burning van, right where I have to go. If I shoot from down here, they\'ll all come to me."',
   stare: 'Dizon: "That one isn\'t looking at me. It\'s looking up at you."',
-  hush: 'Dizon: "Don\'t shoot. There are three of them coming past me, and they haven\'t seen me."',
+  hush: 'Dizon: "Don\'t shoot. They\'re coming right past me, and they haven\'t seen me yet."',
   loud: 'Dizon: "They heard that! They\'re all turning round!"',
   runner: 'Dizon: "There\'s a fast one coming down the street from the checkpoint!"',
   behind: 'Dizon: "Is there somebody up there with you? I thought I saw the door move."',
@@ -70,6 +73,8 @@ const LINES = {
   struck: 'Dizon: "That was me you just hit! Look where you\'re shooting!"',
   wait: 'Dizon: "I can\'t wait here any longer. I\'m going."',
 } as const;
+/** Two tags on a chain, on the front of the vest. They hang on the bone for things that can be taken away. */
+function tagsOn(b: Bones) { const steel = mat(0xc4cbd0), chain = mat(0x8a9196); b.upper.add(b.thing); for (const [x, y, r] of [[-0.012, 0.36, 0.12], [0.03, 0.352, -0.22]]) attach(b.thing, steel, 0.04, 0.066, 0.008, x, y, 0.172, 0, 0, r, cube); for (const s of [-1, 1]) attach(b.thing, chain, 0.008, 0.19, 0.008, s * 0.035, 0.47, 0.16, 0.12, 0, s * 0.33, cube); }
 const ease = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
 
 export class Cover {
@@ -78,8 +83,8 @@ export class Cover {
   done = false;
   /** 0 is clear, 1 is black: the way up and the way down. */
   black = 0;
-  /** The lead can hang something on Private Manalo here: it is offered while the player looks at them. */
-  tags: { prompt: string; run: () => void } | null = null;
+  /** Private Manalo's dog tags are no longer round their neck. */
+  taken = false;
   /** Lent to the city while this is on: the light stick Dizon carries. */
   readonly glow: Glow = { x: 0, y: 1.3, z: 0, color: 0x6dff8a, reach: 7, level: 3.4 };
   /** Lamps are lent to whatever is nearest to this point, and not to the hotel under the balcony. */
@@ -87,13 +92,13 @@ export class Cover {
   mag = LONG.magazine; spare = SPARE;
   /** The scope is wanted, and how far it is up. */
   scoped = false; k = 0;
-  private rifle = new LongRifle();
+  private rifle = new LongRifle(); private left = new TakingHand(); private grabT = -1;
   private stage: 'up' | 'run' | 'lost' | 'down' = 'up'; private t = 0; private kept: { zombies: Zombie[]; people: Person[]; x: number; z: number; yaw: number; pitch: number; eye: number } | null = null;
   private shotT = 9; private loadT = -1; private aimAt = -1; private wasBack = false; private used = false; private flash = 0;
   private sway = { x: 0, y: 0, still: 0, yaw: 0, pitch: 0 }; private kick = 0; private gustT = 2; private clock = 0;
-  private who: Person | null = null; private body: Person | null = null; private foes: Foe[] = []; private due: Due[] = [];
+  private who: Person | null = null; private body: Person | null = null; private neck: THREE.Object3D | null = null; private foes: Foe[] = []; private due: Due[] = [];
   /** Dizon: at which stop or on the way from it, seconds there, and how much more they can take. */
-  private stop = 0; private going = false; private legI = 0; private stopT = 0; private hp = 100; private tries = 0; private freeze = 0; private held = 0; private step = 0; private yaw = 0; private quiet = false; private passers = false;
+  private stop = 0; private going = false; private legI = 0; private stopT = 0; private hp = 100; private tries = 0; private freeze = 0; private held = 0; private shoveT = 0; private step = 0; private yaw = 0; private quiet = false; private passers = false;
   private said = new Set<string>(); private lines: [string, number][] = []; private scare = -1; private figureT = -1; private endT = -1;
   private v = new THREE.Vector3(); private q: Pt = { x: 0, z: 0 };
 
@@ -110,38 +115,40 @@ export class Cover {
   private climb() {
     const g = this.g, p = g.player;
     this.kept = { zombies: g.zombies, people: g.people, x: p.x, z: p.z, yaw: p.yaw, pitch: p.pitch, eye: p.eye };
-    g.zombies = []; p.camera.add(this.rifle.root); p.hands.root.visible = false; p.perch = { y: BALCONY.y, pose: () => this.hands() };
+    g.zombies = []; p.camera.add(this.rifle.root, this.left.root); this.grabT = -1; p.hands.root.visible = false; p.perch = { y: BALCONY.y, pose: () => this.hands() };
     p.x = OX + EYE.x; p.z = EYE.z; p.eye = EYE.y; p.crouching = false; p.shake = p.recoil = 0;
     // Manalo lay down to sleep beside the rifle, or so it looks: on their back, straight, head to the street.
-    const m = this.body = new Person('corporal', OX + 148.42, MANALO.z, WEST, (b) => trooper(b, { skin: 0x8f8172, hair: 0x1a1613, helmet: false })); m.free = true; m.up = BALCONY.y; for (let i = 0; i < 90; i++) m.stage(1 / 30, g, m.x, m.z, m.yaw, 'down');
-    const b = m as unknown as Bones & { eyes: THREE.Object3D }; b.eyes.scale.y = 0.12; b.armL.rotation.set(-0.12, 0, 0.16); b.foreL.rotation.x = -0.12; b.armR.rotation.set(-0.5, -0.7, -0.05); b.foreR.rotation.x = -1.15; b.head.rotation.set(0.12, 0.35, 0.05); b.legR.rotation.z = -0.1;
+    const m = this.body = new Person('corporal', OX + 148.42, MANALO.z, WEST, (b) => { trooper(b, { skin: 0xa08c76, hair: 0x1a1613, helmet: false }); tagsOn(b); }); m.free = true; m.up = BALCONY.y; for (let i = 0; i < 90; i++) m.stage(1 / 30, g, m.x, m.z, m.yaw, 'down');
+    // One hand on the wound, the other open beside the rifle. The eyes are shut.
+    const b = m as unknown as Bones & { eyes: THREE.Object3D }; b.eyes.scale.y = 0.12; b.armL.rotation.set(-0.3, -1.0, 0.1); b.foreL.rotation.x = -1.72; b.armR.rotation.set(0.05, 0, -0.42); b.foreR.rotation.x = -0.12; b.head.rotation.set(0.05, -0.5, 0.06); b.legR.rotation.z = -0.14; b.legL.rotation.z = 0.07;
+    this.neck = b.thing; b.thing.visible = !(this.taken ||= g.said.has('corporal:manalo'));
     this.reset(); p.yaw = Math.atan2(EYE.x - START[0], EYE.z - START[1]); p.pitch = -0.2; this.sway.yaw = p.yaw; this.sway.pitch = p.pitch; p.syncCamera(0);
   }
   /** Everything as it was in front of the door. */
   private leave() {
     const g = this.g, p = g.player, k = this.kept; if (!k) return;
-    g.zombies = k.zombies; g.people = k.people; p.x = k.x; p.z = k.z; p.yaw = k.yaw; p.pitch = k.pitch; p.eye = k.eye; p.perch = null; p.zoom = 1; p.shake = p.recoil = 0; p.muzzle.intensity = 0; p.hands.root.visible = true; p.camera.remove(this.rifle.root); p.camera.fov = FOV; p.camera.updateProjectionMatrix(); p.syncCamera(0);
+    g.zombies = k.zombies; g.people = k.people; p.x = k.x; p.z = k.z; p.yaw = k.yaw; p.pitch = k.pitch; p.eye = k.eye; p.perch = null; p.zoom = 1; p.shake = p.recoil = 0; p.muzzle.intensity = 0; p.hands.root.visible = true; p.camera.remove(this.rifle.root, this.left.root); p.camera.fov = FOV; p.camera.updateProjectionMatrix(); p.syncCamera(0);
     this.kept = null; this.foes.length = 0; this.who = this.body = null; this.parts.figure.visible = this.parts.stick.visible = false; g.city.flash = 0; g.audio.quieten(1, 0.5); g.wantFire = false; g.prompt = '';
   }
   private finish() { this.leave(); this.on = false; this.done = true; this.scoped = false; this.k = 0; this.lines.length = 0; }
   /** For tests, and for a step that is skipped. */
   complete() { if (this.on) { this.finish(); this.g.messageT = 0; this.black = 0; } this.done = true; }
   /** A run begun or loaded at some step. */
-  resume(done: boolean) { this.done = done; this.black = 0; }
+  resume(done: boolean) { this.done = done; this.black = 0; this.taken = false; }
   /** What is left of the dark once the player is down again. */
   fade(dt: number) { if (!this.on && this.black > 0) this.black = Math.max(0, this.black - dt / 0.7); }
 
   private reset() {
     const g = this.g; g.zombies.length = 0; this.foes.length = 0; this.due.length = 0; this.said.clear(); this.lines.length = 0;
     const d = this.who = dizon(); d.put(OX + START[0], START[1]); d.stage(0, g, d.x, d.z, 0, 'hide'); g.people = [d, this.body!];
-    Object.assign(this, { stop: 0, going: false, legI: 0, stopT: 0, hp: 100, freeze: 0, held: 0, step: 0, yaw: Math.PI, quiet: false, passers: false, scare: -1, figureT: -1, endT: -1, mag: LONG.magazine, spare: SPARE, shotT: 9, loadT: -1, kick: 0 });
-    this.parts.figure.visible = false; this.parts.door.rotation.y = AJAR; this.parts.stick.visible = true; g.city.flash = 0;
+    Object.assign(this, { stop: 0, going: false, legI: 0, stopT: 0, hp: 100, freeze: 0, held: 0, shoveT: 0, step: 0, yaw: Math.PI, quiet: false, passers: false, scare: -1, figureT: -1, endT: -1, mag: LONG.magazine, spare: SPARE, shotT: 9, loadT: -1, kick: 0 });
+    this.parts.figure.visible = false; this.parts.door.rotation.y = -AJAR; this.parts.stick.visible = true; g.city.flash = 0;
     for (const [[x, z], plan, yaw] of HERE) { const f = this.add('walker', x, z, plan); f.z.yaw = yaw; if (plan === 'sleep') f.z.lie(); }
     this.line(this.tries ? 'again' : 'hello', this.tries ? 4 : 6.5); this.line('van', 4.5);
   }
   private add(type: ZType, x: number, z: number, plan: Plan, way: [number, number][] = []): Foe {
     const zb = this.g.spawnZombie(type, OX + x, z); zb.watched = true; zb.counted = true;
-    const f: Foe = { z: zb, plan, way: [...way], t: 0, bite: 0, path: 0, heard: -1, voice: 1 + (zb.id % 5) * 0.7 }; this.foes.push(f); return f;
+    const f: Foe = { z: zb, plan, way: [...way], t: 0, bite: 0, bites: 0, jam: 0, path: 0, heard: -1, voice: 1 + (zb.id % 5) * 0.7 }; this.foes.push(f); return f;
   }
   private line(id: keyof typeof LINES, t = 4, now = false) { if (this.said.has(id)) return; this.said.add(id); if (now) { this.lines.length = 0; this.g.say(LINES[id], t); } else this.lines.push([LINES[id], t]); }
 
@@ -186,12 +193,12 @@ export class Cover {
     const d = p.forward(this.v).clone(), hit = g.trace(d, g.level.colliders, g.level.doors, g.zombies, 95), who = this.who!, tall = this.going || this.held > 0 ? 1.7 : 1.15;
     const t = rayBox(p.x, p.eyeY, p.z, d.x, d.y, d.z, { minX: who.x - 0.24, maxX: who.x + 0.24, minY: 0, maxY: tall, minZ: who.z - 0.24, maxZ: who.z + 0.24 });
     const down = t < hit.t && this.hp > 0 ? null : hit.z;
-    if (t < hit.t && this.hp > 0) { g.vfx.blood(who.x, Math.min(tall - 0.2, p.eyeY + d.y * t), who.z, d.x, d.z, 1.1); g.audio.play('flesh', who.x, who.z, { gain: 1, max: 70, clear: true }); this.hurt(45, 'struck'); }
+    if (t < hit.t && this.hp > 0) { g.vfx.blood(who.x, Math.min(tall - 0.2, p.eyeY + d.y * t), who.z, d.x, d.z, 1.1); g.audio.play('flesh', who.x, who.z, { gain: 1, max: 70, clear: true }); this.hurt(35, 'struck'); }
     else if (hit.z) { const z = hit.z; g.hits++; if (hit.head) g.headshots++; g.vfx.blood(hit.x, hit.y, hit.z3, d.x, d.z, hit.head ? 1.7 : 1.3); g.kills++; g.progress.credits++; g.hurtZombie(z, 1000, hit.head, 'm16'); }
     // Everybody in the street has heard it. Those who had not found Dizon yet begin to look, and whoever lies where it struck gets up.
     for (const f of this.foes) {
       if (f.z === down || f.z.state === 'dead' || f.plan === 'hunt') continue; const near = Math.hypot(f.z.x - hit.x, f.z.z - hit.z3);
-      if (f.plan === 'sleep') { if (near < 2.2) f.heard = 0.5; } else if (f.plan === 'pass') { if (Math.hypot(f.z.x - who.x, f.z.z - who.z) < 11) { f.heard = 0.35 + (f.z.id % 3) * 0.25; this.line('loud', 3, true); } } else f.heard = 0.9;
+      if (f.plan === 'sleep') { if (near < 2.2) f.heard = 0.5; } else if (f.plan === 'pass') { if (Math.hypot(f.z.x - who.x, f.z.z - who.z) < (this.quiet ? 11 : 6)) { f.heard = 0.35 + (f.z.id % 3) * 0.25; this.line('loud', 3, true); } } else f.heard = 0.9;
     }
     return true;
   }
@@ -201,6 +208,7 @@ export class Cover {
     if (this.mag === 0 && was < LONG.bolt && this.shotT >= LONG.bolt) this.reload();
     const back = p.wantBack || !!p.keys.KeyX; if (back !== this.wasBack) { this.wasBack = back; this.aim(back); }
     if (g.wantFire) { g.wantFire = false; this.fire(); }
+    if (this.grabT >= 0 && (this.grabT += dt) > 0.55 && this.neck) this.neck.visible = false; if (this.grabT > 1.1) this.grabT = -1;
     const want = this.scoped && this.loadT < 0 && !this.turned && this.stage !== 'down' ? 1 : 0; this.k = Math.max(0, Math.min(1, this.k + (want ? dt : -dt) / 0.2));
     p.muzzle.intensity = this.flash > 0 ? 45 : 0; p.muzzleT = this.k < 0.7 ? this.flash : 0; p.flashlight.intensity = 0;
     g.prompt = this.near()?.prompt ?? (!this.used && this.stage === 'run' && this.t > 1 ? document.body.classList.contains('touch') ? 'Tap Scope to look through the rifle' : `Right mouse button or ${binding('KeyX')}   Look through the scope` : '');
@@ -215,7 +223,10 @@ export class Cover {
     const e = ease(this.k), fov = FOV + (SCOPE - FOV) * e; p.zoom = 1 + (0.26 - 1) * e; if (Math.abs(p.camera.fov - fov) > 1e-3) { p.camera.fov = fov; p.camera.updateProjectionMatrix(); }
   }
   /** What is in the player's hands up here. Through the scope there is nothing to see but the street. */
-  private hands() { const p = this.g.player; this.rifle.root.visible = this.k < 0.75; this.rifle.pose(this.shotT, this.loadT < 0 ? -1 : this.loadT / LONG.reload, this.kick, this.turned ? 1 : ease(this.k * 1.2) * 0.12, p.barrelTip); }
+  private hands() {
+    const p = this.g.player; if (this.grabT >= 0) { this.v.set(MANALO.x, MANALO.y + 0.1, MANALO.z); p.camera.worldToLocal(this.v); }
+    this.left.pose(this.grabT / 1.1, this.v); this.rifle.root.visible = this.k < 0.75; this.rifle.pose(this.shotT, this.loadT < 0 ? -1 : this.loadT / LONG.reload, this.kick, this.turned ? 1 : ease(this.k * 1.2) * 0.12, p.barrelTip);
+  }
 
   // ---- the street -----------------------------------------------------------------------------------
   private far(z: Pt) { const w = this.who!; return Math.hypot(z.x - w.x, z.z - w.z); }
@@ -240,14 +251,14 @@ export class Cover {
     for (let i = 0; i < this.due.length; i++) {
       const d = this.due[i]; if (d.at > 0 || this.alive >= CROWD) continue; d.late += dt;
       // Nobody appears in the picture. After a while they come from somewhere else that is hidden.
-      for (const from of d.late > 2.5 ? [d.from, 'bus', 'yard', 'walk', 'far'] : [d.from]) {
+      for (const from of d.late > 2.5 ? [d.from, 'bus', 'yard', 'far'] : [d.from]) {
         const at = FROM[from].find(([x, z]) => !this.seen(OX + x, z) && this.foes.every((f) => Math.hypot(f.z.x - OX - x, f.z.z - z) > 0.75)); if (!at) continue;
-        const f = this.add(d.type, at[0], at[1], d.plan, d.way); this.due.splice(i--, 1); if (d.type === 'runner') { this.g.audio.play('runner.alert', f.z.x, f.z.z, { gain: 2, max: 90, clear: true }); this.line('runner', 3.2, true); } break;
+        const f = this.add(d.type, at[0], at[1], d.plan, from === 'still' ? [] : d.way ?? (from === 'far' ? ROAD : [])); if (d.plan === 'stare') f.z.yaw = Math.atan2(this.g.player.x - f.z.x, this.g.player.z - f.z.z); this.due.splice(i--, 1); if (d.type === 'runner') { this.g.audio.play('runner.alert', f.z.x, f.z.z, { gain: 2, max: 90, clear: true }); this.line('runner', 3.2, true); } break;
       }
     }
   }
   private foe(f: Foe, dt: number) {
-    const g = this.g, z = f.z, w = this.who!; f.t += dt;
+    const g = this.g, z = f.z, w = this.who!; f.t += dt; f.jam -= dt;
     if (z.state === 'dead') { z.update(dt, g); return; }
     if (f.heard > 0 && (f.heard -= dt) <= 0) this.wake(f);
     if (z.state === 'lie') { if (f.plan === 'sleep' && this.going && this.far(z) < 2.9) this.wake(f); else z.update(dt, g); return; }
@@ -256,38 +267,47 @@ export class Cover {
     const go = (x: number, zz: number, speed: number) => {
       const dx = x - z.x, dz = zz - z.z, d = Math.hypot(dx, dz); if (d < 0.3) return true;
       // Straight at it when there is nothing between, and along the ground plan otherwise.
-      if (d < 1.8) { const ox = z.x, oz = z.z; z.move(dx / d * speed * dt, dz / d * speed * dt, g); z.yaw += Math.atan2(Math.sin(Math.atan2(dx, dz) - z.yaw), Math.cos(Math.atan2(dx, dz) - z.yaw)) * Math.min(1, dt * 7); z.stepAhead(dt, z.type === 'walker' ? speed * 3.4 : 2.5 + speed * 2.2, g); return Math.hypot(z.x - ox, z.z - oz) < speed * dt * 0.1; }
+      if (d < 1.8 && f.jam <= 0) { const ox = z.x, oz = z.z; z.move(dx / d * speed * dt, dz / d * speed * dt, g); z.yaw += Math.atan2(Math.sin(Math.atan2(dx, dz) - z.yaw), Math.cos(Math.atan2(dx, dz) - z.yaw)) * Math.min(1, dt * 7); z.stepAhead(dt, z.type === 'walker' ? speed * 3.4 : 2.5 + speed * 2.2, g); if (Math.hypot(z.x - ox, z.z - oz) > speed * dt * 0.1) return false; f.jam = 1.5; f.path = 0; return true; }
       if ((f.path -= dt) <= 0) { f.path = 0.8 + (z.id % 5) * 0.07; z.setPath(x, zz, g); } return z.follow(dt, speed, g);
     };
     let mood: 'walk' | 'idle' | 'bite' = 'walk'; const pace = z.speed * (z.type === 'runner' ? 0.95 : 0.86);
-    if (f.plan === 'pass') { const [x, zz] = f.way[0]; if (go(OX + x, zz, pace) || Math.hypot(z.x - OX - x, z.z - zz) < 0.7) { f.way.shift(); f.path = 0; if (!f.way.length) { f.plan = 'stand'; f.t = -99; } } if (this.going && this.stop > 1 ? false : this.going && this.far(z) < 3.6) this.wake(f); }
+    // Those who only come past stand still and listen as long as Dizon is out on the street in front of them.
+    if (f.plan === 'pass' && this.going && this.stop === 1 && this.far(z) < 9 && z.z < w.z) mood = 'idle';
+    else if (f.plan === 'pass') { const [x, zz] = f.way[0]; if (go(OX + x, zz, pace) || Math.hypot(z.x - OX - x, z.z - zz) < 0.7) { f.way.shift(); f.path = 0; if (!f.way.length) { f.plan = 'stand'; f.t = -99; } } }
     else if (f.plan === 'stare') {
       if (f.way.length) { const [x, zz] = f.way[0]; if (go(OX + x, zz, pace * 0.8) && Math.hypot(z.x - OX - x, z.z - zz) < 1.2) { f.way.shift(); f.t = 0; } }
       else {
         // It turns round, looks up, and that is all it does.
-        mood = 'idle'; const p = g.player, a = Math.atan2(p.x - z.x, p.z - z.z); z.yaw += Math.atan2(Math.sin(a - z.yaw), Math.cos(a - z.yaw)) * Math.min(1, dt * 1.6); if (f.t > 1.2) { this.line('stare', 4); g.audio.quieten(0.25, 1.5); } if (f.t > 15) this.wake(f);
+        mood = 'idle'; const p = g.player, a = Math.atan2(p.x - z.x, p.z - z.z); z.yaw += Math.atan2(Math.sin(a - z.yaw), Math.cos(a - z.yaw)) * Math.min(1, dt * 1.6); if (f.t > 0.6) { this.line('stare', 4, true); g.audio.quieten(0.25, 1.5); } if (f.t > 15) this.wake(f);
       }
-    } else if (f.plan === 'hunt') { if (this.far(z) < 0.95 && this.hp > 0) { mood = 'bite'; z.yaw += Math.atan2(Math.sin(Math.atan2(w.x - z.x, w.z - z.z) - z.yaw), Math.cos(Math.atan2(w.x - z.x, w.z - z.z) - z.yaw)) * Math.min(1, dt * 8); if ((f.bite += dt) > 1.1) { f.bite = 0; g.audio.play('walker.attack', z.x, z.z, { gain: 1.6, max: 80, clear: true }); this.hurt(24 * g.progress.damage, 'bitten'); } } else if (this.hp > 0) go(w.x, w.z, pace); else mood = 'idle'; }
+    } else if (f.plan === 'hunt' && f.way.length && this.far(z) > 4) {
+      const [x, zz] = f.way[0]; if (go(OX + x, zz, pace) || Math.hypot(z.x - OX - x, z.z - zz) < 1.2) { f.way.shift(); f.path = 0; }
+    } else if (f.plan === 'hunt') { if (this.far(z) < 0.95 && this.hp > 0 && this.endT < 0) { mood = 'bite'; z.yaw += Math.atan2(Math.sin(Math.atan2(w.x - z.x, w.z - z.z) - z.yaw), Math.cos(Math.atan2(w.x - z.x, w.z - z.z) - z.yaw)) * Math.min(1, dt * 8); if ((f.bite += dt) > 1.45) { f.bite = 0; f.bites++; g.audio.play('walker.attack', z.x, z.z, { gain: 1.6, max: 80, clear: true }); this.hurt((this.tries > 1 ? 18 : 24) * g.progress.damage, 'bitten');
+        // After every second bite Dizon gets both hands on it and pushes it off. That is all they can do.
+        if (this.hp > 0 && f.bites % 2 === 0) { const d = Math.max(0.1, this.far(z)); this.shoveT = 0.5; z.knock((z.x - w.x) / d * 1.1, (z.z - w.z) / d * 1.1, 0.9); g.audio.play('thud', w.x, w.z, { gain: 1, max: 60, clear: true }); } } } else if (this.hp > 0 && this.endT < 0) go(w.x, w.z, pace); else mood = 'idle'; }
     else { mood = 'idle'; if (f.t > 0 && this.going && this.far(z) < 4.2) this.wake(f); }
     z.stage(dt, g, z.x, z.z, z.yaw, mood);
     if (f.plan === 'stare' && !f.way.length) { const k = ease((f.t - 0.4) / 1.4); z.head.rotation.x -= 0.62 * k; z.upper.rotation.x -= 0.12 * k; }
   }
-  private wake(f: Foe) { const z = f.z, w = this.who!; if (f.plan === 'stare') this.g.audio.quieten(1, 0.4); f.plan = 'hunt'; f.heard = -1; f.path = 0; if (z.state === 'lie') { this.g.audio.play('gasp', z.x, z.z, { gain: 1.8, max: 80, clear: true }); z.investigate(w.x, w.z); } else this.g.audio.play(`${z.type}.alert`, z.x, z.z, { gain: 1.7, max: 80, clear: true }); }
+  private wake(f: Foe) { const z = f.z, w = this.who!; if (f.plan === 'stare') this.g.audio.quieten(1, 0.4); f.plan = 'hunt'; f.way.length = 0; f.heard = -1; f.path = 0; if (z.state === 'lie') { this.g.audio.play('gasp', z.x, z.z, { gain: 1.8, max: 80, clear: true }); z.investigate(w.x, w.z); } else this.g.audio.play(`${z.type}.alert`, z.x, z.z, { gain: 1.7, max: 80, clear: true }); }
   /** They do not walk through each other. */
   private apart() { const l = this.foes; for (let i = 0; i < l.length; i++) for (let j = 0; j < i; j++) { const a = l[i].z, b = l[j].z; if (a.state === 'dead' || b.state === 'dead' || a.still || b.still) continue; const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz) || 0.01, gap = 0.68 - d; if (gap > 0) { a.move(dx / d * gap * 0.25, dz / d * gap * 0.25, this.g); b.move(-dx / d * gap * 0.25, -dz / d * gap * 0.25, this.g); } } }
 
   // ---- Dizon ------------------------------------------------------------------------------------------
   private hurt(n: number, why: 'bitten' | 'struck') {
-    if (this.hp <= 0 || this.stage !== 'run') return; const g = this.g, w = this.who!; this.hp -= n; this.held = why === 'bitten' ? 0.9 : 0.4; g.vfx.blood(w.x, 1.2, w.z, 0, 0, 0.8); g.audio.play('person.choke', w.x, w.z, { gain: 1.4, max: 80, clear: true });
+    if (this.hp <= 0 || this.stage !== 'run' || this.endT >= 0) return; const g = this.g, w = this.who!; this.hp -= n; this.held = why === 'bitten' ? 0.9 : 0.4; g.vfx.blood(w.x, 1.2, w.z, 0, 0, 0.8); g.audio.play('person.choke', w.x, w.z, { gain: 1.4, max: 80, clear: true });
     if (this.hp > 0) { this.line(why, 2.8, true); return; }
     this.hp = 0; this.stage = 'lost'; this.t = 0; this.lines.length = 0; g.audio.quieten(0.3, 0.6); g.say('Dizon didn\'t make it.', 2.4);
   }
   private dizon(dt: number) {
     const g = this.g, w = this.who!; this.held = Math.max(0, this.held - dt); let x = w.x, z = w.z, mood: Mood = 'hide', moving = false;
     if (this.stage === 'lost') mood = 'down';
+    else if (this.shoveT > 0) { this.shoveT -= dt; mood = 'push'; const f = this.foes.find((f) => f.z.state === 'stagger'); if (f) this.yaw = Math.atan2(f.z.x - x, f.z.z - z); }
     else if (this.held > 0) mood = 'held';
     else if (this.stage === 'run' && this.endT < 0) {
-      if (!this.going) { this.stopT += dt; if (this.mayGo(dt)) this.setOff(); }
+      // Inside the gate it is over as soon as nothing comes after them any more.
+      if (this.stop >= LEGS.length) { if ((this.stopT += dt) > 12 || this.foes.every((f) => f.z.state === 'dead' || f.plan === 'sleep' || this.far(f.z) > 7)) { this.endT = 0; this.line('inside', 4.5, true); } }
+      else if (!this.going) { this.stopT += dt; if (this.mayGo(dt)) this.setOff(); }
       else if (this.stopping(dt)) mood = 'hide';
       else {
         const [tx, tz] = LEGS[this.stop][this.legI], dx = OX + tx - x, dz = tz - z, d = Math.hypot(dx, dz), chased = this.foes.some((f) => f.plan === 'hunt' && f.z.state !== 'dead' && f.z.state !== 'lie' && this.far(f.z) < 6);
@@ -299,7 +319,7 @@ export class Cover {
     } else if (this.endT >= 0) mood = '';
     if (!moving && mood === 'hide') { const [tx, tz] = this.stop < LEGS.length ? LEGS[this.stop][this.legI] ?? LEGS[this.stop][0] : [OX, z], a = Math.atan2(OX + tx - x, tz - z); this.yaw += Math.atan2(Math.sin(a - this.yaw), Math.cos(a - this.yaw)) * Math.min(1, dt * 2.5); }
     // A hand on the bad leg, whatever else they do.
-    const grip = mood !== 'down' && mood !== 'held', c = Math.cos(this.yaw), s = Math.sin(this.yaw); w.wantR.w += ((grip ? 0.85 : 0) - w.wantR.w) * Math.min(1, dt * 6); w.wantR.at.set(x - 0.13 * c + 0.13 * s, mood === 'hide' ? 0.58 : 0.74, z + 0.13 * s + 0.13 * c);
+    const grip = mood !== 'down' && mood !== 'held' && mood !== 'push', c = Math.cos(this.yaw), s = Math.sin(this.yaw); w.wantR.w += ((grip ? 0.85 : 0) - w.wantR.w) * Math.min(1, dt * 6); w.wantR.at.set(x - 0.13 * c + 0.13 * s, mood === 'hide' ? 0.58 : 0.74, z + 0.13 * s + 0.13 * c);
     w.stage(dt, g, x, z, this.yaw, mood); w.root.rotation.z = moving ? 0.05 + 0.07 * Math.sin(this.step) : 0;
     const b = w as unknown as Bones, m = this.parts.stick; w.settle(g.player); b.upper.localToWorld(this.v.set(0.17, 0.56, 0.1)); m.position.set(this.v.x - OX, this.v.y, this.v.z); m.rotation.set(0.2, this.yaw, 0.25); Object.assign(this.glow, { x: this.v.x - OX + 0.3 * s, y: this.v.y + 0.35, z: this.v.z + 0.3 * c });
     this.heart.z = this.figureT >= 0 && this.figureT < 3 ? 50 : z > 60 ? 62 : 54; this.heart.x = OX + (this.figureT >= 0 && this.figureT < 3 ? 126 : 139);
@@ -324,9 +344,9 @@ export class Cover {
   private stopping(dt: number) { if (this.freeze > 6) return false; const f = this.foes.find((f) => f.z.state !== 'dead' && f.plan === 'stand' && f.t > 0 && this.far(f.z) < 5.5); if (f) this.freeze += dt; return !!f; }
   private arrive() {
     const g = this.g; this.stop++; this.going = false; this.stopT = 0; this.legI = 0; void g;
-    if (this.stop >= LEGS.length) { this.endT = 0; this.line('inside', 4.5, true); return; }
+    if (this.stop >= LEGS.length) return;
     this.due.push(...WAVES[this.stop].map((d) => ({ ...d, late: 0 })));
-    if (this.stop === 2 && this.foes.some((f) => f.plan === 'pass' && f.z.state !== 'dead')) { this.quiet = true; this.line('hush', 4.5, true); }
+    if (this.stop === 2 && !this.said.has('loud') && this.foes.some((f) => f.plan === 'pass' && f.z.state !== 'dead')) { this.quiet = true; this.line('hush', 4.5, true); }
     if (this.stop === 4) { this.line('pack', 3.6, true); for (const f of this.foes) if (f.plan === 'stand' || f.plan === 'pass') f.heard = 2 + (f.z.id % 3); }
   }
 
@@ -338,7 +358,7 @@ export class Cover {
       // Somebody crosses the balcony behind the player. Whoever looks round finds the door further open than it was.
       const was = this.scare, at = (t: number) => was <= t && this.scare > t; this.scare += dt; const say = (name: string, x: number, z: number, gain: number, rate = 1) => g.audio.play(name, OX + x, z, { gain, rate, clear: true, spare: 0 });
       if (at(0)) { g.audio.quieten(0.15, 0.4); say('creak', 148.8, 46, 0.9, 0.8); } if (at(0.9)) say('step.soleB', 148.4, 46.6, 1); if (at(1.5)) say('step.soleA', 148, 47.6, 1.1); if (at(1.62)) say('casing', 147.6, 47.4, 0.5); if (at(2.3)) say('rec.breath', 147.4, 48, 0.8, 0.85); if (at(3.4)) this.line('behind', 4.4); if (at(4.5)) g.audio.quieten(1, 1);
-      door.rotation.y = AJAR + (WIDER - AJAR) * ease(this.scare / 1.3);
+      door.rotation.y = -AJAR - (WIDER - AJAR) * ease(this.scare / 1.3);
     }
     if (this.figureT >= 0) {
       const f = this.figureT += dt, on = f > 1 && f < 3.1; g.city.flash = !on ? 0 : f < 1.25 ? 0.5 : f < 1.4 ? 0 : f < 2.75 ? 0.85 + 0.15 * Math.sin(f * 60) : f < 2.88 ? 0 : 0.4; figure.visible = f > 1 && f < 2.8;
@@ -354,16 +374,18 @@ export class Cover {
   near(): Use | null {
     const p = this.g.player, u = this.use;
     if (!this.on) { const x = OX + CITY_AT.stairs[0], z = CITY_AT.stairs[1]; if (this.done || STEPS[this.g.step].id !== 'cover' || Math.hypot(x - p.x, z - p.z) > 1.7) return null; u.x = x + 0.5; u.z = z; u.prompt = 'E   Go up to the balcony'; u.run = () => this.begin(); return u; }
-    if (!this.tags || this.stage !== 'run' || this.k > 0.3) return null; const dx = MANALO.x - p.x, dz = MANALO.z - p.z, d = Math.hypot(dx, dz); if ((-Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz) / d < 0.8) return null;
-    u.x = MANALO.x; u.z = MANALO.z; u.prompt = this.tags.prompt; u.run = this.tags.run; return u;
+    if (this.taken || this.g.said.has('corporal:manalo') || this.stage !== 'run' || this.k > 0.3) return null; const dx = MANALO.x - p.x, dz = MANALO.z - p.z, d = Math.hypot(dx, dz); if ((-Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz) / d < 0.8) return null;
+    u.x = MANALO.x; u.z = MANALO.z; u.prompt = 'E   Take the dog tags'; u.run = () => this.take(); return u;
   }
+  /** What becomes of the tags is the business of the squad's own story. */
+  private take() { this.taken = true; this.grabT = 0; this.g.audio.own('sling', 0.25); (this.g as unknown as { squad?: { take?: (who: string) => void } }).squad?.take?.('manalo'); }
   /** What the corner of the screen says about the rifle. */
   get ammo(): [string, string] { return [`${this.mag} / ${this.spare}`, this.loadT >= 0 ? 'Reloading...' : this.shotT < LONG.bolt ? 'Working the bolt' : 'Long rifle']; }
   get jolt() { return this.kick; }
   get task() { return 'Lie still and <b>cover Dizon</b> until they are in the clinic.'; }
   get state() {
     if (!this.on) return null; const w = this.who;
-    return { stage: this.stage, t: this.t, black: this.black, scoped: this.scoped, fov: this.g.player.camera.fov, mag: this.mag, spare: this.spare, ready: this.ready, loading: this.loadT >= 0, turned: this.turned, quiet: this.quiet, scare: this.scare, figure: this.parts.figure.visible, tries: this.tries,
+    return { stage: this.stage, t: this.t, black: this.black, scoped: this.scoped, fov: this.g.player.camera.fov, mag: this.mag, spare: this.spare, ready: this.ready, loading: this.loadT >= 0, turned: this.turned, quiet: this.quiet, scare: this.scare, figure: this.parts.figure.visible, tries: this.tries, prompt: this.near()?.prompt ?? '',
       dizon: w && { x: w.x, z: w.z, hp: this.hp, stop: this.stop, going: this.going, mood: w.mood }, foes: this.foes.map((f) => ({ id: f.z.id, type: f.z.type, plan: f.plan, state: f.z.state, x: f.z.x, z: f.z.z, y: f.z.low ? 0.25 : 1.15, far: w ? this.far(f.z) : 0, open: this.open(f.z.x, f.z.low ? 0.4 : 1.15, f.z.z) })) };
   }
 }
