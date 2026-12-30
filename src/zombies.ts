@@ -46,7 +46,7 @@ export const Z_STATS = {
   bilge: { hp: 150, speed: 1.15, dps: 9, scale: 1.05, radius: 0.42, windup: 0.6, period: 1.3, accent: 0x77806a },
   drowned: { hp: 140, speed: 1.3, dps: 14, scale: 1.08, radius: 0.38, windup: 0.85, period: 1.8, accent: 0x8b9a96 },
   dog: { hp: 40, speed: 6.5, dps: 9, scale: 1, radius: 0.3, windup: 0.5, period: 1.5, accent: 0x4b4038 },
-  armor: { hp: 1500, speed: 1.75, dps: 30, scale: 1.35, radius: 0.52, windup: 0.9, period: 1.8, accent: 0x4a5236 },
+  armor: { hp: 2050, speed: 2, dps: 30, scale: 1.35, radius: 0.52, windup: 0.9, period: 1.8, accent: 0x4a5236 },
 };
 const CHARGE_TELEGRAPH = 1.2, CHARGE_DMG = 35, CHARGE_SPEED = 11;
 /** The call: how long it takes, how far it is heard, what it does to those who hear it, and the pause before the next one. */
@@ -251,7 +251,7 @@ export class ZombieBatch {
       const part = parts[i], own = part.geometry === taper;
       if (!part.parent!.visible) continue;
       if (part.userData.core) { const m = open ? this.flare : this.eyes; if (m.count < 96 * 2) m.setMatrixAt(m.count++, part.matrixWorld); continue; }
-      const mesh = part.material.emissive.r ? (angry ? this.flare : own ? this.dull : this.eyes) : own ? this.tapered : this.body;
+      const mesh = part.material.emissive.r ? (angry || part.userData.lit ? this.flare : own ? this.dull : this.eyes) : own ? this.tapered : this.body;
       if (mesh.count >= mesh.instanceMatrix.count) continue;
       if (mesh.instanceColor) mesh.setColorAt(mesh.count, tones[i]);
       mesh.setMatrixAt(mesh.count++, part.matrixWorld);
@@ -451,7 +451,7 @@ export class Zombie {
   /** The torn arm lies open. */
   get exposed() { return this.phase === 2 && this.state === 'recover' && this.spent === 'slam'; }
   get giant() { return this.type === 'boss' || this.type === 'hulk' || this.type === 'armor'; }
-  get pace() { return this.speed * (this.hasteT > 0 ? SCREAM.haste : 1) * (this.limps ? 0.78 : 1) * (this.phase === 2 ? HULK.haste : 1); }
+  get pace() { return this.speed * (this.hasteT > 0 ? SCREAM.haste : 1) * (this.limps ? 0.78 : 1) * (this.phase === 2 ? this.type === 'armor' ? 1.4 : HULK.haste : 1); }
   /** A Walker that is nearly done drags itself along. */
   private get limps() { return this.type === 'walker' && this.hp < this.maxHp * 0.36; }
 

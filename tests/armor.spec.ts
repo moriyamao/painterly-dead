@@ -148,3 +148,61 @@ test('half dead he throws the shield away, and then he swings himself round', as
   expect(r.lies[0]).toBeLessThan(0.2); expect(r.lies[1]).toBeLessThan(0.05); expect(r.front).toBe(0); expect(r.open).toBeGreaterThan(0.6);
   expect(r.dead).toEqual(['dead', 1, false, 'playing']); expect(r.stays).toBe(true); expect(errors).toEqual([]);
 });
+
+test('somebody who stays at his back is swept off it, and somebody who steps away gets another look at it', async ({ page }) => {
+  const errors = await boot(page);
+  const r = await page.evaluate(() => {
+    const { yard, him, FLANK } = window as any;
+    const stay = (two: boolean, leave: boolean, hz: number) => {
+      const g = yard(), z = him(g, 1.9, Math.PI), p = g.player; z.cool = 0; if (two) { z.phase = 2; z.spawnedAdds = true; z.gear.held = false; z.gear.fly = { x: 14, y: 1, z: 14, tx: 14, tz: 14, ry: 0, t: 1 }; }
+      let tell = 0, at = -1, lost = 0, open = 0, spun = false;
+      for (let i = 1; i <= 4 * hz && !spun; i++) {
+        const s = z.state; if (s === 'chase') z.yaw = Math.PI; p.keys = leave && (s === 'bash' || s === 'wild') && z.stateT > 0.35 ? { KeyS: true } : {}; g.update(1 / hz);
+        if (z.state === 'bash' || z.state === 'wild') tell += 1 / hz; if (at < 0 && p.health < 100) { at = i / hz; lost = 100 - p.health; }
+        const off = Math.abs(Math.atan2(Math.sin(Math.atan2(p.x - z.x, p.z - z.z) - z.yaw), Math.cos(Math.atan2(p.x - z.x, p.z - z.z) - z.yaw))); if (z.state === 'spent' && z.gear.spin <= 0 && off > 1.95) open += 1 / hz; if (s === 'spent' && z.state === 'chase') spun = true;
+      }
+      return { tell, at, lost, open, spun };
+    };
+    return { time: FLANK.time, shield: stay(false, false, 60), slow: stay(false, false, 30), club: stay(true, false, 60), away: stay(false, true, 60), away2: stay(true, true, 60) };
+  });
+  for (const k of ['shield', 'slow'] as const) { expect(r[k].lost, k).toBeCloseTo(30, 3); expect(r[k].tell, k).toBeGreaterThan(0.8); expect(r[k].at, k).toBeGreaterThan(r.time + 0.9); expect(r[k].at, k).toBeLessThan(2.3); }
+  expect(r.club.lost).toBeCloseTo(34, 3); expect(r.club.tell).toBeGreaterThan(0.7);
+  for (const k of ['away', 'away2'] as const) { expect(r[k].lost, k).toBe(0); expect(r[k].spun, k).toBe(true); expect(r[k].open, k).toBeGreaterThan(0.5); }
+  expect(errors).toEqual([]);
+});
+
+test('dead, he lies where he fell until the player has gone', async ({ page }) => {
+  const errors = await boot(page);
+  const r = await page.evaluate(() => {
+    const { yard, him, run } = window as any, g = yard(), z = him(g, 3, Math.PI); run(g, 0.5); g.hurtZombie(z, 1e6); const at = [z.x, z.z, z.state]; run(g, 40, 30); const then = [z.x, z.z, z.state], here = g.zombies.includes(z);
+    g.teleportPlayer(60, 0, 60); run(g, 1); return { at, then, here, gone: !g.zombies.includes(z), score: g.kills };
+  });
+  expect(r.at[2]).toBe('dead'); expect(r.then[2]).toBe('dead'); expect(Math.hypot(r.at[0] - r.then[0], r.at[1] - r.then[1])).toBeLessThan(0.01); expect(r.here).toBe(true); expect(r.gone).toBe(true); expect(r.score).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+/** The field clinic as it is in the story, and nobody in it but the two of them. */
+async function clinic(page: Page) { const errors = await boot(page); await page.addScriptTag({ path: 'tests/armor-bot.js' }); await page.evaluate(async () => { (window as any).Game = (await import('/src/game.ts' as string)).Game; }); return errors; }
+const inside = `(g, z) => g.level.colliders.some((b) => b.minY <= 1.5 && b.maxY >= 0.3 && z.x > b.minX - 0.05 && z.x < b.maxX + 0.05 && z.z > b.minZ - 0.05 && z.z < b.maxZ + 0.05)`;
+
+test('in the clinic he gets to wherever the player is, and into no wall', async ({ page }) => {
+  const errors = await clinic(page); test.setTimeout(120_000);
+  const r = await page.evaluate((inside) => {
+    const w = window as any, bad = (0, eval)(inside), { g, z, p } = w.clinic(w.Game, w.up, w.CITY); p.god = true; const out: any[] = []; let within = 0;
+    for (const [x, y] of [[112, 47], [104, 38], [131, 40], [131, 57], [121, 57], [104, 56], [126, 47], [111, 37], [112, 56], [120, 38], [102, 47], [130, 48]]) {
+      const q = w.up(w.CITY, x, y), s = g.level.nav.randomNear(q.x, q.z, 1.5, () => 0.5) ?? q; g.teleportPlayer(s.x, 0, s.z); z.investigate(s.x, s.z); let t = 0, d = 99, turns = 0;
+      while (t < 40 && d > 2.3) { g.player.health = 100; const yaw = z.yaw; g.update(1 / 30); t += 1 / 30; d = Math.hypot(z.x - p.x, z.z - p.z); if (bad(g, z)) within++; turns = Math.max(turns, z.state === 'spent' ? 0 : Math.abs(Math.atan2(Math.sin(z.yaw - yaw), Math.cos(z.yaw - yaw))) * 30); }
+      out.push({ at: [x, y], t: Math.round(t * 10) / 10, d: Math.round(d * 10) / 10, turns });
+    }
+    return { out, within };
+  }, inside);
+  expect(r.within).toBe(0); for (const o of r.out) { expect(o.d, `${o.at}`).toBeLessThan(2.4); expect(o.turns, `${o.at}: he turns like a heavy man`).toBeLessThan(5.1); }
+  expect(errors).toEqual([]);
+});
+
+for (const [hz, seed] of [[60, 5], [30, 6]]) test(`a careful player beats him in the clinic, but not quickly, at ${hz} steps a second`, async ({ page }) => {
+  const errors = await clinic(page); test.setTimeout(150_000);
+  const r = await page.evaluate(([hz, seed, inside]) => { const w = window as any, bad = (0, eval)(inside as string), c = w.clinic(w.Game, w.up, w.CITY); let within = 0; const f = w.fight(c, seed, hz, 200, () => { if (bad(c.g, c.z)) within++; }); return { ...f, within }; }, [hz, seed, inside] as const);
+  expect(r.dead, JSON.stringify(r)).toBe(true); expect(r.within).toBe(0); expect(r.time).toBeGreaterThan(30); expect(r.time).toBeLessThan(180); expect(r.half).toBeGreaterThan(8);
+  expect(errors).toEqual([]);
+});
