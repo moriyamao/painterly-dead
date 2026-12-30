@@ -19,6 +19,7 @@ export const PICKUPS: Pickup[] = [
   ['bandage', 121.36, 38.3, 0.98],
   ['grenade', 128.3, 51.65, 0.62],  // the guards' case at the entrance
   ['rounds', 104, 59.7, 0.62],      // the stores
+  ['rounds', 126.95, 37.75, 0.88],  // the desk under the queue number: for whoever has a long fight in here
   ['rounds', 137.2, 78.4, 0.62],    // the lost post at the end of 9th
 ];
 

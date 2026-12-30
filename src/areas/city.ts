@@ -108,7 +108,13 @@ function litter(L: Level) {
   const k = L.kit;
   // Loose paper, bags and stains.
   for (let i = 0; i < 90; i++) { const x = hash(i, 1) * 186 + 2, z = hash(i, 2) * 112 - 36; patch(k, x, x + 0.25 + hash(i, 3) * 0.3, z, z + 0.3, i % 3 ? 0x9b978a : 0x3a3733, 0.024); }
-  for (const [x, z, a, b] of [[141, 14, 1.4, 0.9], [152, 35.6, 1, 1.6], [131.6, 21.6, 1.3, 1.1], [120, 47, 1.7, 1], [92.6, 46, 1.2, 1.5], [70, 51.6, 1.4, 0.9], [44, 44, 1.6, 1.2]]) puddle(k, x, z, a, b, 0x3a0c08, 0.022);
+  for (const [x, z, a, b] of [[141, 14, 1.4, 0.9], [152, 35.6, 1, 1.6], [131.6, 21.6, 1.3, 1.1], [120, 47, 1.7, 1], [92.6, 46, 1.2, 1.5], [70, 51.6, 1.4, 0.9], [44, 44, 1.6, 1.2]]) stain(k, x, z, a, b);
+}
+/** Old blood: a dark middle with ragged lobes round it, and drops that went further. */
+function stain(k: Kit, x: number, z: number, a: number, b: number) {
+  const old = 0x210504, turn = (i: number) => hash(i, x + z) * Math.PI * 2; puddle(k, x, z, a * 0.52, b * 0.5, old, 0.022);
+  for (let i = 0; i < 6; i++) { const t = i / 6 * Math.PI * 2 + turn(i) * 0.12, r = 0.3 + hash(i, z) * 0.3; puddle(k, x + Math.cos(t) * a * r, z + Math.sin(t) * b * r, a * (0.16 + hash(x, i) * 0.17), b * (0.14 + hash(z, i) * 0.17), old, 0.0222 + i * 0.0002); }
+  for (let i = 0; i < 9; i++) { const t = turn(i + 9), r = 0.8 + hash(i, a) * 0.5, s = 0.03 + hash(i, b) * 0.06; puddle(k, x + Math.cos(t) * a * r, z + Math.sin(t) * b * r, s, s * 0.8, old, 0.0236); }
 }
 
 const AVENUES = [[-97, -85], [-50, -40], [-10, 0], [40, 50], [88, 98], [136, 146], [180, 190], [228, 238], [276, 286]];

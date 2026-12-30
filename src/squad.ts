@@ -44,6 +44,8 @@ export class Squad {
   private get id() { return STEPS[this.g.step].id; }
   /** Say these one after another, with the hiss of a radio before each. */
   private play(lines: string[], first = 0.3) { let t = first; this.queue = lines.map((text) => { const secs = Math.max(3.4, text.length * 0.062), q = { t, text, secs }; t += secs + 0.4; return q; }); }
+  /** On the floor next to somebody, on the side the player is on. */
+  private beside(z: { x: number; z: number }) { const g = this.g, dx = g.player.x - z.x, dz = g.player.z - z.z, d = Math.hypot(dx, dz) || 1; for (const r of [1.25, 1.7]) { const x = z.x + dx / d * r, y = z.z + dz / d * r; if (!g.level.nav.isBlocked(x, y)) return { x, z: y }; } return { x: z.x, z: z.z }; }
   get talking() { return this.queue.length > 0; }
 
   enter(id: string, resumed = false) {
@@ -86,7 +88,7 @@ export class Squad {
     if (this.queue.length) { for (const q of this.queue) q.t -= dt; while (this.queue.length && this.queue[0].t <= 0) { const q = this.queue.shift()!; g.audio.radio(); g.say(q.text, q.secs); } }
     if (this.vigil >= 0 && !g.talk) this.sit();
     if (this.friend) {
-      if (this.friend.state === 'dead') { this.fell = { x: this.friend.x, z: this.friend.z }; this.friend = null; this.down = true; this.look(); g.boss = null; g.audio.setBoss(false); g.say('Base: "The gate\'s moving again. I\'m sorry, Reyes. I know he was your friend."', 5.5); }
+      if (this.friend.state === 'dead') { this.fell = this.beside(this.friend); this.friend = null; this.down = true; this.look(); g.boss = null; g.audio.setBoss(false); g.say('Base: "The gate\'s moving again. I\'m sorry, Reyes. I know he was your friend."', 5.5); }
     }
     if (id === 'ward' && !g.city.stuck) this.paces(dt);
     if (id === 'hulk') this.help(dt);

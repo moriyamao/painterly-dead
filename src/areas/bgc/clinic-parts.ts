@@ -6,7 +6,7 @@ import { GLASS, KHAKI, OLIVE, hash } from '../city-parts';
 import { dim, local, patch } from '../harbour-parts';
 
 /** What the army and the doctors brought with them. Everything stands along x or z, because hit boxes do. */
-export const STEEL = 0x8a8f8c, DARK = 0x3a4043, CLOTH = 0xb9b39c, SHEET = 0xa9a698, BLOOD = 0x3a0c08, WHITE = 0xb4b0a2;
+export const STEEL = 0x8a8f8c, DARK = 0x3a4043, CLOTH = 0xb9b39c, SHEET = 0xa9a698, BLOOD = 0x280706, WHITE = 0xb4b0a2;
 const CASES = [0x3b4a52, 0x6b2f2c, 0x4d4a3a, 0x2d3440, 0x5b4632, 0x46553f];
 
 /** One length of concrete barrier, 2.4 m, wide at the foot. `turn` is how far it was knocked round. */
