@@ -36,13 +36,13 @@ const flags = async (page: Page) => ((await state(page)).said as string[]).filte
 
 test('the dog tags and the recordings are each found once, and are remembered', async ({ page }) => {
   const errors = await boot(page); await to(page, 'card');
-  expect(await stand(page, CITY + 133.2, 26.2, CITY + 133.45, 27.7)).toContain('Take the dog tags');
+  expect(await stand(page, CITY + 132.9, 27, CITY + 132.9, 28.3)).toContain('Take the dog tags');
   const told = await press(page, 13); expect(told).toContain('That\'s Cruz'); expect(told).toContain('Bautista was with them');
   expect((await state(page)).squad.carried).toEqual(['Cruz']);
   // The recorder lies beside him. It hisses, he speaks, and then it is only a dead recorder.
-  expect(await stand(page, CITY + 133.9, 26.4, CITY + 133.95, 27.2)).toContain('Play the recording');
+  expect(await stand(page, CITY + 133.5, 26.9, CITY + 133.42, 27.75)).toContain('Play the recording');
   const cruz = await press(page, 16); expect(cruz).toContain('This is Cruz'); expect(cruz).toContain('I think he\'s breathing');
-  expect(await stand(page, CITY + 133.9, 26.4, CITY + 133.95, 27.2)).not.toContain('recording');
+  expect(await stand(page, CITY + 133.5, 26.9, CITY + 133.42, 27.75)).not.toContain('recording');
   // The other three, wherever they lie, can be reached and played too.
   for (const [x, z, tx, tz, who] of [[171.8, 62.6, 172.9, 63.6, 'Manalo'], [109.5, -13.5, 109.5, -12.35, 'Dizon'], [102, 38.6, 100.72, 38.15, 'Bautista']] as const) {
     expect(await stand(page, CITY + x, z, CITY + tx, tz), who).toContain('Play the recording'); expect(await press(page, 3), who).toContain(who);

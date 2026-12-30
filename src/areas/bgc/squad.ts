@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Level } from '../../level';
-import { mat } from '../../materials';
+import { mat, uniqueMat } from '../../materials';
 import { CITY, DEPOT } from '../../floors';
 import { attach } from '../../zombies';
 import { cube, Person } from '../../people';
@@ -9,22 +9,23 @@ import { trooper } from '../../dizon';
 
 /** What is left of the four who went in the night before, in the city's own metres. `y` is how high the recorder lies. */
 export const TRACES = {
-  cruz: { x: 133.45, z: 27.72, yaw: Math.PI },
+  cruz: { x: 132.9, z: 28.3, yaw: Math.PI },
   tapes: [
-    { id: 'heard1', x: 133.95, y: 0.02, z: 27.2 }, { id: 'heard2', x: 172.9, y: 0.02, z: 63.6 }, { id: 'heard3', x: 109.5, y: 0.02, z: -12.35 }, { id: 'heard4', x: 100.72, y: 0.77, z: 38.15 },
+    { id: 'heard1', x: 133.42, y: 0.02, z: 27.75 }, { id: 'heard2', x: 172.9, y: 0.02, z: 63.6 }, { id: 'heard3', x: 109.5, y: 0.02, z: -12.35 }, { id: 'heard4', x: 100.72, y: 0.77, z: 38.15 },
   ],
   /** Dizon sits on a bed of the first tent. */
   dizon: { x: 113.0, z: 40.5, yaw: Math.PI / 2 },
 } as const;
 
 /** A body that never moves again, as a handful of plain meshes: one for each of its materials. */
-export function still(p: Person, sink = 0): THREE.Group {
+export function still(p: Person, sink = 0, dim = 1): THREE.Group {
   const g = new THREE.Group(), by = new Map<THREE.Material, THREE.BufferGeometry[]>(); p.root.updateMatrixWorld(true); const back = p.root.matrixWorld.clone().invert();
   p.root.traverse((o) => { if (!(o instanceof THREE.Mesh) || !shown(o, p.root)) return; const k = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(back, o.matrixWorld)), m = o.material as THREE.Material; if (!by.has(m)) by.set(m, []); by.get(m)!.push(k.index ? k.toNonIndexed() : k); });
   for (const [m, list] of by) {
     const n = list.reduce((a, k) => a + k.attributes.position.count, 0), out = new THREE.BufferGeometry();
     for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]] as const) { const a = new Float32Array(n * size); let at = 0; for (const k of list) { const q = k.attributes[name]; if (q) a.set(q.array as Float32Array, at); at += k.attributes.position.count * size; } out.setAttribute(name, new THREE.BufferAttribute(a, size)); }
-    const o = new THREE.Mesh(out, m); o.castShadow = o.receiveShadow = true; g.add(o);
+    let own = m; if (dim < 1 && m instanceof THREE.MeshLambertMaterial) { const k = uniqueMat(0xffffff); k.map = m.map; k.color.copy(m.color).multiplyScalar(dim); own = k; }
+    const o = new THREE.Mesh(out, own); o.castShadow = o.receiveShadow = true; g.add(o);
   }
   g.position.y = -sink; return g;
 }
@@ -60,8 +61,8 @@ export class Traces {
   constructor(level: Level, stand: Game) {
     const home = level.storeys[CITY], c = TRACES.cruz, p = new Person('corporal', 0, 0, 0, (b) => trooper(b, { skin: 0x8f6040, hair: 0x1b1512, helmet: false })); p.free = true;
     p.seat = 'seat'; for (let i = 0; i < 90; i++) { p.stage(1 / 30, stand, 0, 0, 0, ''); } p.slump();
-    const body = still(p, 0.44); body.position.x = c.x; body.position.z = c.z; body.rotation.y = c.yaw; this.group.add(body);
-    this.neck.position.set(c.x + Math.sin(c.yaw) * 0.3, 0.42, c.z + Math.cos(c.yaw) * 0.3); this.neck.rotation.y = c.yaw; this.group.add(this.neck);
+    const body = still(p, 0.44, 0.34); body.position.x = c.x; body.position.z = c.z; body.rotation.y = c.yaw; this.group.add(body);
+    this.neck.position.set(c.x + Math.sin(c.yaw) * 0.13, 0.64, c.z + Math.cos(c.yaw) * 0.13); this.neck.rotation.y = c.yaw; this.group.add(this.neck);
     for (const t of TRACES.tapes) { const r = recorder(); r.position.set(t.x, t.y, t.z); r.rotation.y = 0.6; this.tapes.set(t.id, r); this.group.add(r); }
     // What lies on the floor where Bautista fell: his tags, and a brass lighter.
     const flat = tags(); flat.rotation.x = -Math.PI / 2 + 0.05; flat.scale.setScalar(1.6); flat.position.y = 0.02; this.left.add(flat); attach(this.left, mat(0xc79a48, 'none'), 0.05, 0.02, 0.085, 0.13, 0.012, 0.03, 0, 0.5, 0, cube); attach(this.left, mat(0xd8d2bd, 'none'), 0.05, 0.021, 0.03, 0.156, 0.012, -0.018, 0, 0.5, 0, cube); this.left.visible = false; this.group.add(this.left);
