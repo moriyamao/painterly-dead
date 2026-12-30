@@ -171,7 +171,7 @@ function carry(q: Gear) { const c = q.grip; q.club.position.set(c[0], c[1], c[2]
 export const ARMOR: Kind = {
   build(z) {
     const up = z.upper, cube = z.torso.geometry;
-    const plate = mat(0x323922, 'grunge'), worn = mat(0x434b2d, 'grunge'), edge = mat(0x1b1f14, 'grunge'), cloth = mat(0x252a1b, 'grunge'), black = mat(0x101213, 'grunge'), skin = mat(0x7a5f50, 'grunge'), hand = mat(0x5f5848, 'grunge'), raw = mat(0x3f0d0a, 'grunge'), blood = mat(0x2a0706, 'grunge'), strap = mat(0xe9dfbd), steel = mat(0x22282c, 'grunge'), bare = mat(0x59625f), glass = mat(0x05080a), eye = mat(0x2a120a, 'none', BOSS_EYE);
+    const plate = mat(0x1f2418, 'grunge'), worn = mat(0x2a3020, 'grunge'), edge = mat(0x11140e, 'grunge'), cloth = mat(0x181b14, 'grunge'), black = mat(0x0b0c0d, 'grunge'), skin = mat(0x5c4438, 'grunge'), hand = mat(0x453f35, 'grunge'), raw = mat(0x260605, 'grunge'), blood = mat(0x170303, 'grunge'), strap = mat(0xcfc4a2), steel = mat(0x15191c, 'grunge'), bare = mat(0x343a39), glass = mat(0x05080a), eye = mat(0x2a120a, 'none', BOSS_EYE);
 
     // ---- behind: bare skin, torn, and the two straps that hold it all on ----
     z.torso = attach(up, skin, 0.74, 0.64, 0.36, 0, 0.41, -0.05); attach(up, skin, 0.54, 0.26, 0.28, 0, 0.7, -0.08, 0.2);
@@ -222,7 +222,7 @@ export const ARMOR: Kind = {
 
     // ---- the club: his own rifle, held by the barrel, so that the stock does the hitting ----
     const club = new THREE.Group(); club.rotation.order = 'YXZ'; z.group.add(club);
-    attach(club, steel, 0.045, 0.52, 0.045, 0, -0.06, 0, 0, 0, 0, cube); attach(club, black, 0.075, 0.3, 0.1, 0, -0.42, 0, 0, 0, 0, cube); attach(club, black, 0.05, 0.2, 0.07, 0, -0.4, 0.12, 0.2, 0, 0, cube); attach(club, edge, 0.07, 0.28, 0.17, 0, -0.68, -0.03, -0.12, 0, 0, cube); attach(club, blood, 0.08, 0.12, 0.18, 0, -0.78, -0.035, -0.12, 0, 0, cube);
+    attach(club, steel, 0.045, 0.52, 0.045, 0, -0.06, 0, 0, 0, 0, cube); attach(club, black, 0.075, 0.3, 0.1, 0, -0.42, 0, 0, 0, 0, cube); attach(club, black, 0.05, 0.2, 0.07, 0, -0.4, 0.12, 0.2, 0, 0, cube); attach(club, edge, 0.07, 0.28, 0.17, 0, -0.68, -0.03, -0.12, 0, 0, cube); attach(club, blood, 0.078, 0.07, 0.15, 0, -0.795, -0.03, -0.12, 0, 0, cube); attach(club, blood, 0.076, 0.11, 0.05, 0, -0.72, 0.02, -0.12, 0, 0, cube);
 
     // ---- the shield: as tall as his chest, bent back at the sides, with a slot to look through ----
     const shield = new THREE.Group(); shield.rotation.order = 'YXZ'; z.group.add(shield);
