@@ -75,6 +75,9 @@ test('the clinic gate sticks until Bautista is down, also after a reload, and th
   expect(t).toBeGreaterThan(14); expect(t).toBeLessThan(17); let s = await state(page); expect(s.objective.step).toBe('bautista'); expect(s.squad.down).toBe(false);
   await page.evaluate(() => window.__game.advance(6)); const stuck = await gate(); expect(stuck).toBeGreaterThan(0.5); expect(stuck).toBeLessThan(0.8); expect((await state(page)).objective.step).toBe('bautista');
   await resume(page); s = await state(page); expect(s.objective.step).toBe('bautista'); expect(await gate()).toBeCloseTo(stuck, 5); expect(s.zombies.filter((z: any) => z.boss || z.type === 'armor' || z.type === 'brute').length).toBeGreaterThan(0);
+  // He comes for them wherever they go in there, and not for the place where they were.
+  const near = await page.evaluate(() => { const g = window.__game, out: number[] = []; for (const [x, z] of [[104, 47], [128, 47]]) { let least = 99; for (let t = 0; t < 26; t += 0.25) { g.teleportPlayer(290 + x, 0, z); g.advance(0.25); const k = g.getState().zombies.find((k: any) => k.type === 'armor'); least = Math.min(least, Math.hypot(k.x - 290 - x, k.z - z)); } out.push(least); } return out; });
+  for (const d of near) expect(d).toBeLessThan(3.2);
   await page.evaluate(() => { const g = window.__game; g.killAllZombies(); g.advance(1); }); expect((await state(page)).squad.down).toBe(true);
   const on = await page.evaluate(() => { const g = window.__game; let t = 0; for (; t < 12 && g.getState().objective.step === 'bautista'; t += 0.1) g.advance(0.1); return t; }); expect(on).toBeGreaterThan(4); expect(on).toBeLessThan(9);
   expect((await state(page)).objective.step).toBe('valve');
