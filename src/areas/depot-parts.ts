@@ -71,11 +71,11 @@ export function chair(L: Level, face: '+x' | '-x' | '+z' | '-z', x: number, z: n
   s.solid(0.42, 0.88, 0.42, 0, -0.21);
 }
 
-/** Lettered plate on a wall. Only the middle `cut` of the 8 to 1 painted strip is shown, so short words fill it. Lit faintly, to read from across the hall. */
+/** Lettered plate on a wall. `cut` is how much of an 8 to 1 strip it takes, so short words fill it. Lit faintly, to read from across the hall. */
 export function sign(s: Wall, u: number, y: number, v: number, w: number, words: string, cut = 0.5, glow = 0.4) {
-  const h = w / 8 / cut, g = new THREE.PlaneGeometry(w, h), t = g.attributes.uv; for (let i = 0; i < 4; i++) t.setX(i, 0.5 + (t.getX(i) - 0.5) * cut);
+  const h = w / 8 / cut, g = new THREE.PlaneGeometry(w, h);
   s.put(u, y - h / 2 - 0.04, v, w + 0.08, h + 0.08, 0.05, INK);
-  const m = new THREE.Mesh(g, signMaterial(words, glow)), [x, z] = s.at(u, v + 0.056);
+  const m = new THREE.Mesh(g, signMaterial(words, glow, 8 * cut)), [x, z] = s.at(u, v + 0.056);
   m.position.set(x, y, z); m.rotation.y = s.ry; s.lv.group.add(m);
 }
 

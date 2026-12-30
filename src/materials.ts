@@ -527,15 +527,16 @@ export function boxGeo(w: number, h: number, d: number): THREE.BoxGeometry {
   return g;
 }
 
-/** Painted sign: text drawn on a canvas, used as colour + glow. */
-export function signMaterial(text: string, glow = 0.55): THREE.MeshLambertMaterial {
+/** Painted sign: text drawn on a canvas, used as colour + glow. `wide` is how many times wider than high it hangs, and the letters are as big as fit. */
+export function signMaterial(text: string, glow = 0.55, wide = 8): THREE.MeshLambertMaterial {
   const c = document.createElement('canvas');
-  c.width = 1024; c.height = 128;
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#1b2530'; ctx.fillRect(0, 0, 1024, 128);
-  ctx.strokeStyle = '#c9b46a'; ctx.lineWidth = 6; ctx.strokeRect(8, 8, 1008, 112);
-  ctx.fillStyle = '#e8dcc0'; ctx.font = 'italic bold 70px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(text, 512, 68, 960);
+  const H = 128, W = c.width = Math.round(H * wide); c.height = H;
+  const ctx = c.getContext('2d')!, font = (px: number) => { ctx.font = `bold ${px}px Georgia, serif`; };
+  ctx.fillStyle = '#141c25'; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#c9b46a'; ctx.lineWidth = 5; ctx.strokeRect(5, 5, W - 10, H - 10);
+  ctx.fillStyle = '#f4ead0'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  let px = 92; font(px); const room = W - 40, need = ctx.measureText(text).width; if (need > room) font(px = Math.max(50, Math.floor(px * room / need)));
+  ctx.fillText(text, W / 2, H / 2 + px * 0.05, room);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return patch(new THREE.MeshLambertMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: glow }));

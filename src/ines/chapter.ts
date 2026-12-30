@@ -1,3 +1,4 @@
+import { Pads } from './pads';
 import { GOODS, Handover, Tend, body, type Good, type Touch } from '../touch';
 import * as THREE from 'three';
 import type { Box, Pt } from '../nav';
@@ -8,7 +9,8 @@ import { Vfx } from '../vfx';
 import { Person, PeopleBatch } from '../people';
 import { ZombieBatch } from '../zombies';
 import { collideCircle, rayBox, sightBlocked } from '../physics';
-import { settings, mapCode, binding } from '../settings';
+import { settings, mapCode } from '../settings';
+import { binding, forThumbs, thumbs } from './keys';
 import { enemyMark } from '../materials';
 import type { Painter } from '../painter';
 import { Grid } from './nav';
@@ -55,6 +57,7 @@ export class Chapter implements Ward {
   // ---- a scene that is being played ------------------------------------------------------
   private act: Act | null = null; private wait: Wait = 0; private frozen = false; private hurry = false; private pressed = false; private picking = -1; private line: { t: number; done: boolean } | null = null; private dark = 0; private darkTo = 0; private darkRate = 1;
   carrying: 'tray' | '' = '';
+  private pads: Pads;
   /** What two people are doing with their hands, and hands that rest on something for as long as a scene wants. */
   private touch: Touch | null = null; private rests: { p: Person; right: boolean; at: THREE.Vector3; w: number; on: boolean; secs: number }[] = []; private inHand: { o: THREE.Object3D; p: Person; t: number; y: number }[] = []; paused = false; over = false; leaving = false; goalAt: Pt | null = null;
   private off: (() => void)[] = [];
@@ -67,7 +70,7 @@ export class Chapter implements Ward {
     this.body.free = true; for (const id of ['ruel', 'cora', 'dely', 'lito', 'tess'] as CastId[]) this.cast.set(id, { id, p: make(id), feet: new Mover(this, 0, 0, 0, 0.27, 0.2, (d) => d.lock !== 'shut' && d.lock !== 'street'), mood: '', here: false, pace: 1.5, look: null, then: null });
     this.audio.occluded = (x, z) => sightBlocked(x, z, this.me.x, this.me.z, this.hosp.colliders, this.hosp.doors as unknown as Door[]);
     this.hides = ([['A', 11.05, 3.5, 0, 10.7, 4.6, 'Hide behind the screen'], ['C', 32.45, 3.85, -Math.PI / 2, 31, 4.2, 'Hide in the locker'], ['G', 6.45, 27.35, -Math.PI / 2, 5, 27.7, 'Hide in the cupboard'], ['M', 20.55, 30.1, -Math.PI / 2, 19, 30.1, 'Hide behind the curtain'], ['F', 36.3, 17.05, -Math.PI / 2, 34.6, 16.6, 'Hide behind the curtain'], ['S', 36.95, 35.45, Math.PI, 36.9, 34.1, 'Hide in the locker']] as [string, number, number, number, number, number, string][]).map(([id, x, z, yaw, ox, oz, label]) => ({ id, ...at(x, z), yaw, out: at(ox, oz), label }));
-    this.story = new Story(this); this.listen(); this.hud.onClose = () => { if (!this.over) this.lock(); };
+    this.story = new Story(this); this.listen(); this.pads = new Pads(this, this.hud.root); this.hud.onClose = () => { if (!this.over) this.lock(); };
   }
 
   // ==== starting, keeping, going back ====================================================
@@ -84,7 +87,7 @@ export class Chapter implements Ward {
   }
   forget() { try { localStorage.removeItem(KEY); } catch { /* storage refused */ } }
   mix() { const s = settings; this.audio.setMix(s.vol / 100, s.music / 100, s.sfx / 100, s.ambient / 100, s.mute); }
-  dispose() { this.handsOff(); this.off.forEach((f) => f()); this.hud.dispose(); this.audio.dispose(); enemyMark.value = 1; if (document.pointerLockElement === this.canvas) document.exitPointerLock(); }
+  dispose() { this.handsOff(); this.pads.dispose(); this.off.forEach((f) => f()); this.hud.dispose(); this.audio.dispose(); enemyMark.value = 1; if (document.pointerLockElement === this.canvas) document.exitPointerLock(); }
   /** The same moment again, as it was last kept. */
   again() { this.over = true; this.leaving = true; }
 
@@ -102,7 +105,7 @@ export class Chapter implements Ward {
   }
   *say(who: CastId | 'ines' | 'driver' | 'desk', text: string): Act {
     const name = who === 'desk' ? 'The telephone' : NAME[who], line: { t: number; done: boolean } = this.line = { t: 0, done: false }, long = 1.5 + text.length * 0.052; this.pressed = false;
-    this.hud.say(name, text, this.shot ? '' : `${binding('KeyE')}: go on`); const a = who !== 'ines' && who !== 'driver' && who !== 'desk' ? this.cast.get(who) : null; if (a) a.mood = 'talk'; else if (who === 'ines' && this.frozen) this.mood = 'talk', this.moodT = 9;
+    this.hud.say(name, text, this.shot ? '' : thumbs() ? 'Tap to go on' : `${binding('KeyE')}: go on`); const a = who !== 'ines' && who !== 'driver' && who !== 'desk' ? this.cast.get(who) : null; if (a) a.mood = 'talk'; else if (who === 'ines' && this.frozen) this.mood = 'talk', this.moodT = 9;
     if (who === 'driver') this.audio.radio(); yield () => { if (this.hurry || this.pressed || line.t > (this.shot ? long : long * 1.6)) line.done = true; return line.done; };
     if (a) a.mood = ''; else if (who === 'ines') this.moodT = 0; this.hud.say('', ''); this.line = null; yield 0.12;
   }
@@ -229,7 +232,7 @@ export class Chapter implements Ward {
   left(roomId: string) { return this.loot.some((l) => l.when() && roomAt(l.x, l.z)?.id === roomId); }
 
   // ==== the player ========================================================================
-  tip(t: string, secs = 6) { this.hud.tip(t); this.tipT = secs; }
+  tip(t: string, secs = 6) { this.hud.tip(forThumbs(t)); this.tipT = secs; }
   private toss() {
     if (!this.count('bottle') || this.frozen || this.hide) return; this.lose('bottle'); this.audio.toss(); this.mood = 'throw'; this.moodT = 0.3; const m = loose((k) => k.rings(0, -0.15, 0, [[0, 0.075, 0.075], [0.17, 0.08, 0.08], [0.23, 0.03, 0.03], [0.3, 0.03, 0.03]], 0x5f8a5a, 'flat', 0.5));
     this.dir(F); m.position.set(this.me.x + F.x * 0.4, 1.5, this.me.z + F.z * 0.4); this.scene.add(m); this.bottles.push({ m, v: new THREE.Vector3(F.x * 9.5, F.y * 9.5 + 2.6, F.z * 9.5), t: 0 });
@@ -263,9 +266,9 @@ export class Chapter implements Ward {
   private move(dt: number) {
     const m = this.me, k = this.keys, c = this.cam; m.safe = Math.max(0, m.safe - dt); this.cool = Math.max(0, this.cool - dt); this.moodT = Math.max(0, this.moodT - dt); if (this.reloadT > 0 && (this.reloadT -= dt) <= 0) { const n = Math.min(6 - this.loaded, this.count('rounds')); this.lose('rounds', n); this.loaded += n; }
     if (this.quick > 0) { const u = Math.min(dt / 0.26, this.quick); this.quick -= u; c.yaw += Math.PI * u; }
-    const lock = this.frozen || m.dead || !!this.hide || !!this.grab; let fx = 0, fz = 0; if (!lock) { fz = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0); fx = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0); }
+    const lock = this.frozen || m.dead || !!this.hide || !!this.grab; let fx = 0, fz = 0; if (!lock) { fz = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0); fx = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0); if (!fx && !fz) { const q = this.stick; if (Math.hypot(q.x, q.y) > 0.22) { fx = q.x; fz = q.y; } } }
     this.aiming = !lock && this.armed && (this.mouse2 || k.aim) && this.carrying === ''; this.aim += ((this.aiming ? 1 : 0) - this.aim) * Math.min(1, dt * 9);
-    const some = fx || fz, run = !!(some && fz >= 0 && k.ShiftLeft && !m.crouch && !this.aiming && !this.carrying && this.stamina > 0 && !this.spent); this.stamina = run ? Math.max(0, this.stamina - dt * 14) : Math.min(100, this.stamina + dt * 11); if (this.stamina <= 0) this.spent = true; else if (this.stamina > 35) this.spent = false;
+    const some = fx || fz, run = !!(some && fz >= 0 && (k.ShiftLeft || Math.hypot(this.stick.x, this.stick.y) > 0.94) && !m.crouch && !this.aiming && !this.carrying && this.stamina > 0 && !this.spent); this.stamina = run ? Math.max(0, this.stamina - dt * 14) : Math.min(100, this.stamina + dt * 11); if (this.stamina <= 0) this.spent = true; else if (this.stamina > 35) this.spent = false;
     if (some) {
       const n = Math.hypot(fx, fz), sin = Math.sin(c.yaw), cos = Math.cos(c.yaw), dx = (sin * fz - cos * fx) / n, dz = (cos * fz + sin * fx) / n, v = (run ? RUN : m.crouch ? CREEP : this.aiming ? 1.15 : fz < 0 ? WALK * 0.75 : WALK) * (m.hp <= 33 ? 0.86 : 1) * this.story.drag;
       const ox = m.x, oz = m.z; this.collide(m.x + dx * v * dt, m.z + dz * v * dt, 0.27, this.spare); m.x = this.spare.x; m.z = this.spare.z;
@@ -329,8 +332,8 @@ export class Chapter implements Ward {
 
   // ==== every frame =========================================================================
   update(dt: number) {
-    if (this.leaving) return; if (this.hud.menu) { if (this.hud.menu === 'end') this.audio.update(dt, 100, true); return; }
-    this.time += dt; const m = this.me; if (this.line) this.line.t += dt; this.dark += Math.sign(this.darkTo - this.dark) * Math.min(Math.abs(this.darkTo - this.dark), dt * this.darkRate); this.hud.black(ease(this.dark));
+    if (this.leaving) return; if (this.hud.menu) { this.pads.update(true); if (this.hud.menu === 'end') this.audio.update(dt, 100, true); return; }
+    this.pads.update(this.hud.choosing); this.time += dt; const m = this.me; if (this.line) this.line.t += dt; this.dark += Math.sign(this.darkTo - this.dark) * Math.min(Math.abs(this.darkTo - this.dark), dt * this.darkRate); this.hud.black(ease(this.dark));
     this.runAct(dt); this.hands(dt); this.move(dt); this.struggle(dt); this.fly(dt); for (const a of this.cast.values()) if (a.here) this.lead(a, dt);
     if (!(this.frozen && this.act)) { this.hunter.update(dt); for (const f of this.foes) f.update(dt); } else for (const f of this.foes) if (this.shot && f.mode === 'pane' && f.key !== 'lost2') f.update(dt); if (this.act) this.story.film(dt);
     this.story.tick(dt); const r = roomAt(m.x, m.z); if (r) this.flags.add('been' + r.id);
@@ -360,7 +363,7 @@ export class Chapter implements Ward {
   prop(name: string, o: THREE.Object3D | null) { const was = this.props.get(name); if (was) this.scene.remove(was); this.props.delete(name); if (o) { this.props.set(name, o); this.scene.add(o); o.updateMatrixWorld(true); } }
 
   // ==== hands on the keyboard ==================================================================
-  lock() { if (this.test || this.over) return; try { const r = this.canvas.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.(() => {}); } catch { /* no pointer to catch */ } }
+  lock() { if (this.test || this.over || thumbs()) return; try { const r = this.canvas.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.(() => {}); } catch { /* no pointer to catch */ } }
   unlock() { this.keys = {}; this.mouse2 = false; if (document.pointerLockElement === this.canvas) { this.letGo = true; document.exitPointerLock(); } }
   private letGo = false;
   pause() { if (this.hud.menu || this.over) return; this.unlock(); this.audio.setPaused(true); const on = () => { this.audio.setPaused(false); this.hud.close(); }; this.hud.pause([{ label: 'Go on', go: on }, { label: 'Last save', go: () => this.again() }, { label: 'Leave', go: () => this.leave() }], 'Paused', 'pause', KEYS()); }
@@ -371,7 +374,7 @@ export class Chapter implements Ward {
     const down = (e: MouseEvent) => { if (this.hud.menu || this.picking >= 0 || !(e.target instanceof HTMLElement) || e.target.closest('#iPick,#iMenu')) return; if (document.pointerLockElement !== this.canvas) this.lock(); if (e.button === 2) this.mouse2 = true; else if (e.button === 0) { if (this.act && this.frozen) this.pressed = true; else this.fire = true; } };
     const frame = this.hud.root.parentElement!; const md = (e: Event) => down(e as MouseEvent); frame.addEventListener('mousedown', md); this.off.push(() => frame.removeEventListener('mousedown', md));
     on<MouseEvent>(window, 'mouseup', (e) => { if (e.button === 2) this.mouse2 = false; }); const menu = (e: Event) => e.preventDefault(); frame.addEventListener('contextmenu', menu); this.off.push(() => frame.removeEventListener('contextmenu', menu));
-    on(window, 'blur', () => { if (!this.test) this.pause(); }); on(document, 'visibilitychange', () => { if (document.hidden) this.pause(); });
+    on(window, 'blur', () => { if (!this.test && !thumbs()) this.pause(); }); on(document, 'visibilitychange', () => { if (document.hidden) this.pause(); });
     on(document, 'pointerlockchange', () => { if (document.pointerLockElement !== this.canvas) { if (!this.letGo && !this.hud.menu && !this.test) this.pause(); this.letGo = false; } });
   }
   turn(dx: number, dy: number) { if (this.frozen || this.me.dead) return; const s = settings.sens / 100 * 0.0022 * (1 - 0.45 * this.aim); this.cam.yaw -= dx * s; this.cam.pitch = Math.max(-0.95, Math.min(0.8, this.cam.pitch - dy * s * (settings.invertY ? -1 : 1))); if (this.hide) { const d = Math.atan2(Math.sin(this.cam.yaw - this.hide.yaw), Math.cos(this.cam.yaw - this.hide.yaw)); this.cam.yaw = this.hide.yaw + Math.max(-0.7, Math.min(0.7, d)); } }
@@ -380,11 +383,25 @@ export class Chapter implements Ward {
     if (menu === 'keys' && /^(Digit|Numpad)\d$/.test(e.code)) { this.hud.press(e.code.slice(-1)); this.audio.click(); return; }
     if (menu) { if (menu === 'dead' || menu === 'end') return; if (menu === 'pause') { if (c === 'KeyP' || c === 'Escape') { this.audio.setPaused(false); this.hud.close(); } return; } if (['KeyE', 'Escape', 'KeyI', 'KeyM', 'Tab', 'KeyP'].includes(c)) this.hud.close(); return; }
     if (c === 'Digit1' || c === 'Digit2') { const b = this.hud.root.querySelector<HTMLButtonElement>(`#iPick:not(.off) button[value="${+c.slice(-1) - 1}"]`); if (b) { b.click(); return; } }
+    this.command(c);
+  }
+  private command(c: string) {
     if (c === 'KeyP' || c === 'Escape') { this.pause(); return; } if (this.act && this.frozen) { if (c === 'KeyE' || c === 'Enter') this.pressed = true; else if (c === 'Space') { if (this.shot) this.hurry = true; else this.pressed = true; } return; }
     this.keys[c] = true; if (this.me.dead) return; if (c === 'KeyE') this.press(); else if (c === 'KeyC') { if (!this.hide && !this.carrying) this.me.crouch = !this.me.crouch; } else if (c === 'KeyF') { if (this.flags.has('torch')) { this.me.lit = !this.me.lit; this.audio.click(); } } else if (c === 'KeyR') this.reload(); else if (c === 'KeyG') this.toss(); else if (c === 'KeyH') this.heal(); else if (c === 'KeyQ' && !this.hide && this.quick <= 0) this.quick = 1; else if (c === 'KeyI' || c === 'Tab') this.openBag(); else if (c === 'KeyM') this.openMap();
+  }
+  // ---- thumbs
+  private stick = { x: 0, y: 0 };
+  /** Is the player only looking on? */
+  get watching() { return !!this.act && this.frozen; }
+  steer(x: number, y: number) { this.stick.x = x; this.stick.y = y; }
+  sights(on: boolean) { this.mouse2 = on; }
+  /** A button on the glass, by the key it stands for. */
+  thumb(code: string, on: boolean) {
+    if (!on) { this.keys[code] = false; if (code === 'KeyE') this.holdKey = false; return; } if (this.hud.menu || this.picking >= 0) return;
+    if (code === 'fire') this.fire = true; else this.command(code === 'pause' ? 'KeyP' : code);
   }
   /** For tests: hold a key down, or let go. */
   hold(code: string, on: boolean) { this.keys[code] = on; } skip() { if (this.shot) this.hurry = true; this.pressed = true; }
 }
 export type { Face };
-const KEYS = () => [['WASD', 'walk'], [binding('ShiftLeft'), 'run'], [binding('KeyC'), 'crouch'], [binding('KeyE'), 'use'], [binding('KeyF'), 'torch'], ['Right mouse', 'aim'], ['Click', 'shoot'], [binding('KeyR'), 'reload'], [binding('KeyG'), 'throw a bottle'], [binding('KeyH'), 'bandage'], [binding('KeyQ'), 'turn round'], [`${binding('KeyI')} or Tab`, 'pockets'], ['M', 'map']].map(([k, t]) => `<b class="k">${k}</b> ${t}`).join(' &nbsp; ');
+const KEYS = () => thumbs() ? 'Left thumb: walk, and run at the edge of the stick. Right thumb: look round. Tap to go on when somebody speaks.' : [['WASD', 'walk'], [binding('ShiftLeft'), 'run'], [binding('KeyC'), 'crouch'], [binding('KeyE'), 'use'], [binding('KeyF'), 'torch'], ['Right mouse', 'aim'], ['Click', 'shoot'], [binding('KeyR'), 'reload'], [binding('KeyG'), 'throw a bottle'], [binding('KeyH'), 'bandage'], [binding('KeyQ'), 'turn round'], [`${binding('KeyI')} or Tab`, 'pockets'], ['M', 'map']].map(([k, t]) => `<b class="k">${k}</b> ${t}`).join(' &nbsp; ');

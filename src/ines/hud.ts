@@ -9,7 +9,7 @@ const CSS = `
 #iFeed { position:absolute; right:2.5cqw; bottom:24cqh; display:grid; justify-items:end; gap:.6cqh; } #iFeed div { padding:.5cqh 1cqw; font-size:2.1cqh; background:#0b0d10b8; border-right:.35cqh solid #e9b44c; }
 #iState { position:absolute; left:2.5cqw; bottom:3.5cqh; padding:1.1cqh 1.3cqw; background:#0b0d10c8; border-radius:2px 12px 3px 9px; font-size:2.6cqh; border-left:.5cqh solid var(--c,#7d8f52); } #iState small { display:block; font-size:1.5cqh; opacity:.75; }
 #iAmmo { position:absolute; right:2.5cqw; bottom:3.5cqh; padding:1.1cqh 1.3cqw; background:#0b0d10c8; border-radius:12px 2px 9px 3px; text-align:right; font-size:4cqh; line-height:1; } #iAmmo small { display:block; font-size:1.7cqh; opacity:.8; margin-top:.5cqh; }
-#iPrompt { position:absolute; left:0; right:0; top:62%; text-align:center; font-size:2.4cqh; } #iPrompt b, #iTip b, #iMenu b.k { color:#e9b44c; font-weight:normal; }
+#iPrompt { position:absolute; left:0; right:0; top:62%; width:fit-content; margin:0 auto; padding:.7cqh 1.4cqw; text-align:center; font-size:2.5cqh; background:#0b0d10b0; border-radius:3px; } #iPrompt:empty { background:none; } #iPrompt b, #iTip b, #iMenu b.k { color:#e9b44c; font-weight:normal; }
 #iTip { position:absolute; left:28cqw; right:28cqw; top:14cqh; text-align:center; font-size:2.2cqh; line-height:1.35; color:#f1e3b8; width:fit-content; margin:0 auto; padding:.8cqh 1.4cqw; background:#0b0d10a6; border-radius:3px; } #iTip:empty, #iGoal:empty { background:none; }
 #iHear { position:absolute; left:0; right:0; top:71%; text-align:center; font-size:1.9cqh; opacity:.85; color:#cbd3d4; }
 #iHold { position:absolute; left:43%; right:43%; top:67%; height:.8cqh; background:#0009; border:1px solid #e8dcc088; } #iHold i { display:block; height:100%; background:#e9b44c; }
@@ -58,6 +58,8 @@ export class Hud {
   feed(t: string) { const d = document.createElement('div'); d.textContent = t; this.el.iFeed.append(d); setTimeout(() => d.remove(), 3600); }
   say(name: string, text: string, more = '') { this.show('iSay', !!text); if (text) this.set('iSay', `<b>${name}</b><p>${text}</p>${more ? `<i>${more}</i>` : ''}`); }
 
+  /** Two offers are on the screen. */
+  get choosing() { return !this.el.iPick.classList.contains('off'); }
   pick(title: string, list: { line: string; button: string }[], done: (i: number) => void) {
     this.show('iPick', true); this.el.iPick.innerHTML = `<h3>${title}</h3>` + list.map((o, i) => `<button value="${i}">${o.line}<b>${i + 1}. ${o.button}</b></button>`).join('');
     this.el.iPick.onclick = (e) => { const b = (e.target as HTMLElement).closest('button'); if (b) done(Number(b.value)); };
