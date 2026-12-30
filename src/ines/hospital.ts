@@ -119,7 +119,7 @@ export class Hospital {
   private posts(g: THREE.Group) {
     const plate = new THREE.PlaneGeometry(1.5, 0.27), signs = new Map<string, THREE.Material>();
     for (const d of DOORS) {
-      const n = NAMES[d.id[0]]; if (!n || d.id === 'front' || d.id === 'out') continue; let m = signs.get(n); if (!m) signs.set(n, m = signMaterial(n, 0.12));
+      const n = NAMES[d.id[0]]; if (!n || d.id === 'front' || d.id === 'out') continue; let m = signs.get(n); if (!m) signs.set(n, m = signMaterial(n, 0.3, 1.5 / 0.27));
       const north = d.id[1] === 'N', q = new THREE.Mesh(plate, m); q.position.set(d.x, 2.74, d.z + (north ? -0.125 : 0.125)); if (north) q.rotation.y = Math.PI; g.add(q);
     }
   }
@@ -137,7 +137,7 @@ export class Hospital {
     const k = L.kit, X = (x: number) => x + OX, Z = (z: number) => z + OZ, { x0, x1, z0, z1 } = OUT, mx = (x0 + x1) / 2, w = x1 - x0;
     const strip = (za: number, zb: number, y: number, c: number, f: 'tiles' | 'grunge' = 'grunge') => k.box(mx, y - 0.1, Z((za + zb) / 2), w, 0.1, zb - za, c, f);
     const wall = (za: number, zb: number, h: number) => this.colliders.push({ minX: x0, maxX: x1, minY: 0, maxY: h, minZ: Z(za), maxZ: Z(zb) });
-    const sign = (text: string, x: number, y: number, z: number, wide: number, north: boolean) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(wide, wide / 5.55), signMaterial(text, 0.3)); q.position.set(X(x), y, Z(z)); if (north) q.rotation.y = Math.PI; g.add(q); };
+    const sign = (text: string, x: number, y: number, z: number, wide: number, north: boolean) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(wide, wide / 5.55), signMaterial(text, 0.3, 5.55)); q.position.set(X(x), y, Z(z)); if (north) q.rotation.y = Math.PI; g.add(q); };
     // The narrow ground beside the building, under the side windows.
     for (const s of [0, 1]) k.box(s ? (X(38.1) + x1) / 2 : (x0 + X(1.9)) / 2, -0.1, Z(18), 2.2, 0.1, 36.4, 0x3c3f3e, 'grunge');
 

@@ -1,3 +1,4 @@
+import { night, nightTold } from './fates';
 import type { Game } from './game';
 import type { Cue, Person, PersonId } from './people';
 import { STEPS } from './story';
@@ -98,6 +99,7 @@ export const TALKS: Record<PersonId, Script> = {
     ],
     topics: [
       { text: 'So what do we do now?', to: 'plan' },
+      { text: 'Were you at the hospital when it started?', to: 'hospital', when: () => !!night() },
       { text: 'What is that big thing?', to: 'super' },
       { text: 'Are you okay?', to: 'self' },
     ],
@@ -142,6 +144,7 @@ export const TALKS: Record<PersonId, Script> = {
           ...(g.read.has('super') ? ['You saw the note downstairs? So he could still write a few days ago. That\'s horrible.'] : []),
         ],
       },
+      hospital: { say: () => nightTold() },
       self: { say: ['Me? I\'m fine. I haven\'t slept since Monday, but I\'m fine.', 'My flat\'s downstairs. I keep thinking I left the stove on.'] },
     },
   },
@@ -291,7 +294,8 @@ export class Conversation {
       this.show('meet', { say: [...t.meet(g), ...(big ? [big.say] : [])] });
       return;
     }
-    const news = t.remarks.find((r) => !said.has(flagOf(who, seenRemark(r.id))) && r.when(g));
+    // Somebody who has just been shot past says so, and keeps the rest for next time.
+    const news = person.startled ? undefined : t.remarks.find((r) => !said.has(flagOf(who, seenRemark(r.id))) && r.when(g));
     if (news) said.add(flagOf(who, seenRemark(news.id)));
     const hello = person.startled ? t.startled : news?.say ?? t.hello[person.talks++ % t.hello.length];
     this.show('hello', { say: [typeof hello === 'string' ? hello : hello(g)] });

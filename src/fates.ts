@@ -1,6 +1,17 @@
 import type { Game } from './game';
 import type { PersonId } from './people';
 
+/** What Ines did in her own chapter, if it was ever played to the end on this computer. */
+export interface Night { first: string; second: string; tess: boolean }
+export const NIGHT: Record<string, string> = { ruel: 'our security guard', cora: 'a woman who only came in about her wrist', dely: 'Dely from the front desk', lito: 'Lito, who worked with me' };
+export function night(): Night | null {
+  try { const n = JSON.parse(localStorage.getItem('pd.ines.done') ?? 'null') as Night | null; return n && Object.hasOwn(NIGHT, n.first) && Object.hasOwn(NIGHT, n.second) ? { first: n.first, second: n.second, tess: n.tess === true } : null; } catch { return null; }
+}
+export function nightTold(): string[] {
+  const n = night(); if (!n) return ['Yeah. I don\'t want to talk about it.'];
+  return ['I was on the night shift. Two people came in bitten on Sunday, and I only had enough medicine for one of them.', `I gave it to ${NIGHT[n.first]}. Then it happened again the next day, and I gave it to ${NIGHT[n.second]}.`,
+    n.tess ? 'I got one patient out of there, an old lady called Tess. One, out of the whole place.' : 'There was an old lady called Tess, too. I left her in the staff room and told her to keep the door shut.'];
+}
 /** Who lives. It follows from what was said and done, which is kept in `game.said` with everything else. */
 /** Ben owned up to the bite in time, so Carlo was nowhere near him. */
 export const benTold = (g: Game) => g.said.has('mechanic:tell');

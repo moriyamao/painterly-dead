@@ -79,8 +79,7 @@ export function shops(L: Level, face: Face, x: number, z: number, len: number, d
 
 /** Lettering on a board. */
 export function sign(L: Level, text: string, face: Face, x: number, y: number, z: number, w: number, h: number, glow = 0.5) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), signMaterial(text, glow)), t = w / h / 8;
-  const uv = m.geometry.attributes.uv; if (t < 1) for (let i = 0; i < uv.count; i++) uv.setX(i, 0.5 + (uv.getX(i) - 0.5) * t);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), signMaterial(text, glow, Math.max(1.5, w / h)));
   m.position.set(x, y, z); m.rotation.y = YAW[face]; m.updateMatrix(); m.matrixAutoUpdate = false; L.group.add(m);
   L.kit.box(x - Math.sin(YAW[face]) * 0.06, y - h / 2 - 0.05, z - Math.cos(YAW[face]) * 0.06, w + 0.12, h + 0.1, 0.08, 0x2b3033, 'grunge', { ry: YAW[face] });
 }

@@ -89,6 +89,7 @@ test('the last fight ends him, the street fills, and the bus is a real way out',
 });
 
 test('every Act 3 checkpoint can be continued', async ({ page }) => {
+  test.setTimeout(300_000);   // loads the game many times over
   const errors = await boot(page);
   for (const id of ['gather', 'pills', 'down', 'brace', 'flash', 'siege', 'final', 'run']) {
     await to(page, id);

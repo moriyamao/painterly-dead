@@ -36,13 +36,13 @@ async function boot(page: Page) {
   return errors;
 }
 
-/** Measured before the wind-ups were redrawn: seconds from the start of the blow to the hit at 30 and at 60 steps a second, and what it takes. */
+/** Measured before the wind-ups were redrawn (the dog's was made longer afterwards, so that it can be seen coming): seconds from the start of the blow to the hit at 30 and at 60 steps a second, and what it takes. */
 const BLOWS: [type: string, state: string, dist: number, wind: number, at30: number, at60: number, damage: number][] = [
   ['walker', 'attack', 1.2, 0.4, 0.4, 0.4, 6.75], ['runner', 'attack', 1.15, 0.4, 0.4, 0.4, 5], ['brute', 'attack', 1.2, 0.6, 0.6, 0.6, 30],
   ['boss', 'attack', 1.4, 0.5, 0.5, 0.5, 12.6], ['boss', 'telegraph', 4, 1.2, 43 / 30, 86 / 60, 35], ['screamer', 'attack', 1.15, 0.5, 0.5, 0.5, 7],
   ['hulk', 'swing', 2, 0.8, 25 / 30, 0.8, 32], ['hulk', 'slam', 3, 1.1, 43 / 30, 86 / 60, 30], ['hulk', 'telegraph', 4.5, 0.9, 38 / 30, 73 / 60, 36], ['hulk', 'drag', 5, 0.8, 1.1, 65 / 60, 12],
   ['listener', 'crouch', 2.6, 0.7, 29 / 30, 58 / 60, 20], ['bilge', 'attack', 1.25, 0.6, 0.6, 0.6, 11.7], ['bilge', 'spit', 5, 1.15, 50 / 30, 99 / 60, 12],
-  ['drowned', 'swing', 1.7, 0.85, 26 / 30, 0.85, 24], ['dog', 'crouch', 3, 0.5, 23 / 30, 45 / 60, 14],
+  ['drowned', 'swing', 1.7, 0.85, 26 / 30, 0.85, 24], ['dog', 'crouch', 3, 0.85, 33 / 30, 65 / 60, 14],
 ];
 const far = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
 

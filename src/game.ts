@@ -385,7 +385,7 @@ export class Game {
   /** Somebody bitten begins to turn. About five seconds later a zombie stands there in their clothes, and it wants the player. */
   turnPerson(p: Person): boolean {
     if (p.turning || !this.people.includes(p)) return false;
-    if (this.talk?.person === p) { this.talk = null; this.onTalk?.(false); }
+    if (this.talk?.person === p) { this.dropHands(); this.widen(0, 1); this.talk = null; this.onTalk?.(false); }
     p.turn();
     return true;
   }
@@ -782,6 +782,8 @@ export class Game {
   tap() {
     const t = this.findTarget();
     if (!t || t.kind === 'sneak') { if (t) this.moves.takedown(t.z); return; }
+    const eye = this.player.eyeY; if (t.kind === 'use') this.reachFor(t.use.x, eye - 0.35, t.use.z, 0.5); else if (t.kind === 'note') this.reachFor(t.note.x, t.note.y ?? eye - 0.3, t.note.z); else if (t.kind === 'door') { const b = t.door.box; this.reachFor(Math.max(b.minX, Math.min(b.maxX, this.player.x)), eye - 0.45, Math.max(b.minZ, Math.min(b.maxZ, this.player.z))); }
+    else if (t.kind === 'gen') this.reachFor(this.level.generator.x, eye - 0.5, this.level.generator.z, 0.6); else if (t.kind === 'radio') this.reachFor(PLACES.radio.x, eye - 0.4, PLACES.radio.z, 0.6);
     if (t.kind === 'gen') { this.deposit(); return; }
     if (t.kind === 'use') { t.use.run(); return; }
     if (t.kind === 'radio') { this.useRadio(); return; }
@@ -803,6 +805,7 @@ export class Game {
 
   // ---- people ---------------------------------------------------------------------
   startTalk(person: Person) {
+    this.poke = null; this.player.hands.extend(null);
     if (person.turning) return;
     this.prompt = ''; this.wantFire = false;
     this.talk = new Conversation(this, person);
@@ -825,7 +828,7 @@ export class Game {
   /** Somebody sees to the player's arm. */
   tended(now: () => void) { if (!this.talk) { now(); return; } this.withHands((me, them) => new Tend(them, me, GOODS.gauze(), this.scene, now)); }
   private dropHands() {
-    const h = this.touching; if (!h) return; this.touching = null; this.widen(0, 1); h.now?.finish(); for (const f of h.list) f().finish(); this.player.hands.extend(null); h.person.freeHands();
+    const h = this.touching; if (!h) return; this.touching = null; h.now?.finish(); for (const f of h.list) f().finish(); this.player.hands.extend(null); h.person.freeHands();
   }
   /** The flashlight is turned aside, and what it throws back lights the hands from above. It is the lamp of the muzzle, which has nothing to do in a talk. */
   private beam = 0; private kept: { at: THREE.Vector3; color: THREE.Color; distance: number } | null = null;
@@ -834,6 +837,13 @@ export class Game {
     if (this.beam) { this.kept ||= { at: l.position.clone(), color: l.color.clone(), distance: l.distance }; l.position.set(-0.22, 0.34, 0.12); l.color.setHex(0xffe6c8); l.distance = 4; l.intensity = 5 * this.beam; }
     else if (this.kept) { l.position.copy(this.kept.at); l.color.copy(this.kept.color); l.distance = this.kept.distance; l.intensity = 0; this.kept = null; }
   }
+  /** Whoever stands right in front of the flashlight takes less of it, and it is held further back. */
+  private closeUp(p: Game['player']) {
+    let near = 2.6; const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+    for (const list of [this.people, this.zombies]) for (const k of list) { const dx = k.x - p.x, dz = k.z - p.z, d = Math.hypot(dx, dz); if (d < near && (dx * fx + dz * fz) / (d || 1) > 0.8 && !('state' in k && k.state === 'dead')) near = d; }
+    this.nearest += (near - this.nearest) * 0.15; const k = Math.max(0, Math.min(1, (this.nearest - 0.7) / 1.9)); p.flashlight.position.z = Math.max(p.flashlight.position.z, -0.75 + 0.7 * (1 - k)); return 0.22 + 0.78 * k * k;
+  }
+  private nearest = 2.6;
   /** Two of the survivors with each other: one walks up and sees to the other's arm, while the world goes on. */
   private pair: { a: Person; b: Person; t: number; was: Person['state']; run: number; touch: Touch | null } | null = null;
   tendTo(a: Person | undefined, b: Person | undefined) {
@@ -849,9 +859,23 @@ export class Game {
     if (!a.withWhom && (far > 1.9 || this.sightBlocked(a.x, a.z, b.x, b.z))) { if ((q.run -= dt) <= 0) { q.run = 0.6; a.hurry = 4; const k = 1.2 / far; if (!a.walkTo(b.x + (a.x - b.x) * k, b.z + (a.z - b.z) * k, this)) q.t += 0.6; } return; }
     a.withWhom = b; if (a.approach(dt * 1.7, b, 1)) q.touch = new Tend(body(a), body(b, false), GOODS.gauze(), this.scene, () => this.audio.cloth(true));
   }
+  /** The player's own left hand, on its way to what is being used or picked up. */
+  private poke: { at: THREE.Vector3; t: number; secs: number } | null = null;
+  private reachFor(x: number, y: number, z: number, secs = 0.42) {
+    const p = this.player, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (p.act || p.dead || this.talk || this.touching || this.waveMode && d < 0.1) return;
+    // No further than an arm, and never behind the shoulder: things walked over are taken low down in front.
+    const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), k = Math.min(1, 0.72 / (d || 1)), front = d > 0.3 && (dx * fx + dz * fz) / d > 0.35, at = front ? { x: p.x + dx * k, z: p.z + dz * k } : { x: p.x + fx * 0.6, z: p.z + fz * 0.6 };
+    const y1 = Math.max(p.eyeY - 0.5, Math.min(p.eyeY - 0.12, y)); if (this.poke && this.poke.t > this.poke.secs * 0.3) { this.poke.at.set(at.x, y1, at.z); this.poke.t = Math.min(this.poke.t, this.poke.secs * 0.5); return; }
+    this.poke = { at: new THREE.Vector3(at.x, y1, at.z), t: 0, secs };
+  }
+  private stepReach(dt: number) {
+    const q = this.poke; if (!q) return; q.t += dt; const u = q.t / q.secs, p = this.player;
+    if (u >= 1 || p.act || p.dead) { this.poke = null; p.hands.extend(null); return; }
+    p.hands.extend(q.at, Math.sin(Math.PI * Math.min(1, u)) ** 0.7, true);
+  }
   get handsBusy() { return !!this.touching; }
   private stepHands(dt: number) {
-    const h = this.touching; if (!h) { if (this.beam) this.widen(0, Math.min(1, dt * 4)); return; } const p = this.player, k = h.person;
+    const h = this.touching; if (!h) return; const p = this.player, k = h.person;
     // Close enough to reach first, and the player looks at who is in front of them.
     if (!h.now && !k.approach(dt, p, h.near) && this.level.nav.los(k.x, k.z, p.x, p.z, this.doorSolid)) return;
     let off = Math.atan2(-(k.x - p.x), -(k.z - p.z)) - p.yaw; off -= Math.round(off / (Math.PI * 2)) * Math.PI * 2; const turn = Math.min(1, dt * 5); p.yaw += off * turn; p.pitch += (-0.07 - p.pitch) * turn; p.syncCamera(0); this.widen(1, turn);
@@ -866,7 +890,7 @@ export class Game {
   }
   private endTalk() {
     if (!this.talk?.done) return;
-    this.dropHands(); this.audio.hushVoice(this.talk.person.voice);
+    this.dropHands(); this.widen(0, 1); this.audio.hushVoice(this.talk.person.voice);
     this.talk = null; this.wantFire = false;
     this.onTalk?.(false);
   }
@@ -1478,7 +1502,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
       else if (k.type === 'board') { p.boards++; this.got('Board'); }
       else if (k.type === 'fuel') { p.fuel++; this.got('Fuel can'); }
       else this.items.add(k.type as Item);
-      k.taken = true; k.mesh.visible = false;
+      k.taken = true; k.mesh.visible = false; this.reachFor(k.x, k.y, k.z, 0.36);
       if (ITEMS.includes(k.type as Item)) {
         this.got(NAMES[k.type as Item]); this.saveCheckpoint();
       }
@@ -1549,7 +1573,8 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
       if (this.wantFire) { this.wantFire = false; this.talk.press(); this.endTalk(); }
       this.stepHands(dt);
       this.talk?.person.talking(dt, this);
-      this.torch += ((this.touching ? 0.02 : 0.12) - this.torch) * Math.min(1, dt * 6);
+      // Face to face the beam would burn them white: it is turned aside, and its glow does the work.
+      this.torch += (0.02 - this.torch) * Math.min(1, dt * 6); if (!this.touching) this.widen(0.8, Math.min(1, dt * 6));
       this.player.flashlight.intensity = this.player.flashlightOn ? 120 * this.torch : 0;
       if (this.messageT > 0) this.messageT -= dt;
       return;
@@ -1598,11 +1623,11 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     }
     if (p.back > 0.3) this.wantFire = false;   // nobody aims over a shoulder
     if (this.wantFire && !this.moves.busy) { this.wantFire = false; this.attack(); }
-    this.interaction(dt);
+    this.interaction(dt); this.stepReach(dt);
     // Nobody likes a torch in the face, and it washes them out.
     this.torch += ((this.prompt.startsWith('E   Talk') ? 0.3 : 1) - this.torch) * Math.min(1, dt * 6);
     if (!this.ride.on) this.dread.update(dt);
-    p.flashlight.intensity *= this.torch * this.dread.light;
+    p.flashlight.intensity *= this.torch * this.dread.light * this.closeUp(p);
     if (this.ride.on) { this.rideOn(dt); return; }
 
     const zs = this.zombies;
