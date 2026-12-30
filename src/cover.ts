@@ -130,9 +130,9 @@ export class Cover {
     g.zombies = k.zombies; g.people = k.people; p.x = k.x; p.z = k.z; p.yaw = WEST; p.pitch = 0; /* out of the door, not nose to it */ p.eye = k.eye; p.perch = null; p.zoom = 1; p.shake = p.recoil = 0; p.muzzle.intensity = 0; p.hands.root.visible = true; p.camera.remove(this.rifle.root, this.left.root); p.camera.fov = FOV; p.camera.updateProjectionMatrix(); p.syncCamera(0);
     this.kept = null; this.foes.length = 0; this.who = this.body = null; this.parts.figure.visible = this.parts.stick.visible = false; g.city.flash = 0; g.audio.quieten(1, 0.5); g.wantFire = false; g.prompt = '';
   }
-  private finish() { this.leave(); this.on = false; this.done = true; this.scoped = false; this.k = 0; this.lines.length = 0; }
+  private finish() { this.leave(); this.g.said.add('corporal:saved'); this.on = false; this.done = true; this.scoped = false; this.k = 0; this.lines.length = 0; }
   /** For tests, and for a step that is skipped. */
-  complete() { if (this.on) { this.finish(); this.g.messageT = 0; this.black = 0; } this.done = true; }
+  complete() { if (this.on) { this.finish(); this.g.messageT = 0; this.black = 0; } this.g.said.add('corporal:saved'); this.done = true; }
   /** A run begun or loaded at some step. */
   resume(done: boolean) { this.done = done; this.black = 0; this.taken = false; }
   /** What is left of the dark once the player is down again. */
@@ -142,7 +142,7 @@ export class Cover {
     const g = this.g; g.zombies.length = 0; this.foes.length = 0; this.due.length = 0; this.said.clear(); this.lines.length = 0;
     const d = this.who = dizon(); d.put(OX + START[0], START[1]); d.stage(0, g, d.x, d.z, 0, 'hide'); g.people = [d, this.body!];
     Object.assign(this, { stop: 0, going: false, legI: 0, stopT: 0, hp: 100, freeze: 0, held: 0, shoveT: 0, step: 0, yaw: Math.PI, quiet: false, passers: false, scare: -1, figureT: -1, endT: -1, mag: LONG.magazine, spare: SPARE, shotT: 9, loadT: -1, kick: 0 });
-    this.parts.figure.visible = false; this.parts.door.rotation.y = -AJAR; this.parts.stick.visible = true; g.city.flash = 0;
+    this.parts.figure.visible = false; this.parts.door.rotation.y = -AJAR; this.parts.stick.visible = true; g.city.flash = 0; g.audio.quieten(1, 0.5);
     for (const [[x, z], plan, yaw] of HERE) { const f = this.add('walker', x, z, plan); f.z.yaw = yaw; if (plan === 'sleep') f.z.lie(); }
     this.line(this.tries ? 'again' : 'hello', this.tries ? 4 : 6.5); this.line('van', 4.5);
   }
@@ -259,7 +259,8 @@ export class Cover {
   }
   private foe(f: Foe, dt: number) {
     const g = this.g, z = f.z, w = this.who!; f.t += dt; f.jam -= dt;
-    if (z.state === 'dead') { z.update(dt, g); return; }
+    // Shot while it stared: the street can be heard again.
+    if (z.state === 'dead') { if (f.plan === 'stare') { f.plan = 'stand'; g.audio.quieten(1, 0.6); } z.update(dt, g); return; }
     if (f.heard > 0 && (f.heard -= dt) <= 0) this.wake(f);
     if (z.state === 'lie') { if (f.plan === 'sleep' && this.going && this.far(z) < 2.9) this.wake(f); else z.update(dt, g); return; }
     if (z.state === 'rise' || z.state === 'stagger') { z.update(dt, g); return; }

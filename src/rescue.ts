@@ -64,8 +64,8 @@ export class City {
     const g = this.g, n = at(id), parts = this.parts;
     if (n >= at('fuel')) { if (this.here && !resumed) this.arrive(); this.shut(true); this.leave(); return; }
     this.shut(false);
-    g.cover.resume(n > at('cover'));
     if (resumed) {
+      g.cover.resume(n > at('cover'));
       this.fell = n >= at('card'); this.power = n >= at('ward'); this.open = n > at('bautista'); this.wet = n >= at('court');
       this.set('north', true); this.set('main', this.fell); this.set('south', n >= at('court')); this.set('west', false);
       this.jetT = 20; parts.water.stop();

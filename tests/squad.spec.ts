@@ -32,7 +32,7 @@ const resume = async (page: Page) => {
   await page.reload(); await page.waitForFunction(() => !!window.__game && !!window.__perf); await page.click('#continueBtn');
   await page.evaluate(() => { const g = window.__game; g.setGodMode(true); g.advance(0.2); });
 };
-const flags = async (page: Page) => ((await state(page)).said as string[]).filter((f) => /^(corporal|base):/.test(f) && !f.endsWith(':met')).sort();
+const flags = async (page: Page) => ((await state(page)).said as string[]).filter((f) => /^(corporal|base):/.test(f) && !/:(met|saved)$/.test(f)).sort();
 
 test('the dog tags and the recordings are each found once, and are remembered', async ({ page }) => {
   const errors = await boot(page); await to(page, 'card');
@@ -56,6 +56,8 @@ for (const [what, words] of [['medkit', 'Take my medical kit'], ['ammo', 'give m
   expect(await stand(page, CITY + 114.5, 41.2, CITY + 113, 40.5)).toContain('Talk'); const before = (await state(page)).player;
   await press(page); expect((await state(page)).talk).toMatchObject({ who: 'corporal', node: 'meet' });
   await say(page, 'Where\'s Bautista'); await say(page, 'What do you need');
+  // Somebody who has to think about it can ask again, for as long as nothing has been settled.
+  if (what === 'medkit') { await say(page, 'Let me think'); expect((await state(page)).talk).toBeNull(); await press(page); await say(page, 'What do you need'); }
   const offered = await say(page, words, 3.6); expect(offered).toHaveLength(4);
   if (what !== 'stay') { await page.evaluate(() => window.__game.choose(-1)); expect((await state(page)).talk.replies.join()).not.toContain('What do you need'); }
   await done(page); const now = await state(page);
@@ -73,8 +75,11 @@ test('the clinic gate sticks until Bautista is down, also after a reload, and th
   expect(await stand(page, CITY + 102.4, 42.6, CITY + 101.2, 42.6)).toContain('Use the card'); await press(page);
   const t = await page.evaluate(() => { const g = window.__game; let t = 0; for (; t < 40 && g.getState().objective.step === 'ward'; t += 0.1) { g.advance(0.1); g.teleportPlayer(290 + 104, 0, 47); } return t; });
   expect(t).toBeGreaterThan(14); expect(t).toBeLessThan(17); let s = await state(page); expect(s.objective.step).toBe('bautista'); expect(s.squad.down).toBe(false);
+  // Nobody has told Reyes who it is.
+  await expect(page.locator('#objective')).toContainText('Somebody huge'); await expect(page.locator('#objective')).not.toContainText('Bautista');
   await page.evaluate(() => window.__game.advance(6)); const stuck = await gate(); expect(stuck).toBeGreaterThan(0.5); expect(stuck).toBeLessThan(0.8); expect((await state(page)).objective.step).toBe('bautista');
   await resume(page); s = await state(page); expect(s.objective.step).toBe('bautista'); expect(await gate()).toBeCloseTo(stuck, 5); expect(s.zombies.filter((z: any) => z.boss || z.type === 'armor' || z.type === 'brute').length).toBeGreaterThan(0);
+  await page.evaluate(() => { window.__game.recall('corporal:heard4'); window.__game.advance(0.1); }); await expect(page.locator('#objective')).toContainText('Bautista');
   // He comes for them wherever they go in there, and not for the place where they were.
   const near = await page.evaluate(() => { const g = window.__game, out: number[] = []; for (const [x, z] of [[104, 47], [128, 47]]) { let least = 99; for (let t = 0; t < 26; t += 0.25) { g.teleportPlayer(290 + x, 0, z); g.advance(0.25); const k = g.getState().zombies.find((k: any) => k.type === 'armor'); least = Math.min(least, Math.hypot(k.x - 290 - x, k.z - z)); } out.push(least); } return out; });
   for (const d of near) expect(d).toBeLessThan(3.2);
@@ -119,6 +124,9 @@ for (const [saved, had] of [['corporal:medkit', true], ['corporal:ammo', false]]
   });
   if (had) { // Dying there does not use the favour up.
     await resume(page); expect((await state(page)).squad.passed).toBe(false);
+    // And when the thing dies while it is overhead, it flies on and does not stay hanging there.
+    const sky = await page.evaluate(() => { const g = window.__game, up = () => g.getState().squad.overhead; g.teleportPlayer(200 + 23, 0, -30); for (let t = 0; t < 45 && !up(); t += 0.1) { if (t < 0.15) g.weaken(0.4); g.advance(0.1); g.teleportPlayer(200 + 23, 0, -30); } const came = up(); g.killAllZombies(); g.advance(1); const still = up(); g.advance(14); return { came, still, left: up() }; });
+    expect(sky).toEqual({ came: true, still: true, left: false });
   }
   expect(r.passed).toBe(had); if (had) { expect(r.first - r.last).toBeGreaterThan(r.most * 0.02); expect(r.first - r.last).toBeLessThan(r.most * 0.3); }
   expect(errors).toEqual([]);

@@ -376,7 +376,7 @@ touchEl.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if ((e.target as HTMLElement).classList.contains('tb')) return;
   const r = touchEl.getBoundingClientRect();
-  if ((e.clientX - r.left) / r.width < 0.45 && stickId < 0) {
+  if ((e.clientX - r.left) / r.width < 0.45 && stickId < 0 && !game.cover.on) {
     stickId = e.pointerId; sx = e.clientX; sy = e.clientY;
     stickBase.style.left = e.clientX - r.left + 'px'; stickBase.style.top = e.clientY - r.top + 'px';
     stickKnob.style.transform = '';

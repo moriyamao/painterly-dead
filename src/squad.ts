@@ -6,6 +6,7 @@ import { CITY, DEPOT, HARBOUR } from './floors';
 import { STEPS, up } from './story';
 import { TRACES, Traces } from './areas/bgc/squad';
 import { dizon } from './dizon';
+import { OVER_RADIO } from './talk';
 import { dizonGot, ordered } from './talk-squad';
 
 const at = (id: string) => STEPS.findIndex((k) => k.id === id);
@@ -31,7 +32,7 @@ export class Squad {
   private traces: Traces; private queue: { t: number; text: string; secs: number }[] = [];
   dizon: Person | null = null; private vigil = -1;
   /** Bautista, once he has come out, and where he fell. */
-  private friend: Game['boss'] = null; private lookT = 0; private fell: { x: number; z: number } | null = null; down = false;
+  private friend: Game['boss'] = null; private lookT = 0; private called = false; private fell: { x: number; z: number } | null = null; down = false;
   /** The helicopter at the harbour: seconds since it came, or below nothing. */
   private heliT = -1; flown = false; private passed = false; private passT = -1;
   constructor(private g: Game) { this.traces = new Traces(g.level, g); this.look(); }
@@ -41,6 +42,8 @@ export class Squad {
   /** Somebody's dog tags, taken where they lay. */
   take(who: 'cruz' | 'manalo' | 'own') { if (this.has(who)) return; const g = this.g, p = g.player; this.mark(who); g.audio.play('keys', p.x, p.z, { gain: 0.4 }); g.got(who === 'own' ? 'Bautista\'s dog tags' : `Private ${who === 'cruz' ? 'Cruz' : 'Manalo'}\'s dog tags`); }
   private look() { const f = this.fell && !this.has('own') ? this.fell : null, o = up(CITY, 0, 0); this.traces.show(this.has('cruz'), (id) => this.has(id), f && [f.x - o.x, f.z - o.z]); }
+  /** Does Reyes know who that is in there? Told by Dizon or by the recordings, or seen from close by. */
+  get named() { return this.called || ['cruz', 'bautista', 'heard3', 'heard4'].some((k) => this.has(k)); }
   private get id() { return STEPS[this.g.step].id; }
   /** Say these one after another, with the hiss of a radio before each. */
   private play(lines: string[], first = 0.3) { let t = first; this.queue = lines.map((text) => { const secs = Math.max(3.4, text.length * 0.062), q = { t, text, secs }; t += secs + 0.4; return q; }); }
@@ -82,14 +85,14 @@ export class Squad {
   // ---- Bautista ----------------------------------------------------------------------------
   private comes(resumed: boolean) {
     const g = this.g, q = up(CITY, ...FROM); this.down = false; this.fell = null;
-    g.boss = this.friend = g.spawnZombie('armor', q.x, q.z); g.onArmorHalf = () => g.say('Reyes: "Bautista! It\'s me, it\'s Reyes! Please stop!"', 4); g.boss.investigate(g.player.x, g.player.z); g.audio.setBoss(true);
-    g.say(resumed ? 'Base: "The gate\'s stuck, and there\'s somebody in there with you."' : this.has('bautista') || this.has('heard4') ? 'Base: "The gate\'s stuck. Reyes, there\'s somebody behind you. Is that Bautista?"' : 'Base: "The gate\'s stuck. Somebody\'s walking around in that last tent, and he\'s huge."', 5);
+    g.boss = this.friend = g.spawnZombie('armor', q.x, q.z); g.onArmorHalf = () => { this.called = true; g.say('Reyes: "Bautista! It\'s me, it\'s Reyes! Please stop!"', 4); }; g.boss.investigate(g.player.x, g.player.z); g.audio.setBoss(true);
+    g.say(resumed ? 'Base: "The gate\'s stuck, and there\'s somebody in there with you."' : this.named ? 'Base: "The gate\'s stuck. Reyes, there\'s somebody behind you. Is that Bautista?"' : 'Base: "The gate\'s stuck. Somebody\'s walking around in that last tent, and he\'s huge."', 5);
   }
 
   // ---- every frame ---------------------------------------------------------------------------
   update(dt: number) {
     const g = this.g, id = this.id;
-    if (this.queue.length) { for (const q of this.queue) q.t -= dt; while (this.queue.length && this.queue[0].t <= 0) { const q = this.queue.shift()!; g.audio.radio(); g.say(q.text, q.secs); } }
+    if (this.queue.length) { for (const q of this.queue) q.t -= dt; while (this.queue.length && this.queue[0].t <= 0) { const q = this.queue.shift()!; if (!OVER_RADIO.test(q.text)) g.audio.radio(); g.say(q.text, q.secs); } }
     if (this.vigil >= 0 && !g.talk) this.sit();
     if (this.friend) {
       if (this.friend.state === 'dead') { this.fell = this.beside(this.friend); this.friend = null; this.down = true; this.look(); g.boss = null; g.audio.setBoss(false); g.say('Base: "The gate\'s moving again. I\'m sorry, Reyes. I know he was your friend."', 5.5); }
@@ -97,8 +100,8 @@ export class Squad {
       else if ((this.lookT -= dt) <= 0) { this.lookT = 3; if (this.friend.state === 'wander' || this.friend.state === 'investigate') this.friend.investigate(g.player.x, g.player.z); }
     }
     if (id === 'ward' && !g.city.stuck) this.paces(dt);
-    if (id === 'hulk') this.help(dt);
-    if (id === 'ferry' && ordered(g) === 'yes') this.waits(dt);
+    if (id === 'hulk' || this.passT >= 0) this.help(dt);
+    if (id === 'ferry' && ordered(g) === 'yes' && (this.passT < 0 || this.passed)) this.waits(dt);
   }
   /** Up and down, up and down, in the last tent, for as long as nobody goes near. Then it stops. */
   private walkT = 1.5; private steps = 0;
@@ -115,11 +118,13 @@ export class Squad {
   // ---- the harbour ------------------------------------------------------------------------------
   /** Dizon lived, and talked the pilot into one pass over the dock. */
   private help(dt: number) {
-    const g = this.g, boss = g.boss; if (dizonGot(g) !== 'medkit' || this.passed || !boss || boss.state === 'dead') return;
-    if (this.passT < 0) { if (boss.hp > boss.maxHp * 0.42 || boss.hidden || boss.state === 'under') return; this.passT = 0; this.play(['Dizon: "Sergeant? It\'s Dizon. I found a pilot who owes me money. Get everybody\'s heads down, right now!"'], 0); return; }
+    const g = this.g, boss = g.boss; if (dizonGot(g) !== 'medkit' || this.passed) return;
+    // Once it is on its way it flies the whole way over, whatever has become of the thing in the water.
+    const alive = !!boss && boss.state !== 'dead';
+    if (this.passT < 0) { if (!alive || boss.hp > boss.maxHp * 0.42 || boss.hidden || boss.state === 'under') return; this.passT = 0; this.play(['Dizon: "Sergeant? It\'s Dizon. I found a pilot who owes me money. Get everybody\'s heads down, right now!"'], 0); return; }
     const before = this.passT, t = this.passT += dt, heli = this.machine(HARBOUR), q = up(HARBOUR, 23, -14), side = (t - 6.4) * 13;
     heli.group.visible = t > 2.5 && t < 13; heli.group.position.set(23 + side, 13 + Math.abs(side) * 0.12, -4); heli.group.rotation.set(0, 0, -0.16); this.spin(dt, q.x + side, q.z + 10);
-    if (t > 5.2 && t < 7.6 && Math.floor(t / 0.09) !== Math.floor(before / 0.09)) {
+    if (alive && t > 5.2 && t < 7.6 && Math.floor(t / 0.09) !== Math.floor(before / 0.09)) {
       const x = boss.x + (Math.random() - 0.5) * 2.4, z = boss.z + (Math.random() - 0.5) * 2.4; g.audio.gunshot(); g.vfx.tracer(q.x + side, 12, q.z + 10, x, 0.6, z); g.vfx.impact(x, 0.3, z, 0, 1, 0);
       if (Math.random() < 0.5) { g.hurtZombie(boss, boss.maxHp * 0.011); g.vfx.blood(boss.x, 1.8, boss.z, 0, 0, 0.8); }
     }
@@ -174,5 +179,5 @@ export class Squad {
   }
   /** He is not to be left standing somewhere once his part is over. */
   private takeAway() { const g = this.g, z = this.friend; this.friend = null; if (!z) return; if (z.state !== 'dead') z.removed = true; if (g.boss === z) g.boss = null; g.audio.setBoss(false); }
-  get state() { return { carried: this.carried, down: this.down, waiting: this.waiting, flown: this.flown, passed: this.passed, dizon: !!this.dizon, talking: this.talking, fell: this.fell, gate: this.g.city.height }; }
+  get state() { return { carried: this.carried, down: this.down, waiting: this.waiting, flown: this.flown, passed: this.passed, dizon: !!this.dizon, talking: this.talking, fell: this.fell, overhead: this.g.level.city.heli.group.visible, gate: this.g.city.height }; }
 }

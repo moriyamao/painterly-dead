@@ -1,5 +1,6 @@
 import type { Game, Phase } from './game';
 import type { Painter } from './painter';
+import { OVER_RADIO } from './talk';
 import { settings, binding } from './settings';
 import { loadSave, BIG, BIGGER, STEPS, NOTES } from './story';
 import { ending } from './fates';
@@ -185,7 +186,7 @@ export class UI {
     if (asks && talk) this.set('reply', talk.picked, (v) => { [...$('talkReplies').children].forEach((b, i) => b.classList.toggle('picked', i === v)); });
     const hold = Math.round(Math.min(1, g.holdFrac) * 50) * 2;
     this.set('hold', hold, (v) => { e.hold.classList.toggle('hidden', v <= 0); e.holdFill.style.width = v + '%'; });
-    this.set('msg', g.messageT > 0 && !g.talk ? g.message : '', (v) => { if (/^(Base|Pilot|Dizon):/.test(v)) g.audio.radio(); this.subtitle(v); });
+    this.set('msg', g.messageT > 0 && !g.talk ? g.message : '', (v) => { if (OVER_RADIO.test(v) && !g.cinema.on) g.audio.radio(); this.subtitle(v); });
     this.set('banner', g.banner?.name ?? '', (v) => {
       const at = $('banner'); at.classList.toggle('on', !!v); if (!v) return;
       const { act, name, when } = g.banner!; at.replaceChildren(...[act, name, when].map((s) => { const d = document.createElement('div'); d.textContent = s; return d; }));

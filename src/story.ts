@@ -74,8 +74,8 @@ export const STEPS: Step[] = [
   },
   {
     id: 'bautista', act: 'The drop', checkpoint: true,
-    text: g => g.squad.down ? 'The gate is moving again.' : 'The gate is stuck. <b>Bautista</b> is in here with you.',
-    target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, 'Bautista') : null, done: g => g.city.open,
+    text: g => g.squad.down ? 'The gate is moving again.' : `The gate is stuck. <b>${g.squad.named ? 'Bautista' : 'Somebody huge'}</b> is in here with you.`,
+    target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, g.squad.named ? 'Bautista' : 'Somebody huge') : null, done: g => g.city.open,
   },
   {
     id: 'valve', act: 'The drop', checkpoint: true,
