@@ -224,6 +224,7 @@ export const TALKS: Record<PersonId, Script> = {
     hello: ['Ah, good, you\'re back.', 'Sit down for a minute, your legs will thank you.', 'It\'s all quiet here, I\'m keeping watch.'],
     startled: 'Was that you shooting? Warn an old man next time.',
     asides: [
+      { text: 'I found a little bell in Mr. Pruitt\'s store.', to: 'bell', when: (g) => g.items.has('bell') && !g.bossDead },
       { text: 'Sorry about the chain.', to: 'chain', when: (g) => shedCut(g) },
       { text: 'You heard keys in the park?', to: 'park', when: (g) => g.read.has('groundskeeper') },
       { text: 'Theo\'s sorry about your bolt cutters.', to: 'theo', when: (g) => g.said.has('student:met') && (g.read.has('student') || g.items.has('cutters')) },
@@ -235,6 +236,7 @@ export const TALKS: Record<PersonId, Script> = {
     ],
     bye: 'I\'ll be back.',
     nodes: {
+      bell: { say: ['That was his wife\'s. She rang it on the stairs when dinner was ready, and he put everything down and came.', 'He still does his rounds every night. I wonder if he\'d still come for his dinner.'] },
       chain: { say: ['It\'s only a chain. I can buy another one.', 'Did you find the fuel? Then it was worth it.'] },
       park: { say: ['I thought it was Mr. Pruitt, because his keys make that same sound.', 'I shouted at it, can you believe that? Then it turned around and looked at me, and I ran.'] },
       theo: { say: ['He told you that? He takes the long way round the kitchen so he doesn\'t have to pass me.', 'Tell him I don\'t care about the cutters. He\'s a good boy.'] },

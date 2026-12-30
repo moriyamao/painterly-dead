@@ -128,6 +128,7 @@ if (testMode || reviewMode) painter.adaptive = false;
   grenade: () => game.moves.grenade(),
   craftKit: () => game.moves.craftKit(),
   useKit: () => game.moves.useKit(),
+  ring: () => game.moves.ring(),
   bandage: () => game.moves.bandage(),
   interact: () => game.tap(),
   /** Hear the person out, then give reply `i`. */
@@ -335,6 +336,7 @@ addEventListener('keydown', (e) => {
   else if (code === 'KeyT') game.moves.grenade();
   else if (code === 'KeyJ') game.moves.useKit();
   else if (code === 'KeyB') game.moves.craftKit();
+  else if (code === 'KeyN') game.moves.ring();
   else if (code === 'KeyV') game.moves.kick();
   else if (code === 'KeyQ') game.moves.dodge();
   else if (code === 'KeyG') game.moves.throwBottle();
@@ -404,6 +406,7 @@ tbtn('tBottle', () => { game.moves.throwBottle(); });
 tbtn('tBandage', () => { game.moves.bandage(); });
 tbtn('tGrenade', () => { game.moves.grenade(); });
 tbtn('tKit', () => { game.moves.useKit(); });
+tbtn('tRing', () => { game.moves.ring(); });
 tbtn('tLight', () => { game.player.flashlightOn = !game.player.flashlightOn; $('tLight').classList.toggle('on', game.player.flashlightOn); });
 tbtn('tBehind', () => { game.player.wantBack = true; }, () => { game.player.wantBack = false; });
 tbtn('tBag', () => { resetStick(); lookId = -1; game.toggleBag(); });

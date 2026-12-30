@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { OUTFITS, outfitAt, type Outfit, type OutfitId } from './outfits';
 import { mat, uniqueMat, boxGeo, markEnemy, mulberry32 } from './materials';
 import type { Game } from './game';
 import type { Pt } from './nav';
@@ -15,7 +16,7 @@ export type ZType = 'walker' | 'runner' | 'brute' | 'boss' | 'screamer' | 'hulk'
 /** What one of them does in a cutscene. */
 export type StageMood = 'walk' | 'idle' | 'bite' | 'feed' | 'roar' | 'thrown';
 export type ZState = 'wander' | 'investigate' | 'chase' | 'attack' | 'stagger' | 'dead' | 'telegraph' | 'charge' | 'recover' | 'flee' | 'scream' | 'swing' | 'slam'
-  | 'lunge' | 'bite' | 'lie' | 'down' | 'rise' | 'climb' | 'listen' | 'circle' | 'crouch' | 'leap' | 'away' | 'spit' | 'tear' | 'drag' | 'under';
+  | 'lunge' | 'bite' | 'lie' | 'down' | 'rise' | 'climb' | 'listen' | 'circle' | 'crouch' | 'leap' | 'away' | 'spit' | 'tear' | 'drag' | 'under' | 'heed';
 /** What a monster of its own kind is told each frame: the player's place as seen from here, and whether it sees them. */
 export interface PlayerSense { d: number; dx: number; dz: number; px: number; pz: number; sees: boolean }
 /**
@@ -60,6 +61,8 @@ export const HULK = {
   tear: { time: 2, at: 0.95 }, haste: 1.25, open: 2.4, weak: 2, melee: 2.4, cap: 170,
   drag: { windup: 0.8, damage: 12, far: 8.5, speed: 17, width: 0.55, every: 4.5, pull: 0.45, to: 2.1 },
 };
+/** Mr. Pruitt hears the bell his wife rang for dinner: how long he stands there, how far it carries to him, and what the blow that wakes him is worth. */
+export const BELL = { time: 6, range: 30, open: 2 };
 /** What somebody becomes. They keep their own size, so nothing jumps. */
 export const WORN: Record<PersonId, { type: 'walker' | 'runner'; hp?: number; speed?: number; lean: number; tilt: number; reach: number }> = {
   nurse: { type: 'walker', lean: 0.02, tilt: 0.05, reach: 0.1 }, student: { type: 'walker', speed: 1.6, lean: 0.08, tilt: -0.1, reach: 0 },
@@ -278,6 +281,8 @@ const fine: (...args: Parameters<typeof attach>) => void = FINE_PARTS ? attach :
 
 export class Zombie {
   id = nextId++;
+  /** What a Walker died in. Empty for the other kinds, and for somebody the player knew. */
+  outfit: OutfitId | '' = '';
   hp: number; maxHp: number; speed: number; dps: number; radius: number; scale: number;
   yaw = 0; state: ZState = 'wander';
   group = new THREE.Group();
@@ -345,6 +350,10 @@ export class Zombie {
   cool = 0; around = 1; leapV = 0; faceT = 0; heardT = 99;
   /** It has been down once and got up again. The kill was counted then. */
   risen = false; counted = false; private lost = false;
+  /** Where this one stood every day. It still does, and it comes back to it when there is nothing to chase. */
+  post: { x: number; z: number; yaw: number } | null = null;
+  /** The Super: he has heard the bell, and will not be stopped by it again. */
+  called = false;
   private limp = 0; private wakeT = 0; private warned = false; private twitch = 0; private twitchT = 2; private snap = 0; private grabT = 0;
   /** The Undertow: 2 once the arm has torn open. */
   phase = 1; private dragCd = 0; private hook = 0; private whipZ = 0; private core?: THREE.Group; private whole?: THREE.Group; private whip?: THREE.Group;
@@ -371,7 +380,7 @@ export class Zombie {
     this.armL.add(this.foreL); this.armR.add(this.foreR);
     if (body) { this.wear(body); return; }
     g.add(this.upper, this.legL, this.legR);
-    if (type === 'walker') this.buildWalker(skin, pants);
+    if (type === 'walker') this.buildWalker(skin, this.outfit = outfitAt(x, z, this.id));
     else if (type === 'runner') this.buildRunner(skin, pants);
     else if (type === 'brute') this.buildBrute(skin, pants);
     else if (type === 'boss') this.buildBoss(skin, shirt, pants);
@@ -400,7 +409,7 @@ export class Zombie {
   static wearing(id: PersonId, x: number, z: number, rnd: () => number, body = new Person(id, x, z)) { return new Zombie(WORN[id].type, x, z, rnd, body); }
   private wear(body: Person) {
     const w = WORN[body.id], b = body.handOver(), g = this.group;
-    this.was = body.id;
+    this.was = body.id; this.outfit = '';
     this.hp = this.maxHp = w.hp ?? this.hp; this.speed = w.speed ?? this.speed; this.scale = 1;
     if (body.awake) this.yaw = body.yaw;
     // A person's left is +x, and here the left is -x. The bitten arm is the one that hangs.
@@ -495,7 +504,7 @@ export class Zombie {
 
   investigate(x: number, z: number) {
     if (this.type === 'listener') { this.hear(x, z); return; }
-    if (this.state === 'dead' || this.state === 'flee' || this.state === 'down' || this.state === 'climb' || this.state === 'rise' || this.state === 'under' || this.alerted) return;
+    if (this.state === 'dead' || this.state === 'flee' || this.state === 'down' || this.state === 'climb' || this.state === 'rise' || this.state === 'under' || this.state === 'heed' || this.alerted) return;
     if (this.state === 'lie') { this.lastX = x; this.lastZ = z; this.getUp(); return; }
     this.loose = true;
     this.tx = x; this.tz = z;
@@ -587,6 +596,7 @@ export class Zombie {
   /** `soft` is a steady hurt such as fire: it does not stop them in their tracks. */
   hit(dmg: number, g: Game, soft = false): boolean {
     if (this.state === 'dead') return false;
+    if (this.state === 'heed' && !soft) g.bellOver(this);
     if (this.state === 'under' && this.hidden && dmg < 1e6) return false;   // fire does not follow him down
     if (this.least && this.hp - dmg <= this.least) { this.hp = this.least; this.flinch = 1; g.superFlees(); return false; }
     const full = !soft && swollen(this);
@@ -677,6 +687,14 @@ export class Zombie {
     g.audio.speak(this, 'alert');
   }
 
+  /** Back to its place, and then nothing but standing there. */
+  private attend(post: { x: number; z: number; yaw: number }, dt: number, g: Game) {
+    if (Math.hypot(post.x - this.x, post.z - this.z) < 0.35) { this.path = null; this.yaw = lerpAngle(this.yaw, post.yaw, dt * 2); return; }
+    this.repathT -= dt; if (this.repathT <= 0 || !this.path) { this.setPath(post.x, post.z, g); this.repathT = 2; }
+    this.follow(dt, this.pace * 0.45, g);
+  }
+  /** Everything else is forgotten: somebody is calling from over there. */
+  heed(x: number, z: number) { this.called = true; this.state = 'heed'; this.stateT = 0; this.path = null; this.tx = x; this.tz = z; }
   setPath(tx: number, tz: number, g: Game) {
     if (this.type === 'boss' && !this.loose) {
       const L = BOSS_DEN;
@@ -868,6 +886,7 @@ export class Zombie {
         break;
       case 'wander':
         if (sees) { this.toChase(g); break; }
+        if (this.post) { this.attend(this.post, dt, g); break; }
         this.wanderT -= dt;
         if (this.wanderT <= 0) {
           this.wanderT = 4 + g.rnd() * 5;
@@ -956,6 +975,11 @@ export class Zombie {
         this.repathT -= dt;
         if (this.repathT <= 0) { this.setPath(this.tx, this.tz, g); this.repathT = 0.8; }
         this.follow(dt, 6.2, g);
+        break;
+      case 'heed':
+        // He stands up straight for the first time in days, and looks for her on the stairs.
+        this.stateT += dt; this.yaw = lerpAngle(this.yaw, Math.atan2(this.tx - this.x, this.tz - this.z), dt * 2.2);
+        if (this.stateT > BELL.time) g.bellOver(this);
         break;
       case 'recover':
         this.stateT += dt;
@@ -1317,14 +1341,15 @@ export class Zombie {
    * The tenant: one crooked vertical shape. It faces +z, so its own left is +x: legR and armR
    * are the dragging foot and the hanging arm, legL and armL the stepping foot and the reach.
    */
-  private buildWalker(skin: THREE.Material, pants: THREE.Material) {
-    const up = this.upper;
-    const shirt = mat(0x4a4636, 'grunge'), collar = mat(0x5d5844, 'grunge'), slipper = mat(0x77603f, 'grunge');
+  private buildWalker(skin: THREE.Material, name: OutfitId) {
+    const up = this.upper, look: Outfit = OUTFITS[name];
+    const shirt = mat(typeof look.shirt === 'number' ? look.shirt : look.shirt[this.id % look.shirt.length], 'grunge'), collar = mat(look.trim, 'grunge'), slipper = mat(look.shoe, 'grunge');
+    const hips = mat(look.pants, 'grunge'), pants = look.bareLegs ? skin : hips, cuff = look.bareArms ? skin : shirt;
     const eye = mat(0x6b5f2c, 'none', DULL_EYE), mouth = mat(0x2a1512);
     // Offsets in the upper body are measured from the hips.
     up.position.y = HIP_Y;
     this.torso = attach(up, shirt, 0.6, 0.66, 0.36, 0.01, 0.37, 0, 0, 0, -0.17);
-    attach(up, pants, 0.46, 0.36, 0.36, 0, 0, 0);
+    attach(up, hips, 0.46, 0.36, 0.36, 0, 0, 0);
     fine(up, skin, 0.17, 0.2, 0.17, 0.02, 0.66, 0.02);
     attach(up, collar, 0.27, 0.13, 0.36, -0.12, 0.65, 0.03, 0.1, 0, 0.5);
 
@@ -1338,7 +1363,7 @@ export class Zombie {
     // Reaching arm: long loose cuff. Hanging arm: lower shoulder, sleeve rolled into a thick band.
     this.armL.position.set(-0.27, 0.6, 0.02);
     attach(this.armL, shirt, 0.22, 0.5, 0.23, 0, -0.2, 0);
-    attach(this.armL, shirt, 0.19, 0.12, 0.2, 0, -0.43, 0, Math.PI);
+    attach(this.armL, cuff, look.bareArms ? 0.14 : 0.19, look.bareArms ? 0.24 : 0.12, look.bareArms ? 0.15 : 0.2, 0, -0.43, 0, Math.PI);
     attach(this.armL, skin, 0.13, 0.24, 0.14, 0, -0.55, 0);
     attach(this.armL, skin, 0.17, 0.2, 0.1, 0, -0.71, 0.01);
     this.armR.position.set(0.3, 0.47, 0);
@@ -1358,6 +1383,7 @@ export class Zombie {
       attach(foot, slipper, 0.19, 0.15, 0.36, 0, -0.015, 0.06, Math.PI);
       knee.add(foot); leg.add(knee);
     }
+    look.add?.({ up, head: this.head, armR: this.armR });
   }
 
   hangLegs(L: Legs, x: number, elbow: number) {
@@ -1670,7 +1696,11 @@ export class Zombie {
   private bossPose(wave: number, k: number) {
     const breath = Math.sin(this.clock * 2.2) * 0.02;
     this.to(ROLL, 0, 9);
-    if (this.state === 'telegraph') {
+    if (this.state === 'heed') {
+      // The hands hang, the back comes up, and the head goes back until he looks up the stairs.
+      const t = this.stateT, up = smooth(unit(t / 1.2));
+      this.body(5, 0.1 - 0.16 * up + breath, 0.05 * Math.sin(t * 0.8) * up, 0.015 * up, -0.01, 0, -0.3 * up); this.arms(5, 0.03, 0.03, -0.1, -0.1, 0.08, 0.08);
+    } else if (this.state === 'telegraph') {
       const t = this.stateT / CHARGE_TELEGRAPH, sink = smooth(unit((t - 0.14) / 0.5)), tremble = Math.sin(this.stateT * 47) * 0.014 * sink;
       this.body(16, -0.1 + 0.78 * sink + tremble, 0, 0.01 - 0.25 * sink, -0.02 - 0.2 * sink, 0.13, 0.05 - 0.28 * sink);
       this.arms(13, 0.05 + 0.62 * sink, 0.05 + 0.62 * sink, -0.3 - 1.25 * sink, -0.3 - 1.25 * sink, 0.25 + 0.2 * sink, 0.25 + 0.2 * sink);
@@ -1736,7 +1766,7 @@ export class Zombie {
     g.updateMatrixWorld();
     let low = Infinity;
     for (const part of this.parts) {
-      if (!part.parent!.visible) continue;
+      if (!part.parent!.visible || part.userData.carried) continue;
       const e = part.matrixWorld.elements;
       low = Math.min(low, e[13] - (Math.abs(e[1]) + Math.abs(e[5]) + Math.abs(e[9])) * (part.geometry === taper ? 0.44 : 0.5)); // tapered blocks have cut corners
     }
