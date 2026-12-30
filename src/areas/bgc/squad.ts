@@ -65,7 +65,9 @@ export class Traces {
     this.neck.position.set(c.x + Math.sin(c.yaw) * 0.13, 0.64, c.z + Math.cos(c.yaw) * 0.13); this.neck.rotation.y = c.yaw; this.group.add(this.neck);
     for (const t of TRACES.tapes) { const r = recorder(); r.position.set(t.x, t.y, t.z); r.rotation.y = 0.6; this.tapes.set(t.id, r); this.group.add(r); }
     // What lies on the floor where Bautista fell: his tags, and a brass lighter.
-    const flat = tags(); flat.rotation.x = -Math.PI / 2 + 0.05; flat.scale.setScalar(1.6); flat.position.y = 0.02; this.left.add(flat); attach(this.left, mat(0xc79a48, 'none'), 0.05, 0.02, 0.085, 0.13, 0.012, 0.03, 0, 0.5, 0, cube); attach(this.left, mat(0xd8d2bd, 'none'), 0.05, 0.021, 0.03, 0.156, 0.012, -0.018, 0, 0.5, 0, cube); this.left.visible = false; this.group.add(this.left);
+    // In a little of his blood: pale metal does not show on pale paving.
+    for (const [x, z, a, b] of [[0.02, 0.02, 0.36, 0.27], [-0.22, 0.12, 0.17, 0.13], [0.26, -0.12, 0.14, 0.16]]) { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 12), mat(0x0e0201, 'none')); m.rotation.x = -Math.PI / 2; m.scale.set(a, b, 1); m.position.set(x, 0.026 + x * 0.004, z); m.receiveShadow = true; this.left.add(m); }
+    const flat = tags(); flat.rotation.x = -Math.PI / 2 + 0.05; flat.scale.setScalar(1.9); flat.position.y = 0.04; this.left.add(flat); attach(this.left, mat(0xc79a48, 'none'), 0.06, 0.024, 0.1, 0.17, 0.042, 0.03, 0, 0.5, 0, cube); attach(this.left, mat(0xd8d2bd, 'none'), 0.06, 0.025, 0.035, 0.196, 0.042, -0.028, 0, 0.5, 0, cube); this.left.visible = false; this.group.add(this.left);
     home.add(this.group); this.group.updateMatrixWorld(true);
     this.radio.position.set(31.75, 0.46, 33.62); level.storeys[DEPOT].add(this.radio); this.radio.updateMatrixWorld(true);
   }

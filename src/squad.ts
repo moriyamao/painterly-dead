@@ -44,8 +44,12 @@ export class Squad {
   private get id() { return STEPS[this.g.step].id; }
   /** Say these one after another, with the hiss of a radio before each. */
   private play(lines: string[], first = 0.3) { let t = first; this.queue = lines.map((text) => { const secs = Math.max(3.4, text.length * 0.062), q = { t, text, secs }; t += secs + 0.4; return q; }); }
-  /** On the floor next to somebody, on the side the player is on. */
-  private beside(z: { x: number; z: number }) { const g = this.g, dx = g.player.x - z.x, dz = g.player.z - z.z, d = Math.hypot(dx, dz) || 1; for (const r of [1.25, 1.7]) { const x = z.x + dx / d * r, y = z.z + dz / d * r; if (!g.level.nav.isBlocked(x, y)) return { x, z: y }; } return { x: z.x, z: z.z }; }
+  /** On the floor clear of him: he falls on his face, with the shield on his left and the club on his right. */
+  private beside(z: { x: number; z: number; yaw: number }) {
+    const g = this.g, s = Math.sin(z.yaw), c = Math.cos(z.yaw);
+    for (const [side, on] of [[-1.6, -0.45], [-1.5, 2.5], [2.3, 1.3], [0, 3.1], [0, -1.5]]) { const x = z.x + c * side + s * on, y = z.z - s * side + c * on; if (!g.level.nav.isBlocked(x, y)) return { x, z: y }; }
+    return { x: z.x, z: z.z };
+  }
   get talking() { return this.queue.length > 0; }
 
   enter(id: string, resumed = false) {
@@ -170,5 +174,5 @@ export class Squad {
   }
   /** He is not to be left standing somewhere once his part is over. */
   private takeAway() { const g = this.g, z = this.friend; this.friend = null; if (!z) return; if (z.state !== 'dead') z.removed = true; if (g.boss === z) g.boss = null; g.audio.setBoss(false); }
-  get state() { return { carried: this.carried, down: this.down, waiting: this.waiting, flown: this.flown, passed: this.passed, dizon: !!this.dizon, talking: this.talking, gate: this.g.city.height }; }
+  get state() { return { carried: this.carried, down: this.down, waiting: this.waiting, flown: this.flown, passed: this.passed, dizon: !!this.dizon, talking: this.talking, fell: this.fell, gate: this.g.city.height }; }
 }
