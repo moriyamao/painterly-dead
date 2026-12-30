@@ -1,4 +1,4 @@
-export type Creature = 'walker' | 'runner' | 'brute' | 'boss' | 'screamer' | 'hulk' | 'listener' | 'bilge' | 'drowned' | 'dog';
+export type Creature = 'walker' | 'runner' | 'brute' | 'boss' | 'screamer' | 'hulk' | 'listener' | 'bilge' | 'drowned' | 'dog' | 'armor';
 export type Mood = 'idle' | 'chase' | 'alert' | 'attack' | 'charge' | 'hurt' | 'roar' | 'death';
 /** Anything that can make a noise with its throat. A Zombie fits. */
 export interface Speaker { id: number; type: Creature; x: number; z: number }
@@ -223,7 +223,7 @@ function* bed(seed: number, seconds: number, kind: 'fire' | 'city'): Render {
 
 // Mouth shapes, before scaling to the size of the throat.
 const MM = [360, 900, 2200], UH = [560, 1050, 2350], AH = [760, 1180, 2500], OH = [500, 830, 2350], EH = [610, 1720, 2550], AE = [820, 1650, 2700], EE = [420, 2100, 2950];
-const size = { walker: 0.94, runner: 1.2, brute: 0.74, boss: 0.6, screamer: 1.28, hulk: 0.56, person: 1.02, listener: 1.12, bilge: 0.68, drowned: 0.84, dog: 1.35 };
+const size = { walker: 0.94, runner: 1.2, brute: 0.74, boss: 0.6, screamer: 1.28, hulk: 0.56, person: 1.02, listener: 1.12, bilge: 0.68, drowned: 0.84, dog: 1.35, armor: 0.72 };
 /** Several takes of one line: the same shape with the pitch, length and mouth nudged. */
 function takes(type: keyof typeof size, count: number, make: (r: (a: number, b: number) => number, i: number) => Throat): ((seed: number) => Render)[] {
   return Array.from({ length: count }, (_, i) => (seed: number) => {
@@ -325,6 +325,15 @@ const recipes: Record<string, ((seed: number) => Render)[]> = {
   'dog.attack': takes('dog', 3, r => ({ dur: r(0.34, 0.4), pitch: [190, 330, 290, 150], amp: [0.3, 1, 0.9, 0], vowels: [EH, AE, AH], breath: [0.6, 0.9], rough: 0.15, fry: [0.4, 0.7], flutter: [44, 0.6], wet: [8], drive: 8, body: 0.25 })),
   'dog.hurt': takes('dog', 2, r => ({ dur: r(0.24, 0.3), pitch: [620, 940, 700], amp: [0.6, 1, 0], vowels: [EE, AE, EH], breath: [0.3, 0.7], rough: 0.07, fry: [0.1, 0.3], wet: [3], drive: 4, body: 0.05 })),
   'dog.death': takes('dog', 1, () => ({ dur: 0.95, pitch: [820, 940, 600, 420, 300], amp: [0.8, 1, 0.5, 0.35, 0.1, 0], vowels: [EE, AE, EE, UH], breath: [0.3, 0.8, 1.4], voiced: [1, 0.9, 0.4], rough: 0.08, fry: [0.1, 0.6], wet: [3, 12], drive: 4, body: 0.08 })),
+  // The big soldier. All of it stays inside the helmet: a deep voice with the top cut off, and the room is his own breath.
+  'armor.roar': takes('armor', 2, r => ({ dur: r(1.5, 1.7), pitch: [58, 82, 104, 98, 84, 56], amp: [0, 0.7, 1, 0.9, 0.7, 0.3, 0], vowels: [OH, OH, AH, OH, UH], breath: [0.7, 0.9, 1.2], rough: 0.09, fry: [0.35, 0.5, 0.7], flutter: [19, 0.6], wet: [6, 12], drive: 8, dark: 430, body: 0.65, sub: 0.05, tail: 0.5 })),
+  'armor.charge': takes('armor', 2, () => ({ dur: 1.1, pitch: [62, 74, 92, 118, 126], amp: [0.1, 0.8, 0.9, 1, 1, 0], vowels: [MM, OH, OH, AH], breath: [0.6, 1], rough: 0.09, fry: [0.4, 0.5], flutter: [26, 0.65], wet: [6], drive: 9, dark: 460, body: 0.65, sub: 0.05 })),
+  'armor.chase': takes('armor', 3, r => ({ dur: r(1.3, 1.7), pitch: [54, 66, 60, 62, 50], amp: [0, 0.8, 0.2, 0.9, 0.3, 0], vowels: [MM, OH, UH, MM], breath: [1.1, 1.4, 1.2], voiced: [0.5, 0.8, 0.4], rough: 0.08, fry: [0.5, 0.75], flutter: [12, 0.6], wet: [8, 14], drive: 4.5, dark: 420, body: 0.65, sub: 0.04, tail: 0.3 })),
+  'armor.idle': takes('armor', 2, r => ({ dur: r(1.9, 2.3), pitch: [50, 56, 52, 46], amp: [0, 0.8, 0.1, 0.05, 0.7, 0], vowels: [MM, UH, MM], breath: [1.6, 1.8, 1.5], voiced: [0.25, 0.4, 0.2], rough: 0.08, fry: [0.6, 0.85], wet: [8, 16], drive: 2.6, dark: 420, body: 0.65, tail: 0.3 })),
+  'armor.alert': takes('armor', 1, () => ({ dur: 1.1, pitch: [56, 90, 102, 74], amp: [0, 0.9, 1, 0.6, 0], vowels: [MM, OH, AH, OH], breath: [0.8, 1.1], rough: 0.09, fry: [0.4, 0.65], flutter: [18, 0.6], wet: [8], drive: 7, dark: 440, body: 0.65, sub: 0.05 })),
+  'armor.attack': takes('armor', 2, r => ({ dur: r(0.7, 0.8), pitch: [62, 92, 116, 78], amp: [0.1, 0.7, 1, 0.6, 0], vowels: [MM, OH, AH, OH], breath: [0.7, 1.1], rough: 0.09, fry: [0.35, 0.6], flutter: [24, 0.6], wet: [6], drive: 8, dark: 460, body: 0.65, sub: 0.05 })),
+  'armor.hurt': takes('armor', 2, r => ({ dur: r(0.4, 0.5), pitch: [118, 104, 72, 58], amp: [0.8, 1, 0.5, 0], vowels: [AH, OH, MM], breath: [0.8, 1.1], rough: 0.08, fry: [0.25, 0.6], wet: [10], drive: 6, dark: 480, body: 0.6, sub: 0.04 })),
+  'armor.death': takes('armor', 1, () => ({ dur: 3.4, pitch: [112, 118, 96, 78, 66, 58, 50, 44], amp: [0.8, 1, 0.85, 0.6, 0.5, 0.2, 0.4, 0.1, 0.25, 0], vowels: [AH, OH, OH, UH, MM, MM], breath: [0.7, 1, 1.4, 1.8], voiced: [1, 0.9, 0.6, 0.3], rough: 0.1, fry: [0.3, 0.6, 0.9], flutter: [13, 0.6], wet: [8, 24, 50], drive: 6, dark: 440, body: 0.65, sub: 0.05, tail: 0.8 })),
   // Somebody who is ill, and then no longer somebody
   'person.cough': takes('person', 3, r => ({ dur: r(0.85, 1), pitch: [190, 150, 180, 140, 160, 120], amp: [0, 1, 0.05, 0.02, 0.85, 0.05, 0.02, 0.6, 0.05, 0], vowels: [UH, AH, UH, UH], breath: [1.4, 1.1, 1.5], voiced: [0.4, 0.5, 0.2, 0.45, 0.2], rough: 0.12, fry: [0.3, 0.5], wet: [10, 20], drive: 3, body: 0.3 })),
   'person.choke': takes('person', 2, r => ({ dur: r(0.8, 0.95), pitch: [170, 220, 180, 240, 150], amp: [0, 0.8, 0.1, 1, 0.15, 0.7, 0], vowels: [UH, EH, UH, OH], breath: [1.1, 0.8, 1.4], voiced: [0.4, 0.8, 0.3, 0.9, 0.3], rough: 0.13, fry: [0.4, 0.7], flutter: [27, 0.6], wet: [14, 26], drive: 3.4, body: 0.3 })),
@@ -365,6 +374,16 @@ const recipes: Record<string, ((seed: number) => Render)[]> = {
   ], { room: 0.12, tail: 0.3 }),
   /** Wet, heavy and with water in the boots. */
   'step.hulk': hits(3, r => [{ dur: 0.36, gain: 0.9, tone: [r(70, 80), 28] }, { dur: 0.2, gain: 1.1, noise: [r(300, 360), 110] }, { at: 0.05, dur: 0.24, gain: 0.7, noise: [r(1300, 1700), 420], q: 2.4, grit: 0.9 }, { at: 0.16, dur: 0.14, gain: 0.4, noise: [900, 1500], q: 3, grit: 1 }], { room: 0.14, tail: 0.18 }),
+  /** Boots, and the plates that knock together over them. */
+  'step.armor': hits(3, r => [{ dur: 0.3, gain: 0.9, tone: [r(80, 92), 32] }, { dur: 0.18, gain: 1.1, noise: [r(300, 380), 120] }, { at: 0.05, dur: 0.06, gain: 0.35, tone: [r(520, 640), 500] }, { at: 0.055, dur: 0.03, gain: 0.5, noise: [r(2100, 2700), 1500], q: 2.4 }, { at: r(0.12, 0.16), dur: 0.05, gain: 0.22, tone: [r(780, 900), 760] }], { room: 0.12, tail: 0.14 }),
+  /** A bullet that a steel plate sends somewhere else: the knock, the plate that rings, and the whine as it goes. */
+  clang: hits(4, r => { const f = r(620, 860); return [{ dur: 0.012, gain: 1.5, noise: [r(4200, 5200), 2600] }, ...[[1, 0.8, 0.34], [2.31, 0.6, 0.24], [3.87, 0.4, 0.16], [5.4, 0.22, 0.1]].map(([k, a, d]) => ({ dur: d, gain: a, tone: [f * k, f * k * 0.992] as [number, number] })), { dur: 0.1, gain: 0.7, tone: [r(190, 230), 110] as [number, number] }, { at: 0.02, dur: r(0.2, 0.34), gain: 0.26, tone: [r(2700, 3600), r(1200, 1700)] as [number, number] }]; }, { room: 0.1, tail: 0.1 }),
+  /** The bottom edge of the shield over asphalt. */
+  scrape: hits(3, r => [{ dur: r(0.95, 1.15), gain: 1, noise: [r(1700, 2100), r(2300, 2800)], q: 3.2, attack: 0.3, grit: 1 }, { dur: 1, gain: 0.55, noise: [r(620, 760), r(800, 940)], q: 2.2, attack: 0.35, grit: 0.9 }, { at: 0.1, dur: 0.8, gain: 0.3, tone: [r(1180, 1320), r(1380, 1560)], attack: 0.4, grit: 1 }, { at: 0.15, dur: 0.75, gain: 0.16, tone: [r(2900, 3200), r(3300, 3700)], attack: 0.5, grit: 1 }], { room: 0.14, tail: 0.15, fadeIn: 0.03, level: 0.17 }),
+  /** The flat of the shield, with all of him behind it. */
+  bash: hits(2, r => [{ dur: 0.4, gain: 1.2, tone: [r(98, 112), 34] }, { dur: 0.16, gain: 1.4, noise: [r(700, 860), 180] }, { dur: 0.015, gain: 1.2, noise: [3600, 2200] }, { dur: 0.42, gain: 0.5, tone: [r(290, 330), 284] }, { dur: 0.3, gain: 0.35, tone: [r(700, 780), 690] }, { at: 0.03, dur: 0.2, gain: 0.3, noise: [2300, 1500], q: 3, grit: 1 }], { room: 0.14, tail: 0.25, level: 0.24 }),
+  /** Nobody on the other end, for a long time now. */
+  static: hits(3, r => [{ dur: 0.03, gain: 1.1, noise: [2400, 1700], q: 1.4 }, { at: 0.04, dur: r(0.8, 1.3), gain: 0.8, noise: [r(1900, 2300), r(1600, 2000)], q: 1.2, attack: 0.06, grit: 1 }, { at: r(0.3, 0.45), dur: 0.16, gain: 0.3, tone: [r(420, 520), r(300, 380)], attack: 0.3, grit: 0.9 }, { at: r(0.55, 0.7), dur: 0.2, gain: 0.26, tone: [r(360, 440), r(240, 320)], attack: 0.3, grit: 0.9 }], { level: 0.12, tail: 0.02 }),
   /** Iron links running over one another. */
   chain: hits(3, r => [0, 1, 2, 3, 4, 5, 6].flatMap(i => { const at = i * r(0.05, 0.075), k = r(0.85, 1.2), g = 1 - i * 0.1; return [{ at, dur: 0.01, gain: g * 0.7, noise: [r(3000, 4200), 2400] as [number, number], q: 1.6 }, { at, dur: 0.07, gain: g * 0.4, tone: [930 * k, 925 * k] as [number, number] }, { at, dur: 0.05, gain: g * 0.3, tone: [2210 * k, 2200 * k] as [number, number] }]; }), { level: 0.18, tail: 0.03, room: 0.08 }),
   /** Both fists on the ground, and the water that jumps out of it. */
@@ -458,7 +477,7 @@ function hurry(name: string): AudioBuffer[] | undefined {
   const i = jobs.findIndex(j => j.name === name);
   if (i < 0) return;
   const [job] = jobs.splice(i, 1);
-  if (/^(walker|runner|brute|boss|screamer|hulk|person|listener|bilge|drowned|dog|gasp|loop|tower)/.test(name)) { jobs.unshift(job); return; }
+  if (/^(walker|runner|brute|boss|screamer|hulk|person|listener|bilge|drowned|dog|armor|gasp|loop|tower)/.test(name)) { jobs.unshift(job); return; }
   let r = job.render.next();
   while (!r.done) r = job.render.next();
   store(name, r.value);
@@ -492,7 +511,7 @@ async function fetchRecordings(c: AudioContext) {
 const RANK: Record<Mood, number> = { idle: 0, chase: 1, alert: 2, attack: 3, hurt: 4, roar: 5, charge: 6, death: 7 };
 const LOUD: Record<Mood, number> = { idle: 0.6, chase: 0.8, alert: 0.95, attack: 0.9, charge: 1.05, hurt: 0.8, roar: 1.3, death: 0.85 };
 interface Mouth { who: Speaker | null; rank: number; end: number; level: number; max: number; src: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode }
-const heavy = (z: Speaker) => z.type === 'boss' || z.type === 'hulk';
+const heavy = (z: Speaker) => z.type === 'boss' || z.type === 'hulk' || z.type === 'armor';
 /** Full at arm's length, about a third at 10 m, gone at max. */
 const falloff = (d: number, max: number) => (1 - (d / max) ** 4) / (1 + (d / 6.2) ** 1.6);
 
@@ -949,6 +968,8 @@ export class AudioSys {
     this.speak(z, 'roar');
     this.play('keys', z.x, z.z, { gain: 0.85, max: 34, at: 0.06, clear: true });
   }
+  /** Off a plate, and away. */
+  clang(x: number, z: number, gain = 0.9) { this.play('clang', x, z, { gain, max: 60, clear: true, spare: 3 }); }
   pound(x: number, z: number, gain = 0.95) { this.play('pound', x, z, { gain, max: 28 * Math.max(1, gain), clear: true }); }
   /** Somebody who should be dead breathes in. */
   gasp(x: number, z: number, gain = 1) { this.play('gasp', x, z, { gain, max: 14, spare: 2 }); }

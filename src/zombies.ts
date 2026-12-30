@@ -10,12 +10,14 @@ import { topple, type Limb } from './monsters/quad';
 import { burst, swollen } from './monsters/bilge';
 import { CLIMB, climbing, fallBack } from './monsters/drowned';
 import { LISTEN } from './monsters/listener';
+import type { Gear } from './monsters/armor';
 
-export type ZType = 'walker' | 'runner' | 'brute' | 'boss' | 'screamer' | 'hulk' | 'listener' | 'bilge' | 'drowned' | 'dog';
+export type ZType = 'walker' | 'runner' | 'brute' | 'boss' | 'screamer' | 'hulk' | 'listener' | 'bilge' | 'drowned' | 'dog' | 'armor';
 /** What one of them does in a cutscene. */
 export type StageMood = 'walk' | 'idle' | 'bite' | 'feed' | 'roar' | 'thrown';
 export type ZState = 'wander' | 'investigate' | 'chase' | 'attack' | 'stagger' | 'dead' | 'telegraph' | 'charge' | 'recover' | 'flee' | 'scream' | 'swing' | 'slam'
-  | 'lunge' | 'bite' | 'lie' | 'down' | 'rise' | 'climb' | 'listen' | 'circle' | 'crouch' | 'leap' | 'away' | 'spit' | 'tear' | 'drag' | 'under';
+  | 'lunge' | 'bite' | 'lie' | 'down' | 'rise' | 'climb' | 'listen' | 'circle' | 'crouch' | 'leap' | 'away' | 'spit' | 'tear' | 'drag' | 'under'
+  | 'bash' | 'wild' | 'brace' | 'rush' | 'stuck' | 'spent' | 'reel' | 'heed' | 'shed';
 /** What a monster of its own kind is told each frame: the player's place as seen from here, and whether it sees them. */
 export interface PlayerSense { d: number; dx: number; dz: number; px: number; pz: number; sees: boolean }
 /**
@@ -44,6 +46,7 @@ export const Z_STATS = {
   bilge: { hp: 150, speed: 1.15, dps: 9, scale: 1.05, radius: 0.42, windup: 0.6, period: 1.3, accent: 0x77806a },
   drowned: { hp: 140, speed: 1.3, dps: 14, scale: 1.08, radius: 0.38, windup: 0.85, period: 1.8, accent: 0x8b9a96 },
   dog: { hp: 40, speed: 6.5, dps: 9, scale: 1, radius: 0.3, windup: 0.5, period: 1.5, accent: 0x4b4038 },
+  armor: { hp: 2050, speed: 2, dps: 30, scale: 1.35, radius: 0.52, windup: 0.9, period: 1.8, accent: 0x4a5236 },
 };
 const CHARGE_TELEGRAPH = 1.2, CHARGE_DMG = 35, CHARGE_SPEED = 11;
 /** The call: how long it takes, how far it is heard, what it does to those who hear it, and the pause before the next one. */
@@ -124,6 +127,7 @@ export const LEGS: Record<Exclude<ZType, 'walker' | 'listener' | 'dog'>, Legs> =
   hulk: { thigh: 0.41, shin: 0.41, hip: 0.84, ankle: 0.09, toe: 0.24, heel: 0.13, travel: 0.72, duty: 0.66, lead: 0.5, lift: 0.13, late: 1.5, push: 0.5, land: -0.2, bob: 0.03, kick: 1.1 },
   bilge: { thigh: 0.38, shin: 0.38, hip: 0.77, ankle: 0.085, toe: 0.22, heel: 0.11, travel: 0.42, duty: 0.7, lead: 0.5, lift: 0.07, late: 1.3, push: 0.35, land: -0.12, bob: 0.02, kick: 1.1 },
   drowned: { thigh: 0.4, shin: 0.4, hip: 0.82, ankle: 0.075, toe: 0.2, heel: 0.1, travel: 0.6, duty: 0.68, lead: 0.5, lift: 0.08, late: 1.4, push: 0.5, land: -0.12, bob: 0.025, kick: 1.1 },
+  armor: { thigh: 0.42, shin: 0.42, hip: 0.86, ankle: 0.1, toe: 0.24, heel: 0.14, travel: 0.72, duty: 0.66, lead: 0.5, lift: 0.11, late: 1.4, push: 0.45, land: -0.2, bob: 0.03, kick: 1.1 },
 };
 /** Where an ankle goes, in upright body space. Shared by every enemy, so posing allocates nothing. */
 export interface Foot { y: number; z: number; pitch: number }
@@ -190,7 +194,9 @@ function rayPart(mesh: THREE.Mesh, ox: number, oy: number, oz: number, dx: numbe
   return rayBox(rayO.x, rayO.y, rayO.z, rayD.x, rayD.y, rayD.z, box);
 }
 
-const FURY = new Set<ZState>(['lunge', 'bite', 'crouch', 'leap', 'spit', 'drag', 'tear']);
+const FURY = new Set<ZState>(['lunge', 'bite', 'crouch', 'leap', 'spit', 'drag', 'tear', 'bash', 'wild', 'brace', 'rush', 'shed']);
+/** States of the armoured one in which he is after somebody, but not about to strike. */
+const BUSY = new Set<ZState>(['stuck', 'spent', 'reel', 'heed']);
 /** The pose hierarchy stays off-scene. At most five draws are needed for the crowd. */
 export class ZombieBatch {
   private body = new THREE.InstancedMesh(cube, markEnemy(uniqueMat(0xffffff, 'grunge')), 96 * 11);
@@ -246,7 +252,7 @@ export class ZombieBatch {
       const part = parts[i], own = part.geometry === taper;
       if (!part.parent!.visible) continue;
       if (part.userData.core) { const m = open ? this.flare : this.eyes; if (m.count < 96 * 2) m.setMatrixAt(m.count++, part.matrixWorld); continue; }
-      const mesh = part.material.emissive.r ? (angry ? this.flare : own ? this.dull : this.eyes) : own ? this.tapered : this.body;
+      const mesh = part.material.emissive.r ? (angry || part.userData.lit ? this.flare : own ? this.dull : this.eyes) : own ? this.tapered : this.body;
       if (mesh.count >= mesh.instanceMatrix.count) continue;
       if (mesh.instanceColor) mesh.setColorAt(mesh.count, tones[i]);
       mesh.setMatrixAt(mesh.count++, part.matrixWorld);
@@ -343,6 +349,8 @@ export class Zombie {
   dice = mulberry32(this.id * 7919 + 13);
   /** Drawn this far from where it stands: over the edge it climbs, or fallen on its side. */
   offX = 0; offZ = 0;
+  /** The armoured one: his shield, his club and what he is up to. */
+  gear: Gear | null = null;
   cool = 0; around = 1; leapV = 0; faceT = 0; heardT = 99;
   /** It has been down once and got up again. The kill was counted then. */
   risen = false; counted = false; private lost = false;
@@ -443,8 +451,8 @@ export class Zombie {
   get lift() { return this.low && this.state !== 'climb' ? 0.36 : 1; }
   /** The torn arm lies open. */
   get exposed() { return this.phase === 2 && this.state === 'recover' && this.spent === 'slam'; }
-  get giant() { return this.type === 'boss' || this.type === 'hulk'; }
-  get pace() { return this.speed * (this.hasteT > 0 ? SCREAM.haste : 1) * (this.limps ? 0.78 : 1) * (this.phase === 2 ? HULK.haste : 1); }
+  get giant() { return this.type === 'boss' || this.type === 'hulk' || this.type === 'armor'; }
+  get pace() { return this.speed * (this.hasteT > 0 ? SCREAM.haste : 1) * (this.limps ? 0.78 : 1) * (this.phase === 2 ? this.type === 'armor' ? 1.4 : HULK.haste : 1); }
   /** A Walker that is nearly done drags itself along. */
   private get limps() { return this.type === 'walker' && this.hp < this.maxHp * 0.36; }
 
@@ -483,7 +491,7 @@ export class Zombie {
 
   get alerted(): boolean {
     return this.state === 'chase' || this.state === 'attack' || this.state === 'telegraph' || this.state === 'charge' || this.state === 'recover' || this.state === 'scream' || this.state === 'swing' || this.state === 'slam'
-      || FURY.has(this.state) || this.state === 'circle' || this.state === 'away';
+      || FURY.has(this.state) || BUSY.has(this.state) || this.state === 'circle' || this.state === 'away';
   }
 
   /** The one pink zombie: skin and clothes keep their light and dark, only the hue changes. */
@@ -561,6 +569,8 @@ export class Zombie {
   }
   /** A finger, or a shoulder: something that ought not to move. */
   private stir(by: number) { this.armL.rotation.z -= 0.16 * by; this.armR.rotation.x -= 0.2 * by; this.head.rotation.y += 0.12 * by; }
+  /** Where the ray meets one drawn part, or Infinity. `settle` first. */
+  rayMesh(m: THREE.Mesh, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number) { return rayPart(m, ox, oy, oz, dx, dy, dz, KIND_BOX); }
   /** The head is thrown back by a shot. */
   snapHead() { this.snap = 1; }
   /** Leap: along the line chosen when it began. True when something stopped it. */
@@ -600,6 +610,7 @@ export class Zombie {
     }
     if (this.type === 'hulk' && !this.spawnedAdds && this.hp <= this.maxHp / 2 && this.hp > 0 && this.state !== 'under') { this.spawnedAdds = true; this.dives = 1; g.hulkHalfHealth(this); this.tearOpen(g); }
     else if (this.type === 'hulk' && this.hp > 0 && this.dives < HULK.dive.at.length && this.hp <= this.maxHp * HULK.dive.at[this.dives] && this.state !== 'tear' && this.state !== 'under') { this.dives++; this.goUnder(g); }
+    if (this.hp > 0) this.kind?.hurt?.(this, g);
     if (this.state === 'scream') { g.audio.cut(this); this.screamCd = 2.5; }   // the call is broken off
     if (this.hp <= 0) {
       this.lost = this.state === 'climb'; this.hp = 0; this.state = 'dead'; this.deadT = 0; this.breaking = false; this.ring = null; if (this.whip) this.whip.visible = false;
@@ -652,7 +663,7 @@ export class Zombie {
     if (this.state === 'lie') { this.getUp(); return true; }
     if (this.still || this.state === 'rise') return true;
     if (!this.alerted && this.state !== 'flee') {
-      if (this.type === 'boss') this.state = 'chase'; else { this.state = 'stagger'; this.staggerT = 0.45; }
+      if (this.type === 'boss' || this.type === 'armor') this.state = 'chase'; else { this.state = 'stagger'; this.staggerT = 0.45; }
     }
     return true;
   }
@@ -816,7 +827,8 @@ export class Zombie {
         const was = this.sink; this.fall(dt);
         if (was > this.sink + 0.05 && this.deadT < 0.6) this.sink = Math.max(this.sink, was - 3.6 * dt);   // out of the air
       }
-      if (this.deadT > (this.type === 'hulk' ? 3.2 : 1.6)) this.removed = true;
+      // He was somebody's friend: he stays where he fell until nobody is near.
+      if (this.type === 'armor' ? this.deadT > 20 && Math.hypot(this.x - g.player.x, this.z - g.player.z) > 30 : this.deadT > (this.type === 'hulk' ? 3.2 : 1.6)) this.removed = true;
       return;
     }
     if (this.snap > 0) this.snap = Math.max(0, this.snap - dt / 0.5);
@@ -858,7 +870,7 @@ export class Zombie {
     const atkRange = this.radius + 0.95;
     const stats = Z_STATS[this.type];
     this.group.rotation.x = 0;
-    if (this.giant) this.duck += (this.frameAhead(g) - this.duck) * Math.min(1, dt * (this.state === 'charge' ? 25 : 10));
+    if (this.giant) this.duck += (Math.max(this.frameAhead(g), this.kind?.stoop?.(this, g) ?? 0) - this.duck) * Math.min(1, dt * (this.state === 'charge' ? 25 : 10));
 
     const kind = this.kind;
     if (!kind || !kind.think(this, dt, g, { d, dx, dz, px, pz, sees })) switch (this.state) {
@@ -1728,6 +1740,7 @@ export class Zombie {
       limp(this.legL, rate, flat, 0, side > 0 ? -0.3 : -0.08); limp(this.kneeL, rate, 0.02); limp(this.legR, rate, flat, 0, side > 0 ? 0.08 : 0.3); limp(this.kneeR, rate, 0.02);
       limp(this.footL, rate, 1.1); limp(this.footR, rate, 1.1);
     }
+    this.kind?.drop?.(this, dt);
     this.rest();
   }
   /** Let the body down until its lowest part lies on the floor. */
@@ -1737,7 +1750,7 @@ export class Zombie {
     g.updateMatrixWorld();
     let low = Infinity;
     for (const part of this.parts) {
-      if (!part.parent!.visible) continue;
+      if (!part.parent!.visible || part.userData.loose) continue;
       const e = part.matrixWorld.elements;
       low = Math.min(low, e[13] - (Math.abs(e[1]) + Math.abs(e[5]) + Math.abs(e[9])) * (part.geometry === taper ? 0.44 : 0.5)); // tapered blocks have cut corners
     }

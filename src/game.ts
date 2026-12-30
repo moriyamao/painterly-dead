@@ -50,7 +50,7 @@ const ARMS: Record<string, { see: number; reach: number; every: number; damage: 
 /** Chance that a dead one leaves ammunition. */
 const DROPS: Record<string, number> = { walker: 0.12, runner: 0.16, brute: 0.5, screamer: 0.2, listener: 0.3, bilge: 0.35, drowned: 0.25, dog: 0.06 };
 /** Where a bullet or pellet stopped. `z` is null for a wall or for nothing at all. */
-interface Shot { z: Zombie | null; /** It met what is on the bus. */ ride: boolean; t: number; head: boolean; /** The open arm of the last one. */ core?: boolean; x: number; y: number; z3: number }
+interface Shot { z: Zombie | null; /** It met what is on the bus. */ ride: boolean; t: number; head: boolean; /** The open arm of the last one, or the straps of the armoured one. */ core?: boolean; /** Steel: it stops there. */ plate?: boolean; x: number; y: number; z3: number }
 type Target = { kind: 'use'; use: Use } | { kind: 'door'; door: Door } | { kind: 'gen' } | { kind: 'radio' } | { kind: 'note'; note: Note } | { kind: 'person'; person: Person } | { kind: 'sneak'; z: Zombie } | null;
 
 /** What light there is without any lamp. */
@@ -88,6 +88,9 @@ export class Game {
   /** The thing from the harbour at half health. Without a handler it calls three walkers. */
   onHulkCall: ((z: Zombie) => void) | null = null;
   onHulkDown: ((z: Zombie) => void) | null = null;
+  /** The armoured one: half dead, when he throws the shield away, and dead. */
+  onArmorHalf: ((z: Zombie) => void) | null = null;
+  onArmorDown: ((z: Zombie) => void) | null = null;
   director = new WaveDirector();
   progress: ReturnType<typeof newRun>;
   upgradePending = false;
@@ -441,6 +444,7 @@ export class Game {
 
   /** `how` says what did it, when it was not the weapon in hand. */
   hurtZombie(zb: Zombie, dmg: number, head = false, how: WeaponId | 'kick' | 'burn' | 'quiet' | 'grenade' = this.player.weapon) {
+    if (dmg < 1e6 && how !== 'burn' && how !== 'grenade' && how !== 'quiet' && zb.kind?.guards?.(zb, this.player.x, this.player.z)) { this.turnedAside(zb, how === 'shotgun' ? 3 : 1); return; }
     if (zb.playsDead(dmg, head, how, this)) {
       // It drops like any other, and counts like any other. It only is not over.
       this.kills++; this.progress.credits++; this.killT = 0.35; this.hitT = 0.18; this.hitHead = false;
@@ -455,12 +459,24 @@ export class Game {
     this.killT = 0.35;
     if (how !== 'quiet') this.vfx.death(zb.x, zb.z, zb.scale * (zb.low ? 0.6 : 1));
     if (!zb.counted) { this.kills++; this.progress.credits++; this.maybeDrop(zb); }
-    if (zb.type === 'hulk') this.hulkFalls(zb); else if (zb === this.boss) this.superFalls(zb);
+    if (zb.type === 'hulk') this.hulkFalls(zb); else if (zb.type === 'armor') this.armorFalls(zb); else if (zb === this.boss) this.superFalls(zb);
   }
   private hulkFalls(zb: Zombie) {
     this.audio.setBoss(false); this.audio.quieten(1, 1);
     this.player.shake = 1.3; this.vfx.dust(zb.x, 0.2, zb.z, 34); this.audio.chain(zb.x, zb.z);
     this.onHulkDown?.(zb);
+  }
+  /** Steel met steel: no harm done, but he feels it. */
+  private turnedAside(zb: Zombie, blows: number) { this.audio.clang(zb.x, zb.z); zb.kind!.struck!(zb, this, blows); }
+  /** What flies off him where he is hit from (x, z): sparks from the plates, blood from the back. */
+  bleed(zb: Zombie, x: number, y: number, z: number, dx: number, dz: number, amount: number) {
+    if (zb.kind?.guards?.(zb, this.player.x, this.player.z)) this.vfx.impact(x - dx * 0.4, y, z - dz * 0.4, -dx, 0.2, -dz); else this.vfx.blood(x, y, z, dx, dz, amount);
+  }
+  private armorFalls(zb: Zombie) {
+    this.audio.setBoss(false); this.audio.quieten(1, 1);
+    this.player.shake = Math.max(this.player.shake, 0.9); this.vfx.dust(zb.x, 0.2, zb.z, 30);
+    this.audio.play('bash', zb.x, zb.z, { gain: 0.8, max: 40, at: 0.55, rate: 0.8, clear: true });
+    this.onArmorDown?.(zb);
   }
   private superFalls(zb: Zombie) {
     this.bossDead = true;
@@ -585,6 +601,7 @@ export class Game {
     const hit = this.trace(d, this.level.colliders, this.level.doors, this.zombies, 60), best = hit.z;
     if (hit.ride) { this.hits++; this.ride.hit(hit.x, hit.y, hit.z3, d.x, d.z); return; }
     if (!best) return;
+    if (hit.plate) { this.hits++; this.vfx.impact(hit.x, hit.y, hit.z3, -d.x, -d.y, -d.z); this.turnedAside(best, 1); return; }
     this.vfx.blood(hit.x, hit.y, hit.z3, d.x, d.z, hit.head ? 1.5 : 0.9);
     this.hits++; if (hit.head) this.headshots++;
     // Three rounds at a time would make short work of anything huge, so each counts for less there.
@@ -625,9 +642,10 @@ export class Game {
       if (z.state === 'dead') continue;
       const by = bring(p, z);
       if (!this.inCone(z.x + by.x, heightAt(z.x, z.z) + by.y + 0.95 * z.scale, z.z + by.z, 1.4 * z.scale, f, far)) continue;
-      crowd.push(z); if (z.type === 'runner' || z.low || z.exposed) z.settle();
+      crowd.push(z); if (z.type === 'runner' || z.low || z.exposed || z.kind?.ray) z.settle();
     }
     const taken = new Map<Zombie, { dmg: number; n: number; heads: number; t: number }>();
+    const rung = new Set<Zombie>();
     const cy = Math.cos(p.yaw), sy = Math.sin(p.yaw), sp = Math.sin(p.pitch), cp = Math.cos(p.pitch);
     for (let i = 0; i < SHOTGUN.pellets; i++) {
       // One pellet to each eighth of the circle, so a shot never bunches to one side.
@@ -638,12 +656,14 @@ export class Game {
       if (hit.ride) { this.hits++; this.ride.hit(hit.x, hit.y, hit.z3, d.x, d.z); continue; }
       const k = Math.min(1, (SHOTGUN.far - hit.t) / (SHOTGUN.far - SHOTGUN.near));
       if (!z || k <= 0) continue;
+      if (hit.plate) { this.vfx.impact(hit.x, hit.y, hit.z3, -d.x, -d.y, -d.z); rung.add(z); continue; }
       this.vfx.blood(hit.x, hit.y, hit.z3, d.x, d.z, hit.head ? 0.5 : 0.35);
       let w = taken.get(z);
       if (!w) taken.set(z, w = { dmg: 0, n: 0, heads: 0, t: Infinity });
       w.dmg += SHOTGUN.damage * k * (hit.head ? SHOTGUN.head : 1) * (hit.core ? HULK.weak : 1); w.n++; w.t = Math.min(w.t, hit.t);
       if (hit.head) w.heads++;
     }
+    for (const z of rung) if (!taken.has(z)) this.turnedAside(z, 3);
     if (!taken.size) return;
     this.hits++;
     let heads = false;
@@ -651,7 +671,7 @@ export class Game {
       const head = w.heads * 2 > w.n;
       heads ||= head;
       let dmg = w.dmg * p.damageScale * (z.type === 'brute' ? SHOTGUN.brute : 1);
-      if (z.giant) dmg = Math.min(z.exposed ? HULK.cap : z.type === 'hulk' ? HULK.thick : SHOTGUN.bossCap, dmg);
+      if (z.giant) dmg = Math.min(z.exposed || z.type === 'armor' ? HULK.cap : z.type === 'hulk' ? HULK.thick : SHOTGUN.bossCap, dmg);
       this.hurtZombie(z, dmg, head);
       if (z.hp > 0 && !z.giant && w.t < SHOTGUN.pushRange) z.shove(-sy * SHOTGUN.push, -cy * SHOTGUN.push, this);
     }
@@ -668,7 +688,7 @@ export class Game {
       if (door.open && !door.barricaded && door.openAmt > 0.5) continue;
       const t = rayBox(p.x, p.eyeY, p.z, d.x, d.y, d.z, door.box); if (t < tWall) tWall = t;
     }
-    let best: Zombie | null = null, bt = tWall, onHead = false, feet = 0, core = false;
+    let best: Zombie | null = null, bt = tWall, onHead = false, feet = 0, core = false, steel: Zombie | null = null;
     const zb = this.zbox;
     for (const z of targets) {
       if (z.state === 'dead' || z.hidden) continue;
@@ -677,6 +697,7 @@ export class Game {
       zb.minX = z.x - r; zb.maxX = z.x + r; zb.minZ = z.z - r; zb.maxZ = z.z + r; zb.minY = 0; zb.maxY = 1.85 * z.scale;
       // The Runner's head swings outside its body box, so it is tested where it is drawn.
       if (z.low) { const q = z.rayBody(ox, oy, oz, d.x, d.y, d.z, settled); if (q.t < bt) { bt = q.t; best = z; onHead = q.head; core = false; feet = y; } continue; }
+      if (z.kind?.ray) { const q = z.kind.ray(z, ox, oy, oz, d.x, d.y, d.z, zb, settled); if (q.t < bt) { bt = q.t; best = z; onHead = false; core = q.core; steel = q.plate ? z : null; feet = y; } continue; }
       const tc = z.rayCore(ox, oy, oz, d.x, d.y, d.z, settled); if (tc < bt) { bt = tc; best = z; onHead = core = true; feet = y; continue; }
       const th = z.rayHead(ox, oy, oz, d.x, d.y, d.z, settled), skull = th < tWall;
       const t = skull ? th : rayBox(ox, oy, oz, d.x, d.y, d.z, zb);
@@ -693,7 +714,7 @@ export class Game {
     if (!best && !met && tWall < far) this.vfx.impact(hx - d.x * 0.05, hy - d.y * 0.05, hz - d.z * 0.05, -d.x, -d.y, -d.z);
     const s = this.shot;
     s.z = best; s.ride = met; s.t = end; s.x = hx; s.y = hy; s.z3 = hz;
-    s.core = core; s.head = !!best && (onHead || (!best.low && p.eyeY + d.y * bt - feet > 1.5 * best.scale));
+    s.core = core; s.plate = !!best && steel === best; s.head = !!best && (onHead || (!best.low && !best.kind?.ray && p.eyeY + d.y * bt - feet > 1.5 * best.scale));
     return s;
   }
 
@@ -712,9 +733,9 @@ export class Game {
     }
     if (best) {
       const nx = (best.x - p.x) / (bd || 1), nz = (best.z - p.z) / (bd || 1);
-      this.vfx.blood(best.x - nx * 0.25, 1.35 * best.scale * best.lift, best.z - nz * 0.25, nx * 0.7 - Math.cos(p.yaw) * 0.6, nz * 0.7 + Math.sin(p.yaw) * 0.6, 1.1);
+      this.bleed(best, best.x - nx * 0.25, 1.35 * best.scale * best.lift, best.z - nz * 0.25, nx * 0.7 - Math.cos(p.yaw) * 0.6, nz * 0.7 + Math.sin(p.yaw) * 0.6, 1.1);
       p.shake = Math.min(1.2, p.shake + 0.3);
-      this.hurtZombie(best, arm.damage * p.damageScale * (best.exposed ? HULK.melee : 1)); if (arm === weapons.pipe) this.audio.thud(); this.emitNoise(p.x, p.z, arm === weapons.pipe ? 8 : 4);
+      this.hurtZombie(best, arm.damage * p.damageScale * (best.exposed ? HULK.melee : best.type === 'armor' ? HULK.weak : 1)); if (arm === weapons.pipe) this.audio.thud(); this.emitNoise(p.x, p.z, arm === weapons.pipe ? 8 : 4);
     }
   }
 
@@ -1071,6 +1092,7 @@ export class Game {
       } else k.strike(z.x, z.z);
       const dmg = z.giant ? arm.boss : arm.damage;
       if (z.giant && z.hp <= dmg && !z.least) continue;
+      if (z.kind?.guards?.(z, k.x, k.z)) { this.vfx.impact(z.x - dx / d * 0.5, heightAt(z.x, z.z) + 1.5, z.z - dz / d * 0.5, -dx / d, 0.2, -dz / d); this.turnedAside(z, 1); continue; }
       this.vfx.blood(z.x, heightAt(z.x, z.z) + 1.3 * z.lift, z.z, dx / d, 0, dz / d);
       const died = z.hit(dmg, this);
       this.audio.wound(z, arm.shot ? 'pistol' : 'pipe', false, died);
