@@ -22,7 +22,7 @@ export { MANALO };
  * While `on`, the player is held up there as on the bus: they look, aim and shoot. Their own weapons stay as they were.
  * If Dizon dies, this begins again from the barrier, and nothing else does.
  */
-const OX = OFFSET[CITY].x, EYE = BALCONY.eye, WEST = Math.PI / 2, FOV = 72, SCOPE = 18, SPARE = 60;
+const OX = OFFSET[CITY].x, EYE = BALCONY.eye, WEST = Math.PI / 2, FOV = 72, SCOPE = 18, SPARE = 60, TAKE = 2.2;
 /** The way, in the city's coordinates. The last point of each stretch is where Dizon waits next. */
 export const START: [number, number] = [138.7, 76.58];
 export const LEGS: [number, number][][] = [
@@ -66,7 +66,7 @@ const LINES = {
   runner: 'Dizon: "There\'s a fast one coming down the street from the checkpoint!"',
   behind: 'Dizon: "Is there somebody up there with you? I thought I saw the door move."',
   pack: 'Dizon: "I can see the way in, but there are a lot of them coming. Keep them off me!"',
-  lights: 'Dizon: "The lights just came on in there. Did you see that? Somebody huge was standing in the tent at the back."',
+  lights: 'Dizon: "The lights just came on in there. Did you see that? Somebody huge was standing in front of the tents at the back."',
   going: 'Dizon: "I can\'t stay out here, so I\'m going in. Watch my back."',
   inside: 'Dizon: "I\'m in. I\'ll lie down in the first tent and wait for you there. Thank you."',
   bitten: 'Dizon: "It\'s got hold of me! Get it off me!"',
@@ -208,10 +208,10 @@ export class Cover {
     if (this.mag === 0 && was < LONG.bolt && this.shotT >= LONG.bolt) this.reload();
     const back = p.wantBack || !!p.keys.KeyX; if (back !== this.wasBack) { this.wasBack = back; this.aim(back); }
     if (g.wantFire) { g.wantFire = false; this.fire(); }
-    if (this.grabT >= 0 && (this.grabT += dt) > 0.55 && this.neck) this.neck.visible = false; if (this.grabT > 1.1) this.grabT = -1;
+    if (this.grabT >= 0 && (this.grabT += dt) > TAKE * TakingHand.has && this.neck) this.neck.visible = false; if (this.grabT > TAKE) this.grabT = -1;
     const want = this.scoped && this.loadT < 0 && !this.turned && this.stage !== 'down' ? 1 : 0; this.k = Math.max(0, Math.min(1, this.k + (want ? dt : -dt) / 0.2));
     p.muzzle.intensity = this.flash > 0 ? 45 : 0; p.muzzleT = this.k < 0.7 ? this.flash : 0; p.flashlight.intensity = 0;
-    g.prompt = this.near()?.prompt ?? (!this.used && this.stage === 'run' && this.t > 1 ? document.body.classList.contains('touch') ? 'Tap Scope to look through the rifle' : `Right mouse button or ${binding('KeyX')}   Look through the scope` : '');
+    g.prompt = this.near()?.prompt ?? (!this.used && this.grabT < 0 && this.stage === 'run' && this.t > 1 ? document.body.classList.contains('touch') ? 'Tap Scope to look through the rifle' : `Right mouse button or ${binding('KeyX')}   Look through the scope` : '');
   }
   /** Breathing moves the cross a little, and less and less for whoever keeps still. It really turns the player, so what is under the cross is what is hit. */
   private look(dt: number) {
@@ -225,7 +225,7 @@ export class Cover {
   /** What is in the player's hands up here. Through the scope there is nothing to see but the street. */
   private hands() {
     const p = this.g.player; if (this.grabT >= 0) { this.v.set(MANALO.x, MANALO.y + 0.1, MANALO.z); p.camera.worldToLocal(this.v); }
-    this.left.pose(this.grabT / 1.1, this.v); this.rifle.root.visible = this.k < 0.75; this.rifle.pose(this.shotT, this.loadT < 0 ? -1 : this.loadT / LONG.reload, this.kick, this.turned ? 1 : ease(this.k * 1.2) * 0.12, p.barrelTip);
+    this.left.pose(this.grabT / TAKE, this.v); this.rifle.root.visible = this.k < 0.75; this.rifle.pose(this.shotT, this.loadT < 0 ? -1 : this.loadT / LONG.reload, this.kick, this.turned ? 1 : ease(this.k * 1.2) * 0.12, p.barrelTip);
   }
 
   // ---- the street -----------------------------------------------------------------------------------
@@ -316,7 +316,11 @@ export class Cover {
         if (d > 1e-4) { x += dx / d * go; z += dz / d * go; const a = Math.atan2(dx, dz); this.yaw += Math.atan2(Math.sin(a - this.yaw), Math.cos(a - this.yaw)) * Math.min(1, dt * 5); }
         if (d - go < 0.02 && ++this.legI >= LEGS[this.stop].length) this.arrive();
       }
-    } else if (this.endT >= 0) mood = '';
+    } else if (this.endT >= 0) {
+      // Straight on towards the tents, as long as they can still be seen through the gate.
+      this.step += dt * 5.2; const dx = OX + 120.5 - x, dz = 46.4 - z, d = Math.hypot(dx, dz), go = Math.min(d, 1.25 * (0.62 + 0.38 * Math.sin(this.step)) * dt); mood = '';
+      if (d > 0.05) { moving = true; x += dx / d * go; z += dz / d * go; const a = Math.atan2(dx, dz); this.yaw += Math.atan2(Math.sin(a - this.yaw), Math.cos(a - this.yaw)) * Math.min(1, dt * 5); }
+    }
     if (!moving && mood === 'hide') { const [tx, tz] = this.stop < LEGS.length ? LEGS[this.stop][this.legI] ?? LEGS[this.stop][0] : [OX, z], a = Math.atan2(OX + tx - x, tz - z); this.yaw += Math.atan2(Math.sin(a - this.yaw), Math.cos(a - this.yaw)) * Math.min(1, dt * 2.5); }
     // A hand on the bad leg, whatever else they do.
     const grip = mood !== 'down' && mood !== 'held' && mood !== 'push', c = Math.cos(this.yaw), s = Math.sin(this.yaw); w.wantR.w += ((grip ? 0.85 : 0) - w.wantR.w) * Math.min(1, dt * 6); w.wantR.at.set(x - 0.13 * c + 0.13 * s, mood === 'hide' ? 0.58 : 0.74, z + 0.13 * s + 0.13 * c);
@@ -361,7 +365,7 @@ export class Cover {
       door.rotation.y = -AJAR - (WIDER - AJAR) * ease(this.scare / 1.3);
     }
     if (this.figureT >= 0) {
-      const f = this.figureT += dt, on = f > 1 && f < 3.1; g.city.flash = !on ? 0 : f < 1.25 ? 0.5 : f < 1.4 ? 0 : f < 2.75 ? 0.85 + 0.15 * Math.sin(f * 60) : f < 2.88 ? 0 : 0.4; figure.visible = f > 1 && f < 2.8;
+      const f = this.figureT += dt, on = f > 1 && f < 3.1; g.city.flash = !on ? 0 : f < 1.2 ? 1 : f < 1.3 ? 0 : f < 2.75 ? 2.3 + 0.4 * Math.sin(f * 60) : f < 2.88 ? 0 : 0.8; figure.visible = f > 1 && f < 2.8;
       if (f - dt < 1 && f >= 1) { g.audio.play('hum', OX + 122, 50, { gain: 1.5, max: 80, clear: true }); g.audio.play('zap', OX + 117, 51, { gain: 1.6, max: 80, clear: true }); g.audio.play('rec.sting', p.x, p.z, { gain: 0.35, clear: true }); }
       if (f - dt < 1.9 && f >= 1.9) g.audio.play('step.brute', OX + 123, 52, { gain: 2.4, max: 80, clear: true, rate: 0.7 }); if (f > 3.2) { this.line('lights', 4.2); this.line('going', 3); }
     } else g.city.flash = 0;
@@ -381,6 +385,8 @@ export class Cover {
   private take() { this.taken = true; this.grabT = 0; this.g.audio.own('sling', 0.25); (this.g as unknown as { squad?: { take?: (who: string) => void } }).squad?.take?.('manalo'); }
   /** What the corner of the screen says about the rifle. */
   get ammo(): [string, string] { return [`${this.mag} / ${this.spare}`, this.loadT >= 0 ? 'Reloading...' : this.shotT < LONG.bolt ? 'Working the bolt' : 'Long rifle']; }
+  /** Good glass gathers light: about half as bright again in the dark parts, once the eye is at the scope. */
+  get gain() { return this.on && this.kept ? 1 + 1.75 * ease((this.k - 0.55) / 0.3) : 1; }
   get jolt() { return this.kick; }
   get task() { return 'Lie still and <b>cover Dizon</b> until they are in the clinic.'; }
   get state() {

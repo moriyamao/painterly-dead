@@ -555,7 +555,8 @@ export class Painter {
     return true;
   }
 
-  render(scene: THREE.Scene, camera: THREE.Camera, time: number, damage: number) {
+  /** `gain`: how much more light is let in, for glass that gathers it. The curve in `tone` keeps what is bright already from burning out. */
+  render(scene: THREE.Scene, camera: THREE.Camera, time: number, damage: number, gain = 1) {
     const r = this.renderer;
     if (r.getContext().isContextLost()) return;
     r.info.reset();
@@ -599,10 +600,10 @@ export class Painter {
       un.uBoil.value = boil;
       un.uContrast.value = this.highContrast ? 1 : 0;
       un.uDamage.value = damage;
-      un.uExposure.value = this.exposure;
+      un.uExposure.value = this.exposure * gain;
     }
     this.blit.uniforms.uWash.value = this.plain || this.preset === 'low' ? 1 : 0.85;
-    this.blit.uniforms.uExposure.value = this.exposure;
+    this.blit.uniforms.uExposure.value = this.exposure * gain;
     r.render(this.scene, this.cam);
     if (sample) gl.endQuery(this.timer!.TIME_ELAPSED_EXT);
   }

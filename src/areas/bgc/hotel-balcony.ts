@@ -58,9 +58,9 @@ export function buildBalcony(L: Level): Balcony {
   // The leaf of that door is hung on the north side and opens outwards, so whoever lies here and looks round sees into the gap. It is never quite shut.
   const outer = L.group; L.group = group; door = inGroup(L, B.x1 - 0.06, B.door - 0.47, (k) => { k.box(0, 0.03, 0.47, 0.05, 2.1, 0.92, WALNUT, 'wood'); for (const y of [0.2, 1.05]) k.box(-0.03, y, 0.47, 0.012, 0.75, 0.66, 0x5d4230, 'wood'); k.box(-0.05, 1.0, 0.86, 0.05, 0.14, 0.03, BRASS); });
   door.rotation.y = -AJAR;
-  // Somebody very big with a shield, for a second or two in the mouth of the fourth tent. No face and no colour: only the shape of it.
+  // Somebody very big with a shield, for a second or two in front of the fourth tent, against the lamp behind them. No face and no colour: only the shape of it.
   L.group = outer; const figure = new THREE.Group(), black = mat(0x040506); for (const [bw, bh, bd, x, y, z, r] of [[0.7, 0.95, 0.44, 0, 1.42, 0, 0.05], [0.95, 0.24, 0.42, 0, 1.78, 0, 0], [0.34, 0.36, 0.38, 0, 2.03, 0.03, 0], [0.27, 0.95, 0.32, -0.2, 0.48, 0, 0.04], [0.27, 0.95, 0.32, 0.2, 0.48, 0.04, -0.04], [0.24, 0.85, 0.27, 0.53, 1.36, 0.05, 0.12], [0.22, 0.6, 0.26, -0.5, 1.45, 0.14, -0.1], [0.72, 1.35, 0.07, -0.46, 1.02, 0.36, 0]]) { const m = new THREE.Mesh(boxGeo(bw, bh, bd), black); m.position.set(x, y, z); m.rotation.z = r; figure.add(m); }
-  figure.position.set(122.2, 0, 51.8); figure.rotation.y = Math.atan2(B.eye.x - 122.2, B.eye.z - 51.8); figure.visible = false; L.group.add(figure);
+  figure.position.set(119.8, 0, 50.6); figure.rotation.y = Math.atan2(B.eye.x - 119.8, B.eye.z - 50.6); figure.visible = false; L.group.add(figure);
   // The light stick on Dizon's shoulder.
   const stick = new THREE.Mesh(boxGeo(0.045, 0.15, 0.045), mat(0x3a7a48, 'none', 0x6dff8a, 3.2)); stick.visible = false; L.group.add(stick);
   return { group, door, figure, stick };
@@ -70,7 +70,7 @@ export const AJAR = 0.3, WIDER = 0.95;
 
 /** Behind the lifts: the stairs the staff use. A plain steel door at the end of the corridor, with a green lamp over it. */
 export function staffStairs(L: Level) {
-  const x = 170.4, z = 54.35, q = stand(L, x, z, '-x'), grey = 0x59645f; for (const s of [-1, 1]) q.box(s * 0.53, 0, 0.03, 0.1, 2.2, 0.12, 0x3b4043, 'grunge'); q.box(0, 2.12, 0.03, 1.16, 0.1, 0.12, 0x3b4043, 'grunge');
+  const x = 170.4, z = 54.35, q = stand(L, x, z, '-x'), grey = 0x434c48; for (const s of [-1, 1]) q.box(s * 0.53, 0, 0.03, 0.1, 2.2, 0.12, 0x3b4043, 'grunge'); q.box(0, 2.12, 0.03, 1.16, 0.1, 0.12, 0x3b4043, 'grunge');
   q.box(0, 0.02, 0.02, 0.96, 2.1, 0.05, grey, 'grunge'); q.box(0, 0.02, 0.05, 0.9, 0.3, 0.012, 0x8a8f8c, 'grunge'); q.box(0.05, 1.45, 0.05, 0.24, 0.42, 0.012, 0x0b0f10); q.box(0, 1.02, 0.09, 0.8, 0.055, 0.05, 0x8a8f8c); for (const s of [-0.36, 0.36]) q.box(s, 1.0, 0.065, 0.05, 0.1, 0.06, 0x3b4043);
   sign(L, 'STAFF STAIRS', '-x', x - 0.1, 2.42, z, 1.05, 0.2, 0.7); emergency(L, '-x', x, 2.68, z, 0x7fe0a0, 6, 4);
 }

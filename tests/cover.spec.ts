@@ -52,7 +52,7 @@ test('the scope, the bolt, five in the magazine, and a new one', async ({ page }
   const errors = await boot(page); await climb(page);
   const r = await page.evaluate(() => {
     const g = window.__game, C = () => g.getState().cover, out: any = {}; g.lookAt(290 + 141, 30, 0);
-    out.wide = C().fov; g.aim(true); g.aim(false); g.advance(0.5); out.narrow = C().fov; out.scoped = C().scoped;          // a tap leaves it up
+    out.plain = (window as any).__perf.gain(); out.wide = C().fov; g.aim(true); g.aim(false); g.advance(0.5); out.narrow = C().fov; out.scoped = C().scoped; out.bright = (window as any).__perf.gain();          // a tap leaves it up
     g.aim(true); g.advance(0.5); out.again = C().scoped; g.aim(true); g.advance(0.6); g.aim(false); g.advance(0.4); out.held = [C().scoped, C().fov];   // held, it goes with the button
     // Pulling all the time: one shot for each time the bolt is worked.
     const shots: number[] = []; let mag = C().mag;
@@ -61,7 +61,7 @@ test('the scope, the bolt, five in the magazine, and a new one', async ({ page }
     // Turned away from the street it does not fire.
     g.lookAt(290 + 149, 46, 7); g.advance(0.1); out.away = [C().turned, g.attack()]; return out;
   });
-  expect(r.wide).toBe(72); expect(r.narrow).toBeCloseTo(18, 1); expect(r.scoped).toBe(true); expect(r.again).toBe(false); expect(r.held[0]).toBe(false); expect(r.held[1]).toBeCloseTo(72, 1);
+  expect(r.plain).toBe(1); expect(r.bright).toBeGreaterThan(2); expect(r.wide).toBe(72); expect(r.narrow).toBeCloseTo(18, 1); expect(r.scoped).toBe(true); expect(r.again).toBe(false); expect(r.held[0]).toBe(false); expect(r.held[1]).toBeCloseTo(72, 1);
   expect(r.n).toBe(5); for (const gap of r.gaps) { expect(gap).toBeGreaterThan(1.2); expect(gap).toBeLessThan(1.45); }
   expect(r.empty).toBe(0); expect(r.loading).toBe(true); expect(r.full).toEqual([5, 55]); expect(r.away).toEqual([true, false]);
   expect(errors).toEqual([]);
