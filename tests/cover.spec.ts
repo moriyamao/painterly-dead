@@ -85,7 +85,7 @@ test('covered well, Dizon reaches the clinic, and everything below is as it was'
   const r = await marksman(page); console.log(JSON.stringify(r));
   expect(r.cover).toBeNull(); expect(r.step).toBe('breaker'); expect(r.low).toBeGreaterThan(0); expect(r.t).toBeGreaterThan(95); expect(r.t).toBeLessThan(190);
   expect(r.most).toBeLessThanOrEqual(8); expect(r).toMatchObject({ figure: true, scare: true, hush: true });
-  const s = await state(page); for (const k of ['x', 'z', 'yaw', 'pitch', 'y', 'health', 'weapon', 'ammo', 'reserve', 'rifle', 'grenades', 'bandages']) expect(s.player[k], k).toEqual((before as any)[k]);
+  const s = await state(page); expect(Math.sin(s.player.yaw), 'down the corridor, away from the door').toBeCloseTo(1, 3); for (const k of ['x', 'z', 'y', 'health', 'weapon', 'ammo', 'reserve', 'rifle', 'grenades', 'bandages']) expect(s.player[k], k).toEqual((before as any)[k]);
   expect(await page.evaluate(() => (window as any).__perf.info() && (window as any).__game.getState().cover)).toBeNull();
   expect(s.people.length).toBe(before.people); expect(s.zombies.some((z: any) => before.zombies.some((b: any) => b[0] === z.id))).toBe(true);
   // And they walk again.

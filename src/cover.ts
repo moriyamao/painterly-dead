@@ -93,7 +93,7 @@ export class Cover {
   /** The scope is wanted, and how far it is up. */
   scoped = false; k = 0;
   private rifle = new LongRifle(); private left = new TakingHand(); private grabT = -1;
-  private stage: 'up' | 'run' | 'lost' | 'down' = 'up'; private t = 0; private kept: { zombies: Zombie[]; people: Person[]; x: number; z: number; yaw: number; pitch: number; eye: number } | null = null;
+  private stage: 'up' | 'run' | 'lost' | 'down' = 'up'; private t = 0; private kept: { zombies: Zombie[]; people: Person[]; x: number; z: number; eye: number } | null = null;
   private shotT = 9; private loadT = -1; private aimAt = -1; private wasBack = false; private used = false; private flash = 0;
   private sway = { x: 0, y: 0, still: 0, yaw: 0, pitch: 0 }; private kick = 0; private gustT = 2; private clock = 0;
   private who: Person | null = null; private body: Person | null = null; private neck: THREE.Object3D | null = null; private foes: Foe[] = []; private due: Due[] = [];
@@ -114,7 +114,7 @@ export class Cover {
   }
   private climb() {
     const g = this.g, p = g.player;
-    this.kept = { zombies: g.zombies, people: g.people, x: p.x, z: p.z, yaw: p.yaw, pitch: p.pitch, eye: p.eye };
+    this.kept = { zombies: g.zombies, people: g.people, x: p.x, z: p.z, eye: p.eye };
     g.zombies = []; p.camera.add(this.rifle.root, this.left.root); this.grabT = -1; p.hands.root.visible = false; p.perch = { y: BALCONY.y, pose: () => this.hands() };
     p.x = OX + EYE.x; p.z = EYE.z; p.eye = EYE.y; p.crouching = false; p.shake = p.recoil = 0;
     // Manalo lay down to sleep beside the rifle, or so it looks: on their back, straight, head to the street.
@@ -127,7 +127,7 @@ export class Cover {
   /** Everything as it was in front of the door. */
   private leave() {
     const g = this.g, p = g.player, k = this.kept; if (!k) return;
-    g.zombies = k.zombies; g.people = k.people; p.x = k.x; p.z = k.z; p.yaw = k.yaw; p.pitch = k.pitch; p.eye = k.eye; p.perch = null; p.zoom = 1; p.shake = p.recoil = 0; p.muzzle.intensity = 0; p.hands.root.visible = true; p.camera.remove(this.rifle.root, this.left.root); p.camera.fov = FOV; p.camera.updateProjectionMatrix(); p.syncCamera(0);
+    g.zombies = k.zombies; g.people = k.people; p.x = k.x; p.z = k.z; p.yaw = WEST; p.pitch = 0; /* out of the door, not nose to it */ p.eye = k.eye; p.perch = null; p.zoom = 1; p.shake = p.recoil = 0; p.muzzle.intensity = 0; p.hands.root.visible = true; p.camera.remove(this.rifle.root, this.left.root); p.camera.fov = FOV; p.camera.updateProjectionMatrix(); p.syncCamera(0);
     this.kept = null; this.foes.length = 0; this.who = this.body = null; this.parts.figure.visible = this.parts.stick.visible = false; g.city.flash = 0; g.audio.quieten(1, 0.5); g.wantFire = false; g.prompt = '';
   }
   private finish() { this.leave(); this.on = false; this.done = true; this.scoped = false; this.k = 0; this.lines.length = 0; }
