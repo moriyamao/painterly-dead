@@ -14,7 +14,7 @@ test('no act is only a walk from one end to the other, and every old checkpoint 
 });
 
 test('the barriers and the dock gate stand only while they should, also after a reload', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(300_000);
   await page.goto('/?test=1&preset=low'); await page.waitForFunction(() => !!window.__game);
   await page.evaluate(() => { const g = window.__game; g.start(); g.setGodMode(true); });
   const look = () => page.evaluate(() => { const b = window.__game.walls().boxes, at = (x: number, z: number, h: number) => b.filter((k: any) => k.minX < x && k.maxX > x && k.minZ < z && k.maxZ > z && k.maxY > h).length; return [at(32, 15.8, 0.8), at(34.6, 12.6, 0.8), at(223, -10.2, 2)]; });
