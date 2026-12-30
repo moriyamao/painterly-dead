@@ -85,6 +85,8 @@ export class Squad {
   // ---- Bautista ----------------------------------------------------------------------------
   private comes(resumed: boolean) {
     const g = this.g, q = up(CITY, ...FROM); this.down = false; this.fell = null;
+    // Whoever starts this again starts it with something to fight with.
+    if (resumed) { const p = g.player; p.rifleReserve = Math.max(p.rifleReserve, 45 - p.rifleMag); p.bandages = Math.max(p.bandages, 1); }
     g.boss = this.friend = g.spawnZombie('armor', q.x, q.z); g.onArmorHalf = () => { this.called = true; g.say('Reyes: "Bautista! It\'s me, it\'s Reyes! Please stop!"', 4); }; g.boss.investigate(g.player.x, g.player.z); g.audio.setBoss(true);
     g.say(resumed ? 'Base: "The gate\'s stuck, and there\'s somebody in there with you."' : this.named ? 'Base: "The gate\'s stuck. Reyes, there\'s somebody behind you. Is that Bautista?"' : 'Base: "The gate\'s stuck. Somebody\'s walking around in that last tent, and he\'s huge."', 5);
   }
