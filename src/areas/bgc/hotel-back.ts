@@ -5,6 +5,7 @@ import { dim, patch, puddle } from '../harbour-parts';
 import { hash, sign } from '../city-parts';
 import { cyl } from '../build';
 import { IN } from './hotel-lobby';
+import { staffStairs } from './hotel-balcony';
 import { BRASS, CASES, DARKRED, DRIED, SCRUBS, SHEET, STONE, WALNUT, WINE, chair, cot, drag, emergency, lantern, lying, pad, papers, partition, plant, shutDoors, sofa, stand, suitcase, table } from './hotel-parts';
 
 const PAPER = 0x6a5a44, HALL = 0x4a3f33, WARD = 0x565a50, STAFF = 0x6b675a;
@@ -16,7 +17,7 @@ export function buildBack(L: Level) {
   partition(L, 'z', 170.5, 52.8, 55.2, H, PAPER); partition(L, 'x', 55.3, x0, x1, H, PAPER, [[151.8, 1.6], [157.5, 1.6], [162.6, 1.8]]); partition(L, 'z', 160.7, 55.4, z1, H, WARD); partition(L, 'z', 154.3, 55.4, 60.6, H, STAFF); partition(L, 'x', 60.7, x0, 160.6, H, STAFF);
   L.solid(170.6, x1, H, 52.8, 55.2); L.solid(x0, 160.6, H, 60.8, z1);
   k.box(163, H, (52.8 + z1) / 2, x1 - x0 + 0.4, 0.25, z1 - 52.7, 0x5f594b, 'grunge');
-  corridor(L); luggage(L); office(L); ward(L);
+  corridor(L); staffStairs(L); luggage(L); office(L); ward(L);
 }
 
 /** A long carpet, prints on the wall, and a trolley of clean sheets. */

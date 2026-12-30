@@ -1,3 +1,5 @@
+import { RADIO } from './squad';
+import { ordered } from './talk-squad';
 import type { Game } from './game';
 import { WORN, type ZType } from './zombies';
 import { difficulty } from './progression';
@@ -56,6 +58,11 @@ export const STEPS: Step[] = [
     target: g => g.pointAt(up(CITY, ...CITY_AT.card), 'Hotel'), done: g => g.items.has('card'),
   },
   {
+    id: 'cover', act: 'The drop', checkpoint: true,
+    text: g => g.cover.on ? g.cover.task : 'Corporal Dizon is alive, down on 9th Avenue. Take the <b>staff stairs</b> beside the lifts up to the balcony.',
+    target: g => g.cover.on ? null : g.pointAt(up(CITY, ...CITY_AT.stairs), 'Staff stairs'), done: g => g.cover.done && !g.cover.on,
+  },
+  {
     id: 'breaker', act: 'The drop', checkpoint: true,
     text: g => g.city.locked ? 'The clinic gate has no power. The card came with a key for the <b>army gate</b> on 9th Avenue, go through there.' : 'Turn the power back on at the <b>power station</b> on 26th Street.',
     target: g => g.city.locked ? g.pointAt(up(CITY, ...CITY_AT.north), 'Gate') : g.pointAt(up(CITY, ...CITY_AT.breaker), 'Power station'), done: g => g.city.power,
@@ -63,7 +70,12 @@ export const STEPS: Step[] = [
   {
     id: 'ward', act: 'The drop', checkpoint: true,
     text: g => g.city.gateT < 0 ? 'Use the card at the <b>clinic gate</b>.' : `Stay alive until the gate is up: <b>${Math.max(0, Math.ceil(GATE.end - g.city.gateT))} s</b>`,
-    target: g => g.city.gateT < 0 ? g.pointAt(up(CITY, ...CITY_AT.panel), 'Clinic gate') : null, done: g => g.city.open,
+    target: g => g.city.gateT < 0 ? g.pointAt(up(CITY, ...CITY_AT.panel), 'Clinic gate') : null, done: g => g.city.open || g.city.stuck,
+  },
+  {
+    id: 'bautista', act: 'The drop', checkpoint: true,
+    text: g => g.squad.down ? 'The gate is moving again.' : `The gate is stuck. <b>${g.squad.named ? 'Bautista' : 'Somebody huge'}</b> is in here with you.`,
+    target: g => g.boss && g.boss.state !== 'dead' ? g.pointAt(g.boss, g.squad.named ? 'Bautista' : 'Somebody huge') : null, done: g => g.city.open,
   },
   {
     id: 'valve', act: 'The drop', checkpoint: true,
@@ -189,6 +201,11 @@ export const STEPS: Step[] = [
     target: g => g.pointAt(up(DEPOT, ...DEPOT_AT.panel), 'Gate panel'), done: g => g.acts.gateOn,
   },
   {
+    id: 'orders', act: 'The depot', checkpoint: true,
+    text: () => 'Answer the <b>radio</b> in the control room.',
+    target: g => g.pointAt(up(DEPOT, ...RADIO), 'Radio'), done: g => !!ordered(g) && !g.talk,
+  },
+  {
     id: 'lock', act: 'The depot', checkpoint: true,
     text: g => g.items.has('gatekey') ? 'Unlock the <b>front gate</b>.' : 'The front gate has a padlock on it. Get the <b>key</b> from the office behind lost property. The blue line on the floor leads there.',
     target: g => g.items.has('gatekey') ? g.pointAt(up(DEPOT, ...CHORE_AT.lock), 'Front gate') : inWing(g) ? fetch(g, 'gatekey', 'Key') : g.pointAt(up(DEPOT, ...DEPOT_AT.link), 'Side door'), done: g => g.chores.did.has('lock'),
@@ -241,8 +258,8 @@ export const STEPS: Step[] = [
   },
   {
     id: 'ferry', act: 'The harbour', checkpoint: true,
-    text: g => !g.acts.docked ? 'The ferry is coming in. Get to the <b>end of the dock</b>.' : g.chores.did.has('rope') ? '<b>Get on the ferry.</b>' : 'Tie the ferry\'s <b>rope</b> to the post, or it will drift off.',
-    target: g => g.acts.docked && !g.chores.did.has('rope') ? g.pointAt(up(HARBOUR, ...CHORE_AT.rope), 'Rope') : g.pointAt(up(HARBOUR, ...HARBOUR_AT.board), 'Ferry'), done: g => g.acts.aboard,
+    text: g => !g.acts.docked ? 'The ferry is coming in. Get to the <b>end of the dock</b>.' : g.chores.did.has('rope') ? '<b>Get on the ferry.</b>' : 'Tie the ferry\'s <b>rope</b> to the post, or it will drift off.' + (g.squad.waiting ? ' The <b>helicopter</b> is waiting where the dock starts.' : ''),
+    target: g => g.acts.docked && !g.chores.did.has('rope') ? g.pointAt(up(HARBOUR, ...CHORE_AT.rope), 'Rope') : g.pointAt(up(HARBOUR, ...HARBOUR_AT.board), 'Ferry'), done: g => g.acts.aboard || g.squad.flown,
   },
   { id: 'done', act: 'The harbour', text: () => 'Get in. Get in!', target: () => null, done: () => false },
 ];

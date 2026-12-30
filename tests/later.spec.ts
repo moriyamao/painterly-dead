@@ -64,6 +64,9 @@ test('Act 4 on foot: the driver, the fuse, two people who turn, the gate and the
   expect((await state(page)).objective.step).toBe('gate');
   expect(await walk(page, ...D(34, 32), 1.2)).toBeLessThan(40);
   await page.evaluate(() => { window.__game.advance(0.1); window.__game.interact(); window.__game.advance(0.2); });
+  // With the power back somebody is on the radio, and wants an answer.
+  expect((await state(page)).objective.step).toBe('orders'); expect(await walk(page, ...D(31.75, 31.9), 0.5)).toBeLessThan(20);
+  await page.evaluate(() => { const g = window.__game; g.lookAt(181.75, 33.6, 0.8); g.advance(0.1); g.interact(); g.choose(-1); g.choose(g.getState().talk.replies.findIndex((r: string) => r.includes('coming with me'))); for (let i = 0; i < 12 && g.getState().talk; i++) { g.choose(-1); const n = g.getState().talk?.replies.length; if (n) g.choose(n - 1); else for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyE' })); } g.advance(0.3); });
   expect((await state(page)).objective.step).toBe('lock');
   expect(await walk(page, ...D(36.4, 11), 0.8)).toBeLessThan(40); expect(await press()).toBe('lock');   // no key yet
   expect(await walk(page, ...D(8, 69.3), 0.35)).toBeLessThan(80); expect((await state(page)).player.items).toContain('gatekey');

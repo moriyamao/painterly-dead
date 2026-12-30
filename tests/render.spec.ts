@@ -64,7 +64,7 @@ test('adaptation rule: strokes are cut first, then the G-buffer; recovery is the
   expect(r.capped).toEqual({ q: 1, gLevel: 2 });
 });
 
-test('live adaptation walks the stroke count between 60k and the preset max', async ({ page }) => {
+test('live adaptation walks the stroke count between the floor of the preset and its max', async ({ page }) => {
   await boot(page);
   const r = await page.evaluate(() => {
     const P = window.__perf;
@@ -83,16 +83,16 @@ test('live adaptation walks the stroke count between 60k and the preset max', as
   });
   expect(r.start).toBe(250_000);
   for (let i = 1; i < r.down.length; i++) expect(r.down[i]).toBeLessThanOrEqual(r.down[i - 1]);
-  expect(r.floor.strokes).toBe(60_000);
-  expect(r.bottom.strokes).toBe(60_000);
-  expect(r.bottom.g).toEqual([320, 180]);          // only shrinks once strokes are at the floor
+  expect(r.floor.strokes).toBe(140_000);
+  expect(r.bottom.strokes).toBe(140_000);
+  expect(r.bottom.g).toEqual([480, 270]);          // Medium keeps its picture, however slow it gets
   expect(r.back.strokes).toBe(250_000);
   expect(r.back.g).toEqual([480, 270]);
   expect(r.perfPreset).toBe('medium');
   expect(r.perfStrokes).toBe(250_000);
 });
 
-test('High sheds detail at 55 fps without lowering resolution, and recovers slowly', async ({ page }) => {
+test('High keeps its paint at 55 fps, forgives one slow second, and recovers slowly', async ({ page }) => {
   await boot(page);
   const result = await page.evaluate(() => {
     const perf = window.__perf;
@@ -101,19 +101,35 @@ test('High sheds detail at 55 fps without lowering resolution, and recovers slow
     const canvas = document.querySelector('canvas#c') as HTMLCanvasElement;
     const width = canvas.width;
     const before = perf.strokeCount;
-    const down = perf.feedFps(55).strokeCount;
+    for (let i = 0; i < 20; i++) perf.feedFps(55);
+    perf.feedFps(12); const hitch = perf.strokeCount;
     const sameWidth = width === canvas.width;
-    for (let i = 0; i < 5; i++) perf.feedFps(60);
+    perf.feedFps(49); const down = perf.strokeCount, ratio = canvas.width / width;
+    for (let i = 0; i < 3; i++) perf.feedFps(60);
     const held = perf.strokeCount;
-    const up = perf.feedFps(60).strokeCount;
-    perf.feedFps(49);
-    return { before, down, sameWidth, held, up, ratio: canvas.width / width };
+    for (let i = 0; i < 4; i++) perf.feedFps(60);
+    return { before, hitch, down, sameWidth, held, up: perf.strokeCount, ratio };
   });
+  expect(result.hitch).toBe(result.before);
   expect(result.down).toBeLessThan(result.before);
   expect(result.sameWidth).toBe(true);
   expect(result.held).toBe(result.down);
   expect(result.up).toBeGreaterThan(result.held);
   expect(result.ratio).toBeCloseTo(0.9);
+});
+
+test('no setting falls far below the one under it, with paint or without', async ({ page }) => {
+  await boot(page);
+  const r = await page.evaluate(() => {
+    const P = window.__perf, canvas = document.querySelector('canvas#c') as HTMLCanvasElement, plain = document.getElementById('setPlain') as HTMLInputElement, out: any = {};
+    for (const paint of [true, false]) for (const p of ['medium', 'high', 'ultra']) {
+      plain.checked = !paint; plain.onchange!(new Event('change')); P.setPreset(p); P.setAdaptive(true); const full = canvas.width;
+      for (let i = 0; i < 60; i++) P.feedFps(12);
+      out[p + (paint ? '' : ' plain')] = [P.gBuffer[0], P.strokeCount, Math.round(canvas.width / full * 10) / 10];
+    }
+    return out;
+  });
+  expect(r).toEqual({ medium: [480, 140_000, 0.8], high: [480, 250_000, 0.8], ultra: [640, 500_000, 0.9], 'medium plain': [480, 250_000, 1], 'high plain': [480, 600_000, 1], 'ultra plain': [640, 1_100_000, 1] });
 });
 
 test('preset switching and the benchmark set __perf.preset / __perf.benchmark', async ({ page }) => {

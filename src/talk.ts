@@ -1,3 +1,4 @@
+import { SOLDIERS } from './talk-squad';
 import { night, nightTold } from './fates';
 import type { Game } from './game';
 import type { Cue, Person, PersonId } from './people';
@@ -73,6 +74,7 @@ const bySuper = (lines: Record<ReturnType<typeof superState>, string[]>) => (g: 
 
 export const TALKS: Record<PersonId, Script> = {
   ...NEWCOMERS,
+  ...SOLDIERS,
   nurse: {
     name: 'Ines',
     meet: (g) => [
@@ -261,6 +263,8 @@ const scriptOf = (who: PersonId, g: Game) => (g.step >= STEPS.findIndex((k) => k
 /** The flag set by something with a memory: a topic, an aside, an answer or a remark. */
 const flagOf = (who: PersonId, key: string) => `${who}:${key}`;
 const seenRemark = (id: string) => `saw-${id}`;
+/** Whose lines come over the radio, with a hiss before them. */
+export const OVER_RADIO = /^(Base|Pilot|Dizon):/;
 /** Is this a flag the game could have stored? Saves with anything else are refused. */
 export function knownFlag(f: unknown): f is string {
   if (typeof f !== 'string') return false;
@@ -314,11 +318,11 @@ export class Conversation {
   private now: [line: number, run: (g: Game) => void] | null = null;
   private say() { const l = this.lines[this.line]; if (this.now && this.line >= Math.min(this.now[0], this.lines.length - 1)) { const run = this.now[1]; this.now = null; run(this.g); } this.person.speak(l, cueFor(this.who, l)); }
 
-  /** One aside at most, then the topics, then a way out. Whatever has been asked is gone, and with nothing left to ask the talk just ends. */
+  /** One aside at most, then the topics, then a way out. Whatever has been asked is gone, and with nothing left to ask the talk just ends. What somebody needs can be asked until it is settled. */
   private menu(): Reply[] {
     const t = this.script, seen = (r: Reply) => this.g.said.has(flagOf(this.who, r.to!));
     const aside = t.asides.filter((r) => (r.to === 'treat' || !seen(r)) && r.when!(this.g)).slice(0, 1);
-    const open = [...aside, ...t.topics.filter((r) => !seen(r) && (!r.when || r.when(this.g))).slice(0, 3 - aside.length)];
+    const open = [...aside, ...t.topics.filter((r) => (r.to === 'need' || !seen(r)) && (!r.when || r.when(this.g))).slice(0, 3 - aside.length)];
     return open.length ? [...open, { text: t.bye }] : [];
   }
 

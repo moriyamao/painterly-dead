@@ -6,6 +6,8 @@ import { Person, type PersonId } from './people';
 import { CITY, DEPOT, HARBOUR } from './floors';
 import { CITY_AT, HARBOUR_AT } from './areas/spots';
 import { BIG, BIGGER } from './story';
+import { dizon, trooper } from './dizon';
+import { tags } from './areas/bgc/squad';
 
 const N = 0, S = Math.PI, E = Math.PI / 2, W = -Math.PI / 2;   // facing +z, -z, +x and -x
 const front = (s: Stage) => s.g.level.doors.find((d) => d.name === 'front')!;
@@ -20,6 +22,21 @@ const ferryAt = (s: Stage, z: number) => { const f = s.g.level.ferry!; f.visible
 let hurt: Actor, sick: Actor, last: Actor, extra: Actor[] = [];
 /** The one the car runs into: when, and where he was. */
 let struck = { t: -1, x: 0, z: 0 };
+
+/** Dizon on the bed, and Reyes next to them with the helmet on. */
+let asleep = false;
+function pair(s: Stage) {
+  asleep = false;
+  const d = s.extra(dizon(), 113.0, 40.75, E), r = new Person('corporal', 0, 0, 0, (b) => trooper(b, { skin: 0x8a5c42, hair: 0x1a1412, helmet: true })); r.free = true; const e = s.extra(r, 113.0, 40.05, E);
+  for (const a of [d, e]) (a.who as Person).seat = 'seat'; (d.who as Person).bitten = true; (d.who as Person).withWhom = r;
+}
+/** The tags that were found, side by side, and the lighter if it came back. */
+function keepsakes(s: Stage, x: number, z: number, y = 0.5) {
+  const n = s.g.squad.carried, all = n.includes('Bautista') ? n.length + 1 : n.length;
+  n.forEach((_, i) => { const t = tags(); t.rotation.order = 'YXZ'; t.scale.setScalar(1.5); const o = s.place3(t, x + (i % 2) * 0.02, y + 0.03, z + (i - (all - 1) / 2) * 0.14, Math.PI / 2); o.rotation.x = -Math.PI / 2 + 0.05; });
+  if (n.includes('Bautista')) { const g = new THREE.Group(); for (const [c, h, yy] of [[0xb08d45, 0.05, 0.025], [0xd0c9b4, 0.022, 0.062]] as const) { const m = new THREE.Mesh(boxGeo(0.036, h, 0.014), mat(c)); m.position.y = yy; g.add(m); } const o = s.place3(g, x, y + 0.012, z + (n.length - (all - 1) / 2) * 0.14, 0.3); o.rotation.x = Math.PI / 2 - 0.02; }
+}
+function seatBelow(s: Stage, x: number, y: number, z: number) { const g = new THREE.Group(); for (const [w, h, d, ox, oy, c] of [[0.62, 0.1, 1.5, 0, -0.05, 0x4b5238], [0.1, 0.8, 1.5, 0.34, 0.36, 0x3f4530], [2.6, 0.06, 3, 0, -0.5, 0x2b3033]] as const) { const m = new THREE.Mesh(boxGeo(w, h, d), mat(c, 'grunge')); m.position.set(ox, oy, 0); g.add(m); } s.place3(g, x, y, z); }
 
 /**
  * The scenes, by the step they come before, plus the opening. Extras are the game's own people in other colours.
@@ -331,13 +348,54 @@ export const SCENES: Record<string, Shot[]> = {
       },
     },
     { // One last look at the city.
-      secs: 7, place: HARBOUR, night: 1, from: [27, 3, -43], to: [28, 4.2, -51], look: [22, 1.5, -10], fov: 58, fadeOut: 2,
+      secs: 7, place: HARBOUR, night: 1, from: [27, 3, -43], to: [28, 4.2, -51], look: [22, 1.5, -10], fov: 58, fadeOut: 0.8,
       title: { name: 'Painterly Dead', when: 'You got out' }, titleAt: 2,
       start: (s) => { ferryAt(s, -66); for (const [x, z] of [[21, -31], [24, -32], [22.4, -29], [25.6, -27], [20, -26]] as const) if (!joyBitten(s.g) || z > -30) s.zombie('walker', x, z, S).act = 'idle';
         // She has come to the end of the jetty to see them off.
         if (!joyBitten(s.g)) return;
         (s.person('cleaner', 23, -33.2, N).who as Person).bitten = true; const c = s.g.cinema.shot!; s.g.cinema.shot = { ...c, from: [23.9, 1.7, -36.6], to: [24.8, 2.6, -44], look: [23, 1.35, -33], light: 3.2 }; },
       tick: (s) => { if (joyBitten(s.g) && s.cue(0.5)) s.g.say('Nena: "We\'ll find your boys, Joy! I promise!"', 3); },
+    },
+    { // What Reyes carried out of there.
+      secs: 8.5, place: HARBOUR, night: 1, light: 2.6, fadeIn: 0.8, from: [22.62, 1.12, -65.56], to: [22.72, 1.0, -65.52], look: [23.15, 0.55, -65.5], fov: 38, fadeOut: 2.2,
+      start: (s) => { ferryAt(s, -60); keepsakes(s, 23.15, -65.5); },
+      tick: (s) => { const n = s.g.squad.carried; if (s.cue(1.2)) s.g.say(n.length > 1 ? `Reyes: "${n.slice(0, -1).join(', ')} and ${n.at(-1)}. I\'ve got you. We\'re going home."` : n.length ? `Reyes: "I found ${n[0]}. I couldn\'t find the others. I\'m sorry."` : 'Reyes: "There were four of them in there before me. I should have looked."', 5.5); },
+    },
+  ],
+
+  vigil: [
+    { // Two soldiers on the edge of a bed.
+      secs: 7.5, place: CITY, night: 0, light: 3.4, fadeIn: 1, from: [115.9, 1.3, 40.1], to: [115.3, 1.3, 40.2], look: [113.1, 0.98, 40.4], fov: 46,
+      start: (s) => { pair(s); },
+      tick: (s) => { if (s.cue(0.8)) s.g.say('Dizon: "Bautista talked about you the whole way in. He said you owe him a dinner."', 4.2); },
+    },
+    {
+      secs: 7.5, place: CITY, night: 0, light: 3, from: [114.6, 1.25, 38.7], to: [114.5, 1.2, 38.9], look: [113.0, 1.0, 40.5], fov: 44,
+      start: (s) => { pair(s); },
+      tick: (s) => { if (s.cue(1)) s.g.say('Dizon: "You can go if you want. I\'m just going to close my eyes for a bit."', 4); if (s.cue(5.2)) { asleep = true; } if (asleep) (s.actors[0].who as Person).slump(-0.34 * Math.min(1, (s.t - 5.2) / 1.6), 0.08); },
+    },
+    { // Later. Only one of them is sitting up.
+      secs: 6, place: CITY, night: 0, light: 2.4, fadeIn: 0.8, from: [115.2, 1.6, 41.4], to: [114.8, 1.45, 41.1], look: [113.1, 0.85, 40.4], fov: 46, fadeOut: 1.4,
+      start: (s) => { pair(s); asleep = true; s.place3(tags(), 113.18, 0.5, 40.42, 0.4); },
+      tick: (s) => { (s.actors[0].who as Person).slump(-0.36, 0.1); if (s.cue(1.6)) s.g.audio.cloth(); },
+      end: () => { asleep = false; },
+    },
+  ],
+
+  alone: [
+    { // The door is still open. Down there they are looking up.
+      secs: 9, place: HARBOUR, night: 0.8, light: 2.4, fadeIn: 0.6, from: [27.5, 4.2, -15.5], to: [30, 12.5, -7], look: [22.8, 1, -24.5], fov: 50,
+      start: (s) => { for (const [i, id] of aboard(s.g).entries()) s.person(id, [21.2, 24.6, 22.6, 25.6, 20.4][i], [-18.2, -17.6, -16.6, -19.4, -19.8][i], [0.5, 0.35, 0.45, 0.3, 0.55][i]); for (const [x, z] of [[21, -9], [24.4, -8], [22.6, -12]] as const) s.go(s.zombie('walker', x, z, S), 0.9, [x, z - 9]); },
+      tick: (s) => {
+        if (s.cue(0.3)) s.g.audio.powerUp(); if (Math.floor(s.t / 0.092) !== Math.floor((s.t - 1 / 60) / 0.092)) { const q = s.at(16, 4); s.g.audio.chop(q.x, q.z, 1); }
+        if (s.cue(1.6)) s.g.say('Theo: "Hey! Hey, wait! Where are you going?"', 3); if (s.cue(5)) s.g.say('Ines: "Let them go, Theo. Get on the boat."', 3.4);
+      },
+    },
+    {
+      secs: 9, place: HARBOUR, night: 1, light: 2.4, fadeIn: 0.8, from: [22.5, 41.3, -65.62], to: [22.62, 41.12, -65.55], look: [23.15, 40.58, -65.5], fov: 40, fadeOut: 2.4,
+      title: { name: 'Painterly Dead', when: 'You got out alone' }, titleAt: 4.6,
+      start: (s) => { seatBelow(s, 23.15, 40.5, -65.5); keepsakes(s, 23.15, -65.5, 40.53); },
+      tick: (s) => { if (Math.floor(s.t / 0.092) !== Math.floor((s.t - 1 / 60) / 0.092)) { const q = s.at(23, -65); s.g.audio.chop(q.x, q.z, 0.5); } if (s.cue(1)) s.g.say('Base: "Good to have you back, Sergeant. You did the right thing."', 3.6); },
     },
   ],
 };

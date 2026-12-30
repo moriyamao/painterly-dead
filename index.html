@@ -24,6 +24,7 @@
   #splat path, #splat circle { fill: #7a0c06; }
   #vignette { background: radial-gradient(ellipse at center, rgba(120,0,0,0) 45%, rgba(150,8,4,0.85) 100%); opacity: 0; }
   #tired { background: radial-gradient(ellipse at center, rgba(2,2,5,0.3) 0%, rgba(2,2,5,0.62) 42%, rgba(2,2,5,0.97) 82%); opacity: 0; transition: opacity 0.3s linear; }
+  #fade { position: absolute; inset: 0; background: #000; opacity: 0; } #scope { position: absolute; inset: 0; width: 100%; height: 100%; } body.perch :is(#tKick, #tDodge, #tBottle, #tBandage, #tGrenade, #tKit, #tBehind, #tLight, #stickBase) { display: none; }
   #crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: var(--bone); opacity: 0.75; box-shadow: 0 0 0 2px rgba(0,0,0,0.45); }
   #bars { position: absolute; left: 2.5cqw; bottom: 3.5cqh; width: 22cqw; }
   .bar { height: 1.6cqh; background: rgba(8,8,10,0.6); border: 2px solid rgba(232,220,192,0.55); margin-top: 0.8cqh; border-radius: 3px 9px 4px 8px; overflow: hidden; }
@@ -192,6 +193,12 @@
   <svg id="splat" class="layer" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice"><g id="splatG" filter="url(#splatRough)"></g></svg>
   <div id="hud" class="layer hidden">
     <div id="damageDirection"></div>
+    <div id="fade"></div>
+    <svg id="scope" class="hidden" viewBox="-160 -90 320 180" preserveAspectRatio="xMidYMid slice">
+      <defs><radialGradient id="scopeEdge"><stop offset="0.8" stop-color="#000" stop-opacity="0"/><stop offset="0.93" stop-color="#000" stop-opacity="0.55"/><stop offset="1" stop-color="#000"/></radialGradient></defs>
+      <path fill="#030303" fill-rule="evenodd" d="M-260-200H260V200H-260ZM0-82A82 82 0 1 0 0 82A82 82 0 1 0 0-82Z"/><circle r="82.6" fill="url(#scopeEdge)"/>
+      <g stroke="#050505" fill="none"><path stroke-width="1.7" d="M-82 0H-30M30 0H82M0 82V30M0-82V-46"/><path stroke-width="0.45" d="M-30 0H-1.6M1.6 0H30M0 30V1.6M0-1.6V-46"/><path stroke-width="0.45" d="M-20-1.4V1.4M-10-1.4V1.4M10-1.4V1.4M20-1.4V1.4M-1.4 10H1.4M-1.4 20H1.4"/></g><circle r="0.55" fill="#d8402a"/>
+    </svg>
     <div id="crosshair"></div>
     <div id="way"><div id="wayMark"><i></i><span id="wayTxt"></span></div></div>
     <div id="objective" class="rough"></div>

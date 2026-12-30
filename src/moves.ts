@@ -101,7 +101,7 @@ export class Moves {
   }
 
   /** Is the player in a position to start anything at all? */
-  private get free() { const g = this.g; return g.phase === 'playing' && !g.player.dead && !g.talk && !g.note && !g.upgradePending; }
+  private get free() { const g = this.g; return g.phase === 'playing' && !g.cover.on && !g.player.dead && !g.talk && !g.note && !g.upgradePending; }
   /** A bandage may be broken off for something else, but nothing else is interrupted. */
   private get ready() { const p = this.g.player; return this.free && (!p.act || p.act === 'wrap') && p.swingT <= 0 && p.dodgeT <= 0; }
   /** Hands or feet are committed: a click waits until they are done. */
@@ -230,7 +230,7 @@ export class Moves {
     if (g.ride.on) { if (g.ride.swing(KICK.reach, KICK.cos, true)) { g.audio.kickLand(); p.shake = Math.min(1.2, p.shake + 0.4); } return; }
     const hit = this.fan(KICK.reach, KICK.cos);
     for (const { z, dx, dz } of hit) {
-      g.vfx.blood(z.x - dx * 0.25, heightAt(z.x, z.z) + 0.95 * z.scale * z.lift, z.z - dz * 0.25, dx, dz, 0.2);
+      g.bleed(z, z.x - dx * 0.25, heightAt(z.x, z.z) + 0.95 * z.scale * z.lift, z.z - dz * 0.25, dx, dz, 0.2);
       g.hurtZombie(z, KICK.damage * p.damageScale, false, 'kick');
       if (huge(z) || z.state === 'flee') continue;
       const k = z.maxHp > 150 ? 0.5 : 1;
@@ -265,8 +265,8 @@ export class Moves {
     const hit = this.fan(AXE.reach, 0.6).slice(0, AXE.targets);
     if (!hit.length) return;
     for (const { z, dx, dz } of hit) {
-      g.vfx.blood(z.x - dx * 0.25, heightAt(z.x, z.z) + 1.4 * z.scale * z.lift, z.z - dz * 0.25, dx * 0.7, dz * 0.7, 1.6);
-      g.hurtZombie(z, AXE.damage * p.damageScale * (z.exposed ? HULK.melee : 1), false, 'axe');
+      g.bleed(z, z.x - dx * 0.25, heightAt(z.x, z.z) + 1.4 * z.scale * z.lift, z.z - dz * 0.25, dx * 0.7, dz * 0.7, 1.6);
+      g.hurtZombie(z, AXE.damage * p.damageScale * (z.exposed ? HULK.melee : z.type === 'armor' ? HULK.weak : 1), false, 'axe');
     }
     g.audio.axeHit();
     p.shake = Math.min(1.2, p.shake + 0.5);
@@ -386,7 +386,7 @@ export class Moves {
     for (const enemy of g.zombies) {
       if (enemy.state === 'dead' || enemy.hidden || enemy.removed) continue;
       const k = strength(enemy);
-      if (k) g.hurtZombie(enemy, GRENADE.damage * k, false, 'grenade');
+      if (k) { g.hurtZombie(enemy, GRENADE.damage * k, false, 'grenade'); enemy.kind?.heeds?.(enemy, x, z, g); }
     }
     const self = strength(p);
     if (self) g.damagePlayer(GRENADE.self * self, fx, fz, true);
@@ -426,7 +426,7 @@ export class Moves {
       f.look -= dt; f.crack -= dt;
       if (f.look <= 0) {
         f.look = 0.1;
-        for (const z of g.zombies) if (z.state !== 'dead' && this.inside(f, z) && z.ignite(FIRE.after)) g.audio.speak(z, 'hurt');
+        for (const z of g.zombies) if (z.state !== 'dead' && this.inside(f, z) && z.ignite(FIRE.after)) { g.audio.speak(z, 'hurt'); z.kind?.heeds?.(z, f.x, f.z, g); }
       }
       if (this.inside(f, p)) hurt = f;
       if (f.crack <= 0) { f.crack = 0.07 + Math.random() * 0.12; g.audio.crackle(f.x, f.z); }

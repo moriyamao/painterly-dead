@@ -9,7 +9,8 @@ import { phrases, type Phrase, type VoiceId } from './voices';
 
 /** Something played with one particular line of talk instead of the usual hand. */
 export type Cue = 'halt' | 'window' | 'offer' | keyof typeof BEATS;
-export type PersonId = 'nurse' | 'student' | 'groundskeeper' | 'driver' | 'mechanic' | 'conductor' | 'cleaner';
+/** The corporal is only met on the way to Marrow Court, and `base` is a voice on the radio. */
+export type PersonId = 'nurse' | 'student' | 'groundskeeper' | 'driver' | 'mechanic' | 'conductor' | 'cleaner' | 'corporal' | 'base';
 export const PERSON_IDS: readonly PersonId[] = ['nurse', 'student', 'groundskeeper', 'driver', 'mechanic', 'conductor', 'cleaner'];
 type Limb = [pitch: number, out: number, inward: number, elbow: number];
 /** One movement that goes with a line: where the hands go, how the rest leans, and until when. `by` is how long it takes to get there. */
@@ -148,7 +149,7 @@ const FLAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0
 /** What a tailor needs of a person. */
 export interface Bones {
   frame(skin: number, sleeve: number, cuff: number, legs: number, shoe: number, w: number, thick: number, lower?: number, hand?: number): void;
-  upper: THREE.Group; head: THREE.Group; armL: THREE.Group; armR: THREE.Group; foreL: THREE.Group; foreR: THREE.Group; legL: THREE.Group; legR: THREE.Group; kneeR: THREE.Group; torso: THREE.Mesh; thing: THREE.Group;
+  upper: THREE.Group; head: THREE.Group; armL: THREE.Group; armR: THREE.Group; foreL: THREE.Group; foreR: THREE.Group; legL: THREE.Group; legR: THREE.Group; kneeL: THREE.Group; kneeR: THREE.Group; torso: THREE.Mesh; thing: THREE.Group;
 }
 
 export class Person {
@@ -267,7 +268,7 @@ export class Person {
     this.upper.add(this.head, this.armL, this.armR);
     this.root.add(this.upper, this.legL, this.legR);
     if (dress) dress(this as unknown as Bones);
-    else ({ nurse: this.buildNurse, student: this.buildStudent, groundskeeper: this.buildGroundskeeper, driver: this.buildDriver, mechanic: this.buildMechanic, conductor: this.buildConductor, cleaner: this.buildCleaner })[id].call(this);
+    else ({ nurse: this.buildNurse, student: this.buildStudent, groundskeeper: this.buildGroundskeeper, driver: this.buildDriver, mechanic: this.buildMechanic, conductor: this.buildConductor, cleaner: this.buildCleaner, corporal: this.buildDriver, base: this.buildDriver })[id].call(this);
     this.buildSigns();
     if (id === 'nurse' && !dress) { attach(this.torch, mat(0x23282b), 0.045, 0.045, 0.17, 0, -0.33, 0.06, 0, 0, 0, cube); attach(this.torch, mat(0xfff2cc, 'none', 0xfff0c0, 2.5), 0.05, 0.05, 0.02, 0, -0.33, 0.15, 0, 0, 0, cube); this.torch.visible = false; this.foreL.add(this.torch); }
     const held = new Set<THREE.Object3D>(); this.thing.traverse((o) => held.add(o));
@@ -661,6 +662,8 @@ export class Person {
 
   // ---- in a cutscene ---------------------------------------------------------------
   mood: Mood = ''; private lie = 0;
+  /** Metres over the floor of the map: somebody on the hotel's balcony. */
+  up = 0;
   // ---- in a seat of the bus ----------------------------------------------------------
   /** Sitting down, or sitting at the wheel. The ride sets this, and then nobody walks or turns on the spot. */
   seat: '' | 'seat' | 'wheel' = '';
@@ -711,6 +714,8 @@ export class Person {
     this.animate(dt, g, false, mood === 'talk');
     this.root.rotation.x = (mood === 'fell' ? 1.5 : -1.5) * smooth(this.lie);
   }
+  /** Sitting where they died: chin down, arms where they fell. */
+  slump(side = 0.1, back = -0.2) { this.upper.rotation.set(back, 0.06, side); this.head.rotation.set(0.62, 0.2, side * 0.8 + 0.1 * Math.sign(side)); this.armL.rotation.set(-0.12, 0, 0.2); this.armR.rotation.set(-0.3, 0.1, -0.24); this.foreL.rotation.x = -0.3; this.foreR.rotation.x = -0.75; }
   /** Get part of the change over with, without a sound. */
   rehearse(secs: number, g: Game) { const quiet = { audio: { play() {} }, player: g.player } as unknown as Game; for (let t = 0; t < secs; t += 1 / 60) this.change(1 / 60, quiet); }
   private perform(q: Float32Array, k: number, wave: number) {
@@ -976,7 +981,7 @@ export class Person {
     }
   }
   /** Size of the throat, for the player of sounds. */
-  private get pitch() { return { nurse: 1.12, student: 1.04, groundskeeper: 0.86, driver: 1.06, mechanic: 0.9, conductor: 1.1, cleaner: 1.18 }[this.id]; }
+  private get pitch() { return { nurse: 1.12, student: 1.04, groundskeeper: 0.86, driver: 1.06, mechanic: 0.9, conductor: 1.1, cleaner: 1.18, corporal: 1.02, base: 1 }[this.id]; }
 
   /** Colours between well (0, 0), pale and ill (1, 0) and dead (any, 1). */
   private paint(pale: number, dead: number) {
@@ -1098,7 +1103,7 @@ export class Person {
   settle(eye: Pt): boolean {
     const by = bring(eye, this);
     if (floorAt(this.x, this.z) !== floorAt(eye.x, eye.z) && !by.y) return false;   // another storey
-    this.root.position.set(this.x + by.x, heightAt(this.x, this.z) + by.y + 0.15 * this.lie, this.z + by.z);
+    this.root.position.set(this.x + by.x, heightAt(this.x, this.z) + by.y + this.up + 0.15 * this.lie, this.z + by.z);
     this.root.updateMatrixWorld();
     return true;
   }

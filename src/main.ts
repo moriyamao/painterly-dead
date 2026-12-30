@@ -66,7 +66,9 @@ const perf = {
   frameDiff: () => frameDiff(),
   /** What one frame costs: draw calls, triangles, and milliseconds on the graphics chip. */
   info: () => ({ ...painter.timings, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }), get scene() { return game.scene; },
-  draw: () => { const p = game.player; game.syncBodies(); painter.render(game.scene, p.camera, performance.now() / 1000, p.dead ? 1 : p.damageFlash); ui.update(game, painter, perf.fps); },
+  /** How much more light the scope lets in just now. */
+  gain: () => game.cover.gain,
+  draw: () => { const p = game.player; game.syncBodies(); painter.render(game.scene, p.camera, performance.now() / 1000, p.dead ? 1 : p.damageFlash, game.cover.gain); ui.update(game, painter, perf.fps); },
 };
 function syncPerf() { perf.strokeCount = painter.strokeCount; perf.preset = painter.preset; perf.quality = painter.q; perf.gBuffer = painter.gBufferSize; }
 function setPreset(p: PresetName) {
@@ -80,7 +82,7 @@ if (testMode || reviewMode) painter.adaptive = false;
 
 // ---- debug API ------------------------------------------------------------------------
 (window as any).__game = {
-  getState: () => game.getState(),
+  getState: () => game.getState(), objectiveText: () => game.objectiveText(),
   teleportPlayer: (x: number, y: number, z: number) => game.teleportPlayer(x, y, z),
   spawnZombie: (type: ZType, x: number, z: number) => {
     const zb = game.spawnZombie(type, x, z);
@@ -89,6 +91,12 @@ if (testMode || reviewMode) painter.adaptive = false;
   },
   setGodMode: (on: boolean) => game.setGodMode(on),
   giveItem: (name: string) => game.giveItem(name),
+  /** Something that was said or done before. */
+  recall: (...flags: string[]) => { for (const f of flags) game.said.add(f); },
+  /** What is left of whoever is the boss just now, as a part of the whole. */
+  weaken: (k: number) => { const z = game.boss; if (z) z.hp = Math.min(z.hp, z.maxHp * k); },
+  /** Is there room to stand here? */
+  open: (x: number, z: number) => !game.level.nav.isBlocked(x, z),
   tend: (a: string, b: string) => game.tendTo(game.people.find((k) => k.id === a), game.people.find((k) => k.id === b)),
   completeObjectiveStep: () => game.completeObjectiveStep(),
   killAllZombies: () => game.killAllZombies(),
@@ -107,6 +115,8 @@ if (testMode || reviewMode) painter.adaptive = false;
   /** How somebody is held just now: a person by name, a zombie by number. */
   acting: (who: string | number) => typeof who === 'number' ? game.zombies.find((z) => z.id === who)?.stance : game.people.find((k) => k.id === who)?.acting,
   skipScene: () => game.cinema.skip(),
+  /** On the balcony: raise or lower the scope as the button does, and end it as if Dizon had got there. */
+  aim: (down: boolean) => game.cover.aim(down), coverEnd: () => { game.cover.complete(); },
   /** Get on the bus and really ride it. `rideBreak` gets the better of the thing on the roof once, as one good hit would. */
   ride: () => game.ride.start(),
   rideBreak: () => game.ride.beat(),
@@ -291,9 +301,9 @@ let dragging = false;
 canvas.addEventListener('mousedown', (e) => {
   if (game.phase !== 'playing') return;
   dragging = true;
-  if (e.button === 0) game.wantFire = true;
+  if (e.button === 0) game.wantFire = true; else if (e.button === 2) game.cover.aim(true);
 });
-addEventListener('mouseup', () => { dragging = false; });
+addEventListener('mouseup', (e) => { dragging = false; if (e.button === 2) game.cover.aim(false); });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 addEventListener('keydown', (e) => {
@@ -368,7 +378,7 @@ touchEl.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if ((e.target as HTMLElement).classList.contains('tb')) return;
   const r = touchEl.getBoundingClientRect();
-  if ((e.clientX - r.left) / r.width < 0.45 && stickId < 0) {
+  if ((e.clientX - r.left) / r.width < 0.45 && stickId < 0 && !game.cover.on) {
     stickId = e.pointerId; sx = e.clientX; sy = e.clientY;
     stickBase.style.left = e.clientX - r.left + 'px'; stickBase.style.top = e.clientY - r.top + 'px';
     stickKnob.style.transform = '';
@@ -537,7 +547,7 @@ function frame(now: number) {
   // software GL in headless tests is slow: after the first frame, tests draw on demand with __perf.draw()
   if (testMode) { if (lastDraw) return; lastDraw = now; }
   const dmg = p.dead ? 1 : Math.max(p.damageFlash, p.health < 30 ? (1 - p.health / 30) * 0.35 : 0);
-  game.syncBodies(); painter.render(game.scene, p.camera, now / 1000, dmg * settings.feedback);
+  game.syncBodies(); painter.render(game.scene, p.camera, now / 1000, dmg * settings.feedback, game.cover.gain);
   if (!reviewMode) ui.update(game, painter, fps);
   const needHint = game.phase === 'playing' && document.pointerLockElement !== canvas && !testMode && !game.talk && !document.body.classList.contains('touch');
   if (needHint !== hintOn) { hintOn = needHint; $('lockHint').classList.toggle('hidden', !needHint); }

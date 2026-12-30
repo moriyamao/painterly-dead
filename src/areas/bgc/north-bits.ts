@@ -9,7 +9,7 @@ import { carBody, cyl, type CarKind, type CarState } from '../build';
 /** Small things of the northern streets that stand in more than one place. Those with a hit box take the Level, the rest only the Kit. */
 export type Way = '+x' | '-x' | '+z' | '-z';
 export const HEAD: Record<Way, number> = { '+x': 0, '-x': Math.PI, '+z': -Math.PI / 2, '-z': Math.PI / 2 };
-export const STONE = 0x8a867a, IRON = 0x2f3437, DARK = 0x1b1e20, STEEL = 0x5b6062, PALE = 0x9a978a, HOSE = 0x9c9070, BLOOD = 0x3a0c08;
+export const STONE = 0x8a867a, IRON = 0x2f3437, DARK = 0x1b1e20, STEEL = 0x5b6062, PALE = 0x9a978a, HOSE = 0x9c9070, BLOOD = 0x280706;
 
 /** A flat plate w by h standing on y and looking along +v of something drawn with `local`; `back` turns it round. For what would never be seen from the side. */
 export const plate = (q: ReturnType<typeof local>, u: number, y: number, v: number, w: number, h: number, color: number, back = false, finish: Finish = 'flat', roll = 0) => q.geo(new THREE.PlaneGeometry(w, h).rotateZ(roll).rotateY(back ? Math.PI : 0), u, y + h / 2, v, color, finish);

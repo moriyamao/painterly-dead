@@ -57,6 +57,10 @@ export class Stage {
     if (hue !== undefined) p.disguise(hue);
     this.people.push(p); return this.cast(new Actor(p));
   }
+  /** Somebody already dressed. */
+  extra(p: Person, x: number, z: number, yaw = 0): Actor { const q = this.at(x, z); p.put(q.x, q.z); p.yaw = yaw; this.people.push(p); return this.cast(new Actor(p)); }
+  /** Something small, put down anywhere. It goes when the shot does. */
+  place3(o: THREE.Group, x: number, y: number, z: number, ry = 0) { const q = this.at(x, z); o.position.set(q.x, y, q.z); o.rotation.y = ry; this.g.scene.add(o); this.props.push(o); return o; }
   zombie(type: ZType, x: number, z: number, yaw = 0): Actor {
     const q = this.at(x, z), k = new Zombie(type, q.x, q.z, this.rnd); k.yaw = yaw;
     this.zombies.push(k); return this.cast(new Actor(k));

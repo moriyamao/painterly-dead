@@ -28,6 +28,16 @@ export const PRESETS: Record<PresetName, { max: number; gLevel: number; label: s
   high: { max: 600_000, gLevel: 3, label: 'High' },
   ultra: { max: 1_100_000, gLevel: 4, label: 'Ultra' },
 };
+/**
+ * As far down as a slow computer may take each setting: strokes, G-buffer and output size. A setting never ends up looking
+ * worse than about the one below it, so whoever asks for more paint always gets it.
+ */
+export const FLOORS: Record<PresetName, { strokes: number; gLevel: number; scale: number }> = {
+  low: { strokes: MIN_STROKES, gLevel: 1, scale: 0.7 },
+  medium: { strokes: 140_000, gLevel: 2, scale: 0.8 },
+  high: { strokes: 250_000, gLevel: 2, scale: 0.8 },
+  ultra: { strokes: 500_000, gLevel: 3, scale: 0.9 },
+};
 const SHARE_UNDER = 0.15, SHARE_HL = 0.13;
 const MAX_INSTANCES = Math.ceil(PRESETS.ultra.max * (1 - SHARE_UNDER - SHARE_HL)) + 16;
 
@@ -39,11 +49,11 @@ export interface AdaptState { q: number; gLevel: number }
  * shrink the G-buffer. Recovering: restore the G-buffer first, then strokes.
  * Below 30 fps the cut is drastic so we never sit there by choice.
  */
-export function adaptStep(s: AdaptState, fps: number, gMax: number): AdaptState {
+export function adaptStep(s: AdaptState, fps: number, gMax: number, floor: AdaptState = { q: 0, gLevel: 0 }): AdaptState {
   let { q, gLevel } = s;
   if (fps < 50) {
-    if (q > 0) q = Math.max(0, q - (fps < 30 ? 0.4 : 0.12));
-    else if (gLevel > 0) gLevel--;
+    if (q > floor.q) q = Math.max(floor.q, q - (fps < 30 ? 0.4 : 0.12));
+    else if (gLevel > floor.gLevel) gLevel--;
   } else if (fps > 56) {
     if (gLevel < gMax) gLevel++;
     else q = Math.min(1, q + 0.04);
@@ -145,10 +155,15 @@ void main() {
   if (uLayer == 2) {
     float dL = textureLod(tND, uv - vec2(g.x, 0.0), 0.0).a, dR = textureLod(tND, uv + vec2(g.x, 0.0), 0.0).a;
     float dD = textureLod(tND, uv - vec2(0.0, g.y), 0.0).a, dU = textureLod(tND, uv + vec2(0.0, g.y), 0.0).a;
-    vec2 dg = vec2(unpackDepth(dR) - unpackDepth(dL), unpackDepth(dU) - unpackDepth(dD));
+    vec4 near = vec4(unpackDepth(dL), unpackDepth(dR), unpackDepth(dD), unpackDepth(dU));
+    vec2 dg = vec2(near.y - near.x, near.w - near.z);
     float e = length(dg) / depth;
+    // One over the depth runs straight across anything flat, however steeply it is seen, and only breaks at an edge.
+    // Without this the far ground is covered in outlines. The samples sit up to a texel off, hence the margin.
+    vec4 inv = depth / near;
+    float edge = length(vec2(inv.x + inv.y, inv.z + inv.w) - 2.0);
     float hi = lum(col);
-    if (e > 0.09) {
+    if (e > 0.09 && edge > 0.42 * min(e, 1.0)) {
       // silhouette: a dark contour stroke laid along the depth edge
       dir = normalize(vec2(-dg.y, dg.x) + vec2(1e-4, 0.0));
       dir = vec2(dir.x * ca - dir.y * sa * 0.4, dir.x * sa * 0.4 + dir.y * ca);
@@ -330,6 +345,8 @@ export class Painter {
   scale = 1;
   private ceiling = 1;
   private headroom = 0;
+  /** Slow seconds in a row. One alone is a door, a new place or another window, not a slow computer. */
+  private behind = 0;
   private shadowSize = -1;
   private lastScene?: THREE.Scene;
   private brushes = new Map<number, THREE.DataArrayTexture>();
@@ -456,7 +473,7 @@ export class Painter {
     Object.assign(quality, tiers[p]);
     if (!this.brushes.has(quality.brush)) this.brushes.set(quality.brush, makeBrushTexture(quality.brush));
     for (const l of this.layers) l.mat.uniforms.tBrush.value = this.brushes.get(quality.brush);
-    this.setScale(this.ceiling);
+    this.behind = 0; this.setScale(this.ceiling);
     this.q = 1;
     this.setGLevel(PRESETS[p].gLevel);
     this.applyCounts();
@@ -484,28 +501,32 @@ export class Painter {
   /** Feed one second of measured frames. Recover only after three healthy windows. */
   adapt(fps: number) {
     if (!this.adaptive || !Number.isFinite(fps) || fps <= 0) return;
-    this.headroom = fps >= 58 ? this.headroom + 1 : 0;
-    if (fps < 50) this.resize(Math.max(0.6, Math.round((this.scale - 0.1) * 100) / 100));
+    this.headroom = fps >= 58 ? this.headroom + 1 : 0; this.behind = fps < 50 ? this.behind + 1 : 0;
+    if (this.behind === 1) return;
+    const floor = FLOORS[this.preset];
+    // Without paint there are no strokes to save and nothing to gain from a smaller canvas: only the picture itself counts.
+    if (this.plain) {
+      if (this.behind ? this.gLevel > floor.gLevel : this.headroom >= 3 && this.gLevel < this.gMax) { this.setGLevel(this.gLevel + (this.behind ? -1 : 1)); this.headroom = 0; }
+      return;
+    }
+    if (this.behind) this.resize(Math.max(Math.min(this.ceiling, floor.scale), Math.round((this.scale - 0.1) * 100) / 100));
     else if (this.scale < this.ceiling && this.headroom >= 3) {
       this.resize(Math.min(this.ceiling, Math.round((this.scale + 0.1) * 100) / 100));
       this.headroom = 0;
       return;
     }
-    // With dense layers the GPU can hover at 50–57 fps for minutes.
-    // Ease the vertex load first and only restore detail after sustained headroom.
+    // With dense layers the GPU can hover at 50-57 fps for minutes. That plays well, so the paint stays as it was asked for,
+    // and what was taken away only comes back after sustained headroom.
     if ((this.preset === 'high' || this.preset === 'ultra') && fps >= 50) {
-      if (fps < 58) {
-        this.q = Math.max(0, this.q - 0.06);
-        this.applyCounts();
-        return;
-      }
-      if (this.headroom < 6) return;
+      if (this.headroom < 4) return;
       this.headroom = 0;
     }
     // Restore the output size before adding strokes to avoid concurrent
     // jumps in fragment and vertex costs on the same recovery window.
     if (fps > 56 && this.scale < this.ceiling) return;
-    const n = adaptStep({ q: this.q, gLevel: this.gLevel }, fps, this.gMax);
+    const most = strokeTotal(this.preset, this.density, 1), q = most > floor.strokes ? (floor.strokes - MIN_STROKES) / (most - MIN_STROKES) : 1;
+    const n = adaptStep({ q: this.q, gLevel: this.gLevel }, fps, this.gMax, { q: Math.min(this.q, q), gLevel: floor.gLevel });
+    if (this.preset === 'ultra' && n.q > this.q) n.q = Math.min(1, this.q + 0.12);
     if (n.gLevel !== this.gLevel) this.setGLevel(n.gLevel);
     if (n.q !== this.q) { this.q = n.q; this.applyCounts(); }
   }
@@ -555,7 +576,8 @@ export class Painter {
     return true;
   }
 
-  render(scene: THREE.Scene, camera: THREE.Camera, time: number, damage: number) {
+  /** `gain`: how much more light is let in, for glass that gathers it. The curve in `tone` keeps what is bright already from burning out. */
+  render(scene: THREE.Scene, camera: THREE.Camera, time: number, damage: number, gain = 1) {
     const r = this.renderer;
     if (r.getContext().isContextLost()) return;
     r.info.reset();
@@ -599,10 +621,10 @@ export class Painter {
       un.uBoil.value = boil;
       un.uContrast.value = this.highContrast ? 1 : 0;
       un.uDamage.value = damage;
-      un.uExposure.value = this.exposure;
+      un.uExposure.value = this.exposure * gain;
     }
     this.blit.uniforms.uWash.value = this.plain || this.preset === 'low' ? 1 : 0.85;
-    this.blit.uniforms.uExposure.value = this.exposure;
+    this.blit.uniforms.uExposure.value = this.exposure * gain;
     r.render(this.scene, this.cam);
     if (sample) gl.endQuery(this.timer!.TIME_ELAPSED_EXT);
   }

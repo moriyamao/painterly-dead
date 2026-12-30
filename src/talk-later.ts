@@ -128,6 +128,8 @@ export const LATER: Partial<Record<PersonId, Script>> = {
     name: 'Ines',
     meet: () => ['Hey, I\'m Ines, I\'m a nurse. If you get hurt, come to me.'],
     remarks: [
+      { id: 'order', when: (g) => said(g, 'base:yes') && from(g, 'hold'), say: 'I heard you on the radio in there. You said "understood". What did they tell you to do?' },
+      { id: 'refused', when: (g) => said(g, 'base:no') && from(g, 'hold'), say: 'I heard what you said to them on the radio. Nobody\'s ever said no to anybody for me before. Thank you.' },
       { id: 'knew', when: (g) => step(g) === 'gate' && said(g, 'mechanic:quiet'), say: 'Ben showed you that bite, didn\'t he? You should have told me. Carlo was standing right next to him.' },
       { id: 'told', when: (g) => step(g) === 'gate' && benTold(g), say: 'Ben asked me how long he had, and I told him the truth. I think he already knew. Thank you for making him talk to us.' },
       { id: 'ben', when: (g) => step(g) === 'gate' && !benTold(g) && !said(g, 'mechanic:quiet'), say: 'I should have made Ben show me his arm. And then Carlo turned so fast, I didn\'t even have my gloves on yet.' },
@@ -148,7 +150,7 @@ export const LATER: Partial<Record<PersonId, Script>> = {
       treat: { say: ['Come here. Yeah, that needs a bandage.', 'There. Better?'], run: (g) => { g.said.add(treated(g)); g.tended(() => g.treat()); } },
       place: { say: (g) => from(g, 'harbour') ? ['I don\'t like it, they could come at us from anywhere. Stay close to me, okay?']
         : from(g, 'gate') ? ['I keep looking over at that door. That\'s where Ben was standing.'] : benTold(g) ? ['At least we\'re out of the rain. I cleaned Ben\'s arm and wrapped it, but there\'s nothing else I can do for him.'] : ['At least we\'re out of the rain. But Ben\'s not well. I asked to see his arm and he just walked off.'] },
-      bite: { say: () => { const n = night(); return n ? [`I had enough medicine for two people at the hospital. I gave it to ${NIGHT[n.first]} and then to ${NIGHT[n.second]}, and it kept the fever down for most of a day.`, 'After that they got up like everybody else. So no, I don\'t think anybody gets better from it.'] : ['I\'ve seen four people get bitten. One of them turned within an hour, and the slowest took about a day.', 'None of them got better.']; } },
+      bite: { say: () => { const n = night(); return n ? [`I had enough medicine for two people at the hospital. I gave it to ${NIGHT[n.first]} and then to ${NIGHT[n.second]}.`, 'It kept the fever down for most of a day. After that they got up like everybody else. So no, I don\'t think anybody gets better from it.'] : ['I\'ve seen four people get bitten. One of them turned within an hour, and the slowest took about a day.', 'None of them got better.']; } },
       tess: { say: () => night()?.tess ? ['Tess was one of my patients. She told me her sister was coming for her, and I left her in the yard with half a box of crackers.', 'I keep telling myself the sister had a car.'] : ['She\'s in the staff room at the hospital with the door shut. I told her I\'d come back for her, and I didn\'t.', 'If we ever get off this island with a boat and a radio, that\'s the first place I\'m sending somebody.'] },
       after: { say: ['I\'m going to sleep for a week. Then I\'ll find out if I really did leave my stove on.'] },
     },

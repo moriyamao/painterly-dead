@@ -27,6 +27,12 @@ export const VOICES = {
   mechanic: { pitch: 104, size: 0.92, lilt: 0.06, rough: 0.03, breath: 0.24, dark: 1150 },     // flat, short of air
   conductor: { pitch: 132, size: 0.98, lilt: 0.2, rough: 0.014, breath: 0.1, dark: 1550 },
   cleaner: { pitch: 214, size: 1.14, lilt: 0.16, rough: 0.018, breath: 0.14, dark: 1500 },
+  // The team that went in before Reyes: Dizon in the same room, and all four of them over the radio or on a recording
+  corporal: { pitch: 138, size: 0.99, lilt: 0.13, rough: 0.022, breath: 0.2, dark: 1450 },      // hurt, and trying not to show it
+  dizon: { pitch: 138, size: 0.99, lilt: 0.13, rough: 0.022, breath: 0.2, dark: 2400, radio: true },
+  cruz: { pitch: 152, size: 1.03, lilt: 0.16, rough: 0.014, breath: 0.14, dark: 2400, radio: true },
+  manalo: { pitch: 118, size: 0.95, lilt: 0.1, rough: 0.018, breath: 0.12, dark: 2400, radio: true },
+  bautista: { pitch: 82, size: 0.84, lilt: 0.09, rough: 0.03, breath: 0.2, dark: 2400, radio: true },
   // The hospital
   ruel: { pitch: 98, size: 0.88, lilt: 0.08, rough: 0.026, breath: 0.12, dark: 1150 },
   cora: { pitch: 188, size: 1.08, lilt: 0.12, rough: 0.024, breath: 0.16, dark: 1450 },
@@ -42,7 +48,7 @@ export const VOICES = {
 } satisfies Record<string, Voice>;
 export type VoiceId = keyof typeof VOICES;
 /** Speakers in a subtitle who are not standing there. */
-export const OFFSTAGE: Record<string, VoiceId> = { Base: 'base', Pilot: 'pilot', Radio: 'caller', Man: 'man', Woman: 'woman' };
+export const OFFSTAGE: Record<string, VoiceId> = { Base: 'base', Pilot: 'pilot', Radio: 'caller', Man: 'man', Woman: 'woman', Dizon: 'dizon', Cruz: 'cruz', Manalo: 'manalo', Bautista: 'bautista' };
 
 /** One breath of a line: its words, when it starts after the line does, and how long it lasts. */
 export interface Phrase { text: string; from: number; secs: number }
