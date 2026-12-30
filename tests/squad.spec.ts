@@ -138,7 +138,7 @@ test('what Ines overheard, and the last page of every way it can end', async ({ 
   const errors = await boot(page);
   const texts = await page.evaluate(async () => {
     const { ending } = await import('/src/fates.ts' as string), { LATER } = await import('/src/talk-later.ts' as string), { STEPS } = await import('/src/story.ts' as string);
-    const g = (flown: boolean, carried: string[], ...said: string[]) => ({ said: new Set(said), squad: { flown, carried }, step: STEPS.findIndex((k: any) => k.id === 'hold') });
+    const g = (flown: boolean, carried: string[], ...said: string[]) => ({ said: new Set(said), squad: { flown, carried }, items: new Set(), step: STEPS.findIndex((k: any) => k.id === 'hold') });
     const heard = (answer: string) => LATER.nurse.remarks.find((r: any) => r.when(g(false, [], answer)))?.id;
     return { yes: heard('base:yes'), no: heard('base:no'), pages: [
       ending(g(false, [], 'base:no')), ending(g(false, ['Cruz'], 'base:yes', 'corporal:medkit')), ending(g(true, ['Cruz', 'Manalo', 'Bautista', 'Dizon'], 'base:yes', 'corporal:stay')), ending(g(false, ['Manalo', 'Bautista'], 'base:no', 'corporal:ammo')), ending(g(false, ['Cruz'], 'base:no', 'corporal:met')),
