@@ -145,7 +145,7 @@ export class Squad {
       for (const t of TRACES.tapes) if (!this.has(t.id)) { const q = up(CITY, t.x, t.z), it = set(q.x, q.z, 1.5, 'E   Play the recording', () => { this.mark(t.id); g.audio.click(); this.play(TAPES[t.id], 0.4); }); if (it) return it; }
       return null;
     }
-    if (id === 'orders') { const q = up(DEPOT, ...RADIO); return set(q.x, q.z, 2.1, 'E   Answer the radio', () => { g.audio.radio(); g.startTalk(this.voice(q.x, q.z)); }); }
+    if (id === 'orders') { if (ordered(g)) return null; const q = up(DEPOT, ...RADIO); return set(q.x, q.z, 2.1, 'E   Answer the radio', () => { g.audio.radio(); g.startTalk(this.voice(q.x, q.z)); }); }
     if (id === 'ferry' && this.waiting) { const q = up(HARBOUR, ...PAD); return set(q.x, q.z, 3.6, 'E   Get in the helicopter, alone', () => { this.flown = true; }); }
     return null;
   }
