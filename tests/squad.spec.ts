@@ -77,7 +77,10 @@ test('the clinic gate sticks until Bautista is down, also after a reload, and th
   await resume(page); s = await state(page); expect(s.objective.step).toBe('bautista'); expect(await gate()).toBeCloseTo(stuck, 5); expect(s.zombies.filter((z: any) => z.boss || z.type === 'armor' || z.type === 'brute').length).toBeGreaterThan(0);
   await page.evaluate(() => { const g = window.__game; g.killAllZombies(); g.advance(1); }); expect((await state(page)).squad.down).toBe(true);
   const on = await page.evaluate(() => { const g = window.__game; let t = 0; for (; t < 12 && g.getState().objective.step === 'bautista'; t += 0.1) g.advance(0.1); return t; }); expect(on).toBeGreaterThan(4); expect(on).toBeLessThan(9);
-  expect((await state(page)).objective.step).toBe('valve'); expect(errors).toEqual([]);
+  expect((await state(page)).objective.step).toBe('valve');
+  // What he carried can still be picked up by somebody who comes back to it later.
+  await resume(page); expect(await stand(page, CITY + 104.5, 45.8, CITY + 104.5, 47)).toContain('Take his dog tags and the lighter'); await press(page, 0.5); expect((await state(page)).squad.carried).toEqual(['Bautista']);
+  expect(await stand(page, CITY + 104.5, 45.8, CITY + 104.5, 47)).not.toContain('dog tags'); expect(errors).toEqual([]);
 });
 
 test('Base wants an answer, and hanging up is not one', async ({ page }) => {
@@ -111,6 +114,9 @@ for (const [saved, had] of [['corporal:medkit', true], ['corporal:ammo', false]]
     g.teleportPlayer(200 + 23, 0, -30); let passed = false; for (let t = 0; t < 45; t += 0.1) { const z = big(); if (!z) break; if (t < 0.15) g.weaken(0.4); g.advance(0.1); g.teleportPlayer(200 + 23, 0, -30); out.push(big()?.hp ?? 0); passed ||= g.getState().squad.passed; }
     return { most, first: out[1], last: out.at(-1)!, passed };
   });
+  if (had) { // Dying there does not use the favour up.
+    await resume(page); expect((await state(page)).squad.passed).toBe(false);
+  }
   expect(r.passed).toBe(had); if (had) { expect(r.first - r.last).toBeGreaterThan(r.most * 0.02); expect(r.first - r.last).toBeLessThan(r.most * 0.3); }
   expect(errors).toEqual([]);
 });

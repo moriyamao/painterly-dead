@@ -56,15 +56,17 @@ function fieldRadio() {
   b(0x59605f, 0.012, 0.9, 0.012, -0.19, 0.75, 0.06, 0.06, 0.05); return g;
 }
 export class Traces {
-  readonly group = new THREE.Group(); private tapes = new Map<string, THREE.Object3D>(); private neck = tags(); readonly radio = fieldRadio();
+  readonly group = new THREE.Group(); private tapes = new Map<string, THREE.Object3D>(); private neck = tags(); private left = new THREE.Group(); readonly radio = fieldRadio();
   constructor(level: Level, stand: Game) {
     const home = level.storeys[CITY], c = TRACES.cruz, p = new Person('corporal', 0, 0, 0, (b) => trooper(b, { skin: 0x8f6040, hair: 0x1b1512, helmet: false })); p.free = true;
     p.seat = 'seat'; for (let i = 0; i < 90; i++) { p.stage(1 / 30, stand, 0, 0, 0, ''); } p.slump();
     const body = still(p, 0.44); body.position.x = c.x; body.position.z = c.z; body.rotation.y = c.yaw; this.group.add(body);
     this.neck.position.set(c.x + Math.sin(c.yaw) * 0.3, 0.42, c.z + Math.cos(c.yaw) * 0.3); this.neck.rotation.y = c.yaw; this.group.add(this.neck);
     for (const t of TRACES.tapes) { const r = recorder(); r.position.set(t.x, t.y, t.z); r.rotation.y = 0.6; this.tapes.set(t.id, r); this.group.add(r); }
+    // What lies on the floor where Bautista fell: his tags, and a brass lighter.
+    const flat = tags(); flat.rotation.x = -Math.PI / 2 + 0.05; flat.scale.setScalar(1.6); flat.position.y = 0.02; this.left.add(flat); attach(this.left, mat(0xc79a48, 'none'), 0.05, 0.02, 0.085, 0.13, 0.012, 0.03, 0, 0.5, 0, cube); attach(this.left, mat(0xd8d2bd, 'none'), 0.05, 0.021, 0.03, 0.156, 0.012, -0.018, 0, 0.5, 0, cube); this.left.visible = false; this.group.add(this.left);
     home.add(this.group); this.group.updateMatrixWorld(true);
     this.radio.position.set(31.75, 0.46, 33.62); level.storeys[DEPOT].add(this.radio); this.radio.updateMatrixWorld(true);
   }
-  show(cruz: boolean, heard: (id: string) => boolean) { this.neck.visible = !cruz; for (const [id, r] of this.tapes) (r.children.at(-1) as THREE.Mesh).visible = !heard(id); }
+  show(cruz: boolean, heard: (id: string) => boolean, fell: [number, number] | null = null) { this.neck.visible = !cruz; this.left.visible = !!fell; if (fell) { this.left.position.set(fell[0], 0, fell[1]); this.left.updateMatrixWorld(true); } for (const [id, r] of this.tapes) (r.children.at(-1) as THREE.Mesh).visible = !heard(id); }
 }

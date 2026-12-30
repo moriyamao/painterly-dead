@@ -16,6 +16,8 @@ export const RADIO: [number, number] = [31.75, 33], PAD: [number, number] = [25.
 export const WAIT = 45, STUCK = 15;
 /** Where Bautista comes from: ward 4, where nobody was treated any more. */
 const FROM: [number, number] = [121, 53];
+/** Where his tags lie for somebody who comes back to the clinic later: on the way out. */
+const LEFT: [number, number] = [104.5, 47];
 
 const TAPES: Record<string, string[]> = {
   heard1: ['Cruz: "This is Cruz, it\'s half past eleven on Wednesday. We\'re at the checkpoint, and it\'s really quiet. Everybody\'s just sitting here with their eyes open."', 'Cruz: "Bautista says we should keep walking. I\'m just going to look at this one first, I think he\'s breathing."'],
@@ -39,7 +41,7 @@ export class Squad {
   private mark(key: string) { this.g.said.add(`corporal:${key}`); this.look(); }
   /** Somebody's dog tags, taken where they lay. */
   take(who: 'cruz' | 'manalo' | 'own') { if (this.has(who)) return; const g = this.g, p = g.player; this.mark(who); g.audio.play('keys', p.x, p.z, { gain: 0.4 }); g.got(who === 'own' ? 'Bautista\'s dog tags' : `Private ${who === 'cruz' ? 'Cruz' : 'Manalo'}\'s dog tags`); }
-  private look() { this.traces.show(this.has('cruz'), (id) => this.has(id)); }
+  private look() { const f = this.fell && !this.has('own') ? this.fell : null, o = up(CITY, 0, 0); this.traces.show(this.has('cruz'), (id) => this.has(id), f && [f.x - o.x, f.z - o.z]); }
   private get id() { return STEPS[this.g.step].id; }
   /** Say these one after another, with the hiss of a radio before each. */
   private play(lines: string[], first = 0.3) { let t = first; this.queue = lines.map((text) => { const secs = Math.max(3.4, text.length * 0.062), q = { t, text, secs }; t += secs + 0.4; return q; }); }
@@ -50,7 +52,9 @@ export class Squad {
     if (n >= at('ward') && n <= at('court') && !this.dizon && dizonGot(g) !== 'stay') this.settle();
     if (n > at('court') && this.dizon) this.leave();
     if (id === 'bautista') this.comes(resumed);
-    if (n > at('bautista')) { this.takeAway(); this.down = true; }
+    if (n > at('bautista')) { this.takeAway(); this.down = true; if (n < at('fuel') && !this.fell) { const q = up(CITY, ...LEFT); this.fell = { x: q.x, z: q.z }; } }
+    if (id === 'hulk' || id === 'signal') { this.passed = false; this.passT = -1; }
+    this.look();
     if (id === 'orders') { if (dizonGot(g) === 'ammo' && !this.has('last')) { this.mark('last'); this.play(TAPES.last, 2); } else g.say('Nena: "Do you hear that? There\'s somebody on the radio in the control room."', 5); }
     if (id === 'ferry') { this.heliT = -1; if (resumed && ordered(g) === 'yes') this.heliT = 0; }
   }
@@ -83,7 +87,7 @@ export class Squad {
     if (this.queue.length) { for (const q of this.queue) q.t -= dt; while (this.queue.length && this.queue[0].t <= 0) { const q = this.queue.shift()!; g.audio.radio(); g.say(q.text, q.secs); } }
     if (this.vigil >= 0 && !g.talk) this.sit();
     if (this.friend) {
-      if (this.friend.state === 'dead') { this.fell = { x: this.friend.x, z: this.friend.z }; this.friend = null; this.down = true; g.boss = null; g.audio.setBoss(false); g.say('Base: "The gate\'s moving again. I\'m sorry, Reyes. I know he was your friend."', 5.5); }
+      if (this.friend.state === 'dead') { this.fell = { x: this.friend.x, z: this.friend.z }; this.friend = null; this.down = true; this.look(); g.boss = null; g.audio.setBoss(false); g.say('Base: "The gate\'s moving again. I\'m sorry, Reyes. I know he was your friend."', 5.5); }
     }
     if (id === 'ward' && !g.city.stuck) this.paces(dt);
     if (id === 'hulk') this.help(dt);
