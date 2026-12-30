@@ -10,7 +10,7 @@ test('no act is only a walk from one end to the other, and every old checkpoint 
   });
   for (const act of ['The building wakes up', 'The last bus', 'The depot', 'The harbour']) expect(r.acts[act], act).toBeGreaterThanOrEqual(7);
   expect(r.twice).toBe(0);
-  for (const id of ['fuel', 'climb', 'refuge', 'battery', 'radio', 'hunt', 'gather', 'down', 'siege', 'final', 'run', 'depot', 'fuse', 'turned', 'gate', 'hold', 'leave', 'harbour', 'goodbye', 'beacon', 'signal', 'hulk', 'ferry', 'done']) expect(r.ids).toContain(id);
+  for (const id of ['drop', 'card', 'cover', 'breaker', 'ward', 'valve', 'court', 'fuel', 'climb', 'refuge', 'battery', 'radio', 'hunt', 'gather', 'down', 'siege', 'final', 'run', 'depot', 'fuse', 'turned', 'gate', 'hold', 'leave', 'harbour', 'goodbye', 'beacon', 'signal', 'hulk', 'ferry', 'done']) expect(r.ids).toContain(id);
 });
 
 test('the barriers and the dock gate stand only while they should, also after a reload', async ({ page }) => {

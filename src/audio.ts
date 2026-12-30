@@ -687,6 +687,22 @@ export class AudioSys {
   gunshot() { this.shoot(); this.own('casing', 0.16, 0.42 + Math.random() * 0.1); if (this.at === 'city') this.own('rifle.tail', 0.35, 0.05); }
   /** Shorter and sharper than the pistol: it comes three at a time. */
   rifle() { this.shoot(0.85, 3600, 150, 0.6, 1.1); this.placeholderBurst(0.04, 2600, 0.35, 'highpass', 0.8); this.own('rifle.tail', this.at === 'city' ? 0.5 : 0.25, 0.04, 0.95 + Math.random() * 0.1); this.own('casing', 0.14, 0.38 + Math.random() * 0.2); }
+  /** The long rifle: one hard crack, all the weight behind it, and then the street gives it back twice. */
+  longShot() {
+    this.shoot(1.9, 3400, 84, 1.35, 1.3); this.placeholderBurst(0.05, 3100, 0.6, 'highpass', 0.7); this.placeholderTone(62, 26, 0.5, 0.8); this.placeholderBurst(0.9, 420, 0.4, 'lowpass', 0.8, undefined, 80, 0.04);
+    this.own('rifle.tail', 0.75, 0.05, 0.72); this.own('rifle.tail', 0.42, 0.42, 0.6); this.own('rifle.tail', 0.22, 0.95, 0.5);
+  }
+  /** Its bolt: up, back with the empty case, forward with the next round, and down. */
+  longBolt() {
+    this.placeholderBurst(0.035, 2100, 0.34, 'bandpass', 3, undefined, 1500, 0.3); this.placeholderBurst(0.13, 900, 0.24, 'bandpass', 1.4, undefined, 2100, 0.42); this.placeholderTone(250, 130, 0.05, 0.16, 'square', undefined, 0.54);
+    this.own('casing', 0.24, 0.6); this.placeholderBurst(0.12, 1900, 0.24, 'bandpass', 1.4, undefined, 900, 0.72); this.placeholderBurst(0.05, 2400, 0.44, 'bandpass', 2.5, undefined, 1100, 0.86); this.placeholderTone(310, 150, 0.06, 0.18, 'square', undefined, 0.87);
+  }
+  /** Wind that comes round the corner of a tall building: it rises, leans on the balcony and lets go. */
+  gust(k = 1) {
+    const c = this.ctx; if (!c || this.voiceCount >= this.voiceCap - 4) return; const t = c.currentTime, len = 3.4 + 2 * k, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noiseBuf; s.loop = true; f.type = 'bandpass'; f.Q.value = 1.6; f.frequency.setValueAtTime(230, t); f.frequency.linearRampToValueAtTime(420 + 180 * k, t + len * 0.45); f.frequency.linearRampToValueAtTime(210, t + len);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.2 * k, t + len * 0.45); g.gain.linearRampToValueAtTime(0.0001, t + len); s.connect(f); f.connect(g); g.connect(this.ambient); this.reserve(s); s.start(t, Math.random()); s.stop(t + len + 0.05);
+  }
   /** Somebody else's pistol: smaller than the player's, and placed in the room. */
   pop(x: number, z: number) { const g = this.spatial(x, z, 0.8); if (g) { this.placeholderBurst(0.16, 1900, 0.8, 'lowpass', 1, g, 260); this.placeholderTone(170, 60, 0.1, 0.45, 'square', g); } }
   /** Two rubber bands let go. */

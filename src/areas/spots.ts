@@ -51,7 +51,7 @@ export const CITY_AT = {
   /** Where to stand at the padlocked gate across 9th Avenue. */
   north: [139.6, 14.6] as Spot,
   /** The gate card, on the crate beside Dr. Lim's bed in the function room of the hotel. The breaker, in the yard on 26th Street. */
-  card: [174.1, 64.9] as Spot, breaker: [108, -13.6] as Spot,
+  card: [174.1, 64.9] as Spot, /** In front of the staff stairs, at the end of the corridor beside the lifts. */ stairs: [169.8, 54.35] as Spot, breaker: [108, -13.6] as Spot,
   /** The field clinic x 100..134, z 34..60, in from 9th Avenue and out by a roller gate onto 7th. */
   clinic: { x0: 100, x1: 134, z0: 34, z1: 60 }, gate: [100, 47] as Spot, panel: [101.2, 42.6] as Spot,
   /** The fire engine on 7th Avenue carries the hydrant key. */

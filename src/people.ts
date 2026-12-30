@@ -148,7 +148,7 @@ const FLAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0
 /** What a tailor needs of a person. */
 export interface Bones {
   frame(skin: number, sleeve: number, cuff: number, legs: number, shoe: number, w: number, thick: number, lower?: number, hand?: number): void;
-  upper: THREE.Group; head: THREE.Group; armL: THREE.Group; armR: THREE.Group; foreL: THREE.Group; foreR: THREE.Group; legL: THREE.Group; legR: THREE.Group; kneeR: THREE.Group; torso: THREE.Mesh; thing: THREE.Group;
+  upper: THREE.Group; head: THREE.Group; armL: THREE.Group; armR: THREE.Group; foreL: THREE.Group; foreR: THREE.Group; legL: THREE.Group; legR: THREE.Group; kneeL: THREE.Group; kneeR: THREE.Group; torso: THREE.Mesh; thing: THREE.Group;
 }
 
 export class Person {
@@ -661,6 +661,8 @@ export class Person {
 
   // ---- in a cutscene ---------------------------------------------------------------
   mood: Mood = ''; private lie = 0;
+  /** Metres over the floor of the map: somebody on the hotel's balcony. */
+  up = 0;
   // ---- in a seat of the bus ----------------------------------------------------------
   /** Sitting down, or sitting at the wheel. The ride sets this, and then nobody walks or turns on the spot. */
   seat: '' | 'seat' | 'wheel' = '';
@@ -1099,7 +1101,7 @@ export class Person {
   settle(eye: Pt): boolean {
     const by = bring(eye, this);
     if (floorAt(this.x, this.z) !== floorAt(eye.x, eye.z) && !by.y) return false;   // another storey
-    this.root.position.set(this.x + by.x, heightAt(this.x, this.z) + by.y + 0.15 * this.lie, this.z + by.z);
+    this.root.position.set(this.x + by.x, heightAt(this.x, this.z) + by.y + this.up + 0.15 * this.lie, this.z + by.z);
     this.root.updateMatrixWorld();
     return true;
   }

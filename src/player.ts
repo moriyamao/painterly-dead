@@ -35,6 +35,10 @@ export class Player {
   damageScale = 1; speedScale = 1; regen = 15; damageAngle = 0;
   invertY = false; bobEnabled = true; kickEnabled = true; shakeScale = 1;
   eye = EYE;
+  /** Held in one place above the ground, with something else in the hands: the balcony. It draws those hands itself. */
+  perch: { y: number; pose: () => void } | null = null;
+  /** Share of the usual turning speed, for a scope. */
+  zoom = 1;
   /** Height underfoot: only the stairs differ from 0. */
   floorY = 0;
   get eyeY() { return this.floorY + this.eye; }
@@ -216,7 +220,7 @@ export class Player {
 
   look(dx: number, dy: number) {
     if (this.act === 'takedown') return;
-    const s = 0.0022 * this.sensitivity * (this.held ? 0.35 : 1 - 0.6 * this.back);
+    const s = 0.0022 * this.sensitivity * this.zoom * (this.held ? 0.35 : 1 - 0.6 * this.back);
     this.yaw -= dx * s;
     this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - dy * s * (this.invertY ? -1 : 1)));
   }
@@ -319,7 +323,7 @@ export class Player {
 
   syncCamera(_dt: number) {
     const cam = this.camera;
-    this.floorY = heightAt(this.x, this.z);
+    this.floorY = this.perch ? this.perch.y : heightAt(this.x, this.z);
     const fov = 72 + (this.sprinting && this.kickEnabled ? 4 : 0);
     if (cam.fov !== fov) {
       cam.fov += (fov - cam.fov) * (1 - Math.exp(-10 * _dt));
@@ -350,6 +354,7 @@ export class Player {
       cam.position.y += (Math.random() - 0.5) * 0.08 * k;
     }
 
+    if (this.perch) { for (const g of [this.vmPistol, this.vmPipe, this.vmShotgun, this.rifle.root, this.vmKnife, this.hands.axe]) g.visible = false; this.perch.pose(); return; }
     const pistol = this.weapon === 'pistol', shotgun = this.weapon === 'shotgun';
     this.vmPistol.visible = pistol; this.vmPipe.visible = this.weapon === 'pipe'; this.vmShotgun.visible = shotgun;
     const axe = this.weapon === 'axe', rifle = this.weapon === 'm16', blade = this.weapon === 'knife';

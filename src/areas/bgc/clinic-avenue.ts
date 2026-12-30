@@ -26,8 +26,8 @@ export function buildAvenue(L: Level, fires: Blaze[]) {
   for (let i = 0; i < 34; i++) { const u = i % 12, r = Math.floor(i / 12), h = 0.24 + hash(i, 4) * 0.1; if (hash(i, 8) < 0.1) continue; k.box(134.165, 1.04 + r * 0.4 + hash(i, 1) * 0.06, 36.3 + u * 0.41 + hash(i, 2) * 0.08, 0.008 + (i % 3) * 0.004, h, 0.2 + hash(i, 3) * 0.06, [0xb9b39c, 0xc9bf9c, 0x9fa39a][i % 3], 'flat', { rx: (hash(i, 6) - 0.5) * 0.2 }); if (i % 2) k.box(134.18, 1.16 + r * 0.4, 36.32 + u * 0.41 + hash(i, 2) * 0.08, 0.008, 0.12, 0.12, [0x4a4038, 0x5b4a44, 0x3c4650][i % 3]); }
   sign(L, 'HAVE YOU SEEN THEM?', '+x', 134.24, 2.62, 38.6, 3, 0.4, 0.45);
   for (let i = 0; i < 9; i++) { const z = 36.8 + i * 0.42 + hash(i, 5) * 0.1, x = 134.35 + hash(i, 7) * 0.18; if (i % 3 === 1) { cyl(k, x, 0, z, 0.07, 0.09, 0.2, 0x6d7a80, 'flat', 7); for (const a of [-0.05, 0.05]) k.rings(x + a, 0.22, z + a, [[0, 0.03, 0.03], [0.12, 0.1, 0.1], [0.17, 0.04, 0.04]], a > 0 ? 0x8a5848 : 0xa8843c, 'flat', 0.5); } else cyl(k, x, 0, z, 0.045, 0.04, 0.1 + hash(i, 9) * 0.12, 0xc4b797, 'flat', 5); }
-  // Trees either side of the entrance, then one to each lamp.
-  for (const [x, z] of [[135.2, 42.7], [135.2, 51.3], [135.2, 66.6], [146.9, 44]]) grate(L, x, z);
+  // Trees either side of the entrance, far enough out that the tents can be seen between them from the hotel, then one to each lamp.
+  for (const [x, z] of [[135.2, 41.6], [135.2, 52.4], [135.2, 66.6], [146.9, 44]]) grate(L, x, z);
   planter(L, 134.65, 54.4, 0.8, 2.4); bin(L, 134.55, 56.5); bin(L, 146.9, 41.6);
   sign(L, 'FIELD CLINIC', '+x', 134.3, 2.9, 47, 5, 0.8, 0.7);
 
@@ -54,4 +54,6 @@ export function buildAvenue(L: Level, fires: Blaze[]) {
   sandbags(L, 137.6, 77.3, 3.1, true, 4); crate(k, 137.2, 78.4, 1, 0.55, 0.5); crate(k, 138.3, 78.45, 0.8, 0.5, 0.4, 0, 0x6d6748); L.solid(136.7, 138.7, 0.5, 78.1, 78.72); brass(k, 137.6, 77.8, 2.6, 0.5, 8);
   laid(k, 144.4, 78.3, 0, OLIVE); helmet(k, 143.1, 78.3); puddle(k, 142.8, 78, 0.6, 0.4, BLOOD, 0.018); sign(L, 'ROAD CLOSED', '-z', 144.7, 1.3, 75.72, 2.6, 0.44, 0.45); for (const x of [143.7, 145.7]) k.box(x, 0.9, 75.8, 0.06, 0.62, 0.06, DARK);
   chair(k, 139.6, 78.3, 1.2, 0x4d5742, true);
+  // One length of the same barrier in the middle of the avenue, where they began to close that as well.
+  jersey(L, 140.4, 53.6, true, true);
 }

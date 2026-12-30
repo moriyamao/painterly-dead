@@ -101,7 +101,7 @@ export class Moves {
   }
 
   /** Is the player in a position to start anything at all? */
-  private get free() { const g = this.g; return g.phase === 'playing' && !g.player.dead && !g.talk && !g.note && !g.upgradePending; }
+  private get free() { const g = this.g; return g.phase === 'playing' && !g.cover.on && !g.player.dead && !g.talk && !g.note && !g.upgradePending; }
   /** A bandage may be broken off for something else, but nothing else is interrupted. */
   private get ready() { const p = this.g.player; return this.free && (!p.act || p.act === 'wrap') && p.swingT <= 0 && p.dodgeT <= 0; }
   /** Hands or feet are committed: a click waits until they are done. */

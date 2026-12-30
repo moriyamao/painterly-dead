@@ -113,6 +113,8 @@ if (testMode || reviewMode) painter.adaptive = false;
   /** How somebody is held just now: a person by name, a zombie by number. */
   acting: (who: string | number) => typeof who === 'number' ? game.zombies.find((z) => z.id === who)?.stance : game.people.find((k) => k.id === who)?.acting,
   skipScene: () => game.cinema.skip(),
+  /** On the balcony: raise or lower the scope as the button does, and end it as if Dizon had got there. */
+  aim: (down: boolean) => game.cover.aim(down), coverEnd: () => { game.cover.complete(); },
   /** Get on the bus and really ride it. `rideBreak` gets the better of the thing on the roof once, as one good hit would. */
   ride: () => game.ride.start(),
   rideBreak: () => game.ride.beat(),
@@ -296,9 +298,9 @@ let dragging = false;
 canvas.addEventListener('mousedown', (e) => {
   if (game.phase !== 'playing') return;
   dragging = true;
-  if (e.button === 0) game.wantFire = true;
+  if (e.button === 0) game.wantFire = true; else if (e.button === 2) game.cover.aim(true);
 });
-addEventListener('mouseup', () => { dragging = false; });
+addEventListener('mouseup', (e) => { dragging = false; if (e.button === 2) game.cover.aim(false); });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 addEventListener('keydown', (e) => {

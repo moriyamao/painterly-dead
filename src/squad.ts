@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import type { Game } from './game';
 import type { Use } from './acts';
 import { Person } from './people';
-import { Z_STATS, type ZType } from './zombies';
 import { CITY, DEPOT, HARBOUR } from './floors';
 import { STEPS, up } from './story';
 import { TRACES, Traces } from './areas/bgc/squad';
@@ -77,7 +76,7 @@ export class Squad {
   // ---- Bautista ----------------------------------------------------------------------------
   private comes(resumed: boolean) {
     const g = this.g, q = up(CITY, ...FROM); this.down = false; this.fell = null;
-    g.boss = this.friend = g.spawnZombie(('armor' in Z_STATS ? 'armor' : 'brute') as ZType, q.x, q.z); g.boss.investigate(g.player.x, g.player.z); g.audio.setBoss(true);
+    g.boss = this.friend = g.spawnZombie('armor', q.x, q.z); g.onArmorHalf = () => g.say('Reyes: "Bautista! It\'s me, it\'s Reyes! Please stop!"', 4); g.boss.investigate(g.player.x, g.player.z); g.audio.setBoss(true);
     g.say(resumed ? 'Base: "The gate\'s stuck, and there\'s somebody in there with you."' : this.has('bautista') || this.has('heard4') ? 'Base: "The gate\'s stuck. Reyes, there\'s somebody behind you. Is that Bautista?"' : 'Base: "The gate\'s stuck. Somebody\'s walking around in that last tent, and he\'s huge."', 5);
   }
 

@@ -58,6 +58,8 @@ test('the way in on foot, first half: the tower comes down, the card, the power,
   expect(await page.evaluate(() => [window.__game.botWalkTo(290 + 100, 21), window.__game.botWalkTo(290 + 141, -10)])).toEqual([false, false]);
   expect(await walk(page, 174.1, 64.2)).toBeLessThan(60);
   expect((await state(page)).player.items).toContain('card');
+  // Dizon's run has tests of its own, in cover.spec.ts.
+  expect(await page.evaluate(() => { const g = window.__game, was = g.getState().objective.step; g.completeObjectiveStep(); g.advance(0.2); return [was, g.getState().objective.step]; })).toEqual(['cover', 'breaker']);
   expect(await walk(page, 139.8, 14.9)).toBeLessThan(60);
   await page.evaluate(() => { window.__game.interact(); window.__game.advance(0.3); });
   expect(await walk(page, 108, -14)).toBeLessThan(80);
@@ -99,7 +101,7 @@ test('the way in on foot, second half: the hydrant, High Street, and through the
 
 test('every checkpoint of the way in can be loaded again', async ({ page }) => {
   const errors = await boot(page);
-  for (const step of ['drop', 'card', 'breaker', 'ward', 'bautista', 'valve', 'court', 'fuel']) {
+  for (const step of ['drop', 'card', 'cover', 'breaker', 'ward', 'bautista', 'valve', 'court', 'fuel']) {
     await to(page, step);
     const r = await page.evaluate(() => {
       const g = window.__game, before = g.getState(); document.getElementById('pauseCheckpoint')!.click(); g.setGodMode(true); g.advance(0.5);
