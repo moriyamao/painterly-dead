@@ -167,6 +167,13 @@ export class Moves {
     g.audio.cloth(); g.audio.own(kit ? 'zip' : 'wrap', 0.7, 0.12); if (kit) g.audio.own('wrap', 0.6, 0.9);
     return true;
   }
+  /** The little bell from 4C. It is loud, and only one of them will do anything but come to it. */
+  ring(): boolean {
+    const { g } = this, p = g.player;
+    if (!g.items.has('bell') || !this.ready || p.act || this.grip || g.bag || g.ride.on || g.cinema.on || g.acts.card) return false;
+    p.reloadT = 0; p.begin('ring');
+    return true;
+  }
   takedown(z: Zombie): boolean {
     const p = this.g.player;
     if (!this.ready || !this.unaware(z)) return false;
@@ -274,6 +281,7 @@ export class Moves {
       const was = p.actT, { time, at } = ACTS[p.act], now = p.actT = was + dt, lands = was < at && now >= at;
       if (p.act === 'kick') { if (lands) this.landKick(); }
       else if (p.act === 'throw') { if (lands) this.release(); }
+      else if (p.act === 'ring') { if (lands) this.g.ringBell(); }
       else if (p.act === 'wrap') {
         for (const t of [0.75, 1.1, 1.45, 1.85]) if (was < t && now >= t) this.g.audio.cloth(t > 1.8);
         if (lands) this.healed();

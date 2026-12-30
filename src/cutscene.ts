@@ -172,7 +172,7 @@ export class Cinema {
   }
   private finish() {
     const g = this.g, end = this.onEnd; if (this.shot?.step) g.player.raise = 1;
-    this.stage.clear(); this.shot = null; this.title = null; this.black = 0; this.onEnd = null; this.name = '';
+    g.audio.hushVoice(); this.stage.clear(); this.shot = null; this.title = null; this.black = 0; this.onEnd = null; this.name = '';
     g.moves.noGrab = false; enemyMark.value = 1;
     g.message = this.kept.message; g.messageT = this.kept.messageT;
     g.setNight(this.kept.night); g.lookFrom(); g.sceneLight(1);

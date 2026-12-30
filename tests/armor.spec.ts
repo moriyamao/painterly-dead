@@ -78,8 +78,8 @@ test('a grenade and a fire bottle hurt from any side, and he turns to where it w
     { const g = yard(), z = him(g, 7), x = 20, y = 11.6; g.moves.smash(x, 0.1, y); run(g, 0.9); out.fire = [off(z, x, y), z.state]; run(g, 3); out.burnt = z.maxHp - z.hp; }
     return out;
   });
-  expect(r.front).toBeGreaterThan(120); expect(r.behind[0]).toBeGreaterThan(50); expect(r.behind[1]).toBe('heed'); expect(r.behind[2]).toBeLessThan(0.1); expect(r.behind[3]).toBeGreaterThan(2);
-  expect(r.open).toBeGreaterThan(20); expect(r.then).not.toBe('heed'); expect(r.fire[0]).toBeLessThan(0.1); expect(r.burnt).toBeGreaterThan(15);
+  expect(r.front).toBeGreaterThan(120); expect(r.behind[0]).toBeGreaterThan(50); expect(r.behind[1]).toBe('hark'); expect(r.behind[2]).toBeLessThan(0.1); expect(r.behind[3]).toBeGreaterThan(2);
+  expect(r.open).toBeGreaterThan(20); expect(r.then).not.toBe('hark'); expect(r.fire[0]).toBeLessThan(0.1); expect(r.burnt).toBeGreaterThan(15);
   expect(errors).toEqual([]);
 });
 

@@ -65,6 +65,7 @@ then to the **harbour**, where a ferry only comes in if somebody gives it a sign
 | H | put on a bandage: 2.2 s, a quarter of your health, a hit breaks it off (carry up to 6) |
 | B | mix three bandages into a medkit |
 | J | use a medkit: full health |
+| N | ring the little brass bell from 4C. It is loud. Mr. Pruitt stops for it, once |
 | R | reload. Shotgun shells go in one at a time; firing breaks off loading |
 | E | talk to a survivor (then 1 to 4, or a click, to answer), open or close a door, pour fuel, read a note, use the kiosk key. Hold E to cut the shed chain. **Hold E for 3 s** at a door to barricade it (needs a board). Behind a Walker or Runner that has not noticed you, E takes it down quietly |
 | F | flashlight |
@@ -76,10 +77,10 @@ then to the **harbour**, where a ferry only comes in if somebody gives it a sign
 | F3 | benchmark: 5 s per paint preset, then picks the best one for this machine |
 | Enter | start; continue from the checkpoint (or restart) on the death screen; restart on the win screen |
 
-**Standard gamepad** uses the left stick to move (full forward sprints) and right stick to look. Use RT to attack, A to interact, X to reload, Y to swap, B to dodge, RB to kick, LB to throw a bottle, LT (or the right stick pressed in) to look behind, D-pad down for a bandage, Back for the inventory, Start to pause. Settings include keyboard remapping, sensitivity, Y inversion, motion, shake, hit strength, outlines, volume buses and mute.
+**Standard gamepad** uses the left stick to move (full forward sprints) and right stick to look. Use RT to attack, A to interact, X to reload, Y to swap, B to dodge, RB to kick, LB to throw a bottle, LT (or the right stick pressed in) to look behind, D-pad down for a bandage, the left stick pressed in to ring the bell, Back for the inventory, Start to pause. Settings include keyboard remapping, sensitivity, Y inversion, motion, shake, hit strength, outlines, volume buses and mute.
 
 **Touch (phones and tablets, landscape):** left thumb anywhere on the left side is a floating move stick (push it to the rim to sprint),
-right thumb drags to look, and on-screen buttons fire, use (hold at a door to barricade), reload, swap weapon, kick, dodge, throw a bottle, put on a bandage, look behind (hold), toggle the light and pause.
+right thumb drags to look, and on-screen buttons fire, use (hold at a door to barricade), reload, swap weapon, kick, dodge, throw a bottle, put on a bandage, look behind (hold), toggle the light and pause. The bell gets a button while Mr. Pruitt is near enough to hear it.
 
 Health kits, ammo, boards and fuel cans are picked up by walking over them, and named for a moment at the side of the screen. In the story, zombies sometimes drop ammo. Bosses have no health bar: watch how they move and bleed. A waypoint strip points at the
 nearest fuel can, then the generator, then Mr. Pruitt, with the distance in metres. Your best escape time is kept in this browser
@@ -135,6 +136,9 @@ Review shots at the two default-range presets: [Low corridor](docs/review-low-co
 - Edit `Z_STATS` in `src/zombies.ts` for health, speed, windup, period and colors. Wave timing and type selection live in `src/director.ts`.
 - Edit `upgrades` and `difficulty` in `src/progression.ts`. Graphics budgets live in `src/quality.ts` and paint counts in `src/painter.ts`.
 - Every sound is synthesized first (`recipes` in `src/audio.ts`). The recordings in `public/sfx` (mono MP3) lie over them: `RECORDED` says how many takes there are of each, `UNDER` which sound they join, `LOOPS` which place they belong to. The game is complete without them. Tests load them only with `&sfx=1`.
+- The survivors' voices are in `src/voices.ts`: a murmur made from the letters of each line, without words. `VOICES` holds one row per person (pitch, size of the mouth, how lively, how rough). They have their own volume in the settings.
+- What Walkers wear is in `src/outfits.ts`: `OUTFITS` for the clothes, `crowdAt` for who died where. The queue at the ferry's ticket window is `HARBOUR_QUEUE` in `src/areas/harbour.ts`.
+- How long Mr. Pruitt listens to the bell, from how far, and what the blow that wakes him is worth: `BELL` in `src/zombies.ts`.
 - The quiet frights live in `src/dread.ts`. They are off in tests (`HORROR.dread`) until `__game.haunted(true)`, and use their own random numbers.
 - The Undertow's numbers are `HULK` and `Z_STATS.hulk` in `src/zombies.ts`: `thick` is the most one shotgun blast takes off him, `cap` the same while his torn arm lies open after a slam.
 - See [the baseline audit](docs/audit.md). The Playwright suite includes two-wave smoke and ten-wave simulation checks. `tools/profile.mjs` takes a screenshot prefix, local Vite port and seconds per tier. It requires Edge and captures the same static 30-enemy scene for comparisons. `tools/stress.mjs` uses port 5184 for moving crowds and effects.
@@ -163,9 +167,11 @@ src/level.ts      floor plan, doors, props, lights
 src/interiors/    furniture kit, one module per interior, and streets.ts for the outdoors
 src/nav.ts        0.5 m grid + A* with door/barricade costs
 src/zombies.ts    walker / runner / boss AI
+src/outfits.ts    what the Walkers died in, by place
 src/game.ts       rules, combat, objective, debug API
 src/player.ts     first-person controller, view models
 src/audio.ts      WebAudio synth
+src/voices.ts     how each survivor sounds
 src/ui.ts         HUD and screens
 tests/            Playwright specs
 ```

@@ -39,6 +39,6 @@ export function ending(g: Game): string[] {
 function boat(g: Game): string[] {
   const lost = ['Ben', ...(benTold(g) ? [] : ['Carlo']), 'Mr. Okafor', ...(joyBitten(g) ? ['Joy'] : [])], grace = forGrace(g);
   return [`You made it onto the ferry. ${NUMBER[aboard(g).length + 1]} of you. It's getting light.`,
-    ...(grace ? [grace] : []), ...(joyBitten(g) ? ['Joy\'s two boys are waiting on the island. Somebody has to tell them.'] : []),
+    ...(grace ? [grace] : []), ...(g.items.has('bell') ? ['You still have the little brass bell. Mr. Pruitt only wanted somebody to look after it.'] : []), ...(joyBitten(g) ? ['Joy\'s two boys are waiting on the island. Somebody has to tell them.'] : []),
     `You left ${lost.slice(0, -1).join(', ')} and ${lost.at(-1)} behind.`];
 }

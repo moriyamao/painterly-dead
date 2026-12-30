@@ -13,6 +13,7 @@ import { settings, mapCode } from '../settings';
 import { binding, forThumbs, thumbs } from './keys';
 import { enemyMark } from '../materials';
 import type { Painter } from '../painter';
+import { phrases } from '../voices';
 import { Grid } from './nav';
 import { Hospital, loose, type HDoor } from './hospital';
 import { Dead, Mover, Screen, type DeadMode, type Ward } from './foes';
@@ -86,7 +87,7 @@ export class Chapter implements Ward {
     try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* the run goes on without it */ }
   }
   forget() { try { localStorage.removeItem(KEY); } catch { /* storage refused */ } }
-  mix() { const s = settings; this.audio.setMix(s.vol / 100, s.music / 100, s.sfx / 100, s.ambient / 100, s.mute); }
+  mix() { const s = settings; this.audio.setMix(s.vol / 100, s.music / 100, s.sfx / 100, s.ambient / 100, s.voices / 100, s.mute); }
   dispose() { this.handsOff(); this.pads.dispose(); this.off.forEach((f) => f()); this.hud.dispose(); this.audio.dispose(); enemyMark.value = 1; if (document.pointerLockElement === this.canvas) document.exitPointerLock(); }
   /** The same moment again, as it was last kept. */
   again() { this.over = true; this.leaving = true; }
@@ -103,11 +104,16 @@ export class Chapter implements Ward {
       if (n.done) { this.act = null; this.frozen = false; this.hurry = false; this.shot = null; this.faceTo = null; this.hud.scene(false); this.hud.say('', ''); return; } this.wait = n.value;
     }
   }
+  /** The sound of a line, and the mouth that goes with it. What the telephone plays back is Ines's own greeting. */
+  voice(who: CastId | 'ines' | 'driver' | 'desk', text: string) {
+    this.audio.hushVoice(); if (who === 'driver') this.audio.radio();
+    if (who === 'driver' || who === 'desk') this.audio.say(who === 'desk' ? 'nurse' : 'pilot', null, phrases(text)); else this.person(who).speak(text);
+  }
   *say(who: CastId | 'ines' | 'driver' | 'desk', text: string): Act {
     const name = who === 'desk' ? 'The telephone' : NAME[who], line: { t: number; done: boolean } = this.line = { t: 0, done: false }, long = 1.5 + text.length * 0.052; this.pressed = false;
     this.hud.say(name, text, this.shot ? '' : thumbs() ? 'Tap to go on' : `${binding('KeyE')}: go on`); const a = who !== 'ines' && who !== 'driver' && who !== 'desk' ? this.cast.get(who) : null; if (a) a.mood = 'talk'; else if (who === 'ines' && this.frozen) this.mood = 'talk', this.moodT = 9;
-    if (who === 'driver') this.audio.radio(); yield () => { if (this.hurry || this.pressed || line.t > (this.shot ? long : long * 1.6)) line.done = true; return line.done; };
-    if (a) a.mood = ''; else if (who === 'ines') this.moodT = 0; this.hud.say('', ''); this.line = null; yield 0.12;
+    this.voice(who, text); yield () => { if (this.hurry || this.pressed || line.t > (this.shot ? long : long * 1.6)) line.done = true; return line.done; };
+    if (a) a.mood = ''; else if (who === 'ines') this.moodT = 0; this.audio.hushVoice(); this.hud.say('', ''); this.line = null; yield 0.12;
   }
   // ---- hands
   person(id: CastId | 'ines') { return id === 'ines' ? this.body : this.cast.get(id)!.p; }

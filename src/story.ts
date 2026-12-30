@@ -268,7 +268,7 @@ export const STEPS: Step[] = [
 export const MARROW = STEPS.findIndex(k => k.id === 'fuel');
 
 /** Things carried for a lock. Never used up, so nothing can be wasted. */
-export const ITEMS = ['key', 'cutters', 'flatkey', 'battery', 'fuse', 'flare', 'card', 'handle', 'filmkey', 'sewkey', 'cable', 'pills', 'jerry', 'gatekey', 'cartridge', 'dockkey'] as const;
+export const ITEMS = ['key', 'cutters', 'flatkey', 'battery', 'fuse', 'flare', 'card', 'handle', 'filmkey', 'sewkey', 'cable', 'pills', 'jerry', 'gatekey', 'cartridge', 'dockkey', 'bell'] as const;
 export type Item = typeof ITEMS[number];
 export interface Lock { item: Item; place: string; tried: string; hint: string; prompt: string; opened: string; hold: number }
 /** Story locks by door name. The item is never behind its own lock. */
@@ -362,8 +362,8 @@ export const NOTES: Note[] = [
     'I got bitten, and I keep trying people\'s doors without meaning to. I tied the old lift bell to the store door so it wakes me up if I go in there.',
     'Before you open it, reach in and lift the string off the hook. That bell is very loud, and the sick ones go to any noise.', 'Pruitt, Monday night'] },
   { id: 'bell', ...up(3, 11.87, 14.6), y: 1.5, wall: '-x', title: 'About the bell', text: [
-    'This bell came out of the lift when they closed it down. My wife used to ring it on the stairs when dinner was ready, and I could hear it all the way down in the boiler room.',
-    'She died six years ago and I still polish it every Sunday. If I don\'t get better, please give it to somebody who will look after it.', 'Pruitt'] },
+    'The big one came out of the lift when they closed it down. The little one was my wife\'s. She used to ring it on the stairs when dinner was ready, and I could hear it all the way down in the boiler room.',
+    'She died six years ago and I still polish it every Sunday. If I don\'t get better, please take it to somebody who will look after it.', 'Pruitt'] },
   // The harbour: one who sold tickets, and one who gave hers back.
   { id: 'first', ...up(HARBOUR, 3.4, 48), y: 1.06, title: 'Under the till lid', text: [
     'To whoever is on the last boat: I gave Nan the last seat tonight, so please look after her.',

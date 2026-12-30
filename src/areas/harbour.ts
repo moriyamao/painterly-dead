@@ -20,6 +20,9 @@ export const HARBOUR_ZOMBIES: [ZType, number, number][] = [
   ['walker', 55.4, 10], ['walker', 41, 54], ['walker', 13.6, 13], ['walker', 38, 74], ['walker', 26, 44], ['walker', 27.4, 9],
   ['walker', 9.6, -2.8], ['walker', 13, 1.8], ['runner', 2.2, 7.4], ['runner', 55, 31], ['runner', 21, 9.4], ['brute', 32.2, -7.4], ['bilge', 16, -8], ['bilge', 27, -6], ['dog', 33, 6], ['dog', 34.4, 6.6], ['listener', 14.6, -3.4],
 ];
+/** Still in line at the third ticket window, first come first: x, z. All of them face the counter. */
+export const HARBOUR_QUEUE: [number, number][] = [[4.6, 50.05], [5.8, 50.2], [7, 49.95], [8.3, 50.15]];
+HARBOUR_ZOMBIES.push(...HARBOUR_QUEUE.map(([x, z]): [ZType, number, number] => ['walker', x, z]));
 /** Kind, x, z and height. */
 export const HARBOUR_PICKUPS: [type: 'ammo' | 'health' | 'shells' | 'board', x: number, z: number, y: number][] = [
   ['ammo', 23.5, 22.2, 0.5], ['ammo', 53, 76, 0.5], ['ammo', 2.6, 9.3, 0.5], ['ammo', 25.4, -17.4, 0.5],

@@ -299,7 +299,8 @@ export class Acts {
   }
   /** They know where the noise is. */
   private hunt() { const g = this.g; for (const z of g.zombies) if (z.state === 'wander' && floorAt(z.x, z.z) === this.scene) z.investigate(g.player.x, g.player.z); }
-  private living() { let n = 0; for (const z of this.g.zombies) if (z.state !== 'dead' && floorAt(z.x, z.z) === this.scene) n++; return n; }
+  /** How many are about. Whoever still stands in a queue is no part of the crowd. */
+  private living() { let n = 0; for (const z of this.g.zombies) if (z.state !== 'dead' && floorAt(z.x, z.z) === this.scene && !(z.post && z.state === 'wander')) n++; return n; }
 
   /** He turns once he has said what he had to say, or when nobody comes. */
   private sayGoodbye(dt: number) {

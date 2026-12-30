@@ -156,7 +156,9 @@ export class UI {
     this.set('kitTouch', `${p.bottles}|${p.bandages}|${p.grenades}|${p.medkits}`, () => { $('tGrenade').classList.toggle('none', !p.grenades); $('tKit').classList.toggle('none', !p.medkits); $('tBottle').classList.toggle('none', !p.bottles); $('tBandage').classList.toggle('none', !p.bandages); });
     this.set('obj', g.objectiveText(), (v) => { e.objective.innerHTML = v; });
     this.set('inv', g.waveMode ? `Wave ${g.director.wave}/10 · ${g.director.remaining} incoming · ${g.progress.credits} credits` : `${key('KeyI')}Inventory`, (v) => { e.inv.textContent = v; });
-    this.set('prompt', g.prompt, (v) => { e.prompt.textContent = v.replace(/\bE\b/g, binding('KeyE')); });
+    const bell = !g.prompt && !!g.bellHearer && !p.act;   // only while there is somebody to hear it
+    this.set('prompt', bell ? 'bell' : g.prompt, (v) => { e.prompt.textContent = bell ? `${key('KeyN')}Ring the bell` : v.replace(/\bE\b/g, binding('KeyE')); });
+    this.set('ringTouch', bell ? 1 : 0, (v) => { $('tRing').classList.toggle('hidden', !v); });
     this.set('note', g.note && g.phase === 'playing' ? g.note.id : '', (v) => {
       $('note').classList.toggle('hidden', !v);
       const n = NOTES.find((k) => k.id === v);

@@ -26,7 +26,7 @@ window.fight = ({ g, z, p }, seed = 1, hz = 60, limit = 240, look = () => {}, wh
     const want = Math.atan2(-dx, -dz) + ex, turn = wrap(want - p.yaw); p.yaw += Math.max(-7 * dt, Math.min(7 * dt, turn)); p.pitch = Math.atan2(1.85 - p.eyeY, d) + ey;
     // the legs: ten times a second, the best of sixteen ways to go, or none
     if ((think -= dt) <= 0) {
-      think = 0.1; const open = ['stuck', 'spent', 'reel', 'heed', 'shed'].includes(state), run = !doze && (state === 'rush' || (state === 'brace' && since > late)); let best = -1e9; way = null; sprint = run || (!back && (open || d < 4)) || d < 2.6;
+      think = 0.1; const open = ['stuck', 'spent', 'reel', 'hark', 'shed'].includes(state), run = !doze && (state === 'rush' || (state === 'brace' && since > late)); let best = -1e9; way = null; sprint = run || (!back && (open || d < 4)) || d < 2.6;
       for (let k = -1; k < 16; k++) {
         const a = k * Math.PI / 8, step = k < 0 ? 0 : 1; if (step && (!free(p.x + Math.sin(a) * 0.5, p.z + Math.cos(a) * 0.5) || !free(p.x + Math.sin(a), p.z + Math.cos(a)))) continue;
         const reach = step && free(p.x + Math.sin(a) * 2, p.z + Math.cos(a) * 2) ? 2 : step, x = p.x + Math.sin(a) * reach, y = p.z + Math.cos(a) * reach, qx = x - z.x, qz = y - z.z, q = Math.hypot(qx, qz), face = Math.abs(wrap(Math.atan2(qx, qz) - z.yaw));

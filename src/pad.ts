@@ -62,5 +62,6 @@ export function pollPad(g: Game, dt: number) {
   if (pressed & 1 << 12) g.moves.grenade();
   if (pressed & 1 << 14) g.moves.useKit();
   if (pressed & 1 << 15) g.moves.craftKit();
+  if (pressed & 1 << 10) g.moves.ring();   // the left stick pushed in
   held = down;
 }

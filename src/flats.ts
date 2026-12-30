@@ -18,7 +18,7 @@ const post = (door: string, storey: number, type: ZType, from: [number, number],
 export const FLAT_PICKUPS: Record<number, readonly (readonly [string, number, number, number])[]> = {
   1: [['filmkey', 7.55, 12.2, 1.2], ['shells', 24.75, 15.5, 0.5], ['shells', 24.75, 16.6, 0.5], ['bottle', 17.4, 9.3, 0.5], ['bottle', 18.4, 9.3, 0.5]],
   2: [['sewkey', 14.45, 12.45, 1.1], ['bandage', 19.3, 15.8, 0.5], ['bandage', 19.3, 16.4, 0.5], ['bandage', 19.3, 17, 0.5], ['health', 20.9, 8.9, 0.5]],
-  3: [['rounds', 10.5, 16.2, 0.5], ['rounds', 10.5, 17, 0.5], ['grenade', 10.5, 15.4, 0.5], ['shells', 10.7, 12, 0.5], ['ammo', 10.7, 12.9, 0.5]],
+  3: [['rounds', 10.5, 16.2, 0.5], ['rounds', 10.5, 17, 0.5], ['grenade', 10.5, 15.4, 0.5], ['shells', 10.7, 12, 0.5], ['ammo', 10.7, 12.9, 0.5], ['bell', 11.35, 16.75, 1.14]],
 };
 /** In the sewing room, how near a step may fall before she feels it, by the way it is taken. */
 const FELT = { run: 9, walk: 2, creep: 0.8 };

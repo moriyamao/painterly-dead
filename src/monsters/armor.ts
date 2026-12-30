@@ -34,7 +34,7 @@ export interface Gear {
   flank: number; sore: number; about: boolean; hit: boolean; run: number; far: number; rest: number; spin: number; after: 'bash' | 'wild' | 'rush';
   /** Dragging the edge along the ground. */
   drag: boolean; scrapeT: number; radioT: number; pathT: number;
-  heed: Pt;
+  hark: Pt;
   /** The shield once it has left his hands: from where, to where, and for how long. */
   fly: { x: number; y: number; z: number; tx: number; tz: number; ry: number; t: number } | null;
 }
@@ -52,7 +52,7 @@ function room(z: Zombie, yaw: number, far: number, g: Game, r = 0.45) {
   for (let s = 0.4; s <= far + 1e-6; s += 0.4) { const x = z.x + Math.sin(yaw) * s, y = z.z + Math.cos(yaw) * s; g.collide(x, y, r, spot); if (Math.hypot(spot.x - x, spot.z - y) > 0.03) return s - 0.4; }
   return far;
 }
-function begin(z: Zombie, state: 'bash' | 'wild' | 'brace' | 'rush' | 'stuck' | 'spent' | 'reel' | 'heed' | 'shed') { z.state = state; z.stateT = 0; z.path = null; z.breaking = false; }
+function begin(z: Zombie, state: 'bash' | 'wild' | 'brace' | 'rush' | 'stuck' | 'spent' | 'reel' | 'hark' | 'shed') { z.state = state; z.stateT = 0; z.path = null; z.breaking = false; }
 function hunt(z: Zombie) { z.state = 'chase'; z.stateT = 0; z.path = null; z.gear!.pathT = 0; }
 /** Whatever he was doing, he now knows about the player. */
 function wake(z: Zombie, g: Game) {
@@ -234,7 +234,7 @@ export const ARMOR: Kind = {
     for (const [x, y, w, h, a] of [[0.1, 0.14, 0.2, 0.1, 0.15], [0.05, -0.05, 0.04, 0.4, 0], [0.12, -0.02, 0.055, 0.3, 0.03], [0.17, 0.02, 0.03, 0.22, 0], [-0.16, -0.46, 0.12, 0.14, -0.2]]) attach(shield, blood, w, h, 0.012, x, y, 0.024, 0, 0, a);
     attach(shield, black, 0.04, 0.3, 0.05, 0, 0.02, -0.07, 0, 0, 0, cube); attach(shield, black, 0.3, 0.05, 0.05, 0, -0.12, -0.07, 0, 0, 0, cube);
 
-    z.gear = { shield, panel, straps, club, eye: light, hold: new Float32Array([0.55, 0.62, 0.1, 0.15, 0.5, -0.06]), grip: new Float32Array([-0.5, 0.72, 0.1, -0.3, -0.95, 0.12]), held: true, t: 0, blows: [], deaf: 0, flank: 0, sore: 0, about: false, hit: false, run: 0, far: 0, rest: 0, spin: 0, after: 'bash', drag: true, scrapeT: 0, radioT: 2 + z.dice() * 4, pathT: 0, heed: { x: 0, z: 0 }, fly: null };
+    z.gear = { shield, panel, straps, club, eye: light, hold: new Float32Array([0.55, 0.62, 0.1, 0.15, 0.5, -0.06]), grip: new Float32Array([-0.5, 0.72, 0.1, -0.3, -0.95, 0.12]), held: true, t: 0, blows: [], deaf: 0, flank: 0, sore: 0, about: false, hit: false, run: 0, far: 0, rest: 0, spin: 0, after: 'bash', drag: true, scrapeT: 0, radioT: 2 + z.dice() * 4, pathT: 0, hark: { x: 0, z: 0 }, fly: null };
     z.chargeCd = 2.5;
   },
 
@@ -264,7 +264,7 @@ export const ARMOR: Kind = {
     if (z.state === 'dead') return;
     wake(z, g); if (['rush', 'stuck', 'shed'].includes(z.state)) return;
     const here = Math.hypot(x - z.x, y - z.z) < 0.35;
-    Object.assign(z.gear!.heed, here ? { x: g.player.x, z: g.player.z } : { x, z: y }); z.gear!.spin = 0; begin(z, 'heed');
+    Object.assign(z.gear!.hark, here ? { x: g.player.x, z: g.player.z } : { x, z: y }); z.gear!.spin = 0; begin(z, 'hark');
   },
   /** The canvas over the ends of the tents hangs lower than he is tall. */
   stoop(z, g) {
@@ -329,8 +329,8 @@ export const ARMOR: Kind = {
         z.stateT += dt; if (z.stateT < 0.45) z.move(-Math.sin(z.yaw) * 1.3 * dt, -Math.cos(z.yaw) * 1.3 * dt, g);
         if (z.stateT >= PLATE.reel - 1e-6) { hunt(z); q.deaf = q.t + PLATE.deaf; z.cool = Math.max(z.cool, 0.2); }
         return true;
-      case 'heed':
-        z.stateT += dt; turn(z, Math.atan2(q.heed.x - z.x, q.heed.z - z.z), HEED.turn * dt);
+      case 'hark':
+        z.stateT += dt; turn(z, Math.atan2(q.hark.x - z.x, q.hark.z - z.z), HEED.turn * dt);
         if (z.stateT >= HEED.time - 1e-6) hunt(z);
         return true;
       case 'shed':
