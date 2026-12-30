@@ -22,7 +22,7 @@ const EAST: Spot[] = [[139, 47], [140, 40], [139.4, 55], [141.5, 34]];
 /** The prologue: from the helicopter to the gate of Marrow Court. Also everything in the city that burns, falls or flies. */
 export class City {
   fell = false; power = false; open = false; wet = false;
-  /** The clinic's lamps, for a moment before it has any power: 0 to 1. */
+  /** The clinic's lamps, for a moment before it has any power: 0 is dark, 1 as bright as they will be, and more is a surge. */
   flash = 0;
   gateT = -1; private pushes = 0; private blazeT = 0; private jetT = 0; private heliT = -1; private chopT = 0;
   private frame = 0; private flames: THREE.InstancedMesh; private smoke: Puffs; private chimneys: number[] = [];

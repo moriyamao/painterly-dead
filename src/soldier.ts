@@ -80,21 +80,25 @@ export class LongRifle {
   }
 }
 
-/** The left hand alone: it goes out to something, closes on it and brings it back. In the colours of the long rifle, for the same dark. */
+/** The left hand alone: it goes out to something, closes on it, holds it up for a moment and puts it away. */
 export class TakingHand {
-  root = new THREE.Group(); private tags = new THREE.Group(); private from = new THREE.Vector3(-0.3, -0.62, -0.16); private to = new THREE.Vector3();
+  root = new THREE.Group(); private tags = new THREE.Group(); private from = new THREE.Vector3(-0.3, -0.62, -0.16); private show = new THREE.Vector3(-0.11, 0.05, -0.5); private to = new THREE.Vector3();
   constructor() {
-    const g = this.root, glove = 0x5f6152, s = new THREE.Group(); s.name = 'sleeve'; g.add(s);
-    part(g, glove, 0.09, 0.05, 0.085, 0, 0, 0); for (let i = 0; i < 4; i++) part(g, i % 2 ? glove : 0x787b68, 0.02, 0.026, 0.075, -0.034 + i * 0.0225, -0.004, -0.07, -0.25); part(g, glove, 0.024, 0.026, 0.06, 0.052, -0.012, -0.025, -0.2, -0.5);
-    part(s, 0x9ba278, 0.1, 0.1, 0.05, 0, 0, 0.075); part(s, 0x858c66, 0.095, 0.095, 0.62, 0, 0, 0.4);
-    for (const [x, r] of [[-0.012, 0.16], [0.016, -0.2]]) part(this.tags, 0xc4cbd0, 0.036, 0.06, 0.006, x, -0.075, -0.07, 0, 0, r); for (const x of [-0.02, 0.02]) part(this.tags, 0x8a9196, 0.006, 0.05, 0.006, x, -0.035, -0.07); g.add(this.tags);
+    const g = this.root, glove = 0x4d5044, s = new THREE.Group(); s.name = 'sleeve'; g.add(s);
+    // The back of the hand, four bent fingers, and the thumb against them.
+    part(g, glove, 0.086, 0.046, 0.085, 0, 0, 0); part(g, 0x62665a, 0.09, 0.022, 0.03, 0, 0.02, -0.035);
+    for (let i = 0; i < 4; i++) { const x = -0.034 + i * 0.0227; part(g, i % 2 ? glove : 0x575a4d, 0.02, 0.026, 0.05, x, 0.002, -0.063, -0.35); part(g, i % 2 ? glove : 0x575a4d, 0.02, 0.045, 0.022, x, -0.032, -0.086, 0.12); } part(g, glove, 0.024, 0.028, 0.065, 0.05, -0.02, -0.045, -0.25, 0.45);
+    part(s, 0x6b7154, 0.09, 0.09, 0.05, 0, 0, 0.07); part(s, 0x585e46, 0.084, 0.084, 0.6, 0, 0, 0.38);
+    for (const [x, r, z] of [[-0.012, 0.14, -0.09], [0.018, -0.17, -0.082]]) part(this.tags, 0xc4cbd0, 0.042, 0.068, 0.006, x, -0.165, z, 0, 0, r); for (const x of [-0.014, 0.014]) part(this.tags, 0x8a9196, 0.005, 0.09, 0.005, x, -0.09, -0.086, 0, 0, x * -6); g.add(this.tags);
     g.visible = false;
   }
-  /** `t` runs from 0 to 1, `at` is what it takes, in the eyes' own space. At half way it has it. */
+  /** `t` runs from 0 to 1, `at` is what it takes, in the eyes' own space. From `TakingHand.has` on, it has it. */
   pose(t: number, at: THREE.Vector3) {
-    const u = t < 0.5 ? t / 0.5 : (1 - t) / 0.5, k = u * u * (3 - 2 * u), g = this.root; g.visible = t > 0 && t < 1; if (!g.visible) return;
-    this.to.copy(at); if (this.to.length() > 0.74) this.to.setLength(0.74); g.position.lerpVectors(this.from, this.to, k); g.rotation.set(0.15 - 0.4 * k, 0.12, t < 0.5 ? 0 : 0.35 * (1 - k)); this.tags.visible = t > 0.5; elbow(g, -0.4, -0.7, 0.1);
+    const ease = (a: number, b: number) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); }, g = this.root; g.visible = t > 0 && t < 1; if (!g.visible) return;
+    const out = ease(0, 0.28), near = ease(0.36, 0.56), away = ease(0.82, 1); this.to.copy(at); if (this.to.length() > 0.72) this.to.setLength(0.72);
+    g.position.lerpVectors(this.from, this.to, out).lerp(this.show, near).lerp(this.from, away); g.rotation.set(0.1 - 0.55 * out + 0.35 * near, 0.12 - 0.5 * near, 0.12 * near); this.tags.visible = t > TakingHand.has; this.tags.rotation.z = 0.35 * Math.sin((t - 0.36) * 30) * (1 - near * 0.8); elbow(g, -0.42 + 0.12 * near, -0.72, 0.12);
   }
+  static has = 0.33;
 }
 
 const BACK = new THREE.Vector3(0, 0, 1), way = new THREE.Vector3(), turn = new THREE.Quaternion();

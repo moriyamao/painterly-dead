@@ -66,7 +66,9 @@ const perf = {
   frameDiff: () => frameDiff(),
   /** What one frame costs: draw calls, triangles, and milliseconds on the graphics chip. */
   info: () => ({ ...painter.timings, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }), get scene() { return game.scene; },
-  draw: () => { const p = game.player; game.syncBodies(); painter.render(game.scene, p.camera, performance.now() / 1000, p.dead ? 1 : p.damageFlash); ui.update(game, painter, perf.fps); },
+  /** How much more light the scope lets in just now. */
+  gain: () => game.cover.gain,
+  draw: () => { const p = game.player; game.syncBodies(); painter.render(game.scene, p.camera, performance.now() / 1000, p.dead ? 1 : p.damageFlash, game.cover.gain); ui.update(game, painter, perf.fps); },
 };
 function syncPerf() { perf.strokeCount = painter.strokeCount; perf.preset = painter.preset; perf.quality = painter.q; perf.gBuffer = painter.gBufferSize; }
 function setPreset(p: PresetName) {
@@ -542,7 +544,7 @@ function frame(now: number) {
   // software GL in headless tests is slow: after the first frame, tests draw on demand with __perf.draw()
   if (testMode) { if (lastDraw) return; lastDraw = now; }
   const dmg = p.dead ? 1 : Math.max(p.damageFlash, p.health < 30 ? (1 - p.health / 30) * 0.35 : 0);
-  game.syncBodies(); painter.render(game.scene, p.camera, now / 1000, dmg * settings.feedback);
+  game.syncBodies(); painter.render(game.scene, p.camera, now / 1000, dmg * settings.feedback, game.cover.gain);
   if (!reviewMode) ui.update(game, painter, fps);
   const needHint = game.phase === 'playing' && document.pointerLockElement !== canvas && !testMode && !game.talk && !document.body.classList.contains('touch');
   if (needHint !== hintOn) { hintOn = needHint; $('lockHint').classList.toggle('hidden', !needHint); }
