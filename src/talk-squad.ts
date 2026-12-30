@@ -22,7 +22,7 @@ export const SOLDIERS: Record<'corporal' | 'base', Script> = {
     ],
     bye: 'I have to get that gate open.',
     nodes: {
-      others: { say: ['Cruz went first, at the checkpoint. We thought the soldiers there were asleep.', 'Manalo got up on the balcony to watch over us, and then the radio just went quiet. I don\'t think anybody shot. I think they were already bitten when they went up.'] },
+      others: { say: ['Cruz went first, at the checkpoint. We thought the soldiers there were asleep.', 'Manalo got up on the balcony to watch over us, and then his radio just went quiet. I don\'t think anything got to him up there. I think he was already bitten when he went up.'] },
       bautista: { say: ['He held the gate shut so I could crawl in here. He had all that armour on, and he kept telling me it was fine.', 'I could hear him through the tent all night. He was talking at first. Then he was only walking up and down.', 'If you see him, don\'t shoot at the front of him, it won\'t do anything. That armour is only held on with straps at the back.'] },
       need: {
         say: ['A doctor, mostly. I\'ve got no bandages left. I\'ve got plenty of bullets, though, and nobody to shoot at from in here.'],

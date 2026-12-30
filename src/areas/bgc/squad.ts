@@ -32,7 +32,19 @@ function shown(o: THREE.Object3D, top: THREE.Object3D) { for (let q: THREE.Objec
 
 /** A small grey recorder with a red lamp, and the dog tags that hang from a neck. */
 export function recorder() { const g = new THREE.Group(), b = (c: number, w: number, h: number, d: number, x: number, y: number, z: number, glow = 0) => attach(g, mat(c, 'none', glow, glow ? 2.4 : 0), w, h, d, x, y, z, 0, 0, 0, cube); b(0x59605f, 0.09, 0.035, 0.15, 0, 0.018, 0); b(0x23282b, 0.07, 0.008, 0.06, 0, 0.038, -0.03); b(0xb9b39c, 0.012, 0.01, 0.03, -0.02, 0.04, 0.04); b(0xff3020, 0.014, 0.012, 0.014, 0.026, 0.041, 0.052, 0xff2010); return g; }
-export function tags() { const g = new THREE.Group(); for (const s of [-1, 1]) attach(g, mat(0xaab0b2), 0.03, 0.05, 0.004, s * 0.016, 0, 0.004 * s, 0.1, 0, s * 0.25, cube); for (let i = 0; i < 9; i++) attach(g, mat(0x7d8488), 0.008, 0.008, 0.008, Math.sin(i * 0.7) * 0.045, 0.04 + i * 0.008, 0, 0, 0, 0, cube); return g; }
+export function tags() {
+  const g = new THREE.Group(), steel = mat(0x9aa1a3), dark = mat(0x3c4346);
+  for (const s of [-1, 1]) {
+    const t = new THREE.Group(); t.position.set(s * 0.013, 0, 0.004 * s); t.rotation.set(0.06, 0, s * 0.22); g.add(t);
+    // A plate with cut corners, a hole for the chain, and the lines stamped into it.
+    attach(t, steel, 0.028, 0.044, 0.003, 0, 0, 0, 0, 0, 0, cube); attach(t, steel, 0.02, 0.052, 0.003, 0, 0, 0, 0, 0, 0, cube); attach(t, dark, 0.006, 0.006, 0.005, 0, 0.02, 0, 0, 0, 0, cube);
+    for (let i = 0; i < 4; i++) attach(t, dark, 0.018 - (i % 2) * 0.005, 0.0022, 0.0046, -(i % 2) * 0.0025, 0.009 - i * 0.0075, 0, 0, 0, 0, cube);
+  }
+  // The chain in one loose loop, thin enough to be a chain.
+  const at = (a: number) => new THREE.Vector3(Math.sin(a) * (0.034 + 0.01 * Math.sin(a * 2)), 0.062 - Math.cos(a) * 0.044, 0.002 * Math.sin(a * 3));
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 12 }, (_, i) => at(i / 12 * Math.PI * 2)), true), 36, 0.0017, 4, true), mat(0x7f878a)));
+  return g;
+}
 
 /** The army's field radio: an olive box with a carrying frame, dials, a speaker, a handset on its curly line, and one lamp. */
 function fieldRadio() {

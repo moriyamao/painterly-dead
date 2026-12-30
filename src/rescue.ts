@@ -45,6 +45,8 @@ export class City {
   get here() { return this.g.storey === CITY; }
   /** The gate has gone as far as it will while Bautista is on his feet. */
   get stuck() { return !this.open && this.gateT >= STUCK; }
+  /** How far up the gate is, 0 to 1. */
+  get height() { return this.open ? 1 : Math.max(0, this.gateT) / GATE.end; }
   private get parts() { return this.g.level.city; }
 
   // ---- the story -----------------------------------------------------------------
@@ -277,7 +279,7 @@ export class City {
       else { light.position.set(f.x, f.y + 1.6, f.z); light.color.setHex(0xff8a34); light.distance = 21; light.decay = 1.35; light.intensity = 24 * (0.96 + 0.04 * Math.sin(t * 2.1 + i * 2)); }
     });
     parts.lamp.emissive.setHex(this.power ? 0x30ff60 : 0xff2010); parts.lamp.emissiveIntensity = this.power ? 2 : 0;
-    parts.gate.position.y = this.open ? 3.35 : Math.max(0, this.gateT) / GATE.end * 3.35;
+    parts.gate.position.y = this.height * 3.35;
     this.fly(dt);
   }
 
@@ -331,7 +333,8 @@ export class City {
       case 'drop': this.gate('lobby', true, true); this.fell = true; this.set('main', true); break;
       case 'card': g.items.add('card'); break;
       case 'breaker': this.gate('north', true, true); this.gate('south', true, true); this.power = true; break;
-      case 'ward': this.open = true; this.clear('gate'); break;
+      case 'ward': this.gateT = STUCK; this.pushes = 2; break;
+      case 'bautista': this.open = true; this.clear('gate'); break;
       case 'valve': g.items.add('handle'); this.wet = true; this.blazeT = 9; this.clear('blaze'); break;
       case 'court': { const q = up(CITY, ...CITY_AT.court); g.teleportPlayer(q.x, 0, q.z); }
     }

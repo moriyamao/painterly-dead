@@ -1726,7 +1726,7 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
       generator: { ...this.level.generator },
       storey: this.storey, kills: this.kills, note: this.note?.id ?? null, read: [...this.read],
       people: this.people.map((k) => ({ id: k.id, x: k.x, z: k.z, state: k.state, turning: k.turning, bitten: k.bitten })),
-      ride: this.ride.state,
+      ride: this.ride.state, squad: this.squad.state,
       card: this.acts.card?.name ?? null, scene: this.cinema.on ? this.cinema.name : null, bag: this.bag, feed: this.feed.map((f) => f.text),
       said: [...this.said],
       talk: this.talk && { who: this.talk.who, node: this.talk.node, line: this.talk.lines[this.talk.line], replies: this.talk.asking ? this.talk.replies.map((r) => r.text) : [] },
@@ -1760,8 +1760,8 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
     return false;
   }
   completeObjectiveStep() {
-    if (this.squad.complete(STEPS[this.step].id)) { if (STEPS[this.step].id === 'bautista') this.city.complete('ward'); }
-    else if (this.step < MARROW) this.city.complete(STEPS[this.step].id);
+    this.squad.complete(STEPS[this.step].id);
+    if (this.step < MARROW) this.city.complete(STEPS[this.step].id);
     else if (!this.powerOn) { this.fuelDelivered++; if (this.fuelDelivered >= FUEL_NEEDED) this.turnPowerOn(); }
     else if (this.chores.complete(STEPS[this.step].id)) { /* done there */ }
     else switch (STEPS[this.step].id) {

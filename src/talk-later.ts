@@ -128,6 +128,8 @@ export const LATER: Partial<Record<PersonId, Script>> = {
     name: 'Ines',
     meet: () => ['Hey, I\'m Ines, I\'m a nurse. If you get hurt, come to me.'],
     remarks: [
+      { id: 'order', when: (g) => said(g, 'base:yes') && from(g, 'hold'), say: 'I heard you on the radio in there. You said "understood". What did they tell you to do?' },
+      { id: 'refused', when: (g) => said(g, 'base:no') && from(g, 'hold'), say: 'I heard what you said to them on the radio. Nobody\'s ever said no to anybody for me before. Thank you.' },
       { id: 'knew', when: (g) => step(g) === 'gate' && said(g, 'mechanic:quiet'), say: 'Ben showed you that bite, didn\'t he? You should have told me. Carlo was standing right next to him.' },
       { id: 'told', when: (g) => step(g) === 'gate' && benTold(g), say: 'Ben asked me how long he had, and I told him the truth. I think he already knew. Thank you for making him talk to us.' },
       { id: 'ben', when: (g) => step(g) === 'gate' && !benTold(g) && !said(g, 'mechanic:quiet'), say: 'I should have made Ben show me his arm. And then Carlo turned so fast, I didn\'t even have my gloves on yet.' },

@@ -32,7 +32,7 @@ const NUMBER = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];
 export function ending(g: Game): string[] {
   const n = g.squad.carried, had = dizonGot(g), squad = [
     n.length ? `You brought back ${n.length === 1 ? n[0] + '\'s dog tags' : `the dog tags of ${n.slice(0, -1).join(', ')} and ${n.at(-1)}`}.` : 'Nobody found out what happened to the first team.',
-    had === 'medkit' ? 'Dizon is in a hospital bed on the island, complaining about the food.' : had === 'ammo' ? 'Nobody went back for Dizon.' : had === 'stay' ? 'Dizon wasn\'t alone.' : ''].filter(Boolean);
+    had === 'medkit' ? 'Dizon is in a hospital bed on the island, complaining about the food.' : had === 'ammo' ? 'Nobody went back for Dizon.' : had === 'stay' ? 'Dizon wasn\'t alone.' : g.said.has('corporal:met') ? 'Dizon waited in the clinic for somebody to come back.' : ''].filter(Boolean);
   if (g.squad.flown) return ['You got into the helicopter, and nobody in it said anything on the way back.', 'The others made it to the ferry without you. Ines counted them twice.', ...squad];
   return [...boat(g), ...squad, ...(ordered(g) === 'no' ? ['You disobeyed an order. Nobody has asked you about it yet.'] : ordered(g) === 'yes' ? ['The seat in the helicopter was empty.'] : [])];
 }

@@ -36,7 +36,7 @@ test('in the city every task has its own part of the map, and there is no way ro
   const spots: Record<string, [number, number]> = { checkpoint: [134, 21], card, breaker: [108, -13.6], avenue: [141, -20], panel: [102, 42.6], entrance: [139, 47], engine: [93.2, -13], hydrant: [64, 40.6], fifth: [45, 45], home: [3, 21] };
   const open: [string, string[]][] = [
     ['drop', ['checkpoint']], ['card', ['checkpoint', 'card']], ['breaker', ['checkpoint', 'card']],
-    ['ward', ['checkpoint', 'card', 'breaker', 'avenue', 'panel', 'entrance']],
+    ['ward', ['checkpoint', 'card', 'breaker', 'avenue', 'panel', 'entrance']], ['bautista', ['checkpoint', 'card', 'breaker', 'avenue', 'panel', 'entrance']],
     ['valve', ['checkpoint', 'card', 'breaker', 'avenue', 'panel', 'entrance', 'engine', 'hydrant']],
     ['court', Object.keys(spots)],
   ];

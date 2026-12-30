@@ -37,6 +37,8 @@ export class Squad {
 
   has(key: string) { return this.g.said.has(`corporal:${key}`); }
   private mark(key: string) { this.g.said.add(`corporal:${key}`); this.look(); }
+  /** Somebody's dog tags, taken where they lay. */
+  take(who: 'cruz' | 'manalo' | 'own') { if (this.has(who)) return; const g = this.g, p = g.player; this.mark(who); g.audio.play('keys', p.x, p.z, { gain: 0.4 }); g.got(who === 'own' ? 'Bautista\'s dog tags' : `Private ${who === 'cruz' ? 'Cruz' : 'Manalo'}\'s dog tags`); }
   private look() { this.traces.show(this.has('cruz'), (id) => this.has(id)); }
   private get id() { return STEPS[this.g.step].id; }
   /** Say these one after another, with the hiss of a radio before each. */
@@ -44,11 +46,11 @@ export class Squad {
   get talking() { return this.queue.length > 0; }
 
   enter(id: string, resumed = false) {
-    const g = this.g, n = at(id); if (resumed) { this.queue = []; this.look(); }
+    const g = this.g, n = at(id); if (resumed) { this.queue = []; if (this.has('stay')) this.mark('tags'); this.look(); }
     if (n >= at('ward') && n <= at('court') && !this.dizon && dizonGot(g) !== 'stay') this.settle();
     if (n > at('court') && this.dizon) this.leave();
     if (id === 'bautista') this.comes(resumed);
-    if (n > at('bautista')) this.down = true;
+    if (n > at('bautista')) { this.takeAway(); this.down = true; }
     if (id === 'orders') { if (dizonGot(g) === 'ammo' && !this.has('last')) { this.mark('last'); this.play(TAPES.last, 2); } else g.say('Nena: "Do you hear that? There\'s somebody on the radio in the control room."', 5); }
     if (id === 'ferry') { this.heliT = -1; if (resumed && ordered(g) === 'yes') this.heliT = 0; }
   }
@@ -83,8 +85,16 @@ export class Squad {
     if (this.friend) {
       if (this.friend.state === 'dead') { this.fell = { x: this.friend.x, z: this.friend.z }; this.friend = null; this.down = true; g.boss = null; g.audio.setBoss(false); g.say('Base: "The gate\'s moving again. I\'m sorry, Reyes. I know he was your friend."', 5.5); }
     }
+    if (id === 'ward' && !g.city.stuck) this.paces(dt);
     if (id === 'hulk') this.help(dt);
     if (id === 'ferry' && ordered(g) === 'yes') this.waits(dt);
+  }
+  /** Up and down, up and down, in the last tent, for as long as nobody goes near. Then it stops. */
+  private walkT = 1.5; private steps = 0;
+  private paces(dt: number) {
+    if ((this.walkT -= dt) > 0) return; const g = this.g, n = this.steps++, [x, z] = FROM, k = n % 12, along = k < 6 ? k : 11 - k, q = up(CITY, x - 2.6 + along * 1.05, z + 2.4), d = Math.hypot(g.player.x - q.x, g.player.z - q.z);
+    this.walkT = k === 5 || k === 11 ? 1.9 : 0.82; if (d < 6.5) { this.walkT = 3; return; }
+    g.audio.play('rec.stomp', q.x, q.z, { gain: 0.34, max: 26, rate: 0.72 }); if (k === 5) g.audio.play('chain', q.x, q.z, { gain: 0.35, max: 24, rate: 0.7 });
   }
   private sit() {
     const g = this.g; this.vigil = -1; const done = () => { this.mark('tags'); this.leave(); g.got('Dizon\'s dog tags'); g.saveCheckpoint(); };
@@ -127,8 +137,8 @@ export class Squad {
     const set = (x: number, z: number, reach: number, prompt: string, run: () => void) => { if (Math.hypot(x - p.x, z - p.z) > reach) return null; u.x = x; u.z = z; u.prompt = prompt; u.run = run; return u; };
     if (n < at('fuel')) {
       const c = up(CITY, TRACES.cruz.x, TRACES.cruz.z);
-      if (!this.has('cruz')) { const it = set(c.x, c.z, 1.7, 'E   Take the dog tags', () => { this.mark('cruz'); g.audio.play('keys', c.x, c.z, { gain: 0.4 }); g.got('Private Cruz\'s dog tags'); if (!this.talking) this.play(['Base: "That\'s Cruz. I should have told you, Sergeant. I sent four people in there last night, before you."', 'Base: "They stopped answering after two hours. Bautista was with them. I\'m sorry."'], 0.6); }); if (it) return it; }
-      if (this.fell && !this.has('own')) { const it = set(this.fell.x, this.fell.z, 2, 'E   Take his dog tags and the lighter', () => { this.mark('own'); g.audio.play('keys', p.x, p.z, { gain: 0.4 }); g.got('Bautista\'s dog tags'); g.got('Your lighter'); }); if (it) return it; }
+      if (!this.has('cruz')) { const it = set(c.x, c.z, 1.7, 'E   Take the dog tags', () => { this.take('cruz'); if (!this.talking) this.play(['Base: "That\'s Cruz. I should have told you, Sergeant. I sent four people in there last night, before you."', 'Base: "They stopped answering after two hours. Bautista was with them. I\'m sorry."'], 0.6); }); if (it) return it; }
+      if (this.fell && !this.has('own')) { const it = set(this.fell.x, this.fell.z, 2, 'E   Take his dog tags and the lighter', () => { this.take('own'); g.got('Your lighter'); }); if (it) return it; }
       for (const t of TRACES.tapes) if (!this.has(t.id)) { const q = up(CITY, t.x, t.z), it = set(q.x, q.z, 1.5, 'E   Play the recording', () => { this.mark(t.id); g.audio.click(); this.play(TAPES[t.id], 0.4); }); if (it) return it; }
       return null;
     }
@@ -148,8 +158,10 @@ export class Squad {
   /** For tests: do what this step asks. */
   complete(id: string) {
     const g = this.g;
-    if (id === 'bautista') { if (this.friend && this.friend.state !== 'dead') g.hurtZombie(this.friend, 1e9); this.update(0); this.down = true; return true; }
-    if (id === 'orders') { if (!ordered(g)) g.said.add('base:no'); return true; }
-    return false;
+    if (id === 'bautista') { this.takeAway(); this.down = true; }
+    if (id === 'orders' && !ordered(g)) g.said.add('base:no');
   }
+  /** He is not to be left standing somewhere once his part is over. */
+  private takeAway() { const g = this.g, z = this.friend; this.friend = null; if (!z) return; if (z.state !== 'dead') z.removed = true; if (g.boss === z) g.boss = null; g.audio.setBoss(false); }
+  get state() { return { carried: this.carried, down: this.down, waiting: this.waiting, flown: this.flown, passed: this.passed, dizon: !!this.dizon, talking: this.talking, gate: this.g.city.height }; }
 }

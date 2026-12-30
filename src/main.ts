@@ -91,6 +91,8 @@ if (testMode || reviewMode) painter.adaptive = false;
   giveItem: (name: string) => game.giveItem(name),
   /** Something that was said or done before. */
   recall: (...flags: string[]) => { for (const f of flags) game.said.add(f); },
+  /** What is left of whoever is the boss just now, as a part of the whole. */
+  weaken: (k: number) => { const z = game.boss; if (z) z.hp = Math.min(z.hp, z.maxHp * k); },
   /** Is there room to stand here? */
   open: (x: number, z: number) => !game.level.nav.isBlocked(x, z),
   tend: (a: string, b: string) => game.tendTo(game.people.find((k) => k.id === a), game.people.find((k) => k.id === b)),

@@ -385,7 +385,7 @@ export const SCENES: Record<string, Shot[]> = {
   alone: [
     { // The door is still open. Down there they are looking up.
       secs: 9, place: HARBOUR, night: 0.8, light: 2.4, fadeIn: 0.6, from: [27.5, 4.2, -15.5], to: [30, 12.5, -7], look: [22.8, 1, -24.5], fov: 50,
-      start: (s) => { for (const [i, id] of aboard(s.g).entries()) s.person(id, 21.4 + (i % 3) * 1.3, -24 - Math.floor(i / 3) * 1.4, N); for (const [x, z] of [[21, -9], [24.4, -8], [22.6, -12]] as const) s.go(s.zombie('walker', x, z, S), 0.9, [x, z - 9]); },
+      start: (s) => { for (const [i, id] of aboard(s.g).entries()) s.person(id, [21.2, 24.6, 22.6, 25.6, 20.4][i], [-18.2, -17.6, -16.6, -19.4, -19.8][i], [0.5, 0.35, 0.45, 0.3, 0.55][i]); for (const [x, z] of [[21, -9], [24.4, -8], [22.6, -12]] as const) s.go(s.zombie('walker', x, z, S), 0.9, [x, z - 9]); },
       tick: (s) => {
         if (s.cue(0.3)) s.g.audio.powerUp(); if (Math.floor(s.t / 0.092) !== Math.floor((s.t - 1 / 60) / 0.092)) { const q = s.at(16, 4); s.g.audio.chop(q.x, q.z, 1); }
         if (s.cue(1.6)) s.g.say('Theo: "Hey! Hey, wait! Where are you going?"', 3); if (s.cue(5)) s.g.say('Ines: "Let them go, Theo. Get on the boat."', 3.4);

@@ -65,7 +65,9 @@ test('the way in on foot, first half: the tower comes down, the card, the power,
   let s = await state(page); expect(s.objective.step).toBe('ward');
   expect(await walk(page, 102.4, 42.6)).toBeLessThan(90);
   const held = await page.evaluate(() => { const g = window.__game; g.interact(); let t = 0, most = 0; for (; t < 40 && g.getState().objective.step === 'ward'; t += 0.25) { g.advance(0.25); most = Math.max(most, g.getState().zombies.filter((z: any) => z.state !== 'dead').length); } return { t, most }; });
-  expect(held.t).toBeGreaterThan(18); expect(held.t).toBeLessThan(26); expect(held.most).toBeGreaterThan(5);
+  expect(held.t).toBeGreaterThan(13); expect(held.t).toBeLessThan(18); expect(held.most).toBeGreaterThan(4);
+  // There it sticks, for as long as somebody else is in here.
+  expect((await state(page)).objective.step).toBe('bautista'); await page.evaluate(() => { const g = window.__game; g.killAllZombies(); g.advance(9); });
   s = await state(page); expect(s.objective.step).toBe('valve'); expect(s.zombies.length).toBeLessThanOrEqual(60);
   expect(errors).toEqual([]);
 });
@@ -73,7 +75,7 @@ test('the way in on foot, first half: the tower comes down, the card, the power,
 test('the way in on foot, second half: the hydrant, High Street, and through the gate of Marrow Court', async ({ page }) => {
   test.setTimeout(110_000);
   const errors = await boot(page);
-  await to(page, 'ward'); await page.evaluate(() => { const g = window.__game; g.teleportPlayer(290 + 104, 0, 47); g.completeObjectiveStep(); g.advance(0.2); });
+  await to(page, 'ward'); await page.evaluate(() => { const g = window.__game; g.teleportPlayer(290 + 104, 0, 47); g.completeObjectiveStep(); g.advance(0.2); g.completeObjectiveStep(); g.advance(0.2); });
   // Straight on is a wall of fire.
   expect(await walk(page, 92.2, -13.2, 1.1)).toBeLessThan(60);
   expect((await state(page)).player.items).toContain('handle');
@@ -97,7 +99,7 @@ test('the way in on foot, second half: the hydrant, High Street, and through the
 
 test('every checkpoint of the way in can be loaded again', async ({ page }) => {
   const errors = await boot(page);
-  for (const step of ['drop', 'card', 'breaker', 'ward', 'valve', 'court', 'fuel']) {
+  for (const step of ['drop', 'card', 'breaker', 'ward', 'bautista', 'valve', 'court', 'fuel']) {
     await to(page, step);
     const r = await page.evaluate(() => {
       const g = window.__game, before = g.getState(); document.getElementById('pauseCheckpoint')!.click(); g.setGodMode(true); g.advance(0.5);
