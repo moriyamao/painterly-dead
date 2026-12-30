@@ -82,7 +82,7 @@ if (testMode || reviewMode) painter.adaptive = false;
 
 // ---- debug API ------------------------------------------------------------------------
 (window as any).__game = {
-  getState: () => game.getState(),
+  getState: () => game.getState(), objectiveText: () => game.objectiveText(),
   teleportPlayer: (x: number, y: number, z: number) => game.teleportPlayer(x, y, z),
   spawnZombie: (type: ZType, x: number, z: number) => {
     const zb = game.spawnZombie(type, x, z);
