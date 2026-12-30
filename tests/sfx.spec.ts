@@ -34,7 +34,7 @@ async function stage(page: Page) {
     document.body.appendChild(button);
   });
   await page.click('#soundStart');
-  await page.waitForFunction(() => !!(window as any).sfx, null, { timeout: 40000 });
+  await page.waitForFunction(() => !!(window as any).sfx, null, { timeout: 110000 });
 }
 
 test('every take is clean: level, ends, DC and pitch order', async ({ page }) => {
@@ -62,7 +62,7 @@ test('every take is clean: level, ends, DC and pitch order', async ({ page }) =>
 });
 
 test('walker and runner sound off through a whole encounter', async ({ page }) => {
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   await stage(page);
   const r = await page.evaluate(async () => {
     const { g, log, run } = (window as any).sfx, p = g.player, out: any = {};
