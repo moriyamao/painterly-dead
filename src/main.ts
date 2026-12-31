@@ -64,6 +64,8 @@ const perf = {
   feedFps: (f: number) => { painter.adapt(f); syncPerf(); return { q: painter.q, gLevel: painter.gLevel, strokeCount: painter.strokeCount, gBuffer: painter.gBufferSize }; },
   runBenchmark: (secondsPerPreset = 5) => runBenchmark(secondsPerPreset),
   frameDiff: () => frameDiff(),
+  /** Are the textures of the Painted look still being painted? */
+  get painting() { return painter.painting; },
   /** What one frame costs: draw calls, triangles, and milliseconds on the graphics chip. */
   info: () => ({ ...painter.timings, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }), get scene() { return game.scene; },
   /** How much more light the scope lets in just now. */

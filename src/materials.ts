@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { HALLS } from './floors';
 import { quality } from './quality';
+import { paintable, painted, strokes, type BrushName } from './paint';
 
 // Static-camera captures and paused games use simulation time.
 export const waterTime = { value: 0 };
@@ -51,14 +52,36 @@ export function markFigure(m: THREE.MeshLambertMaterial) {
   return m;
 }
 
+/** What the player holds is seen from a hand away: its strokes are finer. Shared colours get a version of their own. */
+const held = new Map<THREE.Material, THREE.MeshLambertMaterial>();
+export function handheld(root: THREE.Object3D) {
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || !(o.material instanceof THREE.MeshLambertMaterial) || o.material.defines?.HELD) return;
+    const m = o.material; let h = held.get(m);
+    if (!h) { h = patch(m.clone()); h.defines = { ...m.defines, HELD: 1 }; held.set(m, h); }
+    o.material = h;
+  });
+}
+
 function patch<T extends THREE.Material>(m: T): T {
   m.onBeforeCompile = (s) => {
+    s.uniforms.uPainted = painted; s.uniforms.tStrokes = strokes;
     s.uniforms.uTime = waterTime;
     s.uniforms.uMark = enemyMark; s.uniforms.uHalls = halls;
     s.uniforms.uMist = weather; s.uniforms.uVeil = veilColor; s.uniforms.uVeilSize = veilSize; s.uniforms.uAir = air;
     s.uniforms.uDetail = { get value() { return quality.shadow / 1024; } };
-    s.vertexShader = 'varying vec3 vWorld;\n' + s.vertexShader.replace('#include <project_vertex>', `
+    s.vertexShader = 'varying vec3 vWorld;\n#ifndef USE_MAP\nvarying vec3 vPaintAt, vPaintUp;\n#else\nvarying float vLevel;\n#endif\n' + s.vertexShader.replace('#include <project_vertex>', `
       #include <project_vertex>
+      #ifndef USE_MAP
+        // Metres on the thing itself, so the strokes move with it. Parts of different sizes start at different places in the paint.
+        vec3 span = vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz));
+        #ifdef USE_INSTANCING
+          span *= vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+        #endif
+        vPaintAt = position * span + span.yzx * 5.3; vPaintUp = abs(normal);
+      #else
+        vLevel = normal.y;
+      #endif
       vWorld = cameraPosition + mvPosition.xyz * mat3(viewMatrix);
     `);
     // Preserve boxGeo's per-face UV scale on the level's axis-aligned instances.
@@ -70,10 +93,35 @@ function patch<T extends THREE.Material>(m: T): T {
       #endif
     `);
     s.fragmentShader =
-      'varying vec3 vWorld; uniform float uTime, uMist, uDetail, uMark, uHalls; uniform vec3 uVeil; uniform vec2 uVeilSize, uAir;\nlayout(location = 1) out highp vec4 gND;\n' +
+      '#ifndef USE_MAP\nvarying vec3 vPaintAt, vPaintUp;\nuniform sampler2D tStrokes;\n#else\nvarying float vLevel;\n#endif\nuniform float uPainted;\nvarying vec3 vWorld; uniform float uTime, uMist, uDetail, uMark, uHalls; uniform vec3 uVeil; uniform vec2 uVeilSize, uAir;\nlayout(location = 1) out highp vec4 gND;\n' +
       s.fragmentShader.replace('#include <lights_pars_begin>', THREE.ShaderChunk.lights_pars_begin.replace('light.color = directionalLight.color;', `
         light.color = directionalLight.color;
-        if (uHalls > 0.5 && vWorld.y < ${HALLS.high.toFixed(2)} && vWorld.x > ${(200 + HALLS.x0).toFixed(2)} && vWorld.x < ${(200 + HALLS.x1).toFixed(2)} && vWorld.z > ${HALLS.z0.toFixed(2)} && vWorld.z < ${HALLS.z1.toFixed(2)}) light.color = vec3(0.);`)).replace('#include <opaque_fragment>', `
+        if (uHalls > 0.5 && vWorld.y < ${HALLS.high.toFixed(2)} && vWorld.x > ${(200 + HALLS.x0).toFixed(2)} && vWorld.x < ${(200 + HALLS.x1).toFixed(2)} && vWorld.z > ${HALLS.z0.toFixed(2)} && vWorld.z < ${HALLS.z1.toFixed(2)}) light.color = vec3(0.);`)).replace('#include <map_fragment>', `
+        #include <map_fragment>
+        #ifndef USE_MAP
+        if (uPainted > .5) {
+          #ifdef HELD
+            const float close = 3.4;
+          #elif defined(ENEMY) || defined(FIGURE)
+            const float close = 1.5;
+          #else
+            const float close = .8;
+          #endif
+          vec3 q = vPaintAt * close, qx = dFdx(q), qy = dFdy(q);
+          vec4 stroke = vPaintUp.x > max(vPaintUp.y, vPaintUp.z) ? textureGrad(tStrokes, q.zy, qx.zy, qy.zy) : vPaintUp.y > vPaintUp.z ? textureGrad(tStrokes, q.xz, qx.xz, qy.xz) : textureGrad(tStrokes, q.xy, qx.xy, qy.xy);
+          diffuseColor.rgb *= pow(stroke.rgb * 1.9922, vec3(1.7));
+          // On dark steel and black cloth a share of the colour is next to nothing, so the paint is laid on as well.
+          #ifdef HELD
+            diffuseColor.rgb = max(vec3(0.), diffuseColor.rgb + (stroke.rgb * 1.9922 - 1.) * .03);
+          #else
+            diffuseColor.rgb = max(vec3(0.), diffuseColor.rgb + (stroke.rgb * 1.9922 - 1.) * .012);
+          #endif
+        }
+        #elif defined(BARE) && !defined(ENEMY) && !defined(FIGURE)
+        // Bare concrete and asphalt underfoot are painted like the walls, with the strokes held back.
+        if (uPainted > .5 && vLevel > .5) diffuseColor.rgb *= mix(vec3(1.), texture2D(map, vMapUv, 4.).rgb / max(sampledDiffuseColor.rgb, vec3(.02)), .55);
+        #endif
+      `).replace('#include <opaque_fragment>', `
         // Diffuse window fill and floor bounce, with soft furniture footprints.
         if (vWorld.x > 11. && vWorld.x < 20. && vWorld.z > 22. && vWorld.z < 34. && vWorld.y < 3.) {
           float fill = 1.-smoothstep(.4,5.,length((vWorld.xz-vec2(15.5,34.))*vec2(1.25,.8)));
@@ -162,7 +210,7 @@ function patch<T extends THREE.Material>(m: T): T {
   return m;
 }
 
-function makeTex(seed: number, draw: (ctx: CanvasRenderingContext2D, s: number, r: () => number) => void): THREE.Texture {
+function makeTex(seed: number, draw: (ctx: CanvasRenderingContext2D, s: number, r: () => number) => void, brush: BrushName | null = 'wall'): THREE.Texture {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const ctx = c.getContext('2d')!;
@@ -170,6 +218,7 @@ function makeTex(seed: number, draw: (ctx: CanvasRenderingContext2D, s: number, 
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
+  if (brush) paintable([t], seed, brush);
   return t;
 }
 
@@ -225,7 +274,9 @@ function makeRooms(seed: number, cols: number, rows: number, glass: boolean): [T
   }
   // A breath of the wall itself, or the dark side of a building is only windows.
   b.globalCompositeOperation = 'lighter'; b.globalAlpha = glass ? 0.16 : 0.2; b.drawImage(day, 0, 0);
-  return [day, lit].map((c) => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t as THREE.Texture; }) as [THREE.Texture, THREE.Texture];
+  const both = [day, lit].map((c) => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t as THREE.Texture; }) as [THREE.Texture, THREE.Texture];
+  paintable(both, seed, 'front');
+  return both;
 }
 
 let _tex: Record<Exclude<TexName, 'none'>, THREE.Texture> | null = null;
@@ -277,9 +328,9 @@ export function textures() {
       }
     }
     blotches(ctx, s, r, 30, 40, 200);
-  });
+  }, 'boards');
   const peeling = makeTex(24, (ctx, s, r) => {
-    ctx.drawImage(planks.image as HTMLCanvasElement, 0, 0);
+    ctx.drawImage(planks.image as HTMLCanvasElement, 0, 0, s, s);
     ctx.globalCompositeOperation = 'multiply';
     ctx.fillStyle = '#ae7040'; ctx.fillRect(0, 0, s, s);
     ctx.globalCompositeOperation = 'source-over';
@@ -291,14 +342,14 @@ export function textures() {
       }
     }
     blotches(ctx, s, r, 22, 20, 150);
-  });
+  }, 'boards');
   const shingles = makeTex(25, (ctx, s, r) => {
     ctx.fillStyle = '#322933'; ctx.fillRect(0, 0, s, s);
     for (let i = 0; i < 6; i++) for (let j = -1; j < 4; j++) {
       ctx.fillStyle = 'hsl(14,32%,' + (31 + r() * 27) + '%)';
       ctx.fillRect(j * 64 + i % 2 * 32, i * s / 6, 61, 38);
     }
-  });
+  }, 'tiles');
   const tiles = makeTex(37, (ctx, s, r) => {
     for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
       const v = 150 + Math.floor(r() * 80);
@@ -308,7 +359,7 @@ export function textures() {
     ctx.fillStyle = 'rgba(25,25,25,0.7)';
     for (let i = 0; i < 4; i++) { ctx.fillRect(i * 64, 0, 3, s); ctx.fillRect(0, i * 64, s, 3); }
     blotches(ctx, s, r, 40, 30, 220);
-  });
+  }, 'tiles');
   // one condo bay per 2 m tile: plaster, a dark window and a balcony ledge
   const facade = makeTex(41, (ctx, s, r) => {
     ctx.fillStyle = '#c9c9c9'; ctx.fillRect(0, 0, s, s);
@@ -323,7 +374,7 @@ export function textures() {
     ctx.fillStyle = '#8d8d8d'; ctx.fillRect(124, 50, 8, 130); ctx.fillRect(56, 110, 144, 6);
     ctx.fillStyle = '#6f6f6f'; ctx.fillRect(30, 196, 196, 16);
     ctx.fillStyle = 'rgba(30,30,30,0.5)'; ctx.fillRect(0, 0, s, 5); ctx.fillRect(0, 0, 4, s);
-  });
+  }, 'tiles');
   // Worn loops and travertine bands are deliberately larger than the brush footprint.
   const boucle = makeTex(61, (ctx, s, r) => {
     ctx.fillStyle = '#ccb69a'; ctx.fillRect(0, 0, s, s);
@@ -332,7 +383,7 @@ export function textures() {
       ctx.strokeStyle = r() < 0.5 ? '#fff0ca' : '#876b55';
       ctx.beginPath(); ctx.ellipse(r() * s, r() * s, 6, 9, r() * 3, 0, 5.6); ctx.stroke();
     }
-  });
+  }, 'cloth');
   const stone = makeTex(62, (ctx, s, r) => {
     ctx.fillStyle = '#dcc39e'; ctx.fillRect(0, 0, s, s);
     for (let y = 0; y < s; y += 4) {
@@ -343,7 +394,7 @@ export function textures() {
       ctx.stroke();
     }
     blotches(ctx, s, r, 22, 50, 220);
-  });
+  }, 'cloth');
   // One opaque rug with a second woven border and soft baked occlusion under the table.
   const kilim = makeTex(63, (ctx, s, r) => {
     ctx.fillStyle = '#73382e'; ctx.fillRect(0, 0, s, s);
@@ -362,7 +413,7 @@ export function textures() {
     const shade = ctx.createRadialGradient(0, 0, 22, 0, 0, 74);
     shade.addColorStop(0, '#120d13cf'); shade.addColorStop(1, '#120d1300');
     ctx.fillStyle = shade; ctx.fillRect(-76, -76, 152, 152);
-  });
+  }, 'cloth');
 
   // Paint the recess, ceiling and furnishings into opaque glass. No extra scene pass.
   const bay = makeTex(145, (ctx, s) => {
@@ -377,7 +428,7 @@ export function textures() {
     ctx.beginPath(); ctx.moveTo(60, 7); ctx.lineTo(142, 7); ctx.lineTo(85, 232); ctx.lineTo(6, 232); ctx.fill();
     ctx.fillStyle = '#14202a'; ctx.fillRect(119, 0, 15, s); ctx.fillRect(0, 188, s, 9);
     ctx.fillStyle = '#739598'; ctx.fillRect(0, 235, s, 7);
-  });
+  }, null);
   const curtainWall = makeTex(146, (ctx, s, r) => {
     const w = s / 4;
     for (let i = 0; i < 16; i++) {
@@ -391,7 +442,7 @@ export function textures() {
       ctx.fillRect(2, 2, w - 4, r() * 38);
       ctx.restore();
     }
-  });
+  }, 'tiles');
   curtainWall.repeat.set(.25, .25);
   // ---- the city ------------------------------------------------------------------------
   // Curtain wall: 16 bays by 8 floors, some of them with somebody's light still on. `glassLit` is the light alone.
@@ -406,7 +457,7 @@ export function textures() {
     }
     blotches(ctx, s, r, 60, 60, 230);
     for (let i = 0; i < 9; i++) { const x = r() * s, h = 60 + r() * 150, g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(48,40,30,0.3)'); g.addColorStop(1, 'rgba(48,40,30,0)'); ctx.fillStyle = g; ctx.fillRect(x, 0, 5 + r() * 12, h); }
-  });
+  }, 'tiles');
   // Roof pavers: no two of the same grey, a few replaced, water standing in the joints.
   const roofing = makeTex(304, (ctx, s, r) => {
     for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
@@ -415,7 +466,7 @@ export function textures() {
     }
     ctx.fillStyle = 'rgba(18,18,20,0.75)'; for (let i = 0; i < 8; i++) { ctx.fillRect(i * 32, 0, 2, s); ctx.fillRect(0, i * 32, s, 2); }
     blotches(ctx, s, r, 26, 20, 90);
-  });
+  }, 'tiles');
   // Boards with real grain: long wandering lines, and knots that the lines run round.
   const wood = makeTex(305, (ctx, s, r) => {
     for (let b = 0; b < 6; b++) {
@@ -430,7 +481,7 @@ export function textures() {
       for (const [kx, ky, kr] of knots) for (let k = 3; k > 0; k--) { ctx.fillStyle = `hsl(20, 45%, ${l - 30 + k * 6}%)`; ctx.beginPath(); ctx.ellipse(kx, ky, kr * k / 3, kr * k / 3 * 1.7, 0, 0, 6.3); ctx.fill(); }
       ctx.restore(); ctx.fillStyle = 'rgba(16,10,6,0.85)'; ctx.fillRect(x0, 0, 2.5, s); const cut = r() * s; ctx.fillRect(x0, cut, w, 2.5); ctx.fillStyle = 'rgba(10,8,6,0.9)'; for (const u of [0.25, 0.75]) ctx.fillRect(x0 + w * u - 1.5, cut + 7, 3, 3);
     }
-  });
+  }, 'boards');
   // Broad overlapping leaf sprays. Empty texels are discarded before either MRT write.
   const canopy = makeTex(133, (ctx, s, r) => {
     for (let i = 0; i < 24; i++) {
@@ -442,12 +493,12 @@ export function textures() {
         ctx.fill();
       }
     }
-  });
+  }, null);
   const grass = makeTex(53, (ctx, s, r) => {
     ctx.fillStyle = '#b9b9b9'; ctx.fillRect(0, 0, s, s);
     blotches(ctx, s, r, 120, 60, 255);
     for (let i = 0; i < 900; i++) { const v = 90 + Math.floor(r() * 160); ctx.fillStyle = `rgba(${v},${v},${v},0.5)`; ctx.fillRect(r() * s, r() * s, 2, 5 + r() * 6); }
-  });
+  }, 'grass');
   _tex = { glass: panes[0], glassLit: panes[1], limestone: stones[0], limestoneLit: stones[1], ashlar, roofing, wood, canopy, curtainWall, grunge, boucle, stone, kilim, planks, peeling, shingles, tiles, facade, grass };
   return _tex;
 }
@@ -470,6 +521,7 @@ export function mat(color: number, tex: TexName = 'none', emissive = 0x000000, e
 export function uniqueMat(color: number, tex: TexName = 'none', emissive = 0x000000, emissiveIntensity = 1): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ color, emissive, emissiveIntensity });
   if (tex !== 'none') m.map = textures()[tex];
+  if (tex === 'grunge') m.defines = { BARE: 1 };
   if (tex === 'canopy') m.alphaTest = 0.42;
   // Whatever light is left on inside.
   if (tex === 'glass' || tex === 'limestone') { m.emissiveMap = textures()[tex === 'glass' ? 'glassLit' : 'limestoneLit']; m.emissive.setHex(0xffffff); m.emissiveIntensity = 0.62; }
@@ -503,7 +555,7 @@ export function stationPaint(kind: 'queue' | 'ledger') {
     for (let i = 0; i < (kind === 'queue' ? 320 : 60); i++) {
       ctx.fillRect(rand() * size, rand() * size, 2 + rand() * 24, 1 + rand() * 3);
     }
-  });
+  }, null);
   m.alphaTest = .4;
   const queue = kind === 'queue';
   if (queue) m.map.repeat.x = 4;
@@ -542,8 +594,12 @@ export function signMaterial(text: string, glow = 0.55, wide = 8): THREE.MeshLam
   return patch(new THREE.MeshLambertMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: glow }));
 }
 
-/** Night sky dome: gradient, moon and stars, unlit and unfogged. */
+/** Night sky dome: gradient, moon and stars, unlit and unfogged. Every run looks up at the same one. */
+let _sky: THREE.Texture | null = null;
 export function skyMaterial(): THREE.MeshLambertMaterial {
+  return patch(new THREE.MeshLambertMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: _sky ??= skyTexture(), emissiveIntensity: 0.55, side: THREE.BackSide, fog: false }));
+}
+function skyTexture(): THREE.Texture {
   const W = 1024, H = 512, low = 280, c = document.createElement('canvas');
   c.width = W; c.height = H;
   const ctx = c.getContext('2d')!, r = mulberry32(5);
@@ -582,8 +638,15 @@ export function skyMaterial(): THREE.MeshLambertMaterial {
   ctx.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.MeshLambertMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.55, side: THREE.BackSide, fog: false });
-  return patch(m);
+  paintable([t], 5, 'sky', ([sheet]) => {
+    // The brush goes over the stars, so they are touched in afterwards, where they were.
+    const pen = sheet.getContext('2d')!, k = sheet.width / W;
+    for (let i = 0; i < stars.length; i++) if (stars[i]) {
+      const x = i % W, y = Math.floor(i / W), j = i * 4, n = (y * W + (x + 3) % W) * 4, over = (out[j] - out[n]) / 150; if (over < 0.12) continue;
+      pen.fillStyle = `rgba(214,220,232,${Math.min(0.9, over * 1.6)})`; pen.beginPath(); pen.ellipse(x * k, y * k, k * 0.9, k * 0.5, (i % 7) * 0.45, 0, 6.3); pen.fill();
+    }
+  });
+  return t;
 }
 
 /** Soft shade where a thing meets the ground. It darkens what is already drawn, and leaves its depth and normal alone. Vertex colour: white is no shade. */

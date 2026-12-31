@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mat, boxGeo, GB_NEAR, GB_FAR } from './materials';
+import { mat, boxGeo, handheld, GB_NEAR, GB_FAR } from './materials';
 import { SPAWNS } from './level';
 import type { Pt } from './nav';
 import { ACTS, CHOP, Hands, type Act } from './hands';
@@ -117,6 +117,7 @@ export class Player {
     cam.add(this.vmPipe);
     this.buildShotgun();
     cam.add(this.vmShotgun, this.rifle.root, this.vmKnife, this.hands.root, this.hands.axe);
+    handheld(cam);
     this.syncCamera(0);
   }
 

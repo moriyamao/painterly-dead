@@ -122,6 +122,16 @@ While you play, the stroke count adapts between 60k and the preset maximum. High
 strokes the G-buffer shrinks (down to 320x180). Press **F3** on your own machine to benchmark all four presets; the result
 is logged to the console, stored in `window.__perf.benchmark`, and the recommended preset becomes the default.
 
+**Painted** (in Settings, off at first) puts big brush strokes into the textures themselves instead of laying small ones over the picture. They stay on the walls when you turn, and stay big at every quality. Paint quality then sets how sharp the picture is:
+
+| Preset | Picture | At its slowest |
+|---|---|---|
+| Low | 640x360 | 480x270 |
+| Medium | 960x540 | 640x360 |
+| High, Ultra | 1280x720 | 960x540 |
+
+The first time takes a few seconds, sheet by sheet, while the game goes on.
+
 `window.__perf = { fps, strokeCount, preset, quality, gBuffer, benchmark, ... }`
 
 Review shots at the two default-range presets: [Low corridor](docs/review-low-corridor.png), [Low lit room](docs/review-low-lit-room.png),
@@ -162,6 +172,7 @@ URL flags: `?preset=low|medium|high|ultra`, `?test=1` (simulation only advances 
 ## Layout
 
 ```
+src/paint.ts      the Painted look: brush strokes laid into the textures
 src/painter.ts    painterly renderer, presets, adaptation rule
 src/level.ts      floor plan, doors, props, lights
 src/interiors/    furniture kit, one module per interior, and streets.ts for the outdoors
