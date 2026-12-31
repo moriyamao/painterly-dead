@@ -44,7 +44,7 @@ function tess(b: Bones) {
 const LOOK: Record<CastId, [PersonId, (b: Bones) => void, number]> = { ruel: ['driver', ruel, 1.02], cora: ['driver', cora, 0.95], dely: ['driver', dely, 0.97], lito: ['driver', lito, 1.03], tess: ['driver', tess, 1.05] };
 
 export function make(id: CastId): Person {
-  const [bones, look, tall] = LOOK[id], p = new Person(bones, 0, 0, 0, look); p.root.scale.setScalar(tall); p.free = true; p.voice = id; return p;
+  const [bones, look, tall] = LOOK[id], p = new Person(bones, 0, 0, 0, look); p.root.scale.setScalar(tall); p.free = true; return p;
 }
 /** Somebody who came in off the street: brown jacket, close-cut hair. And the one in the linen room, in a green work shirt with grey curls. */
 export function stranger(which: 'jacket' | 'green' | 'gown'): Person {

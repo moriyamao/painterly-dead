@@ -85,6 +85,7 @@ right thumb drags to look, and on-screen buttons fire, use (hold at a door to ba
 Health kits, ammo, boards and fuel cans are picked up by walking over them, and named for a moment at the side of the screen. In the story, zombies sometimes drop ammo. Bosses have no health bar: watch how they move and bleed. A waypoint strip points at the
 nearest fuel can, then the generator, then Mr. Pruitt, with the distance in metres. Your best escape time is kept in this browser
 (`localStorage`, key `pd.best`), with separate wave records in `pd.bestWaves`, settings in `pd.settings` and tier in `pd.preset`.
+Parts of the story the player has reached are kept in `pd.parts`, and the furthest one in `pd.far`; the title offers them under "Start from" (`src/replay.ts`). A run that skipped ahead sets no best time.
 
 ## Effects
 
@@ -136,7 +137,7 @@ Review shots at the two default-range presets: [Low corridor](docs/review-low-co
 - Edit `Z_STATS` in `src/zombies.ts` for health, speed, windup, period and colors. Wave timing and type selection live in `src/director.ts`.
 - Edit `upgrades` and `difficulty` in `src/progression.ts`. Graphics budgets live in `src/quality.ts` and paint counts in `src/painter.ts`.
 - Every sound is synthesized first (`recipes` in `src/audio.ts`). The recordings in `public/sfx` (mono MP3) lie over them: `RECORDED` says how many takes there are of each, `UNDER` which sound they join, `LOOPS` which place they belong to. The game is complete without them. Tests load them only with `&sfx=1`.
-- The survivors' voices are in `src/voices.ts`: a murmur made from the letters of each line, without words. `VOICES` holds one row per person (pitch, size of the mouth, how lively, how rough). They have their own volume in the settings.
+- People speak in subtitles only. `phrases` in `src/people.ts` cuts a line into breaths, and the mouth follows them.
 - What Walkers wear is in `src/outfits.ts`: `OUTFITS` for the clothes, `crowdAt` for who died where. The queue at the ferry's ticket window is `HARBOUR_QUEUE` in `src/areas/harbour.ts`.
 - How long Mr. Pruitt listens to the bell, from how far, and what the blow that wakes him is worth: `BELL` in `src/zombies.ts`.
 - The quiet frights live in `src/dread.ts`. They are off in tests (`HORROR.dread`) until `__game.haunted(true)`, and use their own random numbers.
@@ -171,7 +172,8 @@ src/outfits.ts    what the Walkers died in, by place
 src/game.ts       rules, combat, objective, debug API
 src/player.ts     first-person controller, view models
 src/audio.ts      WebAudio synth
-src/voices.ts     how each survivor sounds
+src/replay.ts     starting again from a part already reached
+src/tiles.ts      cuts big meshes into tiles, so what is out of sight is not drawn
 src/ui.ts         HUD and screens
 tests/            Playwright specs
 ```

@@ -398,6 +398,8 @@ export interface Save {
   /** What has been talked about, as flags of src/talk.ts. */
   said: string[];
   doors: { name: string; open: boolean; barricaded: boolean; locked: boolean; tried: boolean }[];
+  /** This run did not begin at the beginning, so its time is nobody's record. */
+  skipped?: true;
   /** The dead of this part of the story have not shown themselves yet. */
   quiet?: true;
   zombies: { type: ZType; x: number; z: number; hp: number; pink?: true; /** Who it used to be. */ was?: PersonId }[];
@@ -420,15 +422,17 @@ function armed(p: any): boolean {
 }
 
 /** The stored checkpoint, or null if there is none or it cannot be trusted. */
-export function loadSave(): Save | null {
+export function loadSave(): Save | null { try { return checked(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch { return null; } }
+/** The same save if every part of it can be trusted, otherwise null. */
+export function checked(s: any): Save | null {
   try {
-    const s = JSON.parse(localStorage.getItem(KEY) || 'null'), p = s?.player;
+    const p = s?.player;
     const ok = s && s.v === 3 && Object.hasOwn(difficulty, s.mode) && STEPS.some(k => k.id === s.step && k.id !== 'done')
       && num(s.time) && s.time >= 0 && count(s.kills, s.shots, s.hits, s.headshots, s.fuel) && s.fuel <= 3
       && typeof s.power === 'boolean' && s.power === (STEPS.findIndex(k => k.id === s.step) > MARROW)
       && num(p.x, p.z, p.yaw, p.health) && p.health > 0 && count(p.mag, p.reserve, p.boards, p.fuel)
       && armed(p) && typeof p.light === 'boolean'
-      && s.taken.every((k: unknown) => typeof k === 'string') && s.items.every((k: any) => ITEMS.includes(k)) && typeof s.asked === 'boolean' && (s.quiet === undefined || s.quiet === true) && count(s.stage) && s.stage <= 6
+      && s.taken.every((k: unknown) => typeof k === 'string') && s.items.every((k: any) => ITEMS.includes(k)) && typeof s.asked === 'boolean' && (s.quiet === undefined || s.quiet === true) && (s.skipped === undefined || s.skipped === true) && count(s.stage) && s.stage <= 6
       && s.read.every((k: unknown) => NOTES.some(n => n.id === k))
       && Array.isArray(s.said) && s.said.every(knownFlag) && new Set(s.said).size === s.said.length
       && s.doors.every((d: any) => typeof d.name === 'string' && [d.open, d.barricaded, d.locked, d.tried].every(b => typeof b === 'boolean'))

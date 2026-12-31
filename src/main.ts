@@ -8,6 +8,7 @@ import { Game } from './game';
 import type { WeaponId } from './player';
 import type { ZType } from './zombies';
 import { loadSave, storeSave, clearSave, type Save } from './story';
+import { keepPart, partSave, PARTS, reached } from './replay';
 import { Painter, PRESETS, PRESET_ORDER, MIN_STROKES, OUT_W, OUT_H, adaptStep, strokeTotal, recommendPreset, type PresetName } from './painter';
 import { UI } from './ui';
 
@@ -170,10 +171,11 @@ game.onPhase = (p) => {
   }
   if (p === 'dead') keepClock(game);
   if (p === 'won' && !game.waveMode) clearSave();
-  ui.showPhase(p, game);
+  ui.showPhase(p, game); if (p === 'title') showParts();
   if (p !== 'playing' && document.pointerLockElement === canvas) document.exitPointerLock();
 };
-game.onCheckpoint = storeSave;
+const keep = (s: Save, first?: boolean) => { storeSave(s); if (first) keepPart(s); };
+game.onCheckpoint = keep;
 /** Replies are clicked with a free pointer, so the mouse is let go for the length of a talk. */
 function talkOpened(open: boolean) {
   resetStick(); lookId = -1; dragging = false;
@@ -224,7 +226,7 @@ function resetRun(play: boolean, save: Save | null = null) {
   releaseScene(old.scene);
   game = save ? new Game(false, save.mode) : new Game(settings.waveMode, settings.difficulty);
   game.onPhase = onPhase; game.cinema.enabled = scenes; game.campaign = campaign;
-  game.onCheckpoint = storeSave;
+  game.onCheckpoint = keep;
   game.onTalk = talkOpened;
   applySettings(game, painter);
   if (play) { game.start(); if (save) game.restore(save); lock(); }
@@ -270,6 +272,13 @@ $('quitBtn').onclick = () => resetRun(false);
 for (const id of ['restartBtn', 'retryBtn']) $(id).onclick = () => { resetRun(true); restart(); };
 $('againBtn').onclick = () => { resetRun(true); begin(); };
 $('continueBtn').onclick = () => resetRun(true, loadSave());
+/** Any part of the story that has been reached can be begun again from the title. */
+function showParts() {
+  const list = $('part') as HTMLSelectElement, parts = reached(); $('parts').classList.toggle('hidden', !parts.length);
+  list.replaceChildren(...parts.map((id) => new Option(PARTS[id], id))); list.selectedIndex = parts.length - 1;
+}
+$('partBtn').onclick = () => { const s = partSave(($('part') as HTMLSelectElement).value, settings.difficulty); if (s) { resetRun(true, s); game.messageT = 0; } };
+showParts();
 for (const id of ['pauseCheckpoint', 'deathCheckpoint']) $(id).onclick = () => resetRun(true, game.checkpoint);
 
 const pick = document.createElement('dialog');

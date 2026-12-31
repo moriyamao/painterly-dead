@@ -1,4 +1,3 @@
-import { VOICES, murmur, seedOf, type Phrase, type Voice, type VoiceId } from './voices';
 
 export type Creature = 'walker' | 'runner' | 'brute' | 'boss' | 'screamer' | 'hulk' | 'listener' | 'bilge' | 'drowned' | 'dog' | 'armor';
 export type Mood = 'idle' | 'chase' | 'alert' | 'attack' | 'charge' | 'hurt' | 'roar' | 'death';
@@ -446,7 +445,7 @@ export const soundNames = Object.keys(recipes);
 
 const bank = new Map<string, AudioBuffer[]>(); // shared by every run in this page
 /** `then` takes the finished sound instead of the bank: for one that is only played once. */
-interface Job { name: string; render: Render; then?: (data: Float32Array) => void }
+interface Job { name: string; render: Render }
 const jobs: Job[] = [];
 let queued = false, building = false;
 function store(name: string, data: Float32Array) {
@@ -463,15 +462,13 @@ function buildSlice() {
   while (jobs.length && performance.now() - t < 2.5) {
     const r = jobs[0].render.next();
     if (!r.done) continue;
-    const job = jobs.shift()!; if (job.then) job.then(r.value); else { store(job.name, r.value); buildStats.seconds += r.value.length / RATE; }
+    const job = jobs.shift()!; store(job.name, r.value); buildStats.seconds += r.value.length / RATE;
   }
   const spent = performance.now() - t;
   buildStats.worst = Math.max(buildStats.worst, spent); buildStats.total += spent;
   buildStats.left = jobs.length;
   building = jobs.length > 0; if (building) setTimeout(buildSlice, 12);
 }
-/** Something that is needed now goes before everything that only will be. */
-function rush(...list: Job[]) { jobs.unshift(...list); if (!building) { building = true; setTimeout(buildSlice, 0); } }
 function buildBank() {
   if (queued) return;
   queued = true;
@@ -532,10 +529,9 @@ export class AudioSys {
   private master!: GainNode;
   private music!: GainNode;
   private sfx!: GainNode;
-  private talk!: GainNode;
   private ambient!: GainNode;
   private threat!: GainNode;
-  private mix = { music: 0.75, sfx: 1, ambient: 0.8, voices: 0.8, mute: false };
+  private mix = { music: 0.75, sfx: 1, ambient: 0.8, mute: false };
   private yaw = 0;
   private breathT = 0;
   private lastThreat = -1;
@@ -581,8 +577,8 @@ export class AudioSys {
     try { this.ctx = new AudioContext(); } catch { return; }
     const c = this.ctx;
     this.master = c.createGain();
-    this.music = c.createGain(); this.sfx = c.createGain(); this.ambient = c.createGain(); this.talk = c.createGain();
-    for (const bus of [this.music, this.sfx, this.ambient, this.talk]) bus.connect(this.master);
+    this.music = c.createGain(); this.sfx = c.createGain(); this.ambient = c.createGain();
+    for (const bus of [this.music, this.sfx, this.ambient]) bus.connect(this.master);
     this.bed = c.createGain(); this.bed.connect(this.ambient);
     fetchRecordings(c);
     this.creatures = c.createGain(); this.creatures.connect(this.sfx);
@@ -638,14 +634,14 @@ export class AudioSys {
     this.bossGain.connect(this.music);
   }
 
-  setMix(volume: number, music: number, sfx: number, ambient: number, voices: number, mute: boolean) {
-    this.volume = volume; this.mix = { music, sfx, ambient, voices, mute };
+  setMix(volume: number, music: number, sfx: number, ambient: number, mute: boolean) {
+    this.volume = volume; this.mix = { music, sfx, ambient, mute };
     this.applyMix();
   }
   private applyMix() {
     if (!this.ctx) return;
     this.master.gain.value = this.mix.mute ? 0 : this.volume;
-    this.music.gain.value = this.mix.music; this.ambient.gain.value = this.mix.ambient; this.sfx.gain.value = this.mix.sfx; this.talk.gain.value = this.mix.voices;
+    this.music.gain.value = this.mix.music; this.ambient.gain.value = this.mix.ambient; this.sfx.gain.value = this.mix.sfx;
   }
   setListener(x: number, z: number, yaw = 0) {
     this.lx = x; this.lz = z; this.yaw = yaw;
@@ -963,37 +959,6 @@ export class AudioSys {
       src.connect(g).connect(l.gain); src.start(t); l.next = end - fade;
     }
   }
-  // ---- the living -------------------------------------------------------------
-  private lines = new Map<VoiceId, { over: boolean; playing: AudioBufferSourceNode[]; out: GainNode }>();
-  /**
-   * Somebody says a line, `delay` seconds from now. `at` is where they stand; without it the voice is right here, as a radio is.
-   * A person has one mouth: whatever they were still saying stops.
-   */
-  say(who: VoiceId, at: { x: number; z: number } | null, line: Phrase[], delay = 0) {
-    const c = this.ctx; this.hushVoice(who); if (!c || !line.length) return;
-    const voice: Voice = VOICES[who], begin = c.currentTime + delay, d = at ? Math.hypot(at.x - this.lx, at.z - this.lz) : 0;
-    const out = c.createGain(), said = { over: false, playing: [] as AudioBufferSourceNode[], out }, muffled = !!at && d > 0.5 && this.occluded(at.x, at.z);
-    // Nobody loses a line because they stand at the other end of the hall.
-    out.gain.value = (voice.radio ? 0.3 : 0.5) * (muffled ? 0.55 : 1) * Math.max(0.3, falloff(Math.min(d, 30), 40));
-    const pan = c.createStereoPanner(); pan.pan.value = at ? this.bearing(at.x, at.z, d) * 0.8 : 0;
-    const colour = c.createBiquadFilter(); colour.type = voice.radio ? 'bandpass' : 'lowpass'; colour.frequency.value = voice.radio ? 1350 : muffled ? 520 : 3200; colour.Q.value = voice.radio ? 1.1 : 0.4;
-    out.connect(colour).connect(pan).connect(this.talk); this.lines.set(who, said);
-    rush(...line.map((p): Job => ({ name: `say.${who}`, render: throat(murmur(p, voice), seedOf(p.text)), then: (data) => {
-      if (said.over || !this.ctx) return;
-      const src = c.createBufferSource(), buffer = c.createBuffer(1, data.length, RATE); buffer.copyToChannel(data as Float32Array<ArrayBuffer>, 0);
-      src.buffer = buffer; src.connect(out); this.reserve(src); src.start(Math.max(c.currentTime, begin + p.from)); said.playing.push(src);
-      this.onSound?.(`say.${who}`, d, muffled, 0);
-    } })));
-  }
-  /** Break off what somebody is saying, or everybody. */
-  hushVoice(who?: VoiceId) {
-    for (const [id, l] of this.lines) {
-      if (who && id !== who) continue;
-      l.over = true; this.lines.delete(id); if (!this.ctx) continue;
-      const t = this.ctx.currentTime; l.out.gain.setTargetAtTime(0, t, 0.02); for (const s of l.playing) s.stop(t + 0.15);
-    }
-  }
-
   /** Break off whatever this one is saying. */
   cut(z: Speaker) { const m = this.mouths.find(m => m.who!.id === z.id); if (m) this.hush(m); }
   /** One beat of the helicopter's blades. */

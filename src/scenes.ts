@@ -154,7 +154,7 @@ export const SCENES: Record<string, Shot[]> = {
       end: doorBack,
     },
     { // Three days later, from the open door of a helicopter.
-      secs: 10.5, place: CITY, night: 0, light: 1.5, fadeIn: 1.2, from: [250, 70, 112], look: [120, 20, 20], fov: 68,
+      secs: 12.6, place: CITY, night: 0, light: 1.5, fadeIn: 1.2, from: [250, 70, 112], look: [120, 20, 20], fov: 68,
       title: { name: 'Bonifacio Global City', when: 'Thursday, 9:50 pm' }, titleAt: 1.4,
       fly: (t) => [234 - t * 7.9, 78 - t * 0.9 + Math.sin(t * 0.9) * 0.7, 106 - t * 0.4, Math.PI, 0.66 - t * 0.042, -0.3 + Math.sin(t * 0.4) * 0.06, 0.05 + 0.03 * Math.sin(t * 0.8)],
       start: (s) => { for (const n of ['north', 'main', 'west', 'south']) s.g.city.set(n, false); },
