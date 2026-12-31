@@ -79,7 +79,7 @@ test('the clinic gate sticks until Bautista is down, also after a reload, and th
   const says = () => page.evaluate(() => window.__game.objectiveText() as string); expect(await says()).toContain('Somebody huge'); expect(await says()).not.toContain('Bautista');
   await page.evaluate(() => window.__game.advance(6)); const stuck = await gate(); expect(stuck).toBeGreaterThan(0.5); expect(stuck).toBeLessThan(0.8); expect((await state(page)).objective.step).toBe('bautista');
   // Somebody who got here with nothing left can still win it the next time.
-  await page.evaluate(() => { const k = Object.keys(localStorage).find((k) => localStorage.getItem(k)!.includes('"step":"bautista"'))!, v = JSON.parse(localStorage.getItem(k)!); v.player.soldier.mag = v.player.soldier.reserve = 0; delete v.player.bandages; localStorage.setItem(k, JSON.stringify(v)); });
+  await page.evaluate(() => { const k = 'pd.save', v = JSON.parse(localStorage.getItem(k)!); v.player.soldier.mag = v.player.soldier.reserve = 0; delete v.player.bandages; localStorage.setItem(k, JSON.stringify(v)); });
   await resume(page); s = await state(page); expect(s.objective.step).toBe('bautista'); expect(s.player.rifle.mag + s.player.rifle.reserve).toBe(45); expect(s.player.bandages).toBe(1); expect(await gate()).toBeCloseTo(stuck, 5); expect(s.zombies.filter((z: any) => z.boss || z.type === 'armor' || z.type === 'brute').length).toBeGreaterThan(0);
   await page.evaluate(() => { window.__game.recall('corporal:heard4'); window.__game.advance(0.1); }); expect(await says()).toContain('Bautista');
   // He comes for them wherever they go in there, and not for the place where they were.

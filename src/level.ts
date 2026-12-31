@@ -1,3 +1,4 @@
+import { tiles } from './tiles';
 import * as THREE from 'three';
 import { mat, uniqueMat, boxGeo, stationPaint, signMaterial, skyMaterial, halls } from './materials';
 import { NavGrid, type Box } from './nav';
@@ -104,6 +105,7 @@ export class Level {
     for (let f = 1; f <= TOP; f++) this.buildStorey(f);
     this.buildArea(DEPOT, buildDepot); this.buildArea(HARBOUR, buildHarbour); this.buildArea(CITY, buildCity);
     this.buildArea(RIDE, buildRide);
+    for (const f of [0, HARBOUR, CITY]) tiles(this.storeys[f]);
     // Doors, lamps and other small parts of the street and the condo are left out while the player is still in the city.
     for (const g of this.storeys[0].children) if (g !== this.gate.open && g !== this.gate.shut) for (const o of g.children) o.traverse((q) => q.layers.set(1));
     this.homes = this.rig.children.map((l) => l.position.clone());

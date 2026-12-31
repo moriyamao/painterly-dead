@@ -60,6 +60,9 @@
   - It works once each time he appears (`Zombie.called`, not saved: a checkpoint gives it back). The HUD offers it only while `bellHearer` finds him.
   - The queue at the ticket window (`Zombie.post`) does not count towards the harbour's crowd until somebody disturbs it, so the pushes there are as big as before.
 
+- The street, the city and the harbour are each a few very large meshes, and one mesh is drawn whole if any corner of it is in view. `src/tiles.ts` cuts them
+  into 40 m squares once, when the level is built. The picture is the same; the triangles drawn fall by up to half, for some more draw calls.
+
 ## Tests
 - In `?test=1` the simulation only advances through `__game.advance(seconds)` at a fixed 60 Hz, so game tests are deterministic
   and independent of headless frame rate. Drawing is on demand (`__perf.draw()`), because software GL takes seconds per frame.
@@ -82,4 +85,6 @@
 - A talk offers at most one passing remark, what to do next, one or two other topics, and a way out. Ines treats a wound once per story step.
 - The world waits during a talk. The mouse is let go so replies can be clicked, the weapon goes down, and the flashlight dims so faces do not wash out.
 - The player is stopped by a person, but after 0.7 s of pushing may walk through, so nobody can be trapped. Followers are not saved: after continuing, everybody is back in 3B.
-- Each line is heard as a murmur (`AudioSys.say`), rendered when it is said and thrown away after. The mouth and the voice follow the same `phrases()`. One line at a time: a new subtitle breaks off the last one.
+- Nobody is heard to speak: lines are subtitles only, and the mouth follows `phrases()`. A murmur under them was tried and taken out, because it did not fit. Coughs, chokes and screams stay.
+- A line stays up for at least 0.7 s plus one second for every 15 letters (`Game.say`), however short a time the caller asks for.
+- Bautista's front plates stop bullets. After ten blocked hits without one to the back Reyes says that his back is bare (`src/squad.ts`), since nothing else on screen says so.

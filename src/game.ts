@@ -20,7 +20,6 @@ import { DEPOT_PICKUPS, DEPOT_Y, DEPOT_ZOMBIES } from './areas/depot';
 import { HARBOUR_FLARE_Y, HARBOUR_PICKUPS, HARBOUR_QUEUE, HARBOUR_ZOMBIES } from './areas/harbour';
 import { CITY_AT, DEPOT_AT, HARBOUR_AT } from './areas/spots';
 import { Flats, FLAT_PICKUPS } from './flats';
-import { OFFSTAGE, phrases } from './voices';
 import { STEPS, LOCKS, NOTES, ITEMS, PLACES, NENA_AT, SIEGE, POSTS, GUARD, MARROW, up, type Save, type Item, type Note } from './story';
 import { PeopleBatch, spawnPeople, Person, type PersonId } from './people';
 import { Conversation, nameOf } from './talk';
@@ -138,7 +137,10 @@ export class Game {
   /** Index into STEPS, and the last checkpoint this run reached or was continued from. */
   step = MARROW;
   checkpoint: Save | null = null;
-  onCheckpoint: ((s: Save) => void) | null = null;
+  /** Begun part of the way through, from the list on the title screen. */
+  skipped = false;
+  /** `first` when a step begins with it. */
+  onCheckpoint: ((s: Save, first?: boolean) => void) | null = null;
 
   private eHeld = false; private eT = 0; private eUsed = false;
   private heldDoor: Door | null = null;
@@ -291,14 +293,13 @@ export class Game {
   bagItems() { return bagItems(this); }
   resume() { if (this.phase === 'paused') this.setPhase('playing'); }
   say(text: string, t = 3) {
-    this.message = text; this.messageT = t;
-    this.audio.hushVoice();   // the line before this one is off the screen
-    // Whoever is saying it is seen and heard to say it, one after the other.
+    // Nobody is heard, so everything has to be read: never less time than an ordinary reader needs.
+    const words = [...text.matchAll(/: "([^"]*)"/g)].reduce((n, m) => n + m[1].length, 0) || text.length;
+    this.message = text; this.messageT = Math.max(t, 0.7 + words / 15);
+    // Whoever is saying it is seen to say it, one after the other. Nobody is heard: people speak in subtitles only.
     let after = 0;
     for (const [, name, line] of text.matchAll(/([A-Z][A-Za-z. ]*): "([^"]*)"/g)) {
-      // Dizon talks over the radio everywhere but in the scene where Reyes sits down beside them.
-      if (OFFSTAGE[name] && !(name === 'Dizon' && this.cinema?.on)) this.audio.say(OFFSTAGE[name], null, phrases(line), after);
-      else (this.cinema?.on ? this.cinema.stage.people : this.people)?.find((k) => nameOf(k.id) === name)?.call(line, after);
+      (this.cinema?.on ? this.cinema.stage.people : this.people)?.find((k) => nameOf(k.id) === name)?.call(line, after);
       after += 0.6 + line.length * 0.045;
     }
   }
@@ -919,7 +920,7 @@ export class Game {
   }
   private endTalk() {
     if (!this.talk?.done) return;
-    this.dropHands(); this.widen(0, 1); this.audio.hushVoice(this.talk.person.voice);
+    this.dropHands(); this.widen(0, 1);
     this.talk = null; this.wantFire = false;
     this.onTalk?.(false);
   }
@@ -1367,19 +1368,19 @@ const n = this.pushes++, door: Pt = { x: 7, z: 20 }, stairs = up(1, 32, 14);
         ...(p.soldier && { soldier: { mag: p.rifleMag, reserve: p.rifleReserve, grenades: p.grenades, medkits: p.medkits } }) },
       taken: this.pickups.filter((k) => k.taken && !k.drop).map(pickKey), items: [...this.items], read: [...this.read], said: [...this.said], asked: this.batteryAsked, stage: this.superStage,
       doors: this.level.doors.map((d) => ({ name: d.name, open: d.open, barricaded: d.barricaded, locked: d.locked, tried: d.tried })),
-      ...(this.asleep.length > 0 && !this.waking && { quiet: true as const }),
+      ...(this.skipped && { skipped: true as const }), ...(this.asleep.length > 0 && !this.waking && { quiet: true as const }),
       zombies: [...this.zombies.filter((z) => z.state !== 'dead' && !z.giant).map((z) => ({ type: z.type, x: z.x, z: z.z, hp: z.hp, ...(z.pink && { pink: true as const }), ...(z.was && { was: z.was }), ...(z.state === 'lie' && { lie: true as const }) })),
         ...(this.waking ? this.asleep.map((z) => ({ ...z, hp: 1e4 })) : [])],
     };
     if (!store) return;
-    this.onCheckpoint?.(this.checkpoint);
+    this.onCheckpoint?.(this.checkpoint, this.entering);
     this.feed = this.feed.filter((f) => f.text !== 'Checkpoint'); this.got('Checkpoint');
   }
 
   /** Put a freshly started story run back to a checkpoint. */
   restore(s: Save) {
     const p = this.player, q = s.player;
-    this.checkpoint = s;
+    this.checkpoint = s; this.skipped = !!s.skipped;
     this.step = Math.max(0, STEPS.findIndex((k) => k.id === s.step));
     this.time = s.time; this.kills = s.kills; this.shots = s.shots; this.hits = s.hits; this.headshots = s.headshots;
     this.fuelDelivered = s.fuel;

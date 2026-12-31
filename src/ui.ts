@@ -104,14 +104,15 @@ export class UI {
     }
     if (p === 'dead') {
       e.deathLine.textContent = DEATH_LINES[Math.floor(g.time) % DEATH_LINES.length];
-      e.deathStats.innerHTML = cell(st.clock, 'Survived') + cell(st.kills, 'Put to rest') + (g.waveMode ? cell(waves, 'Waves survived') : cell(`${st.fuel}/3`, 'Fuel poured')) + cell(st.accuracy + '%', 'Accuracy');
+      e.deathStats.innerHTML = cell(st.clock, 'Survived') + cell(st.kills, 'Put to rest') + (g.waveMode ? cell(waves, 'Waves survived') : STEPS[g.step]?.id === 'fuel' ? cell(`${st.fuel}/3`, 'Fuel poured') : '') + cell(st.accuracy + '%', 'Accuracy');
     }
     if (p === 'won') {
       $('winText').replaceChildren(...(g.waveMode ? ['The tenth wave has fallen. Marrow Court stands.'] : ending(g)).flatMap((l, i) => i ? [document.createElement('br'), l] : [l]));
       e.winStats.innerHTML = cell(st.clock, 'Time') + cell(st.kills, 'Put to rest') + cell(st.accuracy + '%', 'Accuracy') + (g.waveMode ? cell(waves, 'Waves survived') : cell(st.health, 'Health left') + cell(st.notes, 'Notes read'));
       if (g.waveMode) return;
       const r = loadRecord();
-      if (!r || st.time < r.time) {
+      if (g.skipped) e.winBest.textContent = r ? `Best time ${clock(r.time)}.` : 'Play from the beginning to set a best time.';
+      else if (!r || st.time < r.time) {
         saveRecord({ time: st.time, kills: st.kills, accuracy: st.accuracy });
         e.winBest.textContent = r ? `New best time. Previous ${clock(r.time)}.` : 'First escape recorded.';
       } else e.winBest.textContent = `Best time ${clock(r.time)}.`;
