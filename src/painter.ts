@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { quality, tiers } from './quality';
 import { mulberry32 } from './materials';
+import { painted, paintOn, setPainted } from './paint';
 
 /**
  * Painterly renderer, tuned for integrated GPUs (Intel Iris Xe first).
@@ -21,7 +22,7 @@ export const OUT_W = 1280, OUT_H = 720;
 export const MIN_STROKES = 60_000;
 export type PresetName = 'low' | 'medium' | 'high' | 'ultra';
 export const PRESET_ORDER: PresetName[] = ['low', 'medium', 'high', 'ultra'];
-export const G_LEVELS: [number, number][] = [[320, 180], [400, 225], [480, 270], [640, 360], [960, 540]];
+export const G_LEVELS: [number, number][] = [[320, 180], [400, 225], [480, 270], [640, 360], [960, 540], [1280, 720]];
 export const PRESETS: Record<PresetName, { max: number; gLevel: number; label: string }> = {
   low: { max: 80_000, gLevel: 2, label: 'Low' },
   medium: { max: 250_000, gLevel: 2, label: 'Medium' },
@@ -37,6 +38,10 @@ export const FLOORS: Record<PresetName, { strokes: number; gLevel: number; scale
   medium: { strokes: 140_000, gLevel: 2, scale: 0.8 },
   high: { strokes: 250_000, gLevel: 2, scale: 0.8 },
   ultra: { strokes: 500_000, gLevel: 3, scale: 0.9 },
+};
+/** The Painted look draws the picture once, sharp, with a line round things: the best size of it for each setting, how far it may fall, and how many strokes look for an edge. */
+export const PAINTED: Record<PresetName, { gLevel: number; floor: number; lines: number }> = {
+  low: { gLevel: 3, floor: 2, lines: 45_000 }, medium: { gLevel: 4, floor: 3, lines: 70_000 }, high: { gLevel: 5, floor: 4, lines: 110_000 }, ultra: { gLevel: 5, floor: 4, lines: 140_000 },
 };
 const SHARE_UNDER = 0.15, SHARE_HL = 0.13;
 const MAX_INSTANCES = Math.ceil(PRESETS.ultra.max * (1 - SHARE_UNDER - SHARE_HL)) + 16;
@@ -96,7 +101,7 @@ uniform sampler2D tND;
 uniform vec2 uRes, uGRes, uOffset;
 uniform float uBoil, uJitter, uBoilRot;
 uniform vec2 uLen, uWid;
-uniform float uOpacity, uDamage, uContrast;
+uniform float uOpacity, uDamage, uContrast, uLines;
 ${COMMON}
 out vec2 vUv;
 flat out vec3 vCol;
@@ -175,6 +180,9 @@ void main() {
       len *= 1.7; alpha *= 0.9;
       // Far off the haze takes the line too, or everything out there is a wire frame.
       if (nd.b <= 0.5) alpha *= 1.0 - 0.8 * smoothstep(12.0, 45.0, depth);
+    } else if (uLines > 0.5) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
     } else if (hi > 0.5 && gl > 0.015) {
       // impasto highlight
       col = col * 1.22 + 0.035;
@@ -252,11 +260,15 @@ void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0
 const BLIT_FS = /* glsl */ `
 precision highp float;
 uniform sampler2D tColor;
-uniform float uWash;
+uniform float uWash, uDamage;
 ${COMMON}
 in vec2 vUv;
 out vec4 frag;
-void main() { frag = vec4(tone(texture(tColor, vUv).rgb) * uWash, 1.0); }
+void main() {
+  vec3 c = tone(texture(tColor, vUv).rgb) * uWash;
+  // Without strokes to smear, a hit bleeds in from the sides here.
+  frag = vec4(mix(c, vec3(0.55, 0.03, 0.02), uDamage * smoothstep(0.5, 1.15, length(vUv * 2.0 - 1.0)) * 0.7), 1.0);
+}
 `;
 
 /** The bright parts alone, small, then blurred across and down. The painted picture is not blurred: the glow is laid over it. */
@@ -349,6 +361,8 @@ export class Painter {
   private behind = 0;
   private shadowSize = -1;
   private lastScene?: THREE.Scene;
+  /** The textures are still being painted. Slow frames meanwhile say nothing about the computer. */
+  painting = false;
   private brushes = new Map<number, THREE.DataArrayTexture>();
   profile = false;
   timings = { scene: -1, paint: -1 };
@@ -428,7 +442,7 @@ export class Painter {
         uniforms: {
           tColor: { value: this.rt.textures[0] }, tND: { value: this.rt.textures[1] }, tBrush: { value: brush },
           uRes: { value: res }, uGRes: { value: this.gSize }, uOffset: { value: new THREE.Vector2(...offsets[i]) },
-          uBoil: { value: 0 }, uJitter: { value: 1 }, uBoilRot: { value: 0.035 }, uContrast: { value: 0 },
+          uBoil: { value: 0 }, uJitter: { value: 1 }, uBoilRot: { value: 0.035 }, uContrast: { value: 0 }, uLines: { value: 0 },
           uLen: { value: new THREE.Vector2(8, 16) }, uWid: { value: new THREE.Vector2(2, 4) },
           uOpacity: { value: [1, 0.92, 0.95][i] }, uDamage: { value: 0 },
           uExposure: { value: this.exposure }, uRidge: { value: [0.25, 0.45, 0.6][i] },
@@ -442,7 +456,7 @@ export class Painter {
     }
     this.blit = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3, vertexShader: BLIT_VS, fragmentShader: BLIT_FS, depthTest: false, depthWrite: false,
-      uniforms: { tColor: { value: this.rt.textures[0] }, uWash: { value: 0.85 }, uExposure: { value: this.exposure } },
+      uniforms: { tColor: { value: this.rt.textures[0] }, uWash: { value: 0.85 }, uDamage: { value: 0 }, uExposure: { value: this.exposure } },
     });
     const bq = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.blit);
     bq.frustumCulled = false;
@@ -464,7 +478,14 @@ export class Painter {
     });
   }
 
-  get gMax(): number { return PRESETS[this.preset].gLevel; }
+  /** Strokes in the textures instead of over the picture. */
+  get painted(): boolean { return painted.value > 0; }
+  set painted(on: boolean) {
+    if (on === this.painted) return;
+    setPainted(on);
+    this.behind = this.headroom = 0; this.setGLevel(this.gMax); this.applyCounts();
+  }
+  get gMax(): number { return this.painted ? PAINTED[this.preset].gLevel : PRESETS[this.preset].gLevel; }
   get gBufferSize(): [number, number] { return G_LEVELS[this.gLevel]; }
 
   setPreset(p: PresetName) {
@@ -475,7 +496,7 @@ export class Painter {
     for (const l of this.layers) l.mat.uniforms.tBrush.value = this.brushes.get(quality.brush);
     this.behind = 0; this.setScale(this.ceiling);
     this.q = 1;
-    this.setGLevel(PRESETS[p].gLevel);
+    this.setGLevel(this.gMax);
     this.applyCounts();
   }
   setDensity(d: number) { this.density = Math.max(0.05, Math.min(1, d)); this.applyCounts(); }
@@ -500,13 +521,13 @@ export class Painter {
 
   /** Feed one second of measured frames. Recover only after three healthy windows. */
   adapt(fps: number) {
-    if (!this.adaptive || !Number.isFinite(fps) || fps <= 0) return;
+    if (!this.adaptive || this.painting || !Number.isFinite(fps) || fps <= 0) return;
     this.headroom = fps >= 58 ? this.headroom + 1 : 0; this.behind = fps < 50 ? this.behind + 1 : 0;
     if (this.behind === 1) return;
     const floor = FLOORS[this.preset];
-    // Without paint there are no strokes to save and nothing to gain from a smaller canvas: only the picture itself counts.
-    if (this.plain) {
-      if (this.behind ? this.gLevel > floor.gLevel : this.headroom >= 3 && this.gLevel < this.gMax) { this.setGLevel(this.gLevel + (this.behind ? -1 : 1)); this.headroom = 0; }
+    // Without live paint there are no strokes to save and nothing to gain from a smaller canvas: only the picture itself counts.
+    if (this.plain || this.painted) {
+      if (this.behind ? this.gLevel > (this.painted ? PAINTED[this.preset].floor : floor.gLevel) : this.headroom >= 3 && this.gLevel < this.gMax) { this.setGLevel(this.gLevel + (this.behind ? -1 : 1)); this.headroom = 0; }
       return;
     }
     if (this.behind) this.resize(Math.max(Math.min(this.ceiling, floor.scale), Math.round((this.scale - 0.1) * 100) / 100));
@@ -549,6 +570,9 @@ export class Painter {
     h.mat.uniforms.uLen.value.set(1.3 * sH, 2.4 * sH); h.mat.uniforms.uWid.value.set(0.4 * sH, 0.6 * sH);
     u.mat.uniforms.uJitter.value = sU * 0.08; d.mat.uniforms.uJitter.value = sD * 0.06; h.mat.uniforms.uJitter.value = sH * 0.04;
     this.strokeCount = total;
+    if (!this.painted) return;
+    h.geo.instanceCount = this.strokeCount = PAINTED[this.preset].lines;
+    h.mat.uniforms.uLen.value.set(7, 13); h.mat.uniforms.uWid.value.set(2.2, 3.4); h.mat.uniforms.uJitter.value = 0.15;
   }
 
   // Sample whole render passes asynchronously. Never stall on a GPU readback.
@@ -581,6 +605,7 @@ export class Painter {
     const r = this.renderer;
     if (r.getContext().isContextLost()) return;
     r.info.reset();
+    this.painting = paintOn(16);
     if (camera instanceof THREE.PerspectiveCamera && camera.far !== (scene.userData.far || quality.far)) {
       camera.far = scene.userData.far || quality.far;
       camera.updateProjectionMatrix();
@@ -616,14 +641,16 @@ export class Painter {
     const boil = this.boil ? Math.floor(time * 12) % 4096 : 0; // keep jitter precision during long runs
     for (let i = 0; i < 3; i++) {
       const l = this.layers[i];
-      l.mesh.visible = !this.plain && l.geo.instanceCount > 0;
+      l.mesh.visible = !this.plain && (i === 2 || !this.painted) && l.geo.instanceCount > 0;
       const un = l.mat.uniforms;
+      un.uLines.value = this.painted ? 1 : 0;
       un.uBoil.value = boil;
       un.uContrast.value = this.highContrast ? 1 : 0;
       un.uDamage.value = damage;
       un.uExposure.value = this.exposure * gain;
     }
-    this.blit.uniforms.uWash.value = this.plain || this.preset === 'low' ? 1 : 0.85;
+    this.blit.uniforms.uWash.value = this.plain || this.painted || this.preset === 'low' ? 1 : 0.85;
+    this.blit.uniforms.uDamage.value = this.painted ? damage : 0;
     this.blit.uniforms.uExposure.value = this.exposure * gain;
     r.render(this.scene, this.cam);
     if (sample) gl.endQuery(this.timer!.TIME_ELAPSED_EXT);

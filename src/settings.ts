@@ -11,7 +11,7 @@ const codes = Object.keys(actions);
 const validCode = /^(Key[A-OQ-Z]|Digit[0-9]|ShiftLeft|Space|ControlLeft|ControlRight)$/;
 const defaults = {
   sens: 100, vol: 70, music: 75, sfx: 100, ambient: 80, density: 100, scale: 100, feedback: 1,
-  boil: true, mute: false, invertY: false, bob: true, fov: true, highContrast: false,
+  boil: true, painted: false, mute: false, invertY: false, bob: true, fov: true, highContrast: false,
   reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches, reducedShake: false,
   waveMode: false, difficulty: 'normal' as 'easy' | 'normal' | 'hard' | 'nightmare', keys: codes.slice(),
 };
@@ -26,6 +26,7 @@ function load(): typeof defaults {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return defaults;
     // Migrate the original three-field save.
     const s = Object.keys(raw).length === 3 && 'sens' in raw && 'vol' in raw && 'boil' in raw ? { ...defaults, ...raw } : raw;
+    s.painted ??= defaults.painted;
     // Keys saved before there was a shotgun, or a kick and the rest: each new action gets its own key, or the first one that is free.
     if (Array.isArray(s.keys) && s.keys.length >= 12 && s.keys.length < codes.length) {
       s.keys = s.keys.slice();
@@ -60,6 +61,7 @@ export function applySettings(g: Game, painter: Painter) {
   g.audio.setMix(s.vol / 100, s.music / 100, s.sfx / 100, s.ambient / 100, s.mute);
   painter.boil = s.boil && !s.reducedMotion;
   painter.highContrast = s.highContrast;
+  painter.painted = s.painted;
   if (lastScale !== s.scale) { painter.setScale(s.scale / 100); lastScale = s.scale; }
   painter.setDensity(s.density / 100);
 }
@@ -99,7 +101,7 @@ export function bindSettings(game: () => Game, painter: Painter, setPreset: (p: 
     const control = range ? `type="range" min="${range[0]}" max="${range[1]}" step="${key === 'feedback' ? 0.1 : 1}"` : 'type="checkbox"';
     $('settings').insertAdjacentHTML('beforeend', `<label for="set${id}">${name}</label><input id="set${id}" ${control}><span id="val${id}"></span>`);
   }
-  for (const key of ['sens','vol','density','boil', ...Object.keys(labels)] as (keyof typeof settings)[]) {
+  for (const key of ['sens','vol','density','boil','painted', ...Object.keys(labels)] as (keyof typeof settings)[]) {
     const id = key[0].toUpperCase() + key.slice(1);
     const el = $('set' + id) as HTMLInputElement;
     const show = () => {

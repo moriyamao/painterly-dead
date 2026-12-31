@@ -25,6 +25,8 @@
 - "Boil" re-jitters stroke positions/angles at 12 fps by a fraction of a stroke; seeds are otherwise fixed. It can be switched off in settings.
 - Adaptation: below 45 fps cut strokes (a large cut below 30), at the 60k floor shrink the G-buffer; above 56 fps restore the G-buffer first, then strokes. With vsync at 60 Hz, "above 56" is the only available sign of headroom, so the count probes upward slowly.
 - First load uses Medium (Low when a software rasteriser is detected). The chosen/benchmarked preset is kept in `localStorage`, as are settings, best runs and the story checkpoint (`pd.save`).
+- More strokes means smaller strokes, so at 1M+ each is about 1.3 x 5 pixels and the picture stops looking painted. The Painted setting (`src/paint.ts`) answers that: every generated texture is painted over once with broad strokes that stop at boards, tiles and windows. Things of one plain colour share one stroke sheet, laid on by their own size in metres.
+- Painted keeps the outline strokes (with the high contrast setting) and leaves out the other two layers. The strokes are written straight into pixels: drawing them on a canvas took three times as long and stopped the game for up to a second.
 - F2 "plain" shows the G-buffer colour without strokes (same tone curve).
 - The canvas is fixed 16:9 and letterboxed in other window shapes.
 
