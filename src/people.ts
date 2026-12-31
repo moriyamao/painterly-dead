@@ -5,7 +5,19 @@ import { bring, floorAt, heightAt, inCore, warp, DEPOT, OFFSET } from './floors'
 import { PLANS, type Dir } from './condo/plan';
 import type { Game } from './game';
 import type { Pt } from './nav';
-import { phrases, type Phrase, type VoiceId } from './voices';
+
+/** One breath of a line: its words, when it starts after the line does, and how long it lasts. */
+export interface Phrase { text: string; from: number; secs: number }
+/** Cut a line where a speaker would breathe. The mouth is moved by this list. */
+export function phrases(line: string): Phrase[] {
+  const out: Phrase[] = []; let at = 0.08;
+  for (const [text] of line.matchAll(/[^.,!?]+[.,!?]*/g)) {
+    const n = text.replace(/[^a-z]/gi, '').length; if (!n) continue;
+    const secs = Math.min(1.5, 0.14 + n * 0.05);
+    out.push({ text, from: at, secs }); at += secs + 0.16;
+  }
+  return out;
+}
 
 /** Something played with one particular line of talk instead of the usual hand. */
 export type Cue = 'halt' | 'window' | 'offer' | keyof typeof BEATS;
@@ -257,7 +269,7 @@ export class Person {
   free = false; lit = false; tilt = 0; private torch = new THREE.Group();
   /** `dress` builds other people on the same bones. */
   constructor(public readonly id: PersonId, public x: number, public z: number, public yaw = 0, dress?: (b: Bones) => void) {
-    this.homeYaw = yaw; this.voice = id;
+    this.homeYaw = yaw;
     this.clock = id.length * 2.7;
     this.root.rotation.order = 'YXZ';
     for (const arm of [this.armL, this.armR]) arm.rotation.order = 'XZY'; // the twist runs along the upper arm
@@ -611,13 +623,8 @@ export class Person {
   speak(line = '', cue?: Cue) {
     this.talkT = 0; this.frightT = 9; this.cue = cue;
     this.said = phrases(line).map((p) => { const n = p.text.replace(/[^a-z]/gi, '').length; return { ...p, opens: n < 5 ? 1 : n < 14 ? 2 : 3 }; });
-    this.unheard = this.said.length > 0;
     if (!line) this.said.push({ text: '', from: 0, secs: 0.8, opens: 2 }, { text: '', from: 0.95, secs: 0.9, opens: 3 });
   }
-  /** Whose voice this is. Others on the same bones have their own. */
-  voice: VoiceId;
-  /** A line that has begun and still has to be given a sound. */
-  private unheard = false;
   /** Something called out while the world goes on, `after` seconds from now: the mouth and a hand go with it. */
   call(line: string, after = 0, cue?: Cue) {
     if (this.turning || this.state === 'talk') return;
@@ -906,7 +913,6 @@ export class Person {
 
   private animate(dt: number, g: Game, seen: boolean, talking: boolean) {
     this.clock += dt; this.talkT += dt; this.voiceT = Math.max(0, this.voiceT - dt);
-    if (this.unheard) { this.unheard = false; g.audio.say(this.voice, this, this.said, Math.max(0, -this.talkT)); }
     talking ||= this.voiceT > 0;
     this.fright = Math.max(0, this.fright - dt / 1.3);
     const t = this.clock, q = this.goal, p = g.player;

@@ -31,6 +31,8 @@ export interface Gear {
   grip: Float32Array;
   /** His own clock, when the plates were last hit, and until when he does not mind. */
   t: number; blows: number[]; deaf: number;
+  /** Blows the steel has turned aside since he was last hurt. */
+  rung: number;
   flank: number; sore: number; about: boolean; hit: boolean; run: number; far: number; rest: number; spin: number; after: 'bash' | 'wild' | 'rush';
   /** Dragging the edge along the ground. */
   drag: boolean; scrapeT: number; radioT: number; pathT: number;
@@ -234,7 +236,7 @@ export const ARMOR: Kind = {
     for (const [x, y, w, h, a] of [[0.1, 0.14, 0.2, 0.1, 0.15], [0.05, -0.05, 0.04, 0.4, 0], [0.12, -0.02, 0.055, 0.3, 0.03], [0.17, 0.02, 0.03, 0.22, 0], [-0.16, -0.46, 0.12, 0.14, -0.2]]) attach(shield, blood, w, h, 0.012, x, y, 0.024, 0, 0, a);
     attach(shield, black, 0.04, 0.3, 0.05, 0, 0.02, -0.07, 0, 0, 0, cube); attach(shield, black, 0.3, 0.05, 0.05, 0, -0.12, -0.07, 0, 0, 0, cube);
 
-    z.gear = { shield, panel, straps, club, eye: light, hold: new Float32Array([0.55, 0.62, 0.1, 0.15, 0.5, -0.06]), grip: new Float32Array([-0.5, 0.72, 0.1, -0.3, -0.95, 0.12]), held: true, t: 0, blows: [], deaf: 0, flank: 0, sore: 0, about: false, hit: false, run: 0, far: 0, rest: 0, spin: 0, after: 'bash', drag: true, scrapeT: 0, radioT: 2 + z.dice() * 4, pathT: 0, hark: { x: 0, z: 0 }, fly: null };
+    z.gear = { shield, panel, straps, club, eye: light, hold: new Float32Array([0.55, 0.62, 0.1, 0.15, 0.5, -0.06]), grip: new Float32Array([-0.5, 0.72, 0.1, -0.3, -0.95, 0.12]), held: true, t: 0, blows: [], deaf: 0, rung: 0, flank: 0, sore: 0, about: false, hit: false, run: 0, far: 0, rest: 0, spin: 0, after: 'bash', drag: true, scrapeT: 0, radioT: 2 + z.dice() * 4, pathT: 0, hark: { x: 0, z: 0 }, fly: null };
     z.chargeCd = 2.5;
   },
 
@@ -248,7 +250,7 @@ export const ARMOR: Kind = {
   },
 
   struck(z, g, blows) {
-    const q = z.gear!; wake(z, g); z.flinch = Math.max(z.flinch, 0.55);
+    const q = z.gear!; q.rung += blows; wake(z, g); z.flinch = Math.max(z.flinch, 0.55);
     if (q.t < q.deaf) return;
     while (blows--) q.blows.push(q.t);
     q.blows = q.blows.filter((t) => q.t - t <= PLATE.within);
@@ -256,7 +258,7 @@ export const ARMOR: Kind = {
     q.blows = []; q.spin = 0; begin(z, 'reel'); g.audio.cut(z); g.audio.speak(z, 'hurt'); g.audio.play('bash', z.x, z.z, { gain: 0.7, max: 40, rate: 1.4, clear: true });
   },
   hurt(z, g) {
-    z.gear!.sore = 1.2;
+    z.gear!.sore = 1.2; z.gear!.rung = 0;
     if (z.spawnedAdds || z.hp > z.maxHp / 2) return;
     z.spawnedAdds = true; g.onArmorHalf?.(z);
   },

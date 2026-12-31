@@ -32,7 +32,7 @@ export class Squad {
   private traces: Traces; private queue: { t: number; text: string; secs: number }[] = [];
   dizon: Person | null = null; private vigil = -1;
   /** Bautista, once he has come out, and where he fell. */
-  private friend: Game['boss'] = null; private lookT = 0; private called = false; private fell: { x: number; z: number } | null = null; down = false;
+  private friend: Game['boss'] = null; private lookT = 0; private called = false; private told = false; private fell: { x: number; z: number } | null = null; down = false;
   /** The helicopter at the harbour: seconds since it came, or below nothing. */
   private heliT = -1; flown = false; private passed = false; private passT = -1;
   constructor(private g: Game) { this.traces = new Traces(g.level, g); this.look(); }
@@ -98,6 +98,11 @@ export class Squad {
     if (this.vigil >= 0 && !g.talk) this.sit();
     if (this.friend) {
       if (this.friend.state === 'dead') { this.fell = this.beside(this.friend); this.friend = null; this.down = true; this.look(); g.boss = null; g.audio.setBoss(false); g.say('Base: "The gate\'s moving again. I\'m sorry, Reyes. I know he was your friend."', 5.5); }
+      // All that ammunition into the plates: Reyes works out where it would do something. Once, and again much later.
+      else if (this.friend.gear!.rung >= (this.told ? 40 : 10) && g.messageT <= 0) {
+        g.say(this.told ? 'Reyes: "The front of him is all steel. I have to get around him and shoot the straps on his back."' : 'Reyes: "It\'s just bouncing off. There\'s nothing covering his back, so I have to get behind him."', 5);
+        this.told = true; this.friend.gear!.rung = 0;
+      }
       // He never gives up on Reyes: whenever he has lost them he goes to look where they are now.
       else if ((this.lookT -= dt) <= 0) { this.lookT = 3; if (this.friend.state === 'wander' || this.friend.state === 'investigate') this.friend.investigate(g.player.x, g.player.z); }
     }
